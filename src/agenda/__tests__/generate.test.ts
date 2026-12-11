@@ -1070,15 +1070,19 @@ describe("collectUndatedTasks", () => {
     ]);
   });
 
-  it("keeps completed tasks below open tasks while preserving source order", () => {
+  it("puts NEXT first and DONE last while preserving source order within each group", () => {
     const entries = parseOrg(
       "** DONE done first\n" +
       "** TODO todo first\n" +
       "** DONE done second\n" +
-      "** TODO todo second\n",
+      "** NEXT next first\n" +
+      "** TODO todo second\n" +
+      "** NEXT next second\n",
     );
 
     expect(collectUndatedTasks(entries).map(item => item.entry.title)).toEqual([
+      "next first",
+      "next second",
       "todo first",
       "todo second",
       "done first",

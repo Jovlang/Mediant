@@ -150,6 +150,8 @@ const messages = {
     allTaskStatuses: "All statuses",
     undatedTasks: "Tasks",
     taskStateOpen: "To do",
+    taskStateNext: "Next",
+    taskNextMeta: "next",
     taskStateWaiting: "Waiting",
     taskStateDone: "Done",
     taskWaitingMeta: "waiting",
@@ -293,6 +295,8 @@ const messages = {
     allTaskStatuses: "Alle statuser",
     undatedTasks: "Når jeg har tid",
     taskStateOpen: "Å gjøre",
+    taskStateNext: "Neste",
+    taskNextMeta: "neste",
     taskStateWaiting: "Venter",
     taskStateDone: "Ferdig",
     taskWaitingMeta: "venter",
@@ -435,6 +439,8 @@ const messages = {
     allTaskStatuses: "Tutti gli stati",
     undatedTasks: "Attività",
     taskStateOpen: "Da fare",
+    taskStateNext: "Prossima",
+    taskNextMeta: "prossima",
     taskStateWaiting: "In attesa",
     taskStateDone: "Completata",
     taskWaitingMeta: "in attesa",
@@ -577,6 +583,8 @@ const messages = {
     allTaskStatuses: "Alle Status",
     undatedTasks: "Aufgaben",
     taskStateOpen: "Zu erledigen",
+    taskStateNext: "Als Nächstes",
+    taskNextMeta: "als Nächstes",
     taskStateWaiting: "Wartet",
     taskStateDone: "Erledigt",
     taskWaitingMeta: "wartet",
@@ -640,6 +648,7 @@ export function t(key: MessageKey, params?: Readonly<Record<string, string | num
 
 export function taskStateLabel(state: TaskState): string {
   const labels = {
+    NEXT: "taskStateNext",
     TODO: "taskStateOpen",
     WAITING: "taskStateWaiting",
     SOMEDAY: "someday",

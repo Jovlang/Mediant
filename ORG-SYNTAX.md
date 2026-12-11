@@ -23,10 +23,10 @@ In short: Mediant.org is an Org-readable agenda language. It borrows Org syntax 
 
 These are conscious design decisions, not gaps to be filled later:
 
-- **Two canonical entry types.** Mediant's first-class entries are events and tasks. An event is a plain heading followed by an active timestamp on its own line. A task is a `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes first.
+- **Two canonical entry types.** Mediant's first-class entries are events and tasks. An event is a plain heading followed by an active timestamp on its own line. A task is a `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes first.
 - **No tag inheritance.** Tags are only recognised on the heading line they appear on. A parent heading's tags do not propagate to its children.
 - **Standalone timestamps only.** An active timestamp generates an agenda item only when it is the sole content of a line (possibly with surrounding whitespace). Timestamps embedded in a heading title are preserved as plain text in the title and are not interpreted by the agenda. Timestamps embedded in body prose are preserved verbatim in the source but do not generate agenda items.
-- **Four task statuses.** Mediant recognises `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords form part of the heading title.
+- **Five task statuses.** Mediant recognises `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords form part of the heading title.
 - **Single-file recurrence.** Repeating timestamps are expanded from the base date in the same heading. There is no cross-file dependency or "ARCHIVE" awareness.
 
 Everything else — drawers, inactive timestamps, plain prose lines, inline markup, links, tables, comments, source blocks — is preserved verbatim on write and silently ignored by the agenda.
@@ -50,7 +50,7 @@ The standalone timestamp may be all-day, timed, ranged, or repeating. It is what
 
 ### Task
 
-A task is a `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading. It may be undated, or it may be followed immediately by a planning line containing `DEADLINE:`, `SCHEDULED:`, or both. When both are present, `DEADLINE:` must come before `SCHEDULED:`.
+A task is a `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading. It may be undated, or it may be followed immediately by a planning line containing `DEADLINE:`, `SCHEDULED:`, or both. When both are present, `DEADLINE:` must come before `SCHEDULED:`.
 
 ```org
 ** TODO Pay invoice
@@ -87,14 +87,15 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 ### Task status
 
 ```org
+** NEXT Send the invoice
 ** TODO Buy groceries
 ** WAITING Permit reply
 ** SOMEDAY Read Shakespeare
 ** DONE Finished task
 ```
 
-- The status keyword appears immediately after the heading stars and space. Other keywords such as `NEXT` or `CANCELLED` are part of the title.
-- Status and dates are independent. A dated `WAITING` or `SOMEDAY` task keeps its calendar and deadline placement. Undated `WAITING` tasks appear under Waiting and undated `SOMEDAY` tasks appear under Someday. Undated `TODO` and `DONE` tasks appear under Tasks.
+- The status keyword appears immediately after the heading stars and space. Other keywords such as `CANCELLED` are part of the title.
+- Status and dates are independent. A dated `WAITING` or `SOMEDAY` task keeps its calendar and deadline placement. Undated `WAITING` tasks appear under Waiting and undated `SOMEDAY` tasks appear under Someday. Undated `NEXT`, `TODO`, and `DONE` tasks appear under Tasks in that order.
 - `DONE` tasks are parsed fully and appear dimmed when displayed.
 
 ### Priority cookies
@@ -504,12 +505,12 @@ Meet at <2026-05-18 Mon 14:00> sharp.
 
 ```org
 #+TODO: TODO NEXT WAITING | DONE CANCELLED
-** NEXT Some task
+** CANCELLED Some task
 ** WAITING Blocked task
 ```
 
 - `#+TODO:` keyword definitions are ignored.
-- In the example, Mediant recognises `WAITING` as a status and keeps `NEXT` in the title. To configure Emacs Org with the same statuses, use `#+TODO: TODO WAITING SOMEDAY | DONE`.
+- In the example, Mediant recognises `WAITING` as a status and keeps `CANCELLED` in the title. To configure Emacs Org with the same statuses, use `#+TODO: NEXT TODO WAITING SOMEDAY | DONE`.
 - State transition logging, timestamps on state changes, and workflow logic are not supported.
 
 ### Tag inheritance

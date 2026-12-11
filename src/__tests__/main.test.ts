@@ -860,6 +860,17 @@ describe("main.ts integration", () => {
     expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Feedback");
     expect(document.querySelector(".waiting-section")?.textContent).toContain("Insurance");
     expect(document.querySelector(".tasks-section")?.textContent).not.toContain("Insurance");
+
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
+    capture.value = "NEXT: Send the invoice";
+    capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Send the invoice\n");
+    expect([...document.querySelectorAll(".tasks-section .item-title-text")].map(el => el.textContent))
+      .toEqual(["Send the invoice", "Call"]);
+    expect(document.querySelector(".tasks-section [data-state='NEXT']")?.closest(".undated-item")
+      ?.querySelector(".item-meta-text")?.textContent).toBe("next");
+
   });
 
 });

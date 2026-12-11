@@ -43,7 +43,7 @@ Three clearly separated stages — do not collapse them:
 | `elisp/mediant-org-agenda.el` | Optional Emacs Org agenda integration. Global minor mode that runs on `org-agenda-finalize-hook`, reads Mediant exception properties from source headings, filters cancelled/cutoff occurrences, inserts moved synthetic agenda lines, and renders exception notes. |
 | `elisp/mediant-org-agenda-test.el` | ERT tests for the optional Org agenda integration. Uses temporary Org files and real `org-agenda-list` generation to verify exception display behavior. |
 | `elisp/mediant-capture-templates.el` | Optional Org capture templates for Mediant.org. Defines `mediant--read-timestamp` (wraps `org-read-date`, formats an active timestamp string with optional repeater) and registers eight `org-capture` templates under `with-eval-after-load 'org-capture`. Task templates prompt for status with `t` (undated), `d` (deadline), `s` (scheduled), or `b` (both). Planned templates prompt for dates after status. Event keys are `e` (one-off event) and `w`/`m`/`y` (weekly/monthly/yearly recurring event). Templates append under `* Tasks` or `* Events` in `(expand-file-name "Mediant.org" org-directory)`, evaluated lazily at `org-capture` load time. |
-| `elisp/mediant-capture-templates-test.el` | ERT tests for the capture templates. Covers `mediant--read-timestamp` output format (date-only, with time, repeater, end time, custom prompt) and template registration (all keys present, correct order, correct target headings, correct file path), plus all four task statuses in undated and planned templates. |
+| `elisp/mediant-capture-templates-test.el` | ERT tests for the capture templates. Covers `mediant--read-timestamp` output format (date-only, with time, repeater, end time, custom prompt) and template registration (all keys present, correct order, correct target headings, correct file path), plus all five task statuses in undated and planned templates. |
 
 ## Commands
 
@@ -95,14 +95,14 @@ emacs --batch -L elisp -l elisp/mediant-capture-templates-test.el -f ert-run-tes
 - **New property drawers must stay Org-compatible.** When creating a drawer, place it immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser and optional Elisp integration still read legacy drawers later in an entry, but new writes should work with Org's property APIs.
 - **Override is behaviour, note is metadata.** A single occurrence can carry both (e.g. `shift +45m` + a note, or `cancelled` + a note). A cancelled+note pair is intentionally allowed.
 - **All dates use local time.** No timezone handling — Org files don't encode timezones.
-- **Task status and dates are independent.** Recognize the four fixed heading keywords `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords remain part of the title.
+- **Task status and dates are independent.** Recognize the five fixed heading keywords `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords remain part of the title.
 - **Readonly data structures.** Types use `readonly` throughout — data flows between stages, never mutated in place.
 
 ## Org syntax scope
 
 See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and unsupported syntax.
 
-**Canonical entries:** Mediant has two first-class entry shapes. Events are plain headings followed by an active timestamp on its own line. Tasks are `TODO`/`WAITING`/`SOMEDAY`/`DONE` headings, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes before `SCHEDULED:`.
+**Canonical entries:** Mediant has two first-class entry shapes. Events are plain headings followed by an active timestamp on its own line. Tasks are `NEXT`/`TODO`/`WAITING`/`SOMEDAY`/`DONE` headings, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes before `SCHEDULED:`.
 
 **Supported (standard Org):** headings, fixed task-status keywords, priority cookies (`[#A]`/`[#B]`/`[#C]`), tags, active timestamps (standalone-line only — inline timestamps embedded in prose are silently ignored), time ranges, repeaters (`+`/`.+`/`++`, units `d`/`w`/`m`/`y`), SCHEDULED, DEADLINE, body text via `#+begin_src description` blocks, checkbox lists (`- [ ]`/`- [X]`), progress cookies (`[2/3]`/`[66%]`).
 
@@ -142,7 +142,7 @@ See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and
 - **Notifications** — toolbar toggle requests browser notification permission and persists `mediant-notifications`. When enabled, the client schedules notifications for timed events that occur today, 1 hour before their start time; timers are cleared and rebuilt on render.
 - **Language** — settings menu shows a 2×2 grid of per-locale buttons (English, Norsk, Italiano, Deutsch); clicking any button switches directly to that language, and the active locale is highlighted. Preference persists in localStorage (`mediant-locale`); initial locale follows stored preference, then browser language when supported, then English.
 - **Keyboard shortcuts** — `n` next range, `p` previous range, `t` jump to today, `a` open add-item panel, `q` open quick capture, `h` toggle hide empty days, `d` toggle hide completed & skipped, `u` toggle deadline placement, `m` toggle month-ahead view, `x` clear status, tag, and priority filters. Disabled while focus is inside text inputs, textareas, selects, or other editable controls.
-- **Undated task sections** at the bottom — Tasks shows undated TODO and DONE entries. Waiting shows undated WAITING entries and Someday shows undated SOMEDAY entries. Each follows source order, with DONE entries after open tasks.
+- **Undated task sections** at the bottom — Tasks shows undated NEXT, TODO, and DONE entries in that order. Waiting shows undated WAITING entries and Someday shows undated SOMEDAY entries. Each status group follows source order.
 - **Status filter** — the settings selector filters the overview, calendar, and all undated sections. It composes with tag and priority filters.
 - **Quick capture** — fixed one-line overlay opened with `q`. `Enter` appends the text as an undated `TODO` child under top-level `* Tasks`, clears the field, and keeps focus ready for repeated capture. An optional status prefix such as `WAITING:` or `SOMEDAY:` goes before the priority marks. Leading `!`/`!!`/`!!!` maps to `[#C]`/`[#B]`/`[#A]` priority; trailing `#word` tokens become Org tags on the heading. Body text is otherwise sanitized so priority cookies, progress cookies, and timestamps in the middle of the title remain plain text. `Escape` or clicking outside the input exits.
 - **Add-item panel** — slide-in panel for creating TODO tasks and events. Defaults to Task; quick capture covers low-friction TODO entry. Date-header clicks open the panel pre-selected as Event with that day prefilled. New tasks append under top-level `* Tasks`; new events append under top-level `* Events`. The status selector defaults to TODO. Generates Org text and appends to the active source (server file or localStorage).
@@ -152,7 +152,7 @@ See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and
 
 ## Testing
 
-Vitest currently covers twelve suites (380 tests), plus optional ERT coverage for the Emacs integration:
+Vitest currently covers twelve suites (381 tests), plus optional ERT coverage for the Emacs integration:
 
 - `src/org/__tests__/timestamp.test.ts` — parsing, helpers, recurrence expansion edge cases (month boundaries, leap years), per-occurrence exception application (cancelled / shift / reschedule, including midnight rollover in both directions)
 - `src/org/__tests__/parser.test.ts` — headings, states, tags, planning, timestamps, body text, drawers, checkbox items, progress cookies, `parseOverride` grammar, exception-key scanning inside PROPERTIES drawers, full integration

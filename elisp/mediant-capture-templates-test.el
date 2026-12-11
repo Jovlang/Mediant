@@ -90,10 +90,10 @@
 
 (ert-deftest mediant-capture-templates-test-task-statuses ()
   "Every task template prompts for status and writes the expected planning."
-  (dolist (status '("TODO" "WAITING" "SOMEDAY" "DONE"))
+  (dolist (status '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE"))
     (cl-letf (((symbol-function 'completing-read)
                (lambda (_prompt choices _predicate require-match _initial _history default)
-                 (should (equal choices '("TODO" "WAITING" "SOMEDAY" "DONE")))
+                 (should (equal choices '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE")))
                  (should require-match)
                  (should (equal default "TODO"))
                  status))

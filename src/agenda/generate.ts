@@ -166,11 +166,11 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 }
 
 /**
- * Collect undated tasks for the Tasks, Waiting, and Someday sections. Keep source order
- * within each section, with completed tasks at the bottom.
+ * Collect undated tasks for the Tasks, Waiting, and Someday sections. Keep source
+ * order within each group, with NEXT tasks first and completed tasks last.
  */
 export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
-  const sections = { TODO: "tasks", DONE: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
+  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
   const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
@@ -180,7 +180,8 @@ export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
 
   results.sort((a, b) => {
     const completionOrder = Number(a.entry.todo === "DONE") - Number(b.entry.todo === "DONE");
-    return completionOrder || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
+    const nextOrder = Number(b.entry.todo === "NEXT") - Number(a.entry.todo === "NEXT");
+    return nextOrder || completionOrder || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
   });
   return results;
 }

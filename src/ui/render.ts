@@ -390,7 +390,8 @@ function renderUndatedTaskSection(kind: UndatedTaskItem["section"], items: Undat
       ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
       : null;
 
-    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist));
+    const metadata = kind === "tasks" ? extraTaskStateMetadata(item.entry) : [];
+    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist, metadata));
     section.appendChild(row);
   }
 
@@ -519,6 +520,7 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
 }
 
 function extraTaskStateMetadata(entry: OrgEntry): string[] {
+  if (entry.todo === "NEXT") return [t("taskNextMeta")];
   if (entry.todo === "WAITING") return [t("taskWaitingMeta")];
   if (entry.todo === "SOMEDAY") return [t("taskSomedayMeta")];
   return [];

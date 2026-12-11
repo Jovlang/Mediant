@@ -66,6 +66,7 @@ Task status records your relationship to the work:
 
 | Status | Meaning |
 | --- | --- |
+| `NEXT` | An action you intend to tackle next |
 | `TODO` | A task you've committed to |
 | `WAITING` | A task that depends on a reply, decision, or other prerequisite |
 | `SOMEDAY` | A task you're keeping as a possibility |
@@ -73,7 +74,7 @@ Task status records your relationship to the work:
 
 Dates control time-based placement. Any task status can have a scheduled date, a deadline, or a standalone timestamp. For example, `WAITING` with a deadline still appears in the deadline overview. The overview includes open tasks and the calendar can also show completed tasks.
 
-Undated `TODO` entries appear under **Tasks** (**Når jeg har tid** in Norwegian) in source order, with undated `DONE` entries underneath when shown. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing undated `TODO` entries keep their status and appear under **Tasks**.
+Under **Tasks** (**Når jeg har tid** in Norwegian), undated `NEXT` entries appear first, followed by `TODO` and any visible `DONE` entries. Each group keeps source order. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing headings that start with the `NEXT` keyword are recognised as tasks.
 
 ---
 
@@ -323,7 +324,7 @@ Mediant is designed around a few common actions.
 
 Press `q` to open quick capture.
 
-Type a task and press `Enter` to append it under `* Tasks` as an undated `TODO`. Start the line with `WAITING:`, `SOMEDAY:`, `DONE:`, or `TODO:` followed by a space to choose a status. For example, `WAITING: !! Permit reply #work` captures a waiting task with priority B and the work tag.
+Type a task and press `Enter` to append it under `* Tasks` as an undated `TODO`. Start the line with `NEXT:`, `WAITING:`, `SOMEDAY:`, `DONE:`, or `TODO:` followed by a space to choose a status. For example, `WAITING: !! Permit reply #work` captures a waiting task with priority B and the work tag.
 
 The field stays focused so you can enter several tasks quickly.
 
@@ -333,7 +334,7 @@ Put `!`, `!!`, or `!!!` before the title, after any status prefix, to set priori
 
 Press `a` to open the add-item panel.
 
-The task panel offers all four statuses and defaults to `TODO`. New tasks are appended under:
+The task panel offers all five statuses and defaults to `TODO`. New tasks are appended under:
 
 ```org
 * Tasks
@@ -468,10 +469,10 @@ Norwegian trailing dots are optional. German `mär` and `märz` are matched afte
 Mediant reads and writes a small Org-readable dialect. Its model is intentionally narrow:
 
 - **Events** — plain headings with a standalone active timestamp as the first semantic body line.
-- **Tasks** — `TODO`, `WAITING`, `SOMEDAY`, or `DONE` headings with an optional planning line containing `DEADLINE:`, `SCHEDULED:`, or both.
+- **Tasks** — `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` headings with an optional planning line containing `DEADLINE:`, `SCHEDULED:`, or both.
 - **Standalone timestamps only** — active timestamps are only recognised when they are the sole content of a line. Timestamps embedded in heading titles or body prose are not extracted into the agenda.
 - **No tag inheritance** — tags are only read from the heading they appear on; parent tags do not propagate to children.
-- **Fixed task statuses** — the four built-in keywords are recognised immediately after the heading stars. Other keywords are part of the title.
+- **Fixed task statuses** — the five built-in keywords are recognised immediately after the heading stars. Other keywords are part of the title.
 
 Every editable field maps to one obvious location in the source file. Features like tag inheritance, inline timestamps, and org-directory indexing weaken that contract, so Mediant does not support them.
 
@@ -621,7 +622,7 @@ Enable them with:
 
 `org-directory` must be set before loading so the file path to `Mediant.org` can be resolved.
 
-For Emacs Org to recognise the same task statuses, add `#+TODO: TODO WAITING SOMEDAY | DONE` near the top of Mediant.org. This is an optional Org setting. Mediant recognises the four keywords automatically.
+For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING SOMEDAY | DONE` near the top of Mediant.org. This is an optional Org setting. Mediant recognises the five keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
 
 The templates registered are:
 
@@ -636,7 +637,7 @@ The templates registered are:
 | `m` | Monthly event                | Events        | repeating timestamp (`+1m`) |
 | `y` | Yearly event                 | Events        | repeating timestamp (`+1y`) |
 
-All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `WAITING`, `SOMEDAY`, or `DONE`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
+All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `NEXT`, `WAITING`, `SOMEDAY`, or `DONE`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
 
 ---
 
