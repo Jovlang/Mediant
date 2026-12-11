@@ -10,11 +10,12 @@ Mediant is not an enterprise productivity platform for collaborative stakeholder
 
 It's your agenda.
 
-Mediant has three spaces:
+Mediant groups the agenda by how you use it:
 
 * **Deadlines** — things that exert pressure
 * **Calendar** — things that have a place in time
-* **Someday** — possible futures that should remain visible without demanding attention
+* **Tasks** — undated work and follow-ups
+* **Someday** — undated possibilities you have set aside
 
 ```org
 ** TODO Pay tax balance :finance:
@@ -23,14 +24,12 @@ DEADLINE: <2026-05-31 Sun +1y>
 ** Public holiday :holiday:
 <2026-04-05 Sun>
 
-** TODO Read Shakespeare :books:
+** SOMEDAY Read Shakespeare :books:
 ```
 
 ---
 
 ## The shape of the agenda
-
-Mediant has three core sections.
 
 ### Deadline / Overdue Overview
 
@@ -60,28 +59,20 @@ This section answers questions like:
 * When do I actually need to be somewhere?
 * What have I committed to on specific days?
 
-### Someday
+### Tasks and Someday
 
-Someday is for things that matter, but not immediately.
+Task status records your relationship to the work:
 
-Tasks without a date appear here.
+| Status | Meaning |
+| --- | --- |
+| `TODO` | A task you've committed to |
+| `WAITING` | A task that depends on a reply, decision, or other prerequisite |
+| `SOMEDAY` | A task you're keeping as a possibility |
+| `DONE` | A completed task |
 
-This section answers questions like:
+Dates control time-based placement. Any task status can have a scheduled date, a deadline, or a standalone timestamp. For example, `WAITING` with a deadline still appears in the deadline overview. The overview includes open tasks and the calendar can also show completed tasks.
 
-* What ideas exist?
-* What could become important later?
-* What should stay visible without demanding attention?
-* What have I captured, but not placed in time?
-
-It's a place for possible futures.
-
-### Three spaces, three logics
-
-These sections intentionally follow different rules because they serve different purposes:
-
-* deadline and overdue pressure at the top
-* calendar commitments in the middle
-* possibilities below
+Undated `TODO` and `WAITING` entries appear under **Tasks** in source order, with undated `DONE` entries underneath when shown. Undated `SOMEDAY` entries appear under **Someday**. Existing undated `TODO` entries keep their status and appear under **Tasks**.
 
 ---
 
@@ -95,11 +86,11 @@ It gives you:
 * upcoming deadlines grouped by temporal urgency or shown on their calendar day
 * scheduled tasks and events in the calendar
 * recurring tasks and events with per-occurrence exceptions
-* someday section for undated tasks
+* Tasks and Someday sections for undated work
 * quick capture with keybindings
 * add and edit panels
 * autosaving field edits
-* tag and priority filtering
+* status, tag, and priority filtering
 * optional browser notifications for scheduled tasks and events
 * English, Norwegian, Italian, and German UI strings
 
@@ -129,7 +120,7 @@ The Mediant.org file is the source of truth.
 
 The parser reads the Mediant.org dialect into structured entries.
 
-The agenda generator decides what should appear as a deadline, in the calendar, in someday, or not at all for the current view.
+The agenda generator decides what should appear in the deadline overview, calendar, or an undated task list for the current view.
 
 The UI renders that agenda and writes common edits back into the original Mediant.org source.
 
@@ -331,17 +322,17 @@ Mediant is designed around a few common actions.
 
 Press `q` to open quick capture.
 
-Type a task, press `Enter`, and Mediant appends it as an undated `TODO` under `* Tasks`.
+Type a task and press `Enter` to append it under `* Tasks` as an undated `TODO`. Start the line with `WAITING:`, `SOMEDAY:`, `DONE:`, or `TODO:` followed by a space to choose a status. For example, `WAITING: !! Permit reply #work` captures a waiting task with priority B and the work tag.
 
 The field stays focused so you can enter several tasks quickly.
 
-You can prefix the text with `!`, `!!`, or `!!!` to set priority C, B, or A. Trailing `#word` tokens become Org tags on the heading.
+Put `!`, `!!`, or `!!!` before the title, after any status prefix, to set priority C, B, or A. Trailing `#word` tokens become Org tags on the heading.
 
 ### Add a task or event
 
 Press `a` to open the add-item panel.
 
-New TODO tasks are appended under:
+The task panel offers all four statuses and defaults to `TODO`. New tasks are appended under:
 
 ```org
 * Tasks
@@ -359,7 +350,13 @@ Click an item to open the edit panel.
 
 Edits autosave as fields change. There is no separate Save button.
 
-The editor preserves source text it does not own and updates the relevant canonical fields in the Mediant.org source.
+The editor preserves source text it does not own and updates the relevant canonical fields in the Mediant.org source. Changing **Task status** edits only the keyword on the heading, including for a recurring task.
+
+The completion control on an agenda row marks an open task `DONE` or reopens a completed task as `TODO`. Completing a recurring task through that control advances its repeating dates and keeps its open status.
+
+### Filter by task status
+
+Use **Task status** in settings to show one status across the overview, calendar, and undated lists. The filter combines with tags and priority. Selecting **Done** shows completed tasks even while **Hide completed & skipped** is enabled. Press `x` to clear all three filters.
 
 ### Work with tags
 
@@ -418,7 +415,7 @@ These changes are stored as ordinary Org properties, so the file remains valid O
 | `d` | Toggle hide completed and skipped |
 | `u` | Toggle deadline placement         |
 | `m` | Toggle month-ahead view           |
-| `x` | Clear active tag filters          |
+| `x` | Clear status, tag, and priority filters          |
 
 Shortcuts are disabled while typing in form fields.
 
@@ -470,10 +467,10 @@ Norwegian trailing dots are optional. German `mär` and `märz` are matched afte
 Mediant reads and writes a small Org-readable dialect. Its model is intentionally narrow:
 
 - **Events** — plain headings with a standalone active timestamp as the first semantic body line.
-- **Tasks** — `TODO` or `DONE` headings with an optional planning line containing `DEADLINE:`, `SCHEDULED:`, or both.
+- **Tasks** — `TODO`, `WAITING`, `SOMEDAY`, or `DONE` headings with an optional planning line containing `DEADLINE:`, `SCHEDULED:`, or both.
 - **Standalone timestamps only** — active timestamps are only recognised when they are the sole content of a line. Timestamps embedded in heading titles or body prose are not extracted into the agenda.
 - **No tag inheritance** — tags are only read from the heading they appear on; parent tags do not propagate to children.
-- **Two TODO states** — only `TODO` and `DONE` are recognised; any other keyword is treated as part of the title.
+- **Fixed task statuses** — the four built-in keywords are recognised immediately after the heading stars. Other keywords are part of the title.
 
 Every editable field maps to one obvious location in the source file. Features like tag inheritance, inline timestamps, and org-directory indexing weaken that contract, so Mediant does not support them.
 
@@ -500,7 +497,7 @@ Everything Mediant does not recognise is preserved verbatim where possible. For 
 | Feature          | Example                                     |
 | ---------------- | ------------------------------------------- |
 | Headings         | `* Top level` / `** Second level`           |
-| TODO / DONE      | `** TODO Some task` / `** DONE Finished`    |
+| Task status      | `** WAITING Permit reply` / `** SOMEDAY Read Shakespeare` |
 | Priority cookies | `** TODO [#A] Urgent task`                  |
 | Tags             | `** Heading :tag1:tag2:`                    |
 | Active timestamp | `<2026-04-07 Tue 15:15-16:00>` (standalone line only) |
@@ -623,6 +620,8 @@ Enable them with:
 
 `org-directory` must be set before loading so the file path to `Mediant.org` can be resolved.
 
+For Emacs Org to recognise the same task statuses, add `#+TODO: TODO WAITING SOMEDAY | DONE` near the top of Mediant.org. This is an optional Org setting. Mediant recognises the four keywords automatically.
+
 The templates registered are:
 
 | Key | Name                        | Target section | Planning |
@@ -690,12 +689,12 @@ The agenda generator turns parsed Mediant.org entries into display-oriented stru
 * agenda days
 * timed items
 * all-day items
-* someday items
+* undated task items
 * recurring occurrences
 
 Classification happens here, not in the parser.
 
-This is where Mediant creates calendar items, the combined deadline/overdue overview, and someday items. These are display classifications with different sorting and filtering rules, not parser concepts.
+This is where Mediant creates calendar items, the combined deadline/overdue overview, and undated task items. These are display classifications with different sorting and filtering rules, not parser concepts.
 
 ### UI layer
 
@@ -703,7 +702,7 @@ The UI renders the agenda and wires interaction:
 
 * combined deadline/overdue overview
 * calendar
-* someday list
+* Tasks and Someday lists
 * filters
 * settings
 * quick capture

@@ -28,7 +28,7 @@ import {
   isDateOnly,
   toDate,
 } from "../org/timestamp.ts";
-import type { AgendaItem, AgendaItemOverride, AgendaDay, AgendaWeek, DeadlineItem, OverdueItem, SomedayItem, RenderCategory } from "./model.ts";
+import type { AgendaItem, AgendaItemOverride, AgendaDay, AgendaWeek, DeadlineItem, OverdueItem, UndatedTaskItem, RenderCategory } from "./model.ts";
 
 // ── Public API ───────────────────────────────────────────────────────
 
@@ -101,14 +101,14 @@ export function generateWeek(entries: OrgEntry[], startDate: Date): AgendaWeek {
 /**
  * Collect all upcoming deadlines from entries, relative to a reference date.
  * Returns deadlines sorted by due date (soonest first).
- * Only includes TODO items where daysUntil >= 0 (today or future).
+ * Only includes open tasks where daysUntil >= 0 (today or future).
  */
 export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): DeadlineItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const results: DeadlineItem[] = [];
 
   for (const entry of entries) {
-    if (entry.todo !== "TODO") continue;
+    if (entry.todo === null || entry.todo === "DONE") continue;
     for (const plan of entry.planning) {
       if (plan.kind !== "deadline") continue;
       const occurrence = findNextPlanningOccurrence(entry, plan.timestamp, today);
@@ -130,7 +130,7 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
 }
 
 /**
- * Collect TODO items that are past their DEADLINE or SCHEDULED date.
+ * Collect open tasks that are past their DEADLINE or SCHEDULED date.
  * Returns items sorted by most overdue first (highest daysOverdue).
  * Only includes non-DONE entries where daysOverdue > 0.
  */
@@ -139,7 +139,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
   const results: OverdueItem[] = [];
 
   for (const entry of entries) {
-    if (entry.todo !== "TODO") continue;
+    if (entry.todo === null || entry.todo === "DONE") continue;
 
     for (const plan of entry.planning) {
       const occurrence = findLatestPastPlanningOccurrence(entry, plan.timestamp, today);
@@ -166,24 +166,20 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 }
 
 /**
- * Collect undated TODO items — entries with a TODO state but no timestamps
- * and no planning lines. These appear in the "Someday" section.
- * Preserves Org source order so quick-captured inbox tasks stay in the order
- * they were added.
+ * Collect undated tasks for the Tasks and Someday sections. Keep source order
+ * within each section, with completed tasks at the bottom.
  */
-export function collectSomedayItems(entries: OrgEntry[]): SomedayItem[] {
-  const results: SomedayItem[] = [];
+export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
+  const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
-    if (entry.todo !== "TODO" && entry.todo !== "DONE") continue;
-    if (entry.timestamps.length > 0) continue;
-    if (entry.planning.length > 0) continue;
-    results.push({ entry });
+    if (entry.todo === null || entry.timestamps.length > 0 || entry.planning.length > 0) continue;
+    results.push({ entry, section: entry.todo === "SOMEDAY" ? "someday" : "tasks" });
   }
 
   results.sort((a, b) => {
-    if (a.entry.todo !== b.entry.todo) return a.entry.todo === "DONE" ? 1 : -1;
-    return a.entry.sourceLineNumber - b.entry.sourceLineNumber;
+    const completionOrder = Number(a.entry.todo === "DONE") - Number(b.entry.todo === "DONE");
+    return completionOrder || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
   });
   return results;
 }

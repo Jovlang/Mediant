@@ -189,6 +189,10 @@ body {
   line-height: 1;
 }
 
+.agenda-settings-summary.has-status-filter {
+  border-color: var(--accent, #5b8dee);
+}
+
 .agenda-settings-summary::-webkit-details-marker {
   display: none;
 }
@@ -313,7 +317,7 @@ body {
 
 .days-card,
 .temporal-gravity-section,
-.someday-section {
+.undated-section {
   background: var(--bg-card);
   border-radius: 1rem;
   margin-bottom: 1rem;
@@ -322,7 +326,7 @@ body {
   border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
 }
 
-.someday-section {
+.undated-section {
   margin-top: 1rem;
   padding: 0.58rem 0;
   background:
@@ -488,7 +492,7 @@ body {
 
 .overdue-item,
 .deadline-item,
-.someday-item {
+.undated-item {
   --global-row-fringe-width: 3px;
   display: grid;
   position: relative;
@@ -503,7 +507,7 @@ body {
 
 .overdue-item::before,
 .deadline-item::before,
-.someday-item::before {
+.undated-item::before {
   content: "";
   position: absolute;
   left: 0;
@@ -624,22 +628,22 @@ body {
   font-weight: 500;
 }
 
-/* ── Someday section (bottom of agenda) ──────────────────────────── */
+/* ── Undated task sections ──────────────────────────── */
 
-.someday-section .day-header {
+.undated-section .day-header {
   padding-top: 0.6rem;
   margin-bottom: 0.2rem;
 }
 
-.someday-section .day-header .date-label {
+.undated-section .day-header .date-label {
   cursor: default;
 }
 
-.someday-section .day-header .date-label:hover {
+.undated-section .day-header .date-label:hover {
   text-decoration: none;
 }
 
-.someday-item {
+.undated-item {
   --global-row-fringe-color: transparent;
   grid-template-columns: auto 1fr;
   padding: 0.6rem var(--section-padding-x);
@@ -647,12 +651,12 @@ body {
   gap: 0 0.65rem;
 }
 
-.someday-item + .someday-item {
+.undated-item + .undated-item {
   margin-top: 0.04rem;
 }
 
-.someday-item > .item-title,
-.someday-item > .item-title-stack > .item-title {
+.undated-item > .item-title,
+.undated-item > .item-title-stack > .item-title {
   min-width: 0;
   font-weight: 540;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgendaItem, AgendaWeek, DeadlineItem, OverdueItem, SomedayItem } from "../../agenda/model.ts";
+import type { AgendaItem, AgendaWeek, DeadlineItem, OverdueItem, UndatedTaskItem } from "../../agenda/model.ts";
 
 const notificationsState = {
   enabled: false,
@@ -37,7 +37,7 @@ describe("renderAgenda", () => {
     setLocale("en");
   });
 
-  it("renders overdue, deadlines, days, and someday sections in order", () => {
+  it("renders overdue, deadlines, days, and undated tasks in order", () => {
     const container = document.createElement("div");
     const week = makeWeek([
       [
@@ -92,7 +92,8 @@ describe("renderAgenda", () => {
       baseDate: "2026-04-22",
       instanceNote: null,
     }];
-    const someday: SomedayItem[] = [{
+    const undated: UndatedTaskItem[] = [{
+      section: "tasks",
       entry: makeEntry({
         title: "Someday",
         todo: "TODO",
@@ -104,14 +105,14 @@ describe("renderAgenda", () => {
       }),
     }];
 
-    renderAgenda(container, week, deadlines, overdue, someday, new Date(2026, 3, 20, 12, 30));
+    renderAgenda(container, week, deadlines, overdue, undated, new Date(2026, 3, 20, 12, 30));
 
     const sections = Array.from(container.children).map((el) => (el as HTMLElement).className);
     expect(sections).toEqual([
       "agenda-header",
       "temporal-gravity-section",
       "days-card",
-      "someday-section",
+      "undated-section tasks-section",
     ]);
     const firstDayHeader = container.querySelector<HTMLElement>(".day-header");
     expect(firstDayHeader?.dataset.action).toBeUndefined();
@@ -156,10 +157,10 @@ describe("renderAgenda", () => {
     expect(timedRow?.querySelector(":scope > .item-metadata")).toBeNull();
     const secondDeadlineRow = container.querySelectorAll<HTMLElement>(".temporal-gravity-section .deadline-item")[1];
     expect(secondDeadlineRow?.querySelector(".item-title .item-priority")).toBeNull();
-    const somedayCheckboxes = Array.from(container.querySelectorAll<HTMLElement>(".someday-section .checkbox-item"));
+    const somedayCheckboxes = Array.from(container.querySelectorAll<HTMLElement>(".tasks-section .checkbox-item"));
     expect(somedayCheckboxes.map((item) => item.textContent)).toEqual(["Draft outline"]);
     expect(somedayCheckboxes[0]?.getAttribute("data-line")).toBe("11");
-    expect(container.querySelector(".someday-section .checkbox-list")).not.toBeNull();
+    expect(container.querySelector(".tasks-section .checkbox-list")).not.toBeNull();
     const overdueTime = container.querySelector(".temporal-gravity-section .item-time");
     expect(overdueTime?.getAttribute("data-action")).toBe("toggle-done");
     expect(overdueTime?.getAttribute("data-line")).toBe("7");
@@ -349,19 +350,19 @@ describe("renderAgenda", () => {
       [],
       [],
     ]);
-    const someday: SomedayItem[] = [
-      { entry: makeEntry({ title: "Pending idea", todo: "TODO", sourceLineNumber: 30 }) },
-      { entry: makeEntry({ title: "Done idea", todo: "DONE", sourceLineNumber: 31 }) },
+    const undated: UndatedTaskItem[] = [
+      { section: "tasks", entry: makeEntry({ title: "Pending idea", todo: "TODO", sourceLineNumber: 30 }) },
+      { section: "tasks", entry: makeEntry({ title: "Done idea", todo: "DONE", sourceLineNumber: 31 }) },
     ];
 
-    renderAgenda(container, week, [], [], someday, new Date(2026, 3, 20, 8, 30), {
+    renderAgenda(container, week, [], [], undated, new Date(2026, 3, 20, 8, 30), {
       hideCompletedAndSkipped: true,
     });
 
     const titles = Array.from(container.querySelectorAll<HTMLElement>(".days-card .item-title")).map((el) => el.textContent);
     expect(titles).toEqual(["Open task"]);
 
-    const somedayTitles = Array.from(container.querySelectorAll<HTMLElement>(".someday-section .item-title")).map((el) => el.textContent);
+    const somedayTitles = Array.from(container.querySelectorAll<HTMLElement>(".tasks-section .item-title")).map((el) => el.textContent);
     expect(somedayTitles).toEqual(["Pending idea"]);
 
     const toggle = container.querySelector<HTMLButtonElement>(".hide-completed-toggle");
@@ -737,11 +738,12 @@ describe("renderAgenda", () => {
       instanceNote: null,
     }];
 
-    const someday: SomedayItem[] = [{
+    const undated: UndatedTaskItem[] = [{
+      section: "tasks",
       entry: makeEntry({ title: "Later", todo: "TODO", sourceLineNumber: 45 }),
     }];
 
-    renderAgenda(container, week, deadlines, [], someday, new Date(2026, 3, 20, 8, 0));
+    renderAgenda(container, week, deadlines, [], undated, new Date(2026, 3, 20, 8, 0));
 
     const states = Array.from(container.querySelectorAll<HTMLElement>(".item-state"));
     expect(states.map(state => state.textContent)).toEqual(["task", "done", "deadline", "TODO"]);
@@ -955,6 +957,7 @@ function makeEntry(overrides: Partial<AgendaItem["entry"]> & { title: string }) 
     checkboxItems: checkboxItems ?? [],
     body: body ?? "",
     sourceLineNumber: sourceLineNumber ?? 1,
+    sourceFile: "",
     exceptions: new Map(),
     seriesUntil: seriesUntil ?? null,
     ...rest,

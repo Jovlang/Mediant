@@ -5,12 +5,15 @@
  * No parsing or date logic here — that belongs to earlier stages.
  */
 
-import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, SomedayItem } from "../agenda/model.ts";
+import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, UndatedTaskItem } from "../agenda/model.ts";
+import { TASK_STATES } from "../org/model.ts";
+import type { OrgEntry, TaskState } from "../org/model.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled, scheduleNotifications } from "./notifications.ts";
 import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
-import { t, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
+import { t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
+  readonly activeTaskState?: TaskState | null;
   readonly activeTagFilters?: readonly string[];
   readonly activePriorityFilter?: "A" | "B" | "C" | null;
   readonly hideTags?: boolean;
@@ -64,7 +67,7 @@ function renderAgendaBase(
   week: readonly AgendaDay[],
   deadlines: DeadlineItem[],
   overdue: OverdueItem[],
-  someday: SomedayItem[],
+  undated: UndatedTaskItem[],
   today: Date,
   options: RenderAgendaOptions = {},
 ): void {
@@ -77,43 +80,35 @@ function renderAgendaBase(
   const endDate = week[week.length - 1].date;
   container.appendChild(renderHeader(startDate, endDate, options));
 
-  const hideCompleted = options.hideCompletedAndSkipped ?? false;
-
-  // Unified temporal gravity card (overdue past + upcoming deadlines)
-  const hasDeadlines = deadlines.length > 0 && !options.hideDeadlines;
-  if (overdue.length > 0 || hasDeadlines) {
-    container.appendChild(renderTemporalGravity(overdue, hasDeadlines ? deadlines : []));
+  const hideSkipped = options.hideCompletedAndSkipped ?? false;
+  const hideCompleted = hideSkipped && options.activeTaskState !== "DONE";
+  const matchesStatus = ({ entry }: { entry: OrgEntry }) =>
+    !options.activeTaskState || entry.todo === options.activeTaskState;
+  const visibleDeadlines = options.hideDeadlines ? [] : deadlines.filter(matchesStatus);
+  const visibleOverdue = overdue.filter(matchesStatus);
+  if (visibleOverdue.length > 0 || visibleDeadlines.length > 0) {
+    container.appendChild(renderTemporalGravity(visibleOverdue, visibleDeadlines));
   }
 
-  // Days card (the visible date range in one container, divided by thin rules)
   const daysCard = el("section", "days-card");
-  const calendarWeek = hasDeadlines
-    ? removeCalendarDeadlineDuplicates(week, deadlines)
-    : week;
-  const filteredWeek: AgendaDay[] = hideCompleted
-    ? calendarWeek.map(day => ({
-        date: day.date,
-        items: day.items.filter(item => item.entry.todo !== "DONE" && !item.skipped),
-      }))
-    : [...calendarWeek];
-  const visibleDays = options.hideEmptyDays
-    ? filteredWeek.filter(day => day.items.length > 0)
-    : filteredWeek;
+  const calendarWeek = removeCalendarDeadlineDuplicates(week, visibleDeadlines);
+  const visibleDays = calendarWeek.map(day => ({
+    date: day.date,
+    items: day.items.filter(item => matchesStatus(item)
+      && (!hideCompleted || item.entry.todo !== "DONE")
+      && (!hideSkipped || !item.skipped)),
+  })).filter(day => !options.hideEmptyDays || day.items.length > 0);
   if (visibleDays.length > 0) {
-    for (const day of visibleDays) {
-      daysCard.appendChild(renderDay(day, today));
-    }
+    for (const day of visibleDays) daysCard.appendChild(renderDay(day, today));
     container.appendChild(daysCard);
   }
 
-  // Someday section
-  const visibleSomeday = hideCompleted
-    ? someday.filter(item => item.entry.todo !== "DONE")
-    : someday;
-  if (visibleSomeday.length > 0) {
-    container.appendChild(renderSomeday(visibleSomeday));
+  const visibleUndated = undated.filter(item => matchesStatus(item)
+    && (!hideCompleted || item.entry.todo !== "DONE"));
+  for (const section of ["tasks", "someday"] as const) {
+    const items = visibleUndated.filter(item => item.section === section);
+    if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items));
   }
-
 }
 
 function removeCalendarDeadlineDuplicates(
@@ -268,17 +263,39 @@ function createLanguageButtons(): [HTMLHRElement, HTMLDivElement] {
   return [divider, group];
 }
 
+function createTaskStateFilter(activeState: TaskState | null): HTMLElement {
+  const field = el("div", "add-field");
+  const label = el("label", "add-label");
+  label.htmlFor = "agenda-task-state";
+  label.textContent = t("taskStatus");
+
+  const filter = el("select", "add-input add-select");
+  filter.id = label.htmlFor;
+  for (const state of ["", ...TASK_STATES] as const) {
+    const option = el("option");
+    option.value = state;
+    option.textContent = state ? taskStateLabel(state) : t("allTaskStatuses");
+    filter.appendChild(option);
+  }
+  filter.value = activeState ?? "";
+  field.append(label, filter);
+  return field;
+}
+
 function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   const menu = document.createElement("details");
   menu.className = "agenda-settings-menu";
 
   const summary = el("summary", "agenda-settings-summary");
   summary.textContent = t("settings");
-  summary.setAttribute("aria-label", t("settings"));
+  const status = options.activeTaskState;
+  if (status) summary.classList.add("has-status-filter");
+  summary.setAttribute("aria-label", status ? `${t("settings")} · ${taskStateLabel(status)}` : t("settings"));
   menu.appendChild(summary);
 
   const panel = el("div", "agenda-settings-panel");
   panel.append(
+    createTaskStateFilter(status ?? null),
     createHideTagsToggle(options),
     createHideEmptyDaysToggle(options),
     createHideCompletedToggle(options),
@@ -317,11 +334,11 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       time.dataset.sourceFile = item.entry.sourceFile;
       time.setAttribute("role", "button");
       time.setAttribute("tabindex", "0");
-      time.setAttribute("aria-label", item.entry.todo === "TODO" ? t("markDone") : t("markNotDone"));
+      time.setAttribute("aria-label", item.entry.todo === "DONE" ? t("markNotDone") : t("markDone"));
     }
     const title = renderTitle(item.entry);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
-    row.append(time, renderTitleWithTags(title, item.entry.tags, item.instanceNote));
+    row.append(time, renderTitleWithTags(title, item.entry.tags, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
     section.appendChild(row);
   }
 
@@ -338,14 +355,14 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       time.dataset.sourceFile = dl.entry.sourceFile;
       time.setAttribute("role", "button");
       time.setAttribute("tabindex", "0");
-      time.setAttribute("aria-label", dl.entry.todo === "TODO" ? t("markDone") : t("markNotDone"));
+      time.setAttribute("aria-label", dl.entry.todo === "DONE" ? t("markNotDone") : t("markDone"));
     }
     const title = renderTitle(dl.entry);
     if (dl.baseDate) title.dataset.baseDate = dl.baseDate;
     const checklist = dl.entry.checkboxItems.length > 0
       ? renderCheckboxItems(dl.entry.checkboxItems, dl.entry.sourceLineNumber, dl.entry.sourceFile)
       : null;
-    row.append(time, renderTitleWithTags(title, dl.entry.tags, dl.instanceNote, checklist));
+    row.append(time, renderTitleWithTags(title, dl.entry.tags, dl.instanceNote, checklist, extraTaskStateMetadata(dl.entry)));
     section.appendChild(row);
   }
 
@@ -354,17 +371,17 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
 
 // ── Someday ─────────────────────────────────────────────────────────
 
-function renderSomeday(items: SomedayItem[]): HTMLElement {
-  const section = el("section", "someday-section");
+function renderUndatedTaskSection(kind: UndatedTaskItem["section"], items: UndatedTaskItem[]): HTMLElement {
+  const section = el("section", `undated-section ${kind}-section`);
 
   const header = el("header", "day-header");
-  const label = el("span", "date-label someday-label");
-  label.textContent = t("someday");
+  const label = el("span", "date-label");
+  label.textContent = t(kind === "someday" ? "someday" : "undatedTasks");
   header.appendChild(label);
   section.appendChild(header);
 
   for (const item of items) {
-    const row = el("div", "someday-item");
+    const row = el("div", "undated-item");
     if (item.entry.todo === "DONE") row.classList.add("item-done");
     const state = renderStateBadge(item.entry, "TODO");
     const title = renderTitle(item.entry);
@@ -372,7 +389,8 @@ function renderSomeday(items: SomedayItem[]): HTMLElement {
       ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
       : null;
 
-    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist));
+    const metadata = kind === "tasks" ? extraTaskStateMetadata(item.entry) : [];
+    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist, metadata));
     section.appendChild(row);
   }
 
@@ -457,7 +475,7 @@ function renderItem(
   if (item.skipped) row.classList.add("item-skipped");
 
   const badges = badge ? (Array.isArray(badge) ? badge : [badge]) : [];
-  const hasTime = showTime === "always" || (showTime === "optional" && item.startTime);
+  const hasTime = showTime === "always" || (showTime === "optional" && item.startTime !== null);
   const stateBadge = badges.find((el) => el.classList.contains("item-state"))
     ?? (item.entry.todo ? renderStateTextBadge(item.entry) : null);
 
@@ -492,16 +510,25 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
     }
     parts.push(stateBadge);
   }
+  if (item.category === "deadline" || item.category === "scheduled") {
+    parts.push(...extraTaskStateMetadata(item.entry));
+  }
   if (hasTime && !stateBadge) parts.push(formatTimeRange(item.startTime, item.endTime));
   if (item.category === "all-day") parts.push(t("allDay"));
   return parts;
+}
+
+function extraTaskStateMetadata(entry: OrgEntry): string[] {
+  if (entry.todo === "WAITING") return [t("taskWaitingMeta")];
+  if (entry.todo === "SOMEDAY") return [t("taskSomedayMeta")];
+  return [];
 }
 
 function taskStateMetadataLabel(item: AgendaItem): string {
   if (item.entry.todo === "DONE") return t("taskDoneMeta");
   if (item.category === "deadline") return t("taskDeadlineMeta");
   if (item.category === "scheduled") return t("taskScheduledMeta");
-  return t("taskOpenMeta");
+  return extraTaskStateMetadata(item.entry)[0] ?? t("taskOpenMeta");
 }
 
 function renderOverrideChip(
@@ -546,7 +573,7 @@ function renderItemForCategory(item: AgendaItem): HTMLElement {
 // ── State badge ─────────────────────────────────────────────────────
 
 function renderStateBadge(
-  entry: { todo: "TODO" | "DONE" | null; sourceLineNumber: number; sourceFile: string },
+  entry: Pick<OrgEntry, "todo" | "sourceLineNumber" | "sourceFile">,
   fallback?: string,
 ): HTMLElement {
   const state = el("span", "item-state");
@@ -558,7 +585,7 @@ function renderStateBadge(
     state.dataset.sourceFile = entry.sourceFile;
     state.setAttribute("role", "button");
     state.setAttribute("tabindex", "0");
-    state.setAttribute("aria-label", entry.todo === "TODO" ? t("markDone") : t("markNotDone"));
+    state.setAttribute("aria-label", entry.todo === "DONE" ? t("markNotDone") : t("markDone"));
   }
   if (state.textContent) {
     state.dataset.state = state.textContent;
@@ -570,7 +597,7 @@ function renderStateBadge(
 }
 
 function renderStateTextBadge(
-  entry: { todo: "TODO" | "DONE" | null; sourceLineNumber: number; sourceFile: string },
+  entry: Pick<OrgEntry, "todo" | "sourceLineNumber" | "sourceFile">,
   fallback?: string,
 ): HTMLElement {
   const state = renderStateBadge(entry, fallback);
@@ -754,7 +781,7 @@ export function renderAgenda(
   week: readonly AgendaDay[],
   deadlines: DeadlineItem[],
   overdue: OverdueItem[],
-  someday: SomedayItem[],
+  undated: UndatedTaskItem[],
   today: Date,
   options: RenderAgendaOptions = {},
 ): void {
@@ -764,7 +791,7 @@ export function renderAgenda(
     hideTags: options.hideTags ?? false,
     hideCompletedAndSkipped: options.hideCompletedAndSkipped ?? false,
   };
-  renderAgendaBase(container, week, deadlines, overdue, someday, today, options);
+  renderAgendaBase(container, week, deadlines, overdue, undated, today, options);
   currentRenderOptions = {};
 }
 

@@ -34,7 +34,7 @@ describe("headings", () => {
   });
 });
 
-// ── TODO / DONE states ───────────────────────────────────────────────
+// ── Task states ───────────────────────────────────────────────
 
 describe("todo states", () => {
   it("parses TODO state", () => {
@@ -49,10 +49,21 @@ describe("todo states", () => {
     expect(entries[0].title).toBe("Finished task");
   });
 
+  it.each(["WAITING", "SOMEDAY"])("parses %s with priority, dates, and tags", state => {
+    const [entry] = parseOrg(`** ${state} [#B] Review proposal :work:\nDEADLINE: <2026-04-22 Wed>\n`);
+    expect(entry).toMatchObject({
+      todo: state,
+      title: "Review proposal",
+      priority: "B",
+      tags: ["work"],
+      planning: [{ kind: "deadline", timestamp: { date: "2026-04-22" } }],
+    });
+  });
+
   it("treats unknown keywords as part of the title", () => {
-    const entries = parseOrg("** WAITING Some task\n");
+    const entries = parseOrg("** NEXT Some task\n");
     expect(entries[0].todo).toBeNull();
-    expect(entries[0].title).toBe("WAITING Some task");
+    expect(entries[0].title).toBe("NEXT Some task");
   });
 
   it("heading with no state has null todo", () => {

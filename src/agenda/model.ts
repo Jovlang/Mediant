@@ -64,7 +64,7 @@ export interface DeadlineItem {
 }
 
 /**
- * A TODO item that is past its deadline or scheduled date.
+ * An open task that is past its deadline or scheduled date.
  * Shown in the "Overdue" section at the top of the agenda.
  */
 export interface OverdueItem {
@@ -78,11 +78,11 @@ export interface OverdueItem {
 }
 
 /**
- * An undated TODO item shown in the "Someday" section.
- * These are entries with a TODO state but no timestamps or planning lines.
+ * A task without a standalone timestamp, scheduled date, or deadline.
  */
-export interface SomedayItem {
+export interface UndatedTaskItem {
   readonly entry: OrgEntry;
+  readonly section: "tasks" | "someday";
 }
 
 /**

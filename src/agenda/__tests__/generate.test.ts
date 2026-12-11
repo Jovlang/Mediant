@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { collectDeadlines, collectOverdueItems, collectSomedayItems, generateAgenda, generateWeek } from "../generate.ts";
+import { collectDeadlines, collectOverdueItems, collectUndatedTasks, generateAgenda, generateWeek } from "../generate.ts";
 import { parseOrg } from "../../org/parser.ts";
 import type { OrgEntry } from "../../org/model.ts";
 
@@ -18,6 +18,7 @@ function entry(overrides: Partial<OrgEntry> & { title: string }): OrgEntry {
     body: "",
     checkboxItems: [],
     sourceLineNumber: 1,
+    sourceFile: "",
     exceptions: new Map(),
     seriesUntil: null,
     ...overrides,
@@ -1052,9 +1053,9 @@ describe("collectDeadlines", () => {
   });
 });
 
-// ── Someday ────────────────────────────────────────────────────────
+// ── Undated tasks ────────────────────────────────────────────────────────
 
-describe("collectSomedayItems", () => {
+describe("collectUndatedTasks", () => {
   it("preserves source order so quick captures stay in capture order", () => {
     const entries = parseOrg(
       "** TODO foo\n" +
@@ -1062,14 +1063,14 @@ describe("collectSomedayItems", () => {
       "** TODO baz\n",
     );
 
-    expect(collectSomedayItems(entries).map(item => item.entry.title)).toEqual([
+    expect(collectUndatedTasks(entries).map(item => item.entry.title)).toEqual([
       "foo",
       "bar",
       "baz",
     ]);
   });
 
-  it("keeps DONE someday items after TODO items while preserving source order within each state", () => {
+  it("keeps completed tasks below open tasks while preserving source order", () => {
     const entries = parseOrg(
       "** DONE done first\n" +
       "** TODO todo first\n" +
@@ -1077,11 +1078,33 @@ describe("collectSomedayItems", () => {
       "** TODO todo second\n",
     );
 
-    expect(collectSomedayItems(entries).map(item => item.entry.title)).toEqual([
+    expect(collectUndatedTasks(entries).map(item => item.entry.title)).toEqual([
       "todo first",
       "todo second",
       "done first",
       "done second",
     ]);
   });
+});
+
+it("uses status for undated sections and dates for calendar and deadline placement", () => {
+  const entries = parseOrg([
+    "** TODO Action",
+    "** SOMEDAY Idea",
+    "** WAITING Reply",
+    "** WAITING Permit",
+    "DEADLINE: <2026-04-07 Tue> SCHEDULED: <2026-04-05 Sun>",
+    "** SOMEDAY Optional meeting",
+    "<2026-04-08 Wed>",
+    "** DONE Finished",
+    "DEADLINE: <2026-04-07 Tue>",
+    "** Plain heading",
+  ].join("\n"));
+
+  expect(collectUndatedTasks(entries).map(({ entry, section }) => [entry.title, section])).toEqual([
+    ["Action", "tasks"], ["Idea", "someday"], ["Reply", "tasks"],
+  ]);
+  expect(collectDeadlines(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
+  expect(collectOverdueItems(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
+  expect(generateWeek(entries, APRIL_6)[2].items.map(item => item.entry.title)).toEqual(["Optional meeting"]);
 });

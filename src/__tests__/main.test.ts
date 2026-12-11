@@ -22,6 +22,7 @@ describe("main.ts integration", () => {
     vi.resetModules();
     vi.unstubAllGlobals();
     vi.useFakeTimers();
+    vi.clearAllTimers();
     vi.setSystemTime(new Date(2026, 3, 20, 10, 0, 0));
     document.body.innerHTML = '<div id="agenda"></div>';
     localStorage.clear();
@@ -129,7 +130,7 @@ describe("main.ts integration", () => {
       "* Tasks\n" +
       "** TODO Water plants\n",
     );
-    expect(Array.from(document.querySelectorAll<HTMLElement>(".someday-item .item-title")).some(
+    expect(Array.from(document.querySelectorAll<HTMLElement>(".undated-item .item-title")).some(
       el => el.textContent?.includes("Water plants"),
     )).toBe(true);
 
@@ -161,7 +162,7 @@ describe("main.ts integration", () => {
     expect(Array.from(document.querySelectorAll<HTMLElement>(".item-title")).some(el => el.textContent?.includes("Focus block"))).toBe(true);
 
     const healthTag = Array.from(document.querySelectorAll<HTMLElement>(".tag[data-tag='health']"))
-      .find(el => el.closest(".timed-item, .scheduled-item, .allday-item, .deadline-item, .overdue-item, .someday-item")) ?? null;
+      .find(el => el.closest(".timed-item, .scheduled-item, .allday-item, .deadline-item, .overdue-item, .undated-item")) ?? null;
     expect(healthTag).not.toBeNull();
     healthTag!.click();
     await flush();
@@ -177,7 +178,7 @@ describe("main.ts integration", () => {
     expect(Array.from(document.querySelectorAll<HTMLElement>(".item-title")).some(el => el.textContent?.includes("Focus block"))).toBe(true);
 
     const focusPriority = Array.from(document.querySelectorAll<HTMLElement>(".item-priority[data-priority='B']"))
-      .find(el => el.closest(".timed-item, .scheduled-item, .allday-item, .deadline-item, .overdue-item, .someday-item")) ?? null;
+      .find(el => el.closest(".timed-item, .scheduled-item, .allday-item, .deadline-item, .overdue-item, .undated-item")) ?? null;
     expect(focusPriority?.textContent).toBe("!!");
     focusPriority!.click();
     await flush();
@@ -800,6 +801,63 @@ describe("main.ts integration", () => {
     expect(titles.some(text => text.includes("External edit"))).toBe(true);
     expect(titles.some(text => text.includes("Yoga one"))).toBe(false);
     expect(titles.some(text => text.includes("Yoga two"))).toBe(false);
+  });
+
+  it("captures, edits, and filters task statuses independently of dates", async () => {
+    const original = [
+      "** WAITING Permit :work:",
+      "DEADLINE: <2026-04-21 Tue +3w>",
+      "** TODO Call :work:",
+      "** WAITING Feedback :home:",
+      "** Appointment",
+      "<2026-04-20 Mon>",
+      "",
+    ].join("\n");
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLButtonElement>(".input-load-btn")!.click();
+    await waitFor(() => document.querySelector(".days-card") !== null);
+
+    const visibleTitles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
+    const deadline = document.querySelector<HTMLElement>(".deadline-item .item-title")!;
+    expect(deadline.textContent).toBe("Permit");
+    expect(deadline.closest(".deadline-item")?.querySelector(".item-meta-text")?.textContent).toBe("waiting");
+
+    document.querySelector<HTMLElement>(".deadline-item .tag[data-tag='work']")!.click();
+    const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state")!;
+    filter.value = "WAITING";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(visibleTitles()).toEqual(["Permit"]);
+
+    document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
+    const editor = document.querySelector<HTMLSelectElement>("#add-task-state")!;
+    expect(editor.value).toBe("WAITING");
+    editor.value = "SOMEDAY";
+    editor.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(original.replace("WAITING Permit", "SOMEDAY Permit"));
+    expect(visibleTitles()).toEqual([]);
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    expect(visibleTitles()).toEqual(["Permit", "Appointment", "Call", "Feedback"]);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
+    const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    capture.value = "SOMEDAY: !! Read Shakespeare #books";
+    capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toContain("** SOMEDAY [#B] Read Shakespeare  :books:");
+    expect(document.querySelector(".someday-section .item-title-text")?.textContent).toBe("Read Shakespeare");
+    capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    document.querySelector<HTMLButtonElement>(".add-item-fab")!.click();
+    document.querySelector<HTMLInputElement>("#add-title")!.value = "Insurance";
+    editor.value = "WAITING";
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toContain("** WAITING Insurance\n");
+    expect(document.querySelector(".tasks-section")?.textContent).toContain("Insurance");
   });
 
 });

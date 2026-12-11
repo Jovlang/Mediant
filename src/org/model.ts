@@ -1,6 +1,9 @@
 import type { OrgTimestamp } from "./timestamp.ts";
 
-export type TodoState = "TODO" | "DONE" | null;
+export const TASK_STATES = ["TODO", "WAITING", "SOMEDAY", "DONE"] as const;
+
+export type TaskState = (typeof TASK_STATES)[number];
+export type TodoState = TaskState | null;
 
 export type Priority = "A" | "B" | "C" | null;
 

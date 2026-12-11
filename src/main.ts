@@ -1,22 +1,24 @@
 import { parseOrg } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
-import type { OrgEntry, RecurrenceException, RecurrenceOverride } from "./org/model.ts";
+import { TASK_STATES } from "./org/model.ts";
+import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
   appendQuickCaptureToTasks,
   deleteOrgBlockInSource,
   replaceOrgBlockInSource,
+  setTaskStateInSource,
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "./org/sourceEdit.ts";
 import { formatDescriptionLine } from "./org/description.ts";
 import { stepDate } from "./org/timestamp.ts";
-import { generateAgenda, collectDeadlines, collectOverdueItems, collectSomedayItems } from "./agenda/generate.ts";
+import { generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
 import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
-import { t } from "./i18n.ts";
+import { t, taskStateLabel } from "./i18n.ts";
 
 // ── Constants ───────────────────────────────────────────────────────
 
@@ -32,6 +34,7 @@ let serverMode = false;
 let serverSourceVersion: string | null = null;
 let agendaLoaded = false;
 let activeTagFilters = new Set<string>();
+let activeTaskState: TaskState | null = null;
 let activePriorityFilter: "A" | "B" | "C" | null = null;
 let hideTags = localStorage.getItem("mediant-hide-tags") === "true";
 let hideEmptyDays = localStorage.getItem("mediant-hide-empty-days") === "true";
@@ -62,7 +65,6 @@ let editingLine: number | null = null;
 let editingBaseDate: string | null = null;
 let editingLevel: number = 1;
 let editingPriority: "A" | "B" | "C" | null = null;
-let editingTodoState: "TODO" | "DONE" = "TODO";
 let editingSchedRepeater: string | null = null;
 let editingDeadRepeater: string | null = null;
 let editingCheckboxItems: { text: string; checked: boolean }[] = [];
@@ -85,6 +87,7 @@ interface AddPanelRefs {
   typeGroup: HTMLElement;
   priorityGroup: HTMLElement;
   titleInput: HTMLInputElement;
+  taskState: HTMLSelectElement;
   when: DateTimeInput;
   sched: DateTimeInput;
   dead: DateTimeInput;
@@ -332,6 +335,16 @@ function buildAddPanel(): void {
   const titleInput = makeTextInput(t("title"), "add-title");
   detailsSection.appendChild(titleInput.container);
 
+  const taskState = makeSelect(t("taskStatus"), "add-task-state",
+    TASK_STATES.map(value => ({ value, label: taskStateLabel(value) })));
+  taskState.select.addEventListener("change", () => {
+    const state = TASK_STATES.find(value => value === taskState.select.value);
+    if (editingLine !== null && state) {
+      void queueEditSourceSave(setTaskStateInSource(editSaveBaseSource(), editingLine, state));
+    }
+  });
+  detailsSection.appendChild(taskState.container);
+
   // Event: when
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
     onChange: () => scheduleEditAutosave(),
@@ -474,6 +487,7 @@ function buildAddPanel(): void {
     const showSchedRepeat = isTodo && (hasSchedDate || revealedSched) && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = isTodo && (hasDeadDate || revealedDead) && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
+    taskState.container.style.display = isTodo ? "" : "none";
     whenInput.container.style.display = isTodo ? "none" : "";
     repeatSelect.container.style.display = showRepeat ? "" : "none";
     repeatSummonRow.style.display = !isTodo && !showRepeat ? "" : "none";
@@ -682,6 +696,7 @@ function buildAddPanel(): void {
     typeGroup: typeGroup.container,
     priorityGroup: priorityGroup.container,
     titleInput: titleInput.input,
+    taskState: taskState.select,
     when: whenInput,
     sched: schedInput,
     dead: deadInput,
@@ -1414,7 +1429,7 @@ interface BuildOrgOpts {
   level: number;
   heading: string;
   tags: string;
-  todoState?: "TODO" | "DONE";
+  todoState?: TaskState;
   priority?: "A" | "B" | "C" | null;
   // event
   date?: string;
@@ -1529,7 +1544,7 @@ function buildPanelOrgText(opts: { focusInvalid: boolean }): string | null {
     level: editingLevel,
     heading,
     tags: tagsVal,
-    todoState: editingTodoState,
+    todoState: TASK_STATES.find(state => state === refs.taskState.value),
     priority: editingPriority,
     schedDate: scheduled.date,
     schedTime: scheduled.time,
@@ -1672,7 +1687,6 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   editingBaseDate = null;
   editingLevel = 1;
   editingPriority = null;
-  editingTodoState = "TODO";
   editingSchedRepeater = null;
   editingDeadRepeater = null;
   editingCheckboxItems = [];
@@ -1681,6 +1695,7 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
 
   const refs = addPanelRefs;
   refs.titleInput.value = prefillTitle ?? "";
+  refs.taskState.value = "TODO";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -1738,7 +1753,6 @@ function openEditPanel(sourceLine: number, _sourceFile: string, baseDate: string
   editingBaseDate = baseDate;
   editingLevel = entry.level;
   editingPriority = entry.priority;
-  editingTodoState = entry.todo === "DONE" ? "DONE" : "TODO";
   addPanelEl.classList.add("is-editing");
   addPanelEl.classList.toggle("has-occurrence", baseDate !== null && entryHasRepeater(entry));
   refreshOccurrenceSection({ resetOccurrenceInput: true });
@@ -1750,6 +1764,7 @@ function openEditPanel(sourceLine: number, _sourceFile: string, baseDate: string
   refs.typeGroup.style.display = "none";
 
   refs.titleInput.value = entry.title;
+  refs.taskState.value = entry.todo ?? "TODO";
   refs.tagPicker.setTags([...entry.tags]);
 
   syncPriorityStepper(refs.priorityGroup);
@@ -2087,8 +2102,9 @@ function toggleTagFilter(tag: string): void {
   render();
 }
 
-function clearTagFilters(): void {
-  if (activeTagFilters.size === 0 && activePriorityFilter === null) return;
+function clearFilters(): void {
+  if (activeTagFilters.size === 0 && activePriorityFilter === null && activeTaskState === null) return;
+  activeTaskState = null;
   activeTagFilters.clear();
   activePriorityFilter = null;
   render();
@@ -2205,7 +2221,7 @@ async function init(): Promise<void> {
       toggleMonthAhead();
     } else if (action === "clear-filters") {
       e.preventDefault();
-      clearTagFilters();
+      clearFilters();
     }
   });
 
@@ -2426,13 +2442,14 @@ function render(): void {
   const week = generateAgenda(entries, currentStart, dayCount);
   const deadlines = collectDeadlines(entries, today).filter(d => d.daysUntil <= MONTH_AHEAD_DAYS);
   const overdue = collectOverdueItems(entries, today);
-  const someday = collectSomedayItems(entries);
+  const undated = collectUndatedTasks(entries);
   const filteredWeek = filterWeekByTags(week);
   const filteredDeadlines = filterByTags(deadlines);
   const filteredOverdue = filterByTags(overdue);
-  const filteredSomeday = filterByTags(someday);
+  const filteredUndated = filterByTags(undated);
 
-  renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredSomeday, today, {
+  renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
+    activeTaskState,
     activeTagFilters: [...activeTagFilters].sort(),
     activePriorityFilter,
     hideTags,
@@ -2470,6 +2487,17 @@ function closeSettingsMenusForClick(target: EventTarget | null): void {
 }
 
 function setupNavigation(): void {
+  document.addEventListener("change", (e) => {
+    if (!(e.target instanceof HTMLSelectElement) || e.target.id !== "agenda-task-state") return;
+    const selection = e.target.value;
+    activeTaskState = TASK_STATES.find(state => state === selection) ?? null;
+    render();
+    const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state");
+    const settings = filter?.closest("details");
+    if (settings) settings.open = true;
+    filter?.focus();
+  });
+
   document.addEventListener("click", () => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && !(active instanceof HTMLInputElement) && !(active instanceof HTMLTextAreaElement) && !(active instanceof HTMLSelectElement)) {
@@ -2509,7 +2537,7 @@ function setupNavigation(): void {
       const priority = btn.dataset.priority;
       if (priority === "A" || priority === "B" || priority === "C") togglePriorityFilter(priority);
     } else if (action === "clear-tag-filters") {
-      clearTagFilters();
+      clearFilters();
     } else if (action === "edit") {
       const line = Number(btn.dataset.line);
       const sourceFile = btn.dataset.sourceFile ?? "";

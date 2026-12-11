@@ -11,7 +11,7 @@
 ;; Events sections of a Mediant.org file.
 ;;
 ;; Templates:
-;;   t  Someday task                 — plain TODO heading
+;;   t  Someday task                 — plain SOMEDAY heading
 ;;   d  Task with deadline           — TODO with DEADLINE
 ;;   s  Scheduled task               — TODO with SCHEDULED
 ;;   b  Scheduled task with deadline — TODO with DEADLINE and SCHEDULED
@@ -47,7 +47,7 @@ PROMPT overrides the default minibuffer prompt."
     (dolist (template
            `(("t" "Someday task" entry
               (file+headline ,mediant-file "Tasks")
-              "* TODO %?\n")
+              "* SOMEDAY %?\n")
              ("d" "Task with deadline" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()

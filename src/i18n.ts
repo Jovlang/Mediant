@@ -1,3 +1,5 @@
+import type { TaskState } from "./org/model.ts";
+
 export type Locale = "en" | "nb" | "it" | "de";
 
 export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "nb", "it", "de"] as const;
@@ -144,6 +146,14 @@ const messages = {
 
     // Input screen
     someday: "Someday",
+    taskStatus: "Task status",
+    allTaskStatuses: "All statuses",
+    undatedTasks: "Tasks",
+    taskStateOpen: "To do",
+    taskStateWaiting: "Waiting",
+    taskStateDone: "Done",
+    taskWaitingMeta: "waiting",
+    taskSomedayMeta: "someday",
 
     appTitle: "Mediant",
     loadAgenda: "Load agenda",
@@ -279,6 +289,14 @@ const messages = {
     couldNotSaveTask: "Kunne ikke lagre oppgaven.",
 
     someday: "Når det passer",
+    taskStatus: "Oppgavestatus",
+    allTaskStatuses: "Alle statuser",
+    undatedTasks: "Oppgaver",
+    taskStateOpen: "Å gjøre",
+    taskStateWaiting: "Venter",
+    taskStateDone: "Ferdig",
+    taskWaitingMeta: "venter",
+    taskSomedayMeta: "når det passer",
 
     appTitle: "Mediant",
     loadAgenda: "Last inn agenda",
@@ -413,6 +431,14 @@ const messages = {
     couldNotSaveTask: "Impossibile salvare l'attività.",
 
     someday: "Un giorno",
+    taskStatus: "Stato attività",
+    allTaskStatuses: "Tutti gli stati",
+    undatedTasks: "Attività",
+    taskStateOpen: "Da fare",
+    taskStateWaiting: "In attesa",
+    taskStateDone: "Completata",
+    taskWaitingMeta: "in attesa",
+    taskSomedayMeta: "un giorno",
 
     appTitle: "Mediant",
     loadAgenda: "Carica agenda",
@@ -547,6 +573,14 @@ const messages = {
     couldNotSaveTask: "Aufgabe konnte nicht gespeichert werden.",
 
     someday: "Irgendwann",
+    taskStatus: "Aufgabenstatus",
+    allTaskStatuses: "Alle Status",
+    undatedTasks: "Aufgaben",
+    taskStateOpen: "Zu erledigen",
+    taskStateWaiting: "Wartet",
+    taskStateDone: "Erledigt",
+    taskWaitingMeta: "wartet",
+    taskSomedayMeta: "irgendwann",
 
     appTitle: "Mediant",
     loadAgenda: "Agenda laden",
@@ -601,4 +635,15 @@ export function t(key: MessageKey, params?: Readonly<Record<string, string | num
     }
   }
   return str;
+}
+
+
+export function taskStateLabel(state: TaskState): string {
+  const labels = {
+    TODO: "taskStateOpen",
+    WAITING: "taskStateWaiting",
+    SOMEDAY: "someday",
+    DONE: "taskStateDone",
+  } as const;
+  return t(labels[state]);
 }

@@ -40,6 +40,7 @@
  *     want to avoid treating drawer syntax as body text.
  */
 
+import { TASK_STATES } from "./model.ts";
 import type {
   CheckboxItem,
   OrgEntry,
@@ -54,8 +55,8 @@ import { parseTimestamps, TIMESTAMP_RE } from "./timestamp.ts";
 
 // ── Regexes ──────────────────────────────────────────────────────────
 
-/** Matches a heading line. Groups: 1=stars, 2=TODO/DONE keyword (optional), 3=title+tags remainder */
-const HEADING_RE = /^(\*+)\s+((?:TODO|DONE)\s+)?(.+)$/;
+/** Matches a heading line. Groups: 1=stars, 2=task keyword (optional), 3=title+tags remainder */
+const HEADING_RE = new RegExp(`^(\\*+)\\s+(?:(${TASK_STATES.join("|")})\\s+)?(.+)$`);
 
 /** Matches tags at the end of a heading title. Group 1 = full tag string including colons. */
 const TAGS_RE = /\s+(:[\p{L}a-zA-Z0-9_@]+(?::[\p{L}a-zA-Z0-9_@]+)*:)\s*$/u;
@@ -276,8 +277,7 @@ interface MutableException {
 
 function parseHeading(match: RegExpMatchArray, lineNumber: number): MutableEntry {
   const level = match[1].length;
-  const todoRaw = match[2]?.trim() ?? null;
-  const todo: TodoState = todoRaw === "TODO" || todoRaw === "DONE" ? todoRaw : null;
+  const todo = TASK_STATES.find(state => state === match[2]) ?? null;
 
   let remainder = match[3];
 

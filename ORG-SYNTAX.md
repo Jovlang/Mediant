@@ -23,10 +23,10 @@ In short: Mediant.org is an Org-readable agenda language. It borrows Org syntax 
 
 These are conscious design decisions, not gaps to be filled later:
 
-- **Two canonical entry types.** Mediant's first-class entries are events and TODO tasks. An event is a plain heading followed by an active timestamp on its own line. A task is a `TODO` or `DONE` heading, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes first.
+- **Two canonical entry types.** Mediant's first-class entries are events and tasks. An event is a plain heading followed by an active timestamp on its own line. A task is a `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes first.
 - **No tag inheritance.** Tags are only recognised on the heading line they appear on. A parent heading's tags do not propagate to its children.
 - **Standalone timestamps only.** An active timestamp generates an agenda item only when it is the sole content of a line (possibly with surrounding whitespace). Timestamps embedded in a heading title are preserved as plain text in the title and are not interpreted by the agenda. Timestamps embedded in body prose are preserved verbatim in the source but do not generate agenda items.
-- **Two TODO states.** Only `TODO` and `DONE` are treated as state keywords. Any other keyword (NEXT, WAITING, CANCELLED, etc.) is treated as part of the heading title.
+- **Four task statuses.** Mediant recognises `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords form part of the heading title.
 - **Single-file recurrence.** Repeating timestamps are expanded from the base date in the same heading. There is no cross-file dependency or "ARCHIVE" awareness.
 
 Everything else — drawers, inactive timestamps, plain prose lines, inline markup, links, tables, comments, source blocks — is preserved verbatim on write and silently ignored by the agenda.
@@ -48,9 +48,9 @@ An event is a heading without a TODO state followed by an active timestamp on a 
 
 The standalone timestamp may be all-day, timed, ranged, or repeating. It is what places the event in the agenda.
 
-### TODO task
+### Task
 
-A task is a `TODO` or `DONE` heading. It may be undated, or it may be followed immediately by a planning line containing `DEADLINE:`, `SCHEDULED:`, or both. When both are present, `DEADLINE:` must come before `SCHEDULED:`.
+A task is a `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading. It may be undated, or it may be followed immediately by a planning line containing `DEADLINE:`, `SCHEDULED:`, or both. When both are present, `DEADLINE:` must come before `SCHEDULED:`.
 
 ```org
 ** TODO Pay invoice
@@ -84,16 +84,18 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 - Heading level is preserved as `level` on the entry.
 - Content after the stars is the title (minus tags and TODO state).
 
-### TODO state
+### Task status
 
 ```org
 ** TODO Buy groceries
+** WAITING Permit reply
+** SOMEDAY Read Shakespeare
 ** DONE Finished task
 ```
 
-- `TODO` and `DONE` are recognized as state keywords. They must appear immediately after the stars+space.
-- Other keywords (WAITING, NEXT, CANCELLED, etc.) are treated as part of the heading title.
-- DONE items are parsed fully. When enabled, they are rendered as dimmed grey in the agenda view.
+- The status keyword appears immediately after the heading stars and space. Other keywords such as `NEXT` or `CANCELLED` are part of the title.
+- Status and dates are independent. A dated `WAITING` or `SOMEDAY` task keeps its calendar and deadline placement. Undated `SOMEDAY` tasks appear under Someday. Other undated tasks appear under Tasks.
+- `DONE` tasks are parsed fully and appear dimmed when displayed.
 
 ### Priority cookies
 
@@ -148,7 +150,7 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
   - `w` — weekly
   - `m` — monthly
   - `y` — yearly
-- All three marks generate the same forward-from-base series for agenda display. They differ only when toggling a TODO to DONE in the edit panel:
+- All three marks generate the same forward-from-base series for agenda display. They differ only when completing a repeating task with its agenda-row completion control:
   - `+` (cumulate) — advance by exactly one interval.
   - `.+` (catch-up) — anchor to today and step forward by one interval.
   - `++` (restart) — step forward by interval until the next occurrence is past today.
@@ -159,7 +161,7 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 SCHEDULED: <2026-04-14 Tue 12:00>
 ```
 
-- In the canonical task shape, appears on the planning line immediately following a `TODO` or `DONE` heading.
+- In the canonical task shape, appears on the planning line immediately following a task heading.
 - For compatibility, the parser also accepts consecutive planning lines immediately after the heading.
 - The keyword `SCHEDULED:` followed by a space and an active timestamp.
 - Produces a planning entry with `kind: "scheduled"`.
@@ -507,7 +509,7 @@ Meet at <2026-05-18 Mon 14:00> sharp.
 ```
 
 - `#+TODO:` keyword definitions are ignored.
-- Keywords other than `TODO` and `DONE` (e.g., NEXT, WAITING, CANCELLED) are treated as part of the heading title.
+- In the example, Mediant recognises `WAITING` as a status and keeps `NEXT` in the title. To configure Emacs Org with the same statuses, use `#+TODO: TODO WAITING SOMEDAY | DONE`.
 - State transition logging, timestamps on state changes, and workflow logic are not supported.
 
 ### Tag inheritance

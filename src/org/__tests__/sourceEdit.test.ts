@@ -226,6 +226,18 @@ describe("replaceOrgBlockInSource", () => {
 });
 
 describe("toggleDoneInSource", () => {
+  it("completes a waiting task with a deadline and reopens it as TODO", () => {
+    const source = "** WAITING Reply\nDEADLINE: <2026-04-24 Fri>\n";
+    const completed = toggleDoneInSource(source, 1);
+    expect(completed).toBe("** DONE Reply\nDEADLINE: <2026-04-24 Fri>\n");
+    expect(toggleDoneInSource(completed, 1)).toBe("** TODO Reply\nDEADLINE: <2026-04-24 Fri>\n");
+  });
+
+  it("advances a repeating someday task while keeping its status", () => {
+    const source = "** SOMEDAY Read\n<2026-04-22 Wed +1w>\n";
+    expect(toggleDoneInSource(source, 1)).toBe("** SOMEDAY Read\n<2026-04-29 Wed +1w>\n");
+  });
+
   it("flips TODO to DONE without touching the rest of the block for non-repeating items", () => {
     const source =
       "** TODO Task :work:\n" +
@@ -585,7 +597,7 @@ describe("appendQuickCaptureToTasks", () => {
     );
   });
 
-  it("keeps captured Org-looking syntax as plain someday task text", () => {
+  it("keeps captured Org-looking syntax as plain undated task text", () => {
     const updated = appendQuickCaptureToTasks(
       "",
       "[#A] Ship <2026-04-20 Mon> [1/2] :work:",

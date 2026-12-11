@@ -88,6 +88,10 @@
       (should (eq 'file+headline (car target)))
       (should (equal "Tasks" (nth 2 target))))))
 
+(ert-deftest mediant-capture-templates-test-someday-keyword ()
+  "The someday capture writes the explicit SOMEDAY state."
+  (should (equal "* SOMEDAY %?\n" (nth 4 (assoc "t" org-capture-templates)))))
+
 (ert-deftest mediant-capture-templates-test-event-templates-target-events-heading ()
   "Event templates e w m y target the Events headline."
   (dolist (key '("e" "w" "m" "y"))

@@ -5,7 +5,11 @@
  * test its rewrite behavior without going through DOM event handlers.
  */
 
+import { TASK_STATES, type TaskState } from "./model.ts";
 import { stepDate } from "./timestamp.ts";
+
+const TASK_HEADING_RE = new RegExp(`^(\\*+[^\\S\\r\\n]+)(${TASK_STATES.join("|")})([^\\S\\r\\n]+[^\\r\\n]+\\r?)$`);
+const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):(?:\\s|$)`);
 
 const ACTIVE_TIMESTAMP_RE =
   /<(\d{4}-\d{2}-\d{2})\s+(\S+)\s*(?:(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?)?\s*((?:\.\+|\+\+|\+)\d+[dwmy])?\s*>/g;
@@ -50,9 +54,8 @@ function findEntryEnd(lines: string[], startIdx: number): number {
 /**
  * Replace the block for an entry at `sourceLine` with `newText`. The new
  * block text must include all content (heading, planning, checkboxes, body).
- * Extra bare timestamps beyond the one in newText are preserved from the
- * original. The block extends from the heading line up to (but not including)
- * the next heading or EOF.
+ * Standalone timestamps on tasks and extra event timestamps are preserved.
+ * The block runs from the heading up to the next heading or EOF.
  */
 export function replaceOrgBlockInSource(source: string, sourceLine: number, newText: string): string {
   const lines = source.split("\n");
@@ -69,7 +72,8 @@ export function replaceOrgBlockInSource(source: string, sourceLine: number, newT
   const drawerCloseRe = /^\s*:END:\s*$/;
   const newBlockLines = newText.split("\n");
   const newHasBareTimestamp = newBlockLines.some((line) => bareRe.test(line));
-  const shouldDropAllBare = !newHasBareTimestamp;
+  const keepTaskTimestamps = TASK_HEADING_RE.test(lines[startIdx]) && TASK_HEADING_RE.test(newBlockLines[0]);
+  const shouldDropAllBare = !newHasBareTimestamp && !keepTaskTimestamps;
   let dropReplacementBare = newHasBareTimestamp;
   const preserved: string[] = [];
 
@@ -129,19 +133,29 @@ export function replaceOrgBlockInSource(source: string, sourceLine: number, newT
   ].join("\n");
 }
 
+/** Set a task's status without changing dates or other source text. */
+export function setTaskStateInSource(source: string, sourceLine: number, state: TaskState): string {
+  const lines = source.split("\n");
+  const idx = sourceLine - 1;
+  const match = lines[idx]?.match(TASK_HEADING_RE);
+  if (!match || match[2] === state) return source;
+  lines[idx] = `${match[1]}${state}${match[3]}`;
+  return lines.join("\n");
+}
+
 /**
- * Flip TODO↔DONE on the heading line of the entry at `sourceLine`. Edits
- * only the heading, leaving planning lines and body untouched.
+ * Complete an open task or reopen a DONE task as TODO. Completing a repeating
+ * task advances its timestamps and keeps its current state.
  */
 export function toggleDoneInSource(source: string, sourceLine: number): string {
   const lines = source.split("\n");
   const idx = sourceLine - 1;
   if (idx < 0 || idx >= lines.length) return source;
-  const match = lines[idx].match(/^(\*+\s+)(TODO|DONE)(\b.*)?$/);
+  const match = lines[idx].match(TASK_HEADING_RE);
   if (!match) return source;
 
   if (match[2] === "DONE") {
-    lines[idx] = `${match[1]}TODO${match[3] ?? ""}`;
+    lines[idx] = `${match[1]}TODO${match[3]}`;
     return lines.join("\n");
   }
 
@@ -162,7 +176,7 @@ export function toggleDoneInSource(source: string, sourceLine: number): string {
   }
 
   if (!sawRepeater) {
-    lines[idx] = `${match[1]}DONE${match[3] ?? ""}`;
+    lines[idx] = `${match[1]}DONE${match[3]}`;
   }
   return lines.join("\n");
 }
@@ -337,18 +351,20 @@ export function appendOrgTextUnderHeading(source: string, heading: "Tasks" | "Ev
 }
 
 export function appendAgendaItemToSource(source: string, orgText: string): string {
-  const heading = /^\*+\s+(?:TODO|DONE)\b/.test(orgText) ? "Tasks" : "Events";
+  const heading = TASK_HEADING_RE.test(orgText.split("\n", 1)[0]) ? "Tasks" : "Events";
   return appendOrgTextUnderHeading(source, heading, orgText);
 }
 
 export function appendQuickCaptureToTasks(source: string, rawText: string): string {
-  const { priority, body, tags } = parseQuickCapture(rawText);
+  const text = rawText.trim();
+  const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
+  const { priority, body, tags } = parseQuickCapture(text.slice(statusPrefix?.[0].length ?? 0));
   const headingText = sanitizeQuickCaptureHeading(body);
   if (!headingText && priority === null && tags.length === 0) return source;
 
   const priorityStr = priority !== null ? `[#${priority}] ` : "";
   const tagsStr = tags.length > 0 ? `  :${tags.join(":")}:` : "";
-  const taskLine = `** TODO ${priorityStr}${headingText}${tagsStr}`;
+  const taskLine = `** ${statusPrefix?.[1] ?? "TODO"} ${priorityStr}${headingText}${tagsStr}`;
   return appendChildUnderTopLevelHeading(source, "Tasks", taskLine);
 }
 
