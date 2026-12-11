@@ -9,7 +9,7 @@
 
 ## This and future operations
 
-Goal: support the Google Calendar-style third option for repeating items: apply a delete or edit from the selected occurrence onward, while keeping earlier occurrences intact.
+Support deleting or editing a repeating item from the selected occurrence onward, while keeping earlier occurrences intact. The current stop-after control sets an exclusive cutoff. This work would add an explicit forward delete and a successor series for forward edits.
 
 ### Implementation
 
@@ -24,17 +24,18 @@ Goal: support the Google Calendar-style third option for repeating items: apply 
 
 ## Multi-day timestamps (`--`)
 
-Goal: support Org's `<DATE …>--<DATE …>` spanning timestamps so multi-day events (vacations, conferences, retreats) render across each day they cover instead of being skipped as body text.
+Render Org's `<DATE …>--<DATE …>` timestamps across every covered day and support editing both endpoints. The parser already records `endDate`. The agenda uses the opening timestamp, and a full event edit writes a single timestamp. See [the syntax reference](ORG-SYNTAX.md#timestamp-ranges-spanning-days).
 
 ### Data model
 
 - [x] Extend `OrgTimestamp` with `endDate: string | null` (parallel to `endTime`); single-day timestamps keep `endDate: null`
-- [ ] At parse time, drop the range and fall back to body text if `endDate < date` or if the two endpoints carry different repeaters
+- [ ] At parse time, drop the range and leave the line as raw source if `endDate < date` or if the two endpoints carry different repeaters
 
 ### Parser
 
 - [x] Recognize `<DATE …>--<DATE …>` in `TIMESTAMP_RE` (or a sibling regex driven from the same parser entry point) and emit a single `OrgTimestamp` with `endDate` set
-- [ ] Carry the repeater from the opening endpoint; require the closing endpoint's repeater (if present) to match
+- [x] Carry the repeater from the opening endpoint
+- [ ] Require any closing-endpoint repeater to match
 
 ### Agenda generation
 

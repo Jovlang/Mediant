@@ -8,13 +8,12 @@ Mediant is a minimal Org-mode parser and agenda viewer. It parses a focused subs
 
 Three clearly separated stages — do not collapse them:
 
-```
-  .org files → Parser (org/) → Agenda (agenda/)    → UI (ui/)
-             OrgEntry[]       AgendaWeek            HTML/CSS
-                               AgendaDay[]
-                               DeadlineItem[]
-                               OverdueItem[]
-                               UndatedTaskItem[]
+```text
+Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
+              OrgEntry[]          AgendaDay[]           HTML/CSS
+                                  DeadlineItem[]
+                                  OverdueItem[]
+                                  UndatedTaskItem[]
 ```
 
 - **Parser output types** (`src/org/`) reflect Org source faithfully
@@ -25,20 +24,20 @@ Three clearly separated stages — do not collapse them:
 
 | File | Responsibility |
 |---|---|
-| `src/org/timestamp.ts` | Timestamp parsing, Date conversion, recurrence expansion, per-occurrence exception application. **Only** module that does date arithmetic. Exports both `expandRecurrences()` (pure base series) and `expandOccurrences()` (base series with exceptions applied). |
-| `src/org/parser.ts` | Line-by-line Org parser → `OrgEntry[]`. Delegates all timestamp work to `timestamp.ts`. Reads `:EXCEPTION-<date>:`, `:EXCEPTION-NOTE-<date>:`, and `:SERIES-UNTIL:` keys inside `:PROPERTIES:` drawers; every other drawer and every other property key is skipped. |
+| `src/org/timestamp.ts` | Timestamp parsing, Date conversion, recurrence expansion, per-occurrence exception application. Owns Org timestamp conversion and recurrence stepping. Exports `expandRecurrences()` for base slots and `expandOccurrences()` for occurrences with exceptions applied. |
+| `src/org/parser.ts` | Line-by-line Org parser → `OrgEntry[]`. Uses `timestamp.ts` to parse timestamp values and records the source file and its line numbers. Reads `:EXCEPTION-<date>:`, `:EXCEPTION-NOTE-<date>:`, and `:SERIES-UNTIL:` keys inside `:PROPERTIES:` drawers; every other drawer and every other property key is skipped. |
 | `src/org/model.ts` | Parser output types: `OrgEntry` (including `seriesUntil`), `OrgPlanning`, `TodoState`, `Priority`, `CheckboxItem`, `RecurrenceOverride`, `RecurrenceException`. |
 | `src/org/description.ts` | Description block formatting helpers: `formatDescriptionLine()` indents lines by two spaces and comma-escapes `#+begin_src`/`#+end_src` markers and leading commas so body text round-trips safely as literal src-block content. |
 | `src/org/drawer.ts` | Property-drawer text mutation helpers (`upsertProperty`, `removeProperty`). Operate on raw source strings; preserve key order and other drawer content; used by the edit panel to write exception properties. |
-| `src/org/sourceEdit.ts` | Pure raw-source mutation helpers used by UI actions: replace an entry block while preserving body text, set a task status, toggle completion, advance repeating timestamps when marking done, toggle checkbox completion, and update progress cookies. |
+| `src/org/sourceEdit.ts` | Pure raw-source mutation helpers used by UI actions: replace an entry block while preserving body text, set a task status, toggle completion, advance repeating timestamps when marking done, and toggle checkbox completion. |
 | `src/agenda/model.ts` | Agenda/render types: `AgendaItem`, `AgendaDay`, `AgendaWeek`, `DeadlineItem`, `OverdueItem`, `UndatedTaskItem`, `RenderCategory`, `AgendaItemOverride`. |
 | `src/agenda/generate.ts` | Range generation from a start date, recurrence expansion with exceptions (bounded to requested range), classification, sorting, overdue and undated-task collection. |
 | `src/dateLabels.ts` | Locale-aware day/month labels for agenda headers and date formatting. Picks the correct array for the active locale (`en`/`nb`/`it`/`de`). Keep display labels centralized here instead of duplicating arrays. |
-| `src/ui/render.ts` | DOM rendering from `AgendaDay[]` + `DeadlineItem[]` + `OverdueItem[]`. Renders the per-occurrence override chip, instance note, active tag-filter state, and plain tag labels. |
-| `src/ui/notifications.ts` | Browser notification preference, permission request, and timer scheduling for timed events happening today. Notifications fire 1 hour before the start time and are rescheduled on render. |
+| `src/ui/render.ts` | Renders calendar days, the deadline overview, and undated lists. Handles settings controls, occurrence chips and notes, and active filter states. |
+| `src/ui/notifications.ts` | Stores notification preference, requests permission, and schedules reminders for eligible timed items today. |
 | `src/i18n.ts` | English, Norwegian, Italian, and German UI strings, locale detection, and locale persistence (`mediant-locale`). |
-| `src/ui/style.css` | All styles. CSS grid layout with content-width time column. |
-| `src/main.ts` | Entry point. Probes `/api/source` on boot; if present, enters server mode (loads the served sources, tracks versions per file, subscribes to `/api/events`, and queues saves by filename). Otherwise shows the textarea input screen backed by localStorage. Owns global keyboard shortcuts, tag-filter state, quick-capture overlay, checkbox completion toggles, add-item & edit-item panels, and the "This occurrence" section that writes exception properties via the drawer helpers. |
+| `src/ui/style.css` | Styles for the agenda, settings, quick capture, and side panel. |
+| `src/main.ts` | Entry point. Probes `/api/source` on boot; if present, enters server mode (loads the served sources, tracks versions per file, subscribes to `/api/events`, and queues saves by filename). Otherwise shows the textarea input screen backed by localStorage. Owns keyboard shortcuts, filters, quick capture, checkbox actions, add/edit panels, and the "This occurrence" section that writes exception properties via the drawer helpers. |
 | `server/cli.mjs` | Node CLI + HTTP server. `mediant [file.org \| dir] [--port N] [--daemon]`. With no target it uses `./Mediant.org`. Directory mode serves top-level regular `.org` files and captures to `Mediant.org`. Directory reads return `{ files, inbox }` and directory writes include the target filename. Version mismatch returns 409. `GET /api/events` SSE backed by `fs.watch` (debounced). Node built-ins only, no deps. |
 | `elisp/mediant-org-agenda.el` | Optional Emacs Org agenda integration. Global minor mode that runs on `org-agenda-finalize-hook`, reads Mediant exception properties from source headings, filters cancelled/cutoff occurrences, inserts moved synthetic agenda lines, and renders exception notes. |
 | `elisp/mediant-org-agenda-test.el` | ERT tests for the optional Org agenda integration. Uses temporary Org files and real `org-agenda-list` generation to verify exception display behavior. |
@@ -48,17 +47,20 @@ Three clearly separated stages — do not collapse them:
 ## Commands
 
 ```sh
-npm test              # run all tests (vitest)
-npm run test:watch    # vitest in watch mode
-npx vite              # dev server (serves index.html)
-npm run build         # build dist/ for the server to serve
-npm start [file.org | dir]  # build + start the local server against one source file
-emacs --batch -L elisp -f batch-byte-compile elisp/mediant-org-agenda.el
-                      # byte-compile the optional Org agenda integration
-emacs --batch -L elisp -l elisp/mediant-org-agenda-test.el -f ert-run-tests-batch-and-exit
-                      # run ERT tests for the optional Org agenda integration
-emacs --batch -L elisp -l elisp/mediant-capture-templates-test.el -f ert-run-tests-batch-and-exit
-                      # run ERT tests for the capture templates
+npm test                                    # run all Vitest suites
+npm run test:watch                          # run Vitest in watch mode
+npx vite                                    # start the static-mode dev server
+npm run build                               # build dist/
+npm start                                   # build and serve ./Mediant.org
+npm start -- ~/org/work.org                 # build and serve one file
+npm start -- ~/org/ --port 4242             # build and serve a directory
+npx tsc --noEmit                             # check TypeScript
+
+emacs -Q --batch -L elisp -f batch-byte-compile elisp/mediant-org-agenda.el
+emacs -Q --batch -L elisp \
+  -l elisp/mediant-org-agenda-test.el \
+  -l elisp/mediant-capture-templates-test.el \
+  -f ert-run-tests-batch-and-exit
 ```
 
 ## Change workflow
@@ -70,13 +72,13 @@ emacs --batch -L elisp -l elisp/mediant-capture-templates-test.el -f ert-run-tes
 
 ## Server mode
 
-- `server/cli.mjs` is a self-contained Node script — no dependencies beyond Node built-ins (`http`, `fs`, `child_process`, etc.). Do not add npm deps to it casually.
-- Single-file mode uses the explicitly selected Org file or `./Mediant.org`. It creates that file on startup if missing. Its GET and PUT source payloads are `{ content, version }`, using an `mtimeMs` version.
-- Directory mode scans top-level regular `.org` files. GET returns `{ files: [{ path, content, version }], inbox }`. PUT accepts `{ path, content, version }` to replace one file. `path` is a basename and the version is an opaque per-file token. `inbox` names `Mediant.org`, which can be created on capture using an empty version.
-- Entries and source mutations use a filename and a line number within that file. A conflict returns HTTP 409 and disk content wins. External changes invalidate pending edits to the affected file.
-- The directory watcher compares versions after a 100 ms debounce. SSE emits `data: <changeToken>\n\n`, a monotonic hint to re-read the snapshot after writes and external file changes, additions, renames, or removals.
-- Server binds to `127.0.0.1` only. Auth is intentionally absent — the assumption is Tailscale or equivalent for remote access.
-- `--daemon` re-execs the same node script detached with `MEDIANT_CHILD=1` and the flag stripped, then the parent prints the PID and exits. Stop with `kill <pid>`.
+- `server/cli.mjs` uses Node built-ins. The server binds to `127.0.0.1` and relies on the surrounding access layer for authentication.
+- An explicit file or the default `./Mediant.org` uses the single-file API. GET returns `{ content, version }`, and PUT accepts the same fields. The version is `mtimeMs` as a string. The CLI creates a missing single-file target on startup.
+- Directory mode scans top-level regular `.org` files. Symbolic links and nested directories are out of scope. GET returns `{ files: [{ path, content, version }], inbox }`. PUT accepts `{ path, content, version }` for one file. The path is a basename and the version is opaque and per-file.
+- An existing entry is addressed by its filename and line number within that file. New captures go to the selected file in single-file mode or the directory’s `Mediant.org` inbox. A PUT with an empty version can create a missing inbox.
+- Saves queue independently per file. The rendered agenda includes pending edits so row line numbers match the text used by the next edit. The browser refreshes the affected source after a conflict and discards its stale queued saves. A change to one file leaves the editor and queue for a different file active.
+- The directory watcher compares versions after a 100 ms debounce. SSE emits `data: <changeToken>\n\n` after saves and external changes, additions, renames, or removals. The browser re-reads the snapshot and compares versions. PUT returns the saved version and current SSE token. A stale write returns HTTP 409 with the current file version.
+- `--daemon` re-execs the CLI detached with `MEDIANT_CHILD=1` and prints its PID. Stop a daemon with `kill <pid>`.
 
 ## Design principles
 
@@ -85,7 +87,7 @@ emacs --batch -L elisp -l elisp/mediant-capture-templates-test.el -f ert-run-tes
 - **Add Mediant syntax only for agenda behavior.** A Mediant-specific extension is appropriate when it models real calendar/task behavior the app needs while preserving one clear source location and one clear UI meaning. Recurrence exceptions are the model: one repeating heading owns its per-occurrence changes in its property drawer.
 - **Keep one canonical temporal source per item.** Every editable UI field must map to one obvious source location. Unknown Org should be preserved where possible, not interpreted.
 - **Preservation and editing are different.** Mediant may preserve more Org than it understands, and may understand more Org than it edits. It should only edit canonical, simple fields.
-- **Unsupported Org features are product choices.** Tag inheritance creates unclear derived state; multiple timestamps create ambiguous source mappings; inline timestamps in prose make agenda output depend on arbitrary body text; directory mode reads top-level Org files directly; Org-roam, backlinks, and custom agenda commands are outside the product model.
+- **Keep source selection and parsing separate.** Directory mode selects files. The parser reads each file independently. Org-roam, backlinks, inherited tags, and arbitrary timestamps in prose stay outside the agenda model.
 - **Parser types stay close to Org semantics.** `OrgEntry` mirrors the source. No display logic leaks in.
 - **Timestamps store strings, not Dates.** `date` is `"2026-04-07"`, times are `"15:15"`. Conversion happens via helpers in `timestamp.ts`.
 - **Recurrence expansion is always bounded.** `expandRecurrences()` and `expandOccurrences()` only generate occurrences within a given date range. Never expand globally.
@@ -96,92 +98,64 @@ emacs --batch -L elisp -l elisp/mediant-capture-templates-test.el -f ert-run-tes
 - **Override is behaviour, note is metadata.** A single occurrence can carry both (e.g. `shift +45m` + a note, or `cancelled` + a note). A cancelled+note pair is intentionally allowed.
 - **All dates use local time.** No timezone handling — Org files don't encode timezones.
 - **Task status and dates are independent.** Recognize the five fixed heading keywords `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords remain part of the title.
-- **Readonly data structures.** Types use `readonly` throughout — data flows between stages, never mutated in place.
+- **Readonly stage outputs.** Keep parser and agenda fields readonly across stage boundaries. Use local mutable state for parsing and UI updates.
 
 ## Org syntax scope
 
 See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and unsupported syntax.
 
-**Canonical entries:** Mediant has two first-class entry shapes. Events are plain headings followed by an active timestamp on its own line. Tasks are `NEXT`/`TODO`/`WAITING`/`SOMEDAY`/`DONE` headings, optionally followed immediately by one planning line containing `DEADLINE:`, `SCHEDULED:`, or both; when both are present, `DEADLINE:` comes before `SCHEDULED:`.
+**Canonical entries.** The editor writes events as a plain heading with one standalone active timestamp. It writes tasks with `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` and an optional planning line, placing `DEADLINE:` before `SCHEDULED:`. The parser can read either planning order, consecutive planning lines, and standalone timestamps on tasks.
 
-**Supported (standard Org):** headings, fixed task-status keywords, priority cookies (`[#A]`/`[#B]`/`[#C]`), tags, active timestamps (standalone-line only — inline timestamps embedded in prose are silently ignored), time ranges, repeaters (`+`/`.+`/`++`, units `d`/`w`/`m`/`y`), SCHEDULED, DEADLINE, body text via `#+begin_src description` blocks, checkbox lists (`- [ ]`/`- [X]`), progress cookies (`[2/3]`/`[66%]`).
+**Supported fields.** Headings, fixed task statuses, priority cookies, heading tags, active dates and same-day time ranges, repeaters, descriptions, and checkbox lists. Progress cookies stay as literal title text. Multi-day timestamp ranges store the closing date as metadata and render from the opening timestamp.
 
-**Mediant-specific extensions:** per-occurrence recurrence exceptions via `:EXCEPTION-<date>:` / `:EXCEPTION-NOTE-<date>:` (keyed on the *unshifted* base date), plus `:SERIES-UNTIL:` for an exclusive end date on a repeating series. `SERIES-UNTIL` is evaluated on the repeater's base slots, not the final moved-to date, which is what makes split-series handoff work cleanly. Both ride on ordinary Org property-drawer syntax, so files remain valid Org, but this is a deliberate divergence from plain Emacs Org agenda semantics: Emacs preserves the keys as arbitrary properties and does not apply them unless the optional Mediant Elisp integration is enabled.
+**Mediant extensions.** `EXCEPTION-<date>` and `EXCEPTION-NOTE-<date>` apply to the unshifted base slot. `SERIES-UNTIL` is an exclusive cutoff on base slots. The optional Emacs integration applies these properties to Org agenda display.
 
-**Gracefully ignored:** file keywords (#+), inactive timestamps, drawers (including property drawers — only the `:EXCEPTION-…:`, `:EXCEPTION-NOTE-…:`, and `:SERIES-UNTIL:` extension keys are read), comments, links, inline markup, plain lists, tables.
-
-**Not supported:** diary sexp, custom TODO keywords, tag inheritance, habits, clocking.
+**Raw source.** Prose, inactive timestamps, plain lists, and tables generally remain as raw lines. Only `#+begin_src description` is opaque to the parser. Generic block contents can contain lines that the parser recognizes as agenda syntax. See [source editing](ORG-SYNTAX.md#source-editing) for the rewrite boundary.
 
 ## UI structure
 
-- **Combined deadline/overdue overview** at the very top — one global overview containing overdue open tasks and, when enabled, upcoming deadlines due within the next 30 days. Overdue rows are sorted most overdue first; each row shows a clickable `-Nd` timestamp (which also acts as the TODO toggle) followed by the title and tags. The timestamp is colored by type: deadline overdue rows use critical red (`--deadline-urgency-critical`), scheduled overdue rows use a distinct slate-blue tone (`--overdue-scheduled`). Upcoming deadline rows suppress only the matching deadline appearance from the calendar so the same deadline is not presented twice; any separate `SCHEDULED` appearance for the same task remains visible. Due text is rendered as `Today` or compact day counts like `12d`, with urgency colors that progress from red to orange to yellow to a calmer tone as the due date gets farther away.
-- **Day cards** (7 consecutive days by default, or 30 days with the month-ahead toggle), each containing:
-  - All-day section: title + metadata row showing `all day` · #tags
-  - Deadline items: title + metadata row showing `deadline` · time (if present) · #tags
-  - Timed events: title + metadata row showing time · #tags
-  - Scheduled tasks: title + metadata row showing state label (`scheduled` / `task` / `done`) · time (if present) · #tags
-- **DONE items** rendered at `opacity: 0.7` in muted text (`var(--text-done)`)
-- **Today** indicated by blue border + small blue dot (not a text badge)
-- **Day headings** are clickable/focusable controls. Activating a day heading opens the add-item panel in Event mode with that day prefilled in the When field.
-- **Hide empty days** — toolbar toggle removes day blocks with no visible agenda items. If no day blocks remain, the day-card container is not rendered. Preference persists in localStorage (`mediant-hide-empty-days`).
-- **Hide completed & skipped** — toolbar toggle filters out DONE entries and `skipped` (cancelled-occurrence) items from the day cards, and drops DONE entries from Tasks. Filtering happens in `renderAgendaBase` after tag filtering, so it composes with `Hide empty days` (filtered days that fall to zero items collapse). Overdue and upcoming-deadline collectors already restrict to open, non-cancelled tasks. Selecting DONE in the status filter reveals completed rows while still hiding skipped occurrences. Preference persists in localStorage (`mediant-hide-completed`).
-- **Deadline placement toggle** — settings toggle switches upcoming deadlines between the combined overview (`Show deadlines at top` / `Vis frister øverst`) and the day cards (`Show deadlines in calendar` / `Vis frister i kalenderen`). When upcoming rows are shown in the overview, their matching in-calendar deadline appearances are suppressed; when they are shown in the calendar, the overview rows are hidden. Overdue deadline appearances remain visible in both the overview and calendar when present. Preference persists in localStorage (`mediant-hide-deadlines`).
-- **Month-ahead view** — settings toggle expands the day-card range from 7 days to 30 days. Prev/next navigation moves by the active range length. Preference persists in localStorage (`mediant-month-ahead`).
-- **Tags** rendered as plain `#tag` text below the item title.
-- **Hide tags** — settings toggle hides agenda tag labels without clearing active tag filters. Active filters remain visible in the header so they can be removed. Preference persists in localStorage (`mediant-hide-tags`).
-- **Tag filtering** — clicking a tag toggles it in the active filter set. Filtering applies to the visible agenda range, the combined deadline/overdue overview, and all undated sections. Multiple selected tags use AND semantics: an item must contain every selected tag to remain visible.
-- **Tag picker keyboard support** — in the add/edit panel, `ArrowUp`/`ArrowDown` move through tag suggestions, `Enter` selects the highlighted suggestion, and `Backspace` on an empty tag field removes the last selected pill.
-- **TODO badges** — state badges display semantic text labels (`scheduled`, `task`, `done`, `deadline`) rather than the raw `TODO`/`DONE` keyword; `data-state` always holds the actual task status for CSS targeting and toggle behavior. Click or keyboard activation completes an open task, advances a repeating task while preserving its status, or reopens a completed task as TODO.
-- **Priority badges** — `[#A]`/`[#B]`/`[#C]` rendered as small colored badges (red/amber/blue) nested inside the item title so the row grid templates stay fixed. Do not duplicate priority in metadata rows; it should appear before the title everywhere.
-- **Progress badges** — `[2/3]` rendered as a small badge next to the title (green when complete, gray otherwise)
-- **Checkbox lists** — `- [ ]`/`- [X]` items rendered as a mini checklist under the agenda item; checked items dimmed. Clicking a checkbox row toggles completion. The edit-panel checklist editor is available for TODO tasks, including repeating tasks, and hidden for events. Events never write checklist state. Lists are collapsed by default; a small disclosure control inside the item title (`>` collapsed, `<` expanded) toggles visibility per list. Collapse state is keyed by a stable per-list identity so it survives full agenda rerenders, and duplicate renderings of the same entry (e.g. an upcoming-deadlines row and the matching day-card row) keep independent state.
-- **Recurrence-exception chip** — shifted or rescheduled occurrences show a small muted chip nested before the title: `← Moved` / `→ Moved` (arrow direction reflects whether the occurrence moved earlier or later than the base slot). Skipped occurrences are de-emphasised instead of badged: a `•` glyph prefixes the title, the row drops to opacity 0.55, and the title shifts to muted text; the word "Skipped" lives only in the tooltip / aria-label. Tooltip carries the detail (`+45m`, `from 2026-05-11 17:00-18:00`, `Skipped occurrence`).
-- **Instance note** — `:EXCEPTION-NOTE-<date>:` renders as an italic one-liner directly under the occurrence, aligned with the row's title column.
-- **Now line** on today's card — orange line positioned proportionally within the timed section
-- **Navigation** — prev/next by the active range length, "Today" button returns to today as start date
-- **Notifications** — toolbar toggle requests browser notification permission and persists `mediant-notifications`. When enabled, the client schedules notifications for timed events that occur today, 1 hour before their start time; timers are cleared and rebuilt on render.
-- **Language** — settings menu shows a 2×2 grid of per-locale buttons (English, Norsk, Italiano, Deutsch); clicking any button switches directly to that language, and the active locale is highlighted. Preference persists in localStorage (`mediant-locale`); initial locale follows stored preference, then browser language when supported, then English.
-- **Keyboard shortcuts** — `n` next range, `p` previous range, `t` jump to today, `a` open add-item panel, `q` open quick capture, `h` toggle hide empty days, `d` toggle hide completed & skipped, `u` toggle deadline placement, `m` toggle month-ahead view, `x` clear status, tag, and priority filters. Disabled while focus is inside text inputs, textareas, selects, or other editable controls.
-- **Undated task sections** at the bottom — Tasks shows undated NEXT, TODO, and DONE entries in that order. Waiting shows undated WAITING entries and Someday shows undated SOMEDAY entries. Each status group follows filename order across files and source order within each file.
-- **Status filter** — the settings selector filters the overview, calendar, and all undated sections. It composes with tag and priority filters.
-- **Quick capture** — fixed one-line overlay opened with `q`. `Enter` appends the text as an undated `TODO` child under top-level `* Tasks`, clears the field, and keeps focus ready for repeated capture. An optional status prefix such as `WAITING:` or `SOMEDAY:` goes before the priority marks. Leading `!`/`!!`/`!!!` maps to `[#C]`/`[#B]`/`[#A]` priority; trailing `#word` tokens become Org tags on the heading. Body text is otherwise sanitized so priority cookies, progress cookies, and timestamps in the middle of the title remain plain text. `Escape` or clicking outside the input exits.
-- **Add-item panel** — slide-in panel for creating TODO tasks and events. Defaults to Task; quick capture covers low-friction TODO entry. Date-header clicks open the panel pre-selected as Event with that day prefilled. New tasks append under top-level `* Tasks`; new events append under top-level `* Events`. The status selector defaults to TODO. Generates Org text and appends to the capture file or the static source.
-- **Edit-item panel** — same slide-in panel, opened from a per-item edit button. TODO/event type is locked after creation; the type selector is hidden in edit mode and the panel heading reads `Edit task` or `Edit event` accordingly. Rewrites the existing Org block in place, preserving body lines, and autosaves valid field changes immediately rather than requiring a Save button. The status selector rewrites only the heading keyword for tasks. Shows interactive checkbox toggles for tasks. When the clicked item is an occurrence of a repeating series, a **"This occurrence"** block appears alongside the **"Series"** fields, exposing skip/stop-repeat toggles, a move date/time field, a note field, and Clear override; these write `:EXCEPTION-<base>:` / `:EXCEPTION-NOTE-<base>:` via `upsertProperty` and `removeProperty` immediately. The base date passed through from the click (`data-base-date` on the clicked title) is always the **unshifted** slot, so writes stay stable even after a reschedule moves the occurrence to a different day.
-- **Shorthand date input** — add/edit date fields accept `D`/`DD`, `D/M`, `D/M/YY`, `D/M/YYYY`, `D mon`, `D mon YY`, `+N`, weekday abbreviations (`mon`..`sun` EN, `man`..`søn` NB, `lun`..`dom` IT, `mo`..`so` DE), and month name abbreviations in all four locales (`jan`/`feb`/`mar`/`apr`/`may`/`jun`/`jul`/`aug`/`sep`/`oct`/`nov`/`dec` EN; `jan.`/`feb.`/`mars`/`apr.`/`mai`/`juni`/`juli`/`aug.`/`sep.`/`okt.`/`nov.`/`des.` NB; `gen`/`feb`/`mar`/`apr`/`mag`/`giu`/`lug`/`ago`/`set`/`ott`/`nov`/`dic` IT; `jan`/`feb`/`mär`/`apr`/`mai`/`jun`/`jul`/`aug`/`sep`/`okt`/`nov`/`dez` DE). All locale tokens are recognized regardless of the active locale. Norwegian trailing dots are optional; German diacritics are stripped before matching. Days and numeric months may be one or two digits. Ambiguous forms without a year resolve to the next future occurrence, and 2-digit years are interpreted in the current century.
-- **Org source persistence** — in static mode, the textarea content is saved to `localStorage` (`mediant-org-source`). Server mode saves edits to each item’s original file. New captures use the selected file in single-file mode and `Mediant.org` in directory mode. All writes flow through `persistSource()` in `main.ts`.
+- **Deadline and overdue overview.** Open tasks with past planning dates appear most overdue first. Upcoming deadlines from today through 30 days ahead can appear in the overview or on their calendar days. An overview deadline suppresses its matching calendar occurrence only. Scheduled appearances for the same task keep their own dates. Overdue appearances can appear in both places. Click a due-day label to toggle completion.
+- **Calendar.** Seven consecutive days by default, or 30 with **Show more days**. Navigation moves by the active range. Today has a tinted background and date label. Date headings open the event panel with the selected day. The date label includes the year when it differs from the current year.
+- **Calendar items.** All-day items appear first, followed by untimed planning items and then timed items ordered by start time. Status and time appear in secondary metadata. Titles can include priority marks and recurrence chips. The timed and planning section shows descriptions below their items.
+- **Undated lists.** Tasks groups `NEXT`, `TODO`, then `DONE`. Waiting shows `WAITING`, and Someday shows `SOMEDAY`. Each group follows filename order across files and source order within each file. Norwegian labels are **Når jeg har tid**, **Venter**, and **Når jeg har lyst**.
+- **Completion.** The agenda control marks an open task done, advances a repeating task while preserving its state, or reopens a completed task as `TODO`. The edit-panel status control changes the heading keyword without advancing dates. Completed and skipped rows use muted styling.
+- **Checklists.** Checklist rows display beneath items in the calendar, upcoming deadlines, and undated lists. Clicking a checkbox writes its marker to the original source file. The task editor can add, rename, remove, or toggle checklist items.
+- **Occurrence editing.** Moved instances show an earlier/later chip. Skipped occurrences show a small mark and muted styling. Notes appear under the occurrence. The **This occurrence** section on a repeating entry autosaves skip, move, note, and stop-after changes. The title’s `data-base-date` uses the unshifted slot.
+- **Filters.** Status, priority, and tags apply together across the agenda. Multiple selected tags require an item to have every tag. Selected visible tags and priority badges are highlighted. **Hide tags** preserves the selection. Press `x` to clear all filters. The **Done** status filter reveals completed tasks even when **Hide completed & skipped** is active.
+- **Settings.** The menu holds status, tag visibility, empty-day visibility, completed and skipped visibility, deadline placement, range length, notifications, and language. Checked checklist rows are hidden with **Hide completed & skipped**. **Hide empty days** applies after filtering and removes the day container when all days are empty. See [Local storage](README.md#local-storage) for preference keys.
+- **Notifications.** The UI requests browser permission from settings. Each render reschedules reminders for timed, non-skipped occurrences today within the tag- and priority-filtered date range. Reminders fire an hour before the start when that reminder time is still ahead.
+- **Capture and edit.** `q` opens quick capture. `Enter` saves an undated task, clears the field on success, and keeps it focused. Quick capture accepts an optional status prefix, priority marks, and trailing tags. `a` or **Write** opens the add panel, which captures valid input when closed. Existing entries autosave valid edits as fields change. The editor keeps the original task/event type. New tasks and events append under `* Tasks` or `* Events` in the capture source.
+- **Date fields.** See [Date input shorthand](README.md#date-input-shorthand) for supported date and time forms and locale tokens. Keep display labels centralized in `src/dateLabels.ts`.
+- **Keyboard.** See [Keyboard shortcuts](README.md#keyboard-shortcuts) for global keys. Text inputs, textareas, selects, and other editable controls suspend them. The tag picker supports arrow keys and Enter to select a suggestion, plus Backspace in an empty tag field to remove the last selected tag.
 
 ## Testing
 
-Vitest currently covers twelve suites (384 tests), plus optional ERT coverage for the Emacs integration:
+Vitest covers the parser, agenda, browser, and server. The CLI suite opens local loopback listeners. ERT covers the optional Emacs packages.
 
 - `src/org/__tests__/timestamp.test.ts` — parsing, helpers, recurrence expansion edge cases (month boundaries, leap years), per-occurrence exception application (cancelled / shift / reschedule, including midnight rollover in both directions)
-- `src/org/__tests__/parser.test.ts` — headings, states, tags, planning, timestamps, body text, drawers, checkbox items, progress cookies, `parseOverride` grammar, exception-key scanning inside PROPERTIES drawers, full integration
+- `src/org/__tests__/parser.test.ts` — headings, states, tags, planning, timestamps, body text, drawers, checkbox items, `parseOverride` grammar, exception-key scanning inside PROPERTIES drawers, full integration
 - `src/org/__tests__/description.test.ts` — `formatDescriptionLine` formatting: ordinary lines, src-block marker escaping, and leading-comma escaping
 - `src/org/__tests__/drawer.test.ts` — `upsertProperty` / `removeProperty` round-trips (create drawer in correct position, append/update/remove keys, drop empty drawer, idempotent writes)
-- `src/org/__tests__/sourceEdit.test.ts` — raw Org source rewrites for edit-panel saves, TODO/DONE toggles including repeater advancement, checkbox completion toggles, and progress-cookie updates
+- `src/org/__tests__/sourceEdit.test.ts` — block edits, heading status changes, completion and repeater advancement, checkbox toggles, and quick capture
 - `src/agenda/__tests__/generate.test.ts` — classification, recurrence, sorting, day-range structure, exception threading onto `AgendaItem`, full integration
-- `src/ui/__tests__/render.test.ts` — DOM structure, global sections, badges, tags, checklist collapse behavior, recurrence chips/notes, tag filtering state, and toolbar controls
+- `src/ui/__tests__/render.test.ts` — DOM structure, agenda sections, badges, tags, checklists, recurrence chips and notes, filters, and settings
 - `src/ui/__tests__/notifications.test.ts` — notification preference, permission handling, and scheduling behavior
 - `src/__tests__/i18n.test.ts` — locale detection (en/nb/it/de), stored locale preference, string lookup, and fallback behavior
 - `src/__tests__/main.test.ts` — browser-level integration for static mode, TODO toggles, series editing, occurrence exceptions, and persistence
 - `src/__tests__/main-server.test.ts` — browser-level integration for server mode single-file and directory writes, captures, and per-file save queues during SSE reloads
-- `server/cli.test.ts` — CLI/server behavior for static serving, default `Mediant.org` selection, source API versioning (JSON format, 409 conflicts), per-file writes and conflicts, and SSE for edits and directory membership changes
-- `elisp/mediant-org-agenda-test.el` — ERT coverage for the optional Org agenda integration using real temporary Org agenda generation
+- `server/cli.test.ts` — CLI/server behavior for static serving, default `Mediant.org` selection, source API shape, per-file writes and version conflicts, and SSE for edits and directory membership changes
+- `elisp/mediant-org-agenda-test.el` — ERT coverage for the Org agenda integration using temporary Org files
+- `elisp/mediant-capture-templates-test.el` — ERT coverage for capture keys, targets, timestamp formatting, and status prompts
 
 Always run tests after changes to parser, timestamp, drawer, source-edit, agenda, rendering, notification, i18n, main integration, server logic, or the optional Elisp integration.
 
 ## Conventions
 
-- Agenda ranges run **startDate 00:00 through final visible day 23:59:59** (local time)
-- Source line numbers are **1-based**
-- Body text is a **single string** read from a `#+begin_src description` block; lines joined by `\n`, two leading spaces stripped per line, leading commas unescaped. Raw prose lines outside the block are ignored.
-- Planning lines only accepted **immediately after a heading** (or another planning line)
-- Timestamp-only lines (the line contains nothing else) are captured as `entry.timestamps`; timestamps embedded in heading titles are preserved as plain text in `entry.title` and not captured; timestamps in prose body lines are preserved verbatim in source — none of the non-standalone forms generate agenda items
-- Any line in an entry body that Mediant does not explicitly own (raw prose, blank lines, inactive timestamps, etc.) is **preserved verbatim** in the source on write; the write path only replaces the heading, planning, description block content, and checkboxes
-- Checkbox list items (`- [ ]`/`- [X]`) are captured into `checkboxItems`, not body text
-- `#+` keyword lines and `# ` comment lines inside entries are **skipped, not preserved as body**
-- Any `:UPPERCASENAME:...:END:` block is skipped **except** `:PROPERTIES:` drawers, where `:EXCEPTION-<date>:`, `:EXCEPTION-NOTE-<date>:`, and `:SERIES-UNTIL:` keys are read; every other property key is still ignored
-- Source rewrites are line-number based and operate on raw Org text. Keep reusable rewrite behavior in `src/org/sourceEdit.ts` or `src/org/drawer.ts` so it can be tested without DOM setup.
+- Calendar ranges run from midnight on the first visible day through 23:59:59.999 on the last visible day, in local time. The deadline overview has its own horizon relative to today.
+- `sourceLineNumber` is 1-based within `sourceFile`. The unnamed source is used for static and single-file mode.
+- Description lines come from `#+begin_src description`. Parsing strips two leading spaces when present and removes one leading escape comma. Lines outside the block are raw source unless they match another recognised construct.
+- Planning is scanned on consecutive `DEADLINE:`- or `SCHEDULED:`-led lines immediately below a heading. Active timestamp-only lines populate `entry.timestamps`.
+- Full entry edits rebuild canonical fields and can move retained raw lines. Keep reusable raw-source edits in `src/org/sourceEdit.ts` or `src/org/drawer.ts` so they can be tested without DOM setup.
 
 ## Non-goals (v1)
 

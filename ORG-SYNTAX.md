@@ -4,7 +4,7 @@ Mediant reads and writes Mediant.org: a deliberate Org-readable dialect designed
 
 The dialect is intentionally narrow where broad Org compatibility would create ambiguous editing rules, overloaded source locations, or a DevTools-like UI. Features are not added just because Org-mode supports them. Mediant-specific syntax is acceptable when it models real calendar or task behavior that the agenda needs, while preserving one clear source location and one clear UI meaning.
 
-Every feature Mediant does support should parse correctly and round-trip without loss. Everything it does not support is either preserved verbatim or silently skipped — it never corrupts content it doesn't understand.
+The parser and editor cover different parts of the dialect. See [source editing](#source-editing) for the fields the editor owns and the cases where editing can change the original representation.
 
 In short: Mediant.org is an Org-readable agenda language. It borrows Org syntax where useful, preserves Org text where possible, and adds small Mediant-specific semantics only when they make real-world agenda editing better.
 
@@ -29,7 +29,7 @@ These are conscious design decisions, not gaps to be filled later:
 - **Five task statuses.** Mediant recognises `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords form part of the heading title.
 - **Single-file recurrence.** Repeating timestamps are expanded from the base date in the same heading. There is no cross-file dependency or "ARCHIVE" awareness.
 
-Everything else — drawers, inactive timestamps, plain prose lines, inline markup, links, tables, comments, source blocks — is preserved verbatim on write and silently ignored by the agenda.
+Ordinary prose, inactive timestamps, links, tables, and plain lists generally remain in the raw source. The description field reads only the dedicated description block. See [ignored syntax](#gracefully-ignored) for handling of drawers and other blocks.
 
 ---
 
@@ -46,27 +46,27 @@ An event is a heading without a TODO state followed by an active timestamp on a 
 <2026-04-07 Tue 15:15-16:00>
 ```
 
-The standalone timestamp may be all-day, timed, ranged, or repeating. It is what places the event in the agenda.
+The standalone timestamp places the event in the agenda. It can be date-only, timed, use a same-day time range, or repeat.
 
 ### Task
 
-A task is a `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` heading. It may be undated, or it may be followed immediately by a planning line containing `DEADLINE:`, `SCHEDULED:`, or both. When both are present, `DEADLINE:` must come before `SCHEDULED:`.
+A task starts with `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` in its heading. The edit panel writes an optional planning line directly below the heading and places `DEADLINE:` before `SCHEDULED:` when both are set. The parser also accepts either order, consecutive planning lines, and standalone active timestamps on tasks.
 
 ```org
 ** TODO Pay invoice
 DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 ```
 
-`DEADLINE:` places the task on its calendar day and feeds the combined deadline/overdue overview. Overdue rows are always shown when present and stay visible in the calendar. Upcoming deadline rows within 30 days can be shown in the overview; when they are, the matching deadline appearance is suppressed from the calendar. `SCHEDULED:` always places the task on the calendar. With both present, the scheduled appearance remains visible even when the deadline appearance is shown only in the overview.
+Planning dates place the task in the calendar when their dates fall within the active range. For open tasks, past scheduled dates and deadlines also feed the overdue overview. When an upcoming deadline appears in the overview, only its matching calendar appearance is suppressed. The scheduled appearance for the same task keeps its own date.
 
 ---
 
 ## Categories
 
-1. **Supported** — standard Org syntax parsed and used in the agenda
-2. **Mediant-specific extensions** — syntax Mediant *adds on top of* Org. Emacs does not interpret these as anything special; files remain valid Org.
-3. **Gracefully ignored** — silently skipped; content is preserved in the source file on write
-4. **Unsupported** — not recognised; may cause unexpected behaviour if present
+1. **Supported** covers the standard Org fields Mediant reads, including some parser-only metadata.
+2. **Mediant-specific extensions** covers property keys for recurrence exceptions and series cutoffs.
+3. **Gracefully ignored** covers syntax that normally stays as raw source or literal text.
+4. **Unsupported** covers Org features outside the agenda model.
 
 ---
 
@@ -105,7 +105,7 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 ** [#B] Plain heading without TODO
 ```
 
-- `[#A]`, `[#B]`, `[#C]` immediately after the TODO state (or at the start of the heading remainder if no TODO keyword).
+- `[#A]`, `[#B]`, `[#C]` immediately after the task status, or at the start of the heading text for an event.
 - Parsed into `priority` on the entry (`"A" | "B" | "C" | null`) and stripped from the title.
 - Rendered in the agenda as a colored badge (A = red !!!, B = amber !!, C = blue !) prefixed to the item title.
 - Only the letters `A`, `B`, and `C` are recognized. Other letters (e.g. `[#D]`) are treated as part of the title.
@@ -132,10 +132,18 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 
 - Angle-bracket delimited.
 - Date in `YYYY-MM-DD` format (required).
-- Day name after date (any language, with or without trailing dot) — **consumed but ignored**. The date string is authoritative.
+- A weekday token after the date is required. Mediant uses the numeric date for placement and accepts weekday tokens in any language.
 - Optional start time in `HH:MM` format.
 - Optional end time as `-HH:MM` (time range on the same day).
-- Must appear as a **standalone line** (the only content on the line) to generate an agenda item. Timestamps embedded in a heading title are preserved as plain text. Timestamps embedded in body prose are preserved verbatim in the source. Neither generates an agenda item.
+- An active timestamp contributes a date when it is in an immediate `SCHEDULED:` or `DEADLINE:` planning line, or on a line containing only active timestamps and whitespace. A heading title or prose sentence keeps its inline date as literal text.
+
+### Timestamp ranges spanning days
+
+```org
+<2026-04-07 Tue>--<2026-04-09 Thu>
+```
+
+The parser stores the opening timestamp and records the closing date as `endDate` on the same timestamp. The calendar uses the opening date. End-date editing and rendering each spanned day are tracked in [TODO.md](TODO.md#multi-day-timestamps---). Edit the raw Org file to retain or change both endpoints.
 
 ### Repeaters
 
@@ -152,9 +160,9 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
   - `m` — monthly
   - `y` — yearly
 - All three marks generate the same forward-from-base series for agenda display. They differ only when completing a repeating task with its agenda-row completion control:
-  - `+` (cumulate) — advance by exactly one interval.
-  - `.+` (catch-up) — anchor to today and step forward by one interval.
-  - `++` (restart) — step forward by interval until the next occurrence is past today.
+  - `+` advances one interval from the original timestamp.
+  - `.+` advances one interval from the current local date for date-only tasks, or from the current local date and time for timed tasks.
+  - `++` advances at least one interval from the original timestamp and repeats until the result is strictly after today for date-only tasks or after the current time for timed tasks.
 
 ### SCHEDULED
 
@@ -174,7 +182,7 @@ DEADLINE: <2026-05-05 Tue>
 ```
 
 - Same rules as SCHEDULED.
-- In the canonical task shape, `DEADLINE:` comes before `SCHEDULED:` when they share the same planning line.
+- The editor writes `DEADLINE:` before `SCHEDULED:` when both share a line. The parser accepts both orders.
 - Produces a planning entry with `kind: "deadline"`.
 
 ### Checkbox lists
@@ -189,9 +197,8 @@ DEADLINE: <2026-05-05 Tue>
 - Lines matching `- [ ] text` or `- [X] text` inside an entry are parsed as checkbox items.
 - Parsed into `checkboxItems` on the entry (array of `{ text, checked }`), not included in body text.
 - Indented checkbox items are supported.
-- Rendered in the agenda as a mini checklist under the item.
-- In agenda rows, clicking a checkbox row toggles completion and updates the Org source immediately. Text, add, and remove edits are handled by the edit-panel checklist editor for TODO tasks.
-- In the edit panel, checkboxes are interactive toggles with editable labels and add/remove controls that update the Org source immediately.
+- Checklists are visible beneath task rows in the calendar, upcoming-deadline overview, and undated lists. Clicking a checkbox toggles its source marker. **Hide completed & skipped** also hides checked rows.
+- The task editor supports adding, removing, renaming, and toggling checkboxes across all task statuses, including recurring tasks.
 
 ### Description block
 
@@ -208,7 +215,7 @@ DEADLINE: <2026-05-05 Tue>
 - Written by the edit panel when an item has a description. The block is chosen over a plain `:DESCRIPTION:` drawer because Emacs treats `#+begin_src` content as fully opaque — no Org syntax (headings, planning keywords, timestamps, drawer markers) is parsed inside it.
 - Content lines are indented two spaces by the edit panel. The parser strips exactly two leading spaces when reading back. This means `* foo` (which would be an Org heading at column 0) is stored as `  * foo` and round-trips safely.
 - Lines starting with `#+end_src` or `#+begin_src` inside the block are comma-escaped (prefixed with `,`) before the two-space indent, following Org's own src-block literal convention. The parser strips the leading comma on read-back.
-- Block markers are case-insensitive (`#+BEGIN_SRC description` is equivalent).
+- Block markers start at column zero and are case-insensitive. Leading blank lines are omitted when the parser builds the description, and the editor trims the text before writing its block.
 - A `#+begin_src description` block without a matching `#+end_src` absorbs content until end of file; Mediant can still parse the body, but the file is malformed Org.
 
 ### Progress cookies
@@ -218,8 +225,7 @@ DEADLINE: <2026-05-05 Tue>
 ** TODO Task [66%]
 ```
 
-- `[N/M]` (fractional) or `[N%]` (percentage) after the priority cookie (or heading start).
-- Not parsed — treated as plain text and included in the title as-is.
+- `[N/M]` and `[N%]` remain literal text in the heading title. Checkbox toggles update the checkbox marker only.
 
 ### Body text
 
@@ -231,19 +237,21 @@ DEADLINE: <2026-05-05 Tue>
 #+end_src
 ```
 
-- An entry's description must be placed in a `#+begin_src description` block (see *Description block* above). The parser reads the block content as the entry's `body` string.
-- Raw prose lines outside a description block (e.g. `Meet at the main entrance.` with no block wrapper) are **not parsed into the model** — they do not appear in `entry.body`. However, they are **preserved verbatim in the source file** when Mediant writes back an entry.
-- In particular, a line like `Meet at <2026-05-18 Mon> sharp.` is not parsed as a timestamp (the timestamp is embedded in prose, not standalone) and does not appear in the agenda. The line is still preserved in the source. Place such text inside a `#+begin_src description` block to have it shown in the edit panel.
+Use a `#+begin_src description` block for text that should appear in the edit panel. The calendar also shows that description beneath items in its timed and planning section. Raw prose outside the block stays in the source and is excluded from `entry.body`.
+
+### Source editing
+
+A full panel save rewrites the heading and description. For an event, it edits the first standalone timestamp and preserves additional timestamp lines. For a task, it rewrites the checklist and the planning fields, with one optional deadline and one optional scheduled timestamp. Standalone task timestamp lines remain in the raw source. Use the raw Org file to edit additional planning dates or both endpoints of a multi-day range.
+
+Other retained lines, such as raw prose and drawer contents, can move after the rewritten fields. Lines that resemble editable Org fields are subject to the editor’s rewrite rules. Use description blocks for literal planning or checkbox examples, and use an Org editor for generic blocks whose contents must stay opaque.
+
+The task status selector updates the heading keyword independently. Recurrence exceptions edit the affected property keys of the source heading.
 
 ---
 
 ## Mediant-specific extensions
 
-Syntax that Mediant layers on top of standard Org. These use ordinary Org constructs (property drawers) as a transport, so the file stays valid Org: Emacs opens, edits, and saves it without complaint. Emacs just won't *interpret* the extensions — it treats them as arbitrary properties.
-
-Currently there are two extensions: **recurrence exceptions** and **series end dates**.
-
-This is a deliberate compatibility boundary. Mediant's source file remains valid Org text, but recurrence exceptions are Mediant semantics, not Emacs Org semantics. Plain Emacs Org agenda will continue to show the base repeater occurrences unless the optional `elisp/mediant-org-agenda.el` integration is enabled.
+Mediant stores recurrence exceptions and series end dates as ordinary Org properties. Emacs preserves those properties and shows the base series by default. The optional `elisp/mediant-org-agenda.el` integration applies them to Org agenda display.
 
 When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compatible property position: immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser still reads Mediant extension keys from any `:PROPERTIES:` drawer inside an entry so older files continue to work, but new writes should preserve compatibility with Org's property APIs.
 
@@ -278,28 +286,9 @@ A note-only exception is also valid when the occurrence still happens at its bas
 :END:
 ```
 
-Semantics:
-
-- the heading is one recurring event series
-- the standalone timestamp is the canonical event timestamp
-- `+1w` expands weekly occurrences
-- `:SERIES-UNTIL:` limits the recurrence series
-- `:EXCEPTION-NOTE-YYYY-MM-DD:` attaches a note to one occurrence
-- the exception key is the base occurrence date, not the shifted or rendered date
-- the syntax is Mediant-specific but remains valid Org because it uses a normal property drawer
-
-Why this is allowed:
-
-- it models real life: recurring events have endings and per-occurrence notes
-- it keeps one canonical event source
-- it avoids arbitrary inline timestamp interpretation
-- it round-trips cleanly through Emacs
-- it is easier to show in Mediant's UI than generic Org agenda edge cases
-- it supports Mediant's core purpose: a calm agenda for real human schedules
-
 **`:EXCEPTION-YYYY-MM-DD: <override>`** — the behaviour override for a single occurrence. At most one per date. Override grammar (exact match; anything else is dropped silently):
 
-- `cancelled` — occurrence is skipped entirely.
+- `cancelled` marks the occurrence as skipped. The web agenda dims it by default and hides it when **Hide completed & skipped** is enabled. Deadline and overdue lookups skip cancelled occurrences.
 - `shift <[+-]N><m|h|d>` — shift the whole interval by a signed duration (`shift +45m`, `shift -1h`, `shift +1d`). If the shift crosses midnight, the occurrence's final calendar day moves with it; `:EXCEPTION-<date>:` still keys off the unshifted slot.
 - `reschedule YYYY-MM-DD` — move to a new date, preserving base start/end.
 - `reschedule YYYY-MM-DD HH:MM` — new date + new start; base duration preserved when base has an end time; otherwise no end time.
@@ -312,6 +301,7 @@ Why this is allowed:
 - All other property keys inside the drawer are still gracefully ignored — only `EXCEPTION-…`, `EXCEPTION-NOTE-…`, and `SERIES-UNTIL` keys are read. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.
+- Use real base dates from the repeater when writing keys. For the visible agenda, relative shifts are evaluated from base occurrences inside the range plus a seven-day buffer on either side. Explicit reschedules can pull occurrences into view from farther away.
 - The edit panel's "This occurrence" controls are the UI surface for these properties and always write the unshifted base date, so property values round-trip cleanly. The skip and stop-repeat toggles, move date/time field, note field, and Clear override action persist immediately; there is no separate Move or Save note step.
 
 **Interop with Emacs:** the file remains valid Org. Plain Emacs treats `:EXCEPTION-2026-05-04:` as just another property and gives the entry its normal repeating-timestamp agenda behaviour. That means Mediant can skip, shift, or reschedule an occurrence that plain Emacs Org agenda still shows at its base slot. To make Org agenda interpret these properties, load `elisp/mediant-org-agenda.el` and enable `mediant-org-agenda-mode`. The integration is display-only: it hides cancelled occurrences, moves shifted/rescheduled occurrences, and renders notes (and applies `SERIES-UNTIL` - see below), but does not provide Emacs commands for editing exception properties.
@@ -344,7 +334,7 @@ SCHEDULED: <2026-04-27 Mon 17:00-18:00 +1w>
 
 ## Gracefully ignored
 
-These constructs are silently skipped by the parser — they do not produce agenda entries or populate the data model. All such lines are preserved verbatim in the source file on write.
+These constructs generally remain as raw source. For the fields the editor rewrites and the treatment of generic blocks, see [source editing](#source-editing).
 
 ### File-level keywords
 
@@ -355,7 +345,7 @@ These constructs are silently skipped by the parser — they do not produce agen
 #+options: toc:nil
 ```
 
-- Any line starting with `#+` before or between headings.
+- File keywords such as `#+title:` and `#+startup:` are skipped. Description delimiters have dedicated handling inside entries.
 
 ### Inactive timestamps
 
@@ -364,15 +354,16 @@ These constructs are silently skipped by the parser — they do not produce agen
 ```
 
 - Square-bracket timestamps. Not parsed into the agenda model — they do not generate agenda items or populate `entry.timestamps`.
-- Preserved verbatim in the source file when Mediant writes back an entry, whether they appear on their own line or embedded in prose. All unrecognized lines round-trip safely through the edit panel.
+- Preserved verbatim in the source file when Mediant writes back an entry, whether they appear on their own line or embedded in prose.
 
-### Timestamp ranges (spanning days)
+### Inline timestamps in prose or heading titles
 
 ```org
-<2026-04-07 Tue>--<2026-04-09 Thu>
+** Meeting <2026-05-18 Mon 14:00>
+Meet at <2026-05-18 Mon 14:00> sharp.
 ```
 
-- Two timestamps connected by `--`. Mediant currently parses this as a single active timestamp on the opening date and stores the closing date as parser metadata. It does **not** yet render the event across every spanned day.
+The heading keeps its inline timestamp in `entry.title`. Prose with an inline timestamp remains raw source. Use a standalone timestamp or immediate planning line to supply an agenda date.
 
 ### Property drawers
 
@@ -403,7 +394,7 @@ CLOCK: [2026-04-07 Tue 10:00]--[2026-04-07 Tue 11:30] =>  1:30
 :END:
 ```
 
-- Any `:NAME:` ... `:END:` block is skipped.
+- Drawer boundary lines use uppercase letters or underscores in the name. Mediant skips the contents up to the closing `:END:`.
 
 ### CLOSED planning
 
@@ -411,7 +402,7 @@ CLOCK: [2026-04-07 Tue 10:00]--[2026-04-07 Tue 11:30] =>  1:30
 CLOSED: [2026-04-07 Tue 14:00]
 ```
 
-- Recognized as a planning keyword but not stored.
+- A line beginning with `CLOSED:` is skipped and ends the consecutive planning-line scan. Put supported planning keywords on their own immediate planning line.
 
 ### Org links
 
@@ -428,7 +419,7 @@ CLOSED: [2026-04-07 Tue 14:00]
 *bold* /italic/ ~code~ =verbatim= +strikethrough+
 ```
 
-- Preserved as-is in body text. No rendering of markup. 
+- Rendered literally when present in a title or a description block. Other occurrences remain raw source.
 
 ### Lists (plain)
 
@@ -439,7 +430,7 @@ CLOSED: [2026-04-07 Tue 14:00]
 1. Ordered item
 ```
 
-- Plain list items (without checkbox syntax) are treated as body text. No special list handling.
+- Plain lists remain as raw source. Inside a description block they appear as literal description text.
 - Checkbox list items (`- [ ]` / `- [X]`) are **supported** — see the Checkbox lists section above.
 
 ### Tables
@@ -450,7 +441,7 @@ CLOSED: [2026-04-07 Tue 14:00]
 | a    | b    |
 ```
 
-- Treated as body text.
+- Tables remain as raw source. Inside a description block they appear as literal description text.
 
 ### Comments
 
@@ -462,7 +453,7 @@ Block comment
 ```
 
 - Lines starting with `# ` are ignored.
-- Comment blocks are ignored.
+- The parser skips the `#+begin_comment` and `#+end_comment` marker lines. The lines inside can still be read as headings, checkboxes, or timestamps.
 
 ### Source/example blocks
 
@@ -472,26 +463,13 @@ print("hello")
 #+end_src
 ```
 
-- Non-description source blocks are silently skipped. Only `#+begin_src description` is treated specially (see *Description block* above).
+- The parser skips generic block marker lines. Their contents can still be read as agenda syntax, while `#+begin_src description` gives its contents literal treatment.
 
 ---
 
 ## Unsupported (may cause unexpected behavior)
 
-These constructs are **not recognized** by the parser. If present, they may be misinterpreted (e.g., treated as body text when they shouldn't be, or partially parsed incorrectly).
-
-### Inline timestamps in prose or heading titles
-
-```org
-** Meeting <2026-05-18 Mon 14:00>
-Meet at <2026-05-18 Mon 14:00> sharp.
-```
-
-- Timestamps embedded in a heading title are preserved as plain text in `entry.title` and do not generate agenda items.
-- Timestamps embedded in a body prose line are preserved verbatim in the source and do not generate agenda items.
-- This is a deliberate simplification — see *Deliberate simplifications* above.
-- Only standalone timestamp lines (the line contains nothing else) are parsed as active timestamps.
-- To include description text that contains a date, use a `#+begin_src description` block.
+The agenda implements the documented dialect. Other Org syntax can still contain substrings that match its heading, planning, or timestamp rules.
 
 ### Diary sexp timestamps
 
@@ -499,7 +477,7 @@ Meet at <2026-05-18 Mon 14:00> sharp.
 <%%(diary-float t 1 2)>
 ```
 
-- Not recognized. Will be treated as body text.
+- A diary sexp stays in the raw source and supplies no date to the agenda.
 
 ### Custom TODO keyword sequences
 

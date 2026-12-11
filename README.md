@@ -4,7 +4,9 @@ A calm, focused agenda backed by plain-text Org files.
 
 > Not every future thing is the same kind of thing.
 
-![Mediant](Mediant.png)
+![Earlier Mediant agenda showing the deadline overview, calendar, and undated tasks](Mediant.png)
+
+*Earlier agenda preview.*
 
 Mediant is not an enterprise productivity platform for collaborative stakeholder alignment workflows.
 
@@ -36,7 +38,7 @@ DEADLINE: <2026-05-31 Sun +1y>
 
 Deadlines are things that exert pressure.
 
-Overdue items and approaching deadlines appear together in one combined overview at the top. Overdue rows are always part of this section. Upcoming deadlines within the next 30 days can be shown either here or in the calendar.
+The overview collects overdue scheduled dates and deadlines for open tasks. By default it also shows upcoming deadlines from today through 30 days ahead. Use the deadline placement setting to show upcoming deadlines on their calendar days.
 
 This section answers questions like:
 
@@ -49,9 +51,9 @@ Deadlines have gravity.
 
 ### Calendar
 
-The calendar shows scheduled tasks and events within the active date range.
+The calendar starts today and shows seven consecutive days by default. **Show more days** expands the range to 30 days. The navigation arrows move by the active range, and activating a day heading opens the event editor with that date filled in.
 
-If one task has both `SCHEDULED:` and `DEADLINE:`, the scheduled appearance always stays in the calendar. The upcoming deadline appearance is shown either at the top or in the calendar, according to setting; overdue deadlines are visible in both places.
+A task with both `SCHEDULED:` and `DEADLINE:` has separate appearances for each date. When the overview displays an upcoming deadline, the calendar suppresses only that matching deadline appearance. Overdue planning entries can appear in both places when their dates fall within the visible range.
 
 This section answers questions like:
 
@@ -93,7 +95,7 @@ It gives you:
 * add and edit panels
 * autosaving field edits
 * status, tag, and priority filtering
-* optional browser notifications for scheduled tasks and events
+* optional browser notifications for timed items in today’s agenda
 * English, Norwegian, Italian, and German UI strings
 
 The interface tries to stay quiet. Features are available, but they should not make the default view feel like a dashboard, a team workspace, or a database admin panel.
@@ -108,7 +110,7 @@ Mediant intentionally supports only a minimal subset of Emacs Org-mode.
 
 Org-mode is enormous, and trying to parse all of it would turn Mediant into a second Org implementation. That is not the goal.
 
-For predictable results, add items to `Mediant.org` through Mediant itself or through the included Org capture templates. You can still edit the file by hand, but Mediant only promises to understand the subset it documents.
+Use the canonical shapes in [the Org syntax reference](ORG-SYNTAX.md) for entries you want to edit in Mediant. The app and the bundled Emacs capture templates write those shapes.
 
 ## The basic model
 
@@ -174,23 +176,17 @@ This is useful for:
 * mobile access through Tailscale, SSH tunnels, or a reverse proxy
 * syncing Org files with Dropbox, Syncthing, git, Nextcloud, or anything else
 
-Mediant does not include authentication. If you expose it beyond localhost, put it behind something you trust.
+See [Running the server](#running-the-server) for configuration and remote access.
 
 ## Example file
 
-The repository includes a `Mediant.org` that exercises every canonical construct. You can load it directly in server mode or paste its contents into the textarea in static mode.
-
-It covers:
-
-- Tasks under `* Tasks`: `TODO` and `DONE` headings; `[#A]`/`[#B]`/`[#C]` priority cookies; `DEADLINE:`, `SCHEDULED:`, and both on one planning line; checkbox lists with `[X]`/`[ ]` items; `#+begin_src description` blocks (including a line that would be misread as a planning keyword outside the block); `DONE` with a preserved `:LOGBOOK:` drawer; a recurring scheduled task with `:SERIES-UNTIL:`
-- Events under `* Events`: timed events with and without description blocks; all-day events; events with `[#A]`/`[#C]` priority cookies; repeating events using all three repeater marks (`+`, `.+`, `++`); `:SERIES-UNTIL:` on a repeating series; all four exception override forms (`cancelled`, `shift`, `reschedule YYYY-MM-DD HH:MM-HH:MM`, and `reschedule YYYY-MM-DD HH:MM`); `:EXCEPTION-NOTE-…:` standalone and combined with an override
-- Gracefully ignored constructs: a plain `:PROPERTIES:` drawer with a non-Mediant key; a `:LOGBOOK:` drawer; `# comments`; an Org table; plain list items; an inactive timestamp
+The bundled [Mediant.org](Mediant.org) shows scheduled tasks, deadlines, time ranges, repeaters, checklists, descriptions, and recurrence exceptions. Load it directly in server mode or paste its contents into the static editor and choose **Load agenda**. To see the dated examples in context, navigate to May 2026.
 
 ---
 
 ## Getting started
 
-Install dependencies and start the development server:
+The locked development tools require Node.js 20.19+ within the Node 20 series, or Node.js 22.12+. Install dependencies and start Vite.
 
 ```sh
 npm install
@@ -228,9 +224,9 @@ The shipped runtime uses no npm packages. The browser bundle is static, and the 
 
 ---
 
-## Server mode
+## Running the server
 
-Build once:
+Build the browser bundle before launching the CLI directly.
 
 ```sh
 npm run build
@@ -244,7 +240,7 @@ node server/cli.mjs ~/org/Mediant.org     # explicit file
 node server/cli.mjs ~/org/                # every top-level .org file
 ```
 
-With a directory target, the agenda follows edits, additions, renames, and deletions of top-level Org files while the server is running.
+To build and launch in one command, run `npm start -- ~/org/ --port 7000`. While the server is running, directory mode follows edits, additions, renames, and deletions of top-level Org files.
 
 By default, the server listens on:
 
@@ -323,27 +319,17 @@ Put `!`, `!!`, or `!!!` before the title, after any status prefix, to set priori
 
 ### Add a task or event
 
-Press `a` to open the add-item panel.
+Press `a` or choose **Write** to open the add-item panel. It opens in Task mode with `TODO` selected. Activating a calendar day heading opens it in Event mode with that date filled in.
 
-The task panel offers all five statuses and defaults to `TODO`. New tasks are appended under:
-
-```org
-* Tasks
-```
-
-New events are appended under:
-
-```org
-* Events
-```
+Enter a title and close the panel to capture the item. Events also require a valid date. Tasks are appended under `* Tasks` and events under `* Events` in the capture source. In directory mode that source is `Mediant.org`.
 
 ### Edit an existing item
 
 Click an item to open the edit panel.
 
-Edits autosave as fields change. There is no separate Save button.
+Valid edits autosave as fields change. The type chosen at creation determines which fields the edit panel offers. To remove the entry from its source file, use **Delete** and activate it again to confirm.
 
-The editor preserves source text it does not own and updates the relevant canonical fields in the entry’s source file. Changing **Task status** edits only the keyword on the heading, including for a recurring task.
+The editor rewrites the canonical fields of the entry in its original source. Changing **Task status** updates only the heading keyword, including for a recurring task. See [source editing](ORG-SYNTAX.md#source-editing) for how the editor handles other Org content.
 
 The completion control on an agenda row marks an open task `DONE` or reopens a completed task as `TODO`. Completing a recurring task through that control advances its repeating dates and keeps its open status.
 
@@ -357,7 +343,7 @@ Click a tag to filter the agenda.
 
 Multiple selected tags use AND semantics: an item must contain every selected tag to remain visible.
 
-Active filters can be cleared by clicking a selected tag again.
+Select a highlighted tag again to remove that filter. **Hide tags** hides tag labels while keeping the active filters. Press `x` to clear them even when the labels are hidden.
 
 ### Work with priorities
 
@@ -375,23 +361,17 @@ Priority can be added through quick capture with leading exclamation marks:
 | `!!`         | `[#B]`       |
 | `!!!`        | `[#A]`       |
 
-Priorities can also be used as filters in the interface.
+Click a priority badge to filter the agenda to that priority. The priority, task status, and selected tags all apply together.
 
 ### Work with recurring items
 
-Repeating timestamps render as multiple agenda occurrences.
+Open a repeating occurrence to edit its **This occurrence** controls. You can skip it, move it to a date or time, add a note, or stop repeating after that occurrence. **Clear override** clears a skip or move and keeps any note. To clear a note, empty its field.
 
-When editing a recurring occurrence, Mediant can apply a one-off change to that occurrence without changing the whole series.
+These controls autosave to the property drawer of the original heading. Relative shifts such as `shift +45m` can be entered in that drawer directly. See [recurrence exceptions](ORG-SYNTAX.md#recurrence-exceptions) for the property syntax.
 
-Supported per-occurrence changes include:
+### Browser notifications
 
-* skip this occurrence
-* shift this occurrence by minutes, hours, or days
-* reschedule this occurrence to another date or time
-* attach a one-off note
-* stop the series before a given base occurrence
-
-These changes are stored as ordinary Org properties, so the file remains valid Org.
+Enable notifications in settings and grant browser permission. Mediant rebuilds reminders on render for timed, non-skipped occurrences today in the current date range after tag and priority filtering. Each reminder is scheduled for one hour before its start if that reminder time is still ahead.
 
 ---
 
@@ -425,14 +405,16 @@ Add and edit fields accept a few shorthand forms:
 | `D/M/YY`     | Day, month, two-digit year       |
 | `D/M/YYYY`   | Full date                        |
 | `D mon`      | Day and month name, e.g. `8 jun` |
-| `D mon YY`   | Day, month name, two-digit year  |
+| `D mon YY` / `D mon YYYY` | Day, month name, and year |
 | `+N`         | N days from today                |
 | `mon`..`sun` | Next matching weekday, English   |
 | `man`..`søn` | Next matching weekday, Norwegian |
 | `lun`..`dom` | Next matching weekday, Italian   |
 | `mo`..`so`   | Next matching weekday, German    |
 
-Days and numeric months may be one or two digits. Ambiguous date forms without a year resolve to the next future occurrence. Two-digit years are interpreted in the current century.
+Days and numeric months may be one or two digits. A day-only input checks the current month and then the next month. A day and month without a year checks this year and then next year. Both can resolve to today. A weekday name always moves forward, so entering today’s weekday selects next week. Two-digit years map to 2000–2099.
+
+Append a time or time range as `HH:MM` or `HH:MM-HH:MM`. A time by itself uses today in regular date fields and the original occurrence date in the move field.
 
 Month name tokens are recognised in all four languages regardless of the active locale:
 
@@ -451,7 +433,7 @@ Month name tokens are recognised in all four languages regardless of the active 
 | November  | `nov`   | `nov.`    | `nov`   | `nov`  |
 | December  | `dec`   | `des.`    | `dic`   | `dez`  |
 
-Norwegian trailing dots are optional. German `mär` and `märz` are matched after diacritic stripping.
+Month abbreviations accept an optional trailing dot. German `mär` and `mar` both match March after diacritic stripping.
 
 ---
 
@@ -459,7 +441,7 @@ Norwegian trailing dots are optional. German `mär` and `märz` are matched afte
 
 Mediant reads and writes a small Org-readable dialect. Its model is intentionally narrow:
 
-- **Events** — plain headings with a standalone active timestamp as the first semantic body line.
+- **Events** — plain headings with an active timestamp on a standalone line.
 - **Tasks** — `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` headings with an optional planning line containing `DEADLINE:`, `SCHEDULED:`, or both.
 - **Standalone timestamps only** — active timestamps are only recognised when they are the sole content of a line. Timestamps embedded in heading titles or body prose are not extracted into the agenda.
 - **No tag inheritance** — tags are only read from the heading they appear on; parent tags do not propagate to children.
@@ -483,9 +465,7 @@ DEADLINE: <2026-05-31 Sun +1y>
 
 When a task has both deadline and scheduled planning, `DEADLINE:` must come before `SCHEDULED:`.
 
-Raw prose outside a description block is preserved on write but not parsed as body content. Inline timestamps in prose are preserved as text and do not generate agenda items. Description blocks (`#+begin_src description`) are parsed as body content and shown in the edit panel.
-
-Everything Mediant does not recognise is preserved verbatim where possible. For the full breakdown see [`ORG-SYNTAX.md`](ORG-SYNTAX.md).
+Only `#+begin_src description` blocks supply the description shown in the edit panel. Raw prose and inline timestamps remain literal text in the source. See the [Org syntax reference](ORG-SYNTAX.md) for what Mediant reads, what it rewrites, and the limits of round-tripping.
 
 | Feature          | Example                                     |
 | ---------------- | ------------------------------------------- |
@@ -613,7 +593,7 @@ Enable them with:
 
 `org-directory` must be set before loading so the file path to `Mediant.org` can be resolved.
 
-For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING SOMEDAY | DONE` near the top of Mediant.org. This is an optional Org setting. Mediant recognises the five keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
+For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING SOMEDAY | DONE` near the top of each relevant Org file. This is an optional Org setting. Mediant recognises the five keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
 
 The templates registered are:
 
@@ -644,7 +624,7 @@ In server mode, Mediant exposes three endpoints on top of the static UI.
 
 In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing inbox with an empty version. Each version token applies to one file.
 
-SSE messages carry a monotonic `data: <changeToken>` hint for the current server process. Clients re-read `/api/source` and compare file versions. A stale write returns `409`, and the UI reloads the current files from disk.
+SSE messages carry a monotonic `data: <changeToken>` hint for the current server process. Clients re-read `/api/source` and compare file versions. A successful PUT returns `{ version, combined }` with the saved file version and the current SSE token. A stale write returns HTTP `409` with the current file version, and the UI reloads the sources from disk.
 
 ---
 
@@ -766,7 +746,16 @@ Run the full test suite:
 npm test
 ```
 
-The test suite covers parser behavior, timestamp handling, recurrence expansion, source editing, agenda generation, UI rendering, notifications, i18n, main entry behavior, and server behavior.
+The test suite covers parsing, recurrence and agenda generation, source editing, browser behavior, and both server target modes. The server tests start HTTP listeners on loopback.
+
+Run both optional Emacs suites with the following command.
+
+```sh
+emacs -Q --batch -L elisp \
+  -l elisp/mediant-org-agenda-test.el \
+  -l elisp/mediant-capture-templates-test.el \
+  -f ert-run-tests-batch-and-exit
+```
 
 ---
 
