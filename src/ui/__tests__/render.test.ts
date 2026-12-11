@@ -347,7 +347,7 @@ describe("renderAgenda", () => {
     renderAgenda(container, makeWeek([]), [], [], undated, new Date(2026, 3, 20, 8, 30));
 
     const headings = [...container.querySelectorAll(".undated-section .date-label")];
-    expect(headings.map(heading => heading.textContent)).toEqual(["Oppgaver", "Venter", "Når jeg har lyst"]);
+    expect(headings.map(heading => heading.textContent)).toEqual(["Når jeg har tid", "Venter", "Når jeg har lyst"]);
     expect(container.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Svar fra kommunen");
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });

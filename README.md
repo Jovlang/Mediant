@@ -73,7 +73,7 @@ Task status records your relationship to the work:
 
 Dates control time-based placement. Any task status can have a scheduled date, a deadline, or a standalone timestamp. For example, `WAITING` with a deadline still appears in the deadline overview. The overview includes open tasks and the calendar can also show completed tasks.
 
-Undated `TODO` entries appear under **Tasks** in source order, with undated `DONE` entries underneath when shown. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing undated `TODO` entries keep their status and appear under **Tasks**.
+Undated `TODO` entries appear under **Tasks** (**Når jeg har tid** in Norwegian) in source order, with undated `DONE` entries underneath when shown. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing undated `TODO` entries keep their status and appear under **Tasks**.
 
 ---
 

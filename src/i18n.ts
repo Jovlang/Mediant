@@ -291,7 +291,7 @@ const messages = {
     someday: "Når jeg har lyst",
     taskStatus: "Oppgavestatus",
     allTaskStatuses: "Alle statuser",
-    undatedTasks: "Oppgaver",
+    undatedTasks: "Når jeg har tid",
     taskStateOpen: "Å gjøre",
     taskStateWaiting: "Venter",
     taskStateDone: "Ferdig",
