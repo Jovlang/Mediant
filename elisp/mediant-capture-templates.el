@@ -11,17 +11,14 @@
 ;; Events sections of a Mediant.org file.
 ;;
 ;; Templates:
-;;   t  To-do task                   — plain TODO heading
-;;   w  Waiting task                 — plain WAITING heading
-;;   y  Someday task                 — plain SOMEDAY heading
-;;   f  Completed task               — plain DONE heading
+;;   t  Task                        — choose a status for an undated task
 ;;   d  Task with deadline           — choose a status, then a DEADLINE
 ;;   s  Scheduled task               — choose a status, then a SCHEDULED date
 ;;   b  Scheduled task with deadline — choose a status, then both dates
 ;;   e  Event                        — plain heading with a standalone timestamp
-;;   W  Weekly event                 — event with a +1w repeating timestamp
+;;   w  Weekly event                 — event with a +1w repeating timestamp
 ;;   m  Monthly event                — event with a +1m repeating timestamp
-;;   Y  Yearly event                 — event with a +1y repeating timestamp
+;;   y  Yearly event                 — event with a +1y repeating timestamp
 ;;
 ;; Load this file after org-capture is available:
 ;;
@@ -45,7 +42,7 @@ PROMPT overrides the default minibuffer prompt."
             (if repeater (concat " " repeater) "")
             ">")))
 
-(defun mediant--capture-planned-task (&rest fields)
+(defun mediant--capture-task (&rest fields)
   "Prompt for a task status and dates for the Org planning FIELDS."
   (let* ((status (completing-read "Task status: "
                                   '("TODO" "WAITING" "SOMEDAY" "DONE")
@@ -56,43 +53,34 @@ PROMPT overrides the default minibuffer prompt."
                                (mediant--read-timestamp nil
                                                         (concat (capitalize field) ": "))))
                      fields " ")))
-    (concat "* " status " %?\n" planning "\n")))
+    (concat "* " status " %?\n" (when fields (concat planning "\n")))))
 
 (with-eval-after-load 'org-capture
   (let ((mediant-file (expand-file-name "Mediant.org" org-directory)))
     (dolist (template
-           `(("t" "To-do task" entry
+           `(("t" "Task" entry
               (file+headline ,mediant-file "Tasks")
-              "* TODO %?\n")
-             ("w" "Waiting task" entry
-              (file+headline ,mediant-file "Tasks")
-              "* WAITING %?\n")
-             ("y" "Someday task" entry
-              (file+headline ,mediant-file "Tasks")
-              "* SOMEDAY %?\n")
-             ("f" "Completed task" entry
-              (file+headline ,mediant-file "Tasks")
-              "* DONE %?\n")
+              (function mediant--capture-task))
              ("d" "Task with deadline" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()
-                           (mediant--capture-planned-task "DEADLINE"))))
+                           (mediant--capture-task "DEADLINE"))))
              ("s" "Scheduled task" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()
-                           (mediant--capture-planned-task "SCHEDULED"))))
+                           (mediant--capture-task "SCHEDULED"))))
              ;; Note: DEADLINE and SCHEDULED must be on the same line (separated
              ;; by a space), in that order, for Mediant (and Org agenda) to
              ;; parse them as planning info.
              ("b" "Scheduled task with deadline" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()
-                           (mediant--capture-planned-task "DEADLINE" "SCHEDULED"))))
+                           (mediant--capture-task "DEADLINE" "SCHEDULED"))))
              ("e" "Event" entry
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp nil "Event: ") "\n"))))
-             ("W" "Weekly event" entry
+             ("w" "Weekly event" entry
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1w" "Weekly: ") "\n"))))
@@ -100,7 +88,7 @@ PROMPT overrides the default minibuffer prompt."
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1m" "Monthly: ") "\n"))))
-             ("Y" "Yearly event" entry
+             ("y" "Yearly event" entry
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1y" "Yearly: ") "\n"))))))
