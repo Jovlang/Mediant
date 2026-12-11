@@ -22,6 +22,7 @@ describe("main.ts server mode", () => {
     vi.resetModules();
     vi.unstubAllGlobals();
     vi.useFakeTimers();
+    vi.clearAllTimers();
     vi.setSystemTime(new Date(2026, 3, 20, 10, 0, 0));
     document.body.innerHTML = '<div id="agenda"></div>';
     localStorage.clear();
@@ -199,6 +200,111 @@ describe("main.ts server mode", () => {
     expect(putCalls[1].version).toBe("v1a");
     expect(JSON.parse(putCalls[1].body).content).toContain("** TODO Work two");
   });
+
+  it("routes edits by file and keeps queued saves when another file changes", async () => {
+    const files = new Map([
+      ["personal.org", { content: "** TODO Personal\nSCHEDULED: <2026-04-20 Mon 11:00>\n- [ ] Call\n", version: "p1" }],
+      ["work.org", { content: "** TODO Work\nSCHEDULED: <2026-04-20 Mon 12:00 +1w>\n- [ ] Send\n", version: "w1" }],
+    ]);
+    const eventSources: FakeEventSource[] = [];
+    const puts: { path: string; content: string; version: string }[] = [];
+    let releaseWorkSave: (() => void) | undefined;
+
+    class FakeEventSource {
+      onmessage: ((event: { data: string }) => void) | null = null;
+      constructor(_url: string) {
+        eventSources.push(this);
+      }
+    }
+
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal("fetch", vi.fn((input: string, init?: RequestInit) => {
+      expect(input).toBe("/api/source");
+      if (init?.method !== "PUT") {
+        return Promise.resolve(makeMockResponse(200, JSON.stringify({
+          inbox: "Mediant.org",
+          files: [...files].map(([path, source]) => ({ path, ...source })),
+        })));
+      }
+
+      const body = JSON.parse(String(init.body));
+      puts.push(body);
+      const previousVersion = files.get(body.path)?.version ?? "";
+      expect(body.version).toBe(previousVersion);
+      const version = `v${puts.length}`;
+      const commit = () => {
+        files.set(body.path, { content: body.content, version });
+        return makePutResponse(version);
+      };
+      if (body.path === "work.org" && body.version === "w1") {
+        return new Promise(resolve => {
+          releaseWorkSave = () => resolve(commit());
+        });
+      }
+      return Promise.resolve(commit());
+    }));
+
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".item-title[data-source-file='work.org']") !== null);
+
+    const personalCheckbox = document.querySelector<HTMLElement>(".checkbox-item[data-source-file='personal.org']")!;
+    const workTitle = document.querySelector<HTMLElement>(".item-title[data-source-file='work.org']")!;
+    expect(personalCheckbox.dataset.line).toBe(workTitle.dataset.line);
+    personalCheckbox.click();
+    await flush();
+    expect(puts[0]).toMatchObject({ path: "personal.org", version: "p1", content: expect.stringContaining("- [X] Call") });
+    expect(files.get("work.org")?.content).toContain("- [ ] Send");
+
+    document.querySelector<HTMLElement>(".item-title[data-source-file='work.org']")!.click();
+    const titleInput = document.querySelector<HTMLInputElement>("#add-title")!;
+    expect(titleInput.value).toBe("Work");
+    titleInput.value = "Work in progress";
+    titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(puts[1]).toMatchObject({ path: "work.org", version: "w1" });
+
+    files.set("personal.org", { content: "** TODO Personal from disk\n", version: "p2" });
+    files.set("new.org", { content: "** NEXT New file\n", version: "n1" });
+    eventSources[0].onmessage?.({ data: "changed" });
+    await waitFor(() => document.querySelector(".item-title[data-source-file='new.org']") !== null);
+    expect(document.querySelector(".add-panel.is-open")).not.toBeNull();
+    expect(document.querySelector(".item-title[data-source-file='personal.org']")?.textContent).toBe("Personal from disk");
+
+    titleInput.value = "Work final";
+    titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(puts).toHaveLength(2);
+    expect(releaseWorkSave).toBeDefined();
+    releaseWorkSave!();
+    await waitFor(() => files.get("work.org")?.content.includes("Work final") === true);
+    expect(puts[2]).toMatchObject({ path: "work.org", version: "v2", content: expect.stringContaining("** TODO Work final") });
+    expect(files.get("personal.org")?.content).toBe("** TODO Personal from disk\n");
+
+    // Occurrence writes still use the same source file and unshifted slot.
+    const skip = document.querySelector<HTMLInputElement>(".occurrence-toggle-checkbox")!;
+    skip.checked = true;
+    skip.dispatchEvent(new Event("change", { bubbles: true }));
+    await waitFor(() => files.get("work.org")?.content.includes(":EXCEPTION-2026-04-20: cancelled") === true);
+
+    const panel = document.querySelector<HTMLDialogElement>(".add-panel")!;
+    panel.dispatchEvent(new Event("cancel", { cancelable: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
+    const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    capture.value = "Quick capture";
+    capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await waitFor(() => files.get("Mediant.org")?.content.includes("** TODO Quick capture") === true);
+    expect(puts.at(-1)).toMatchObject({ path: "Mediant.org", version: "" });
+
+    capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    document.querySelector<HTMLButtonElement>(".add-item-btn")!.click();
+    titleInput.value = "Panel capture";
+    panel.dispatchEvent(new Event("cancel", { cancelable: true }));
+    await waitFor(() => files.get("Mediant.org")?.content.includes("** TODO Panel capture") === true);
+    expect(files.get("Mediant.org")?.content).toContain("** TODO Quick capture");
+
+    files.delete("new.org");
+    eventSources[0].onmessage?.({ data: "removed" });
+    await waitFor(() => document.querySelector(".item-title[data-source-file='new.org']") === null);
+  });
+
 });
 
 async function waitFor(predicate: () => boolean): Promise<void> {

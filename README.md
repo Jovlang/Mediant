@@ -1,6 +1,6 @@
 # Mediant
 
-A calm, focused agenda backed by one plain text file: `Mediant.org`.
+A calm, focused agenda backed by plain-text Org files.
 
 > Not every future thing is the same kind of thing.
 
@@ -74,7 +74,7 @@ Task status records your relationship to the work:
 
 Dates control time-based placement. Any task status can have a scheduled date, a deadline, or a standalone timestamp. For example, `WAITING` with a deadline still appears in the deadline overview. The overview includes open tasks and the calendar can also show completed tasks.
 
-Under **Tasks** (**Når jeg har tid** in Norwegian), undated `NEXT` entries appear first, followed by `TODO` and any visible `DONE` entries. Each group keeps source order. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing headings that start with the `NEXT` keyword are recognised as tasks.
+Under **Tasks** (**Når jeg har tid** in Norwegian), undated `NEXT` entries appear first, followed by `TODO` and any visible `DONE` entries. Each group follows filename order across files and source order within each file. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing headings that start with the `NEXT` keyword are recognised as tasks.
 
 ---
 
@@ -115,16 +115,16 @@ For predictable results, add items to `Mediant.org` through Mediant itself or th
 Mediant has three layers:
 
 ```text
-Mediant.org → parser → agenda → UI
+Org sources → parser → agenda → UI
 ```
 
-The Mediant.org file is the source of truth.
+In server mode, the Org files on disk are the source of truth.
 
 The parser reads the Mediant.org dialect into structured entries.
 
 The agenda generator decides what should appear in the deadline overview, calendar, or an undated task list for the current view.
 
-The UI renders that agenda and writes common edits back into the original Mediant.org source.
+The UI renders that agenda and writes edits back to each item’s original source.
 
 Parsing is about the source dialect. Agenda classification is about what the interface needs to show.
 
@@ -152,19 +152,19 @@ This is useful for:
 
 ### Server mode
 
-Run Mediant against one Mediant.org file. With no target, Mediant uses `./Mediant.org`.
+Run Mediant against a file or a directory. With no target, Mediant uses `./Mediant.org`.
 
 ```sh
 mediant                      # ./Mediant.org
 mediant ~/org/Mediant.org    # explicit file
-mediant ~/org/               # ~/org/Mediant.org
+mediant ~/org/               # every top-level .org file
 ```
 
-Passing a directory is only a convenience for selecting that directory's `Mediant.org`; Mediant does not load every `.org` file in the directory.
+A directory target combines every top-level regular `.org` file into one agenda. The scan skips nested directories and symbolic links. Existing entries are edited in their original files. New tasks and events go to `Mediant.org` in that directory, which Mediant creates on the first capture if needed.
 
-Mediant starts a tiny Node server bound to `127.0.0.1`. The browser hydrates from disk, writes edits back to the same file, and receives live updates when that file changes externally.
+Mediant starts a tiny Node server bound to `127.0.0.1`. The browser loads the sources from disk and receives live updates as files change, appear, or disappear.
 
-That means you can edit the Mediant.org file from Emacs and see the browser UI update automatically.
+That means you can edit the Org files from Emacs and see the browser UI update automatically.
 
 This is useful for:
 
@@ -172,7 +172,7 @@ This is useful for:
 * combining Emacs editing with a browser agenda
 * local desktop use
 * mobile access through Tailscale, SSH tunnels, or a reverse proxy
-* syncing Mediant.org with Dropbox, Syncthing, git, Nextcloud, or anything else
+* syncing Org files with Dropbox, Syncthing, git, Nextcloud, or anything else
 
 Mediant does not include authentication. If you expose it beyond localhost, put it behind something you trust.
 
@@ -236,15 +236,15 @@ Build once:
 npm run build
 ```
 
-Run Mediant against one Mediant.org file. With no argument, the default source is `./Mediant.org`.
+Pass an Org file or directory to the CLI. With no argument, the default source is `./Mediant.org`.
 
 ```sh
 node server/cli.mjs                       # ./Mediant.org
 node server/cli.mjs ~/org/Mediant.org     # explicit file
-node server/cli.mjs ~/org/                # ~/org/Mediant.org
+node server/cli.mjs ~/org/                # every top-level .org file
 ```
 
-Passing a directory selects `Mediant.org` inside that directory. It is not an org-directory indexing mode.
+With a directory target, the agenda follows edits, additions, renames, and deletions of top-level Org files while the server is running.
 
 By default, the server listens on:
 
@@ -288,18 +288,9 @@ kill <pid>
 
 ### Server behavior
 
-In server mode:
+In single-file mode, the chosen file receives both edits and captures. If the file is missing on startup, Mediant creates it. In directory mode, each existing item keeps its own source file and new captures go to `Mediant.org`.
 
-* the browser loads the Mediant.org source file from disk
-* UI edits are written back to that file
-* new captures are appended to that file
-* external edits are detected automatically
-* updates are pushed to the browser with Server-Sent Events
-* the Mediant.org file on disk is the source of truth
-
-Conflict strategy: **disk wins**.
-
-If the file changes underneath the browser, the server rejects the stale write with `409`, and the UI reloads from disk.
+The server tracks versions per file and pushes change notifications via Server-Sent Events. If an external editor changes a file before a browser save reaches the server, the server rejects that save with `409` and the UI reloads from disk. Pending saves to other files can continue.
 
 ### Security
 
@@ -352,7 +343,7 @@ Click an item to open the edit panel.
 
 Edits autosave as fields change. There is no separate Save button.
 
-The editor preserves source text it does not own and updates the relevant canonical fields in the Mediant.org source. Changing **Task status** edits only the keyword on the heading, including for a recurring task.
+The editor preserves source text it does not own and updates the relevant canonical fields in the entry’s source file. Changing **Task status** edits only the keyword on the heading, including for a recurring task.
 
 The completion control on an agenda row marks an open task `DONE` or reopens a completed task as `TODO`. Completing a recurring task through that control advances its repeating dates and keeps its open status.
 
@@ -474,7 +465,7 @@ Mediant reads and writes a small Org-readable dialect. Its model is intentionall
 - **No tag inheritance** — tags are only read from the heading they appear on; parent tags do not propagate to children.
 - **Fixed task statuses** — the five built-in keywords are recognised immediately after the heading stars. Other keywords are part of the title.
 
-Every editable field maps to one obvious location in the source file. Features like tag inheritance, inline timestamps, and org-directory indexing weaken that contract, so Mediant does not support them.
+Every editable field maps to one obvious location in the source file. Tag inheritance and inline timestamps fall outside that editing model.
 
 Canonical event:
 
@@ -645,15 +636,15 @@ All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter 
 
 In server mode, Mediant exposes three endpoints on top of the static UI.
 
-| Method | Path          | Purpose                                                                                    |
-| ------ | ------------- | ------------------------------------------------------------------------------------------ |
-| `GET`  | `/api/source` | Returns JSON: `{ content, version }`. |
-| `PUT`  | `/api/source` | Writes the Mediant.org source file. Body JSON: `{ content, version }`. Version mismatch returns `409`. |
-| `GET`  | `/api/events` | Server-Sent Events stream. Emits `data: <changeToken>` when the Mediant.org source file changes on disk. |
+| Method | Path | Single-file target | Directory target |
+| ------ | ---- | ------------------ | ---------------- |
+| `GET` | `/api/source` | Returns `{ content, version }` | Returns `{ files: [{ path, content, version }], inbox }` |
+| `PUT` | `/api/source` | Saves `{ content, version }` | Saves one file using `{ path, content, version }` |
+| `GET` | `/api/events` | Streams source changes | Streams changes to files and directory membership |
 
-The version is the Mediant.org source file's modification timestamp (milliseconds). SSE change tokens are monotonic invalidation hints for the current server process; clients re-read `/api/source` and compare the version.
+In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing inbox with an empty version. Each version token applies to one file.
 
-Write conflicts are rejected with `409`. The UI then reloads the Mediant.org source file from disk.
+SSE messages carry a monotonic `data: <changeToken>` hint for the current server process. Clients re-read `/api/source` and compare file versions. A stale write returns `409`, and the UI reloads the current files from disk.
 
 ---
 
@@ -662,13 +653,13 @@ Write conflicts are rejected with `409`. The UI then reloads the Mediant.org sou
 Mediant is split into three main stages:
 
 ```text
-Mediant.org → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
+Org files → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
                OrgEntry[]          Agenda model          HTML/CSS
 ```
 
 ### Parser layer
 
-The parser reads Mediant.org source into structures that reflect the Mediant.org file:
+The parser reads each Org source separately and records its filename and line numbers alongside the parsed content:
 
 * headings
 * TODO state
@@ -796,7 +787,7 @@ Mediant uses browser `localStorage` for UI preferences and, in static mode, the 
 
 In static mode, the Mediant.org source lives in the browser.
 
-In server mode, the Mediant.org source lives in the file passed to the CLI, or `Mediant.org` when the target is omitted or is a directory. UI preferences are still browser-local.
+In server mode, source content lives on disk in the selected file or the top-level Org files of the selected directory. UI preferences stay in the browser.
 
 ---
 
@@ -826,9 +817,9 @@ For unsupported syntax, the preferred behavior is graceful ignoring and preserva
 
 Mediant is designed so the important data remains outside Mediant.
 
-Your Mediant.org file can be edited with other tools, synced with whatever you prefer, backed up normally, and read without this project.
+Your Org files can be edited with other tools, synced with whatever you prefer, backed up normally, and read without this project.
 
-Mediant should make the file nicer to use, not make the file depend on Mediant.
+The files remain usable independently of Mediant.
 
 ---
 

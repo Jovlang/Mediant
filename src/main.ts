@@ -27,11 +27,15 @@ const MONTH_AHEAD_DAYS = 30;
 
 // ── State ────────────────────────────────────────────────────────────
 
-let entries = parseOrg("");
+let entries: OrgEntry[] = [];
 let currentStart = todayMidnight();
-let currentSource = localStorage.getItem("mediant-org-source") ?? "";
+// Static and single-file server mode both use the unnamed source.
+let sources = new Map<string, SourceData>([["", {
+  content: localStorage.getItem("mediant-org-source") ?? "",
+  version: "",
+}]]);
+let captureFile = "";
 let serverMode = false;
-let serverSourceVersion: string | null = null;
 let agendaLoaded = false;
 let activeTagFilters = new Set<string>();
 let activeTaskState: TaskState | null = null;
@@ -62,6 +66,7 @@ let addPanelEl: HTMLDialogElement | null = null;
 let addPanelDeleteBtnEl: HTMLButtonElement | null = null;
 let deleteArmedTimer: number | null = null;
 let editingLine: number | null = null;
+let editingSourceFile = "";
 let editingBaseDate: string | null = null;
 let editingLevel: number = 1;
 let editingPriority: "A" | "B" | "C" | null = null;
@@ -134,13 +139,15 @@ let revealedOccCancel = false;
 let revealedOccMove = false;
 let revealedOccNote = false;
 let revealedDescription = false;
-let queuedEditSource: string | null = null;
-let queuedEditEpoch: number | null = null;
-let inFlightEditSource: string | null = null;
-let inFlightEditEpoch: number | null = null;
-let editSaveInFlight = false;
-let editSavePromise: Promise<boolean> | null = null;
-let sourceEpoch = 0;
+interface SourceSave {
+  pending: string | null;
+  inFlight: string | null;
+  promise: Promise<boolean> | null;
+}
+
+const sourceSaves = new Map<string, SourceSave>();
+let reloadPromise: Promise<void> | null = null;
+let reloadRequested = false;
 
 function buildQuickCaptureOverlay(): void {
   quickCaptureOverlayEl = document.createElement("div");
@@ -203,19 +210,18 @@ function isQuickCaptureOpen(): boolean {
 }
 
 async function submitQuickCapture(): Promise<void> {
-  if (!quickCaptureInputEl) return;
+  if (!quickCaptureInputEl || quickCaptureInputEl.readOnly) return;
   const text = quickCaptureInputEl.value.trim();
   if (!text) return;
 
-  const src = currentSource;
+  const src = sourceContent(captureFile);
   const updated = appendQuickCaptureToTasks(src, text);
   if (updated === src) return;
 
   quickCaptureInputEl.readOnly = true;
   if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
   try {
-    const result = await persistSource(updated);
-    if (result === "saved") {
+    if (await queueSourceSave(captureFile, updated)) {
       quickCaptureInputEl.value = "";
     } else if (quickCaptureErrorEl) {
       quickCaptureErrorEl.textContent = t("couldNotSaveTask");
@@ -340,7 +346,8 @@ function buildAddPanel(): void {
   taskState.select.addEventListener("change", () => {
     const state = TASK_STATES.find(value => value === taskState.select.value);
     if (editingLine !== null && state) {
-      void queueEditSourceSave(setTaskStateInSource(editSaveBaseSource(), editingLine, state));
+      const source = sourceContent(editingSourceFile);
+      void queueSourceSave(editingSourceFile, setTaskStateInSource(source, editingLine, state));
     }
   });
   detailsSection.appendChild(taskState.container);
@@ -677,7 +684,8 @@ function buildAddPanel(): void {
       return;
     }
     disarmDeleteBtn();
-    deleteOrgBlock(editingLine);
+    const source = sourceContent(editingSourceFile);
+    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine));
     closeAddPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
@@ -1557,24 +1565,9 @@ function buildPanelOrgText(opts: { focusInvalid: boolean }): string | null {
   });
 }
 
-function clearQueuedEditSave(): void {
-  queuedEditSource = null;
-  queuedEditEpoch = null;
-}
-
-function editSaveBaseSource(): string {
-  const currentEpoch = sourceEpoch;
-  if (queuedEditSource !== null && queuedEditEpoch === currentEpoch) {
-    return queuedEditSource;
-  }
-  if (inFlightEditSource !== null && inFlightEditEpoch === currentEpoch) {
-    return inFlightEditSource;
-  }
-  return currentSource;
-}
-
-function editSaveBaseEpoch(): number {
-  return sourceEpoch;
+function sourceContent(file: string): string {
+  const save = sourceSaves.get(file);
+  return save?.pending ?? save?.inFlight ?? sources.get(file)?.content ?? "";
 }
 
 function restoreFocusAfterPanelClose(): void {
@@ -1584,49 +1577,47 @@ function restoreFocusAfterPanelClose(): void {
   }
 }
 
-function queueEditSourceSave(updated: string): Promise<boolean> {
-  if (updated === editSaveBaseSource()) return editSavePromise ?? Promise.resolve(true);
-  queuedEditSource = updated;
-  queuedEditEpoch = editSaveBaseEpoch();
-  if (editSaveInFlight && editSavePromise) return editSavePromise;
-  editSavePromise = drainEditSourceSaves();
-  return editSavePromise;
+function queueSourceSave(file: string, updated: string): Promise<boolean> {
+  const existing = sourceSaves.get(file);
+  if (updated === sourceContent(file)) return existing?.promise ?? Promise.resolve(true);
+  if (exceedsLimit(updated)) {
+    alert("Source exceeds the 4 MB limit.");
+    return Promise.resolve(false);
+  }
+
+  const save = existing ?? { pending: null, inFlight: null, promise: null };
+  save.pending = updated;
+  sourceSaves.set(file, save);
+  save.promise ??= drainSourceSaves(file, save);
+  // Keep rendered line numbers aligned with the text the next edit will use.
+  renderSourceAgenda();
+  return save.promise;
 }
 
-async function drainEditSourceSaves(): Promise<boolean> {
-  editSaveInFlight = true;
-  let ok = true;
+async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean> {
   try {
-    while (queuedEditSource !== null) {
-      const next = queuedEditSource;
-      const nextEpoch = queuedEditEpoch ?? sourceEpoch;
-      clearQueuedEditSave();
-      if (next === currentSource) continue;
-      if (nextEpoch !== sourceEpoch) {
-        ok = false;
-        continue;
+    while (sourceSaves.get(file) === save && save.pending !== null) {
+      const updated = save.pending;
+      save.pending = null;
+      save.inFlight = updated;
+      if (!await persistSource(file, updated, save)) {
+        if (sourceSaves.get(file) === save) {
+          invalidateSourceSave(file);
+          renderSourceAgenda();
+        }
+        return false;
       }
-      inFlightEditSource = next;
-      inFlightEditEpoch = nextEpoch;
-      let result: "saved" | "stale" | "failed";
-      try {
-        result = await persistSource(next, { expectedEpoch: nextEpoch });
-      } finally {
-        inFlightEditSource = null;
-        inFlightEditEpoch = null;
-      }
-      if (result === "failed") {
-        clearQueuedEditSave();
-        ok = false;
-        break;
-      }
-      if (result !== "saved") ok = false;
+      save.inFlight = null;
     }
-    return ok;
+    return sourceSaves.get(file) === save;
   } finally {
-    editSaveInFlight = false;
-    editSavePromise = null;
+    if (sourceSaves.get(file) === save) sourceSaves.delete(file);
   }
+}
+
+function invalidateSourceSave(file: string): void {
+  sourceSaves.delete(file);
+  if (editingLine !== null && editingSourceFile === file) closeInvalidatedEditPanel();
 }
 
 function scheduleEditAutosave(): void {
@@ -1634,7 +1625,8 @@ function scheduleEditAutosave(): void {
   if (!addPanelEl?.classList.contains("is-editing")) return;
   const orgText = buildPanelOrgText({ focusInvalid: false });
   if (orgText === null) return;
-  void queueEditSourceSave(replaceOrgBlockInSource(editSaveBaseSource(), editingLine, orgText));
+  const source = sourceContent(editingSourceFile);
+  void queueSourceSave(editingSourceFile, replaceOrgBlockInSource(source, editingLine, orgText));
 }
 
 function formatRepeaterValue(
@@ -1645,27 +1637,15 @@ function formatRepeaterValue(
 
 /** Return the entry currently open in the edit panel. */
 function findEditingEntry() {
-  return entries.find(e => e.sourceLineNumber === editingLine);
+  return entries.find(e => e.sourceFile === editingSourceFile && e.sourceLineNumber === editingLine);
 }
 
-function replaceOrgBlock(sourceLine: number, _sourceFile: string, newText: string): void {
-  void persistSource(replaceOrgBlockInSource(currentSource, sourceLine, newText));
+async function toggleDone(sourceLine: number, sourceFile: string): Promise<void> {
+  await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine));
 }
 
-async function toggleDone(sourceLine: number, _sourceFile: string): Promise<void> {
-  await persistSource(toggleDoneInSource(currentSource, sourceLine));
-}
-
-async function toggleCheckbox(parentSourceLine: number, index: number, _sourceFile: string): Promise<void> {
-  await persistSource(toggleCheckboxInSource(currentSource, parentSourceLine, index));
-}
-
-function deleteOrgBlock(sourceLine: number): void {
-  void persistSource(deleteOrgBlockInSource(currentSource, sourceLine));
-}
-
-function appendOrgText(orgText: string): void {
-  void persistSource(appendAgendaItemToSource(currentSource, orgText));
+async function toggleCheckbox(parentSourceLine: number, index: number, sourceFile: string): Promise<void> {
+  await queueSourceSave(sourceFile, toggleCheckboxInSource(sourceContent(sourceFile), parentSourceLine, index));
 }
 
 function openAddPanel(prefillDate: string | null = null, prefillTitle: string | null = null, defaultType: "todo" | "event" = "todo"): void {
@@ -1730,7 +1710,7 @@ function tsToDateTimeDisplay(ts: { date: string; startTime: string | null; endTi
   return t ? `${d} ${t}` : d;
 }
 
-function openEditPanel(sourceLine: number, _sourceFile: string, baseDate: string | null = null): void {
+function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string | null = null): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -1746,10 +1726,11 @@ function openEditPanel(sourceLine: number, _sourceFile: string, baseDate: string
   revealedOccNote = false;
   revealedDescription = false;
 
-  const entry = entries.find(e => e.sourceLineNumber === sourceLine);
+  const entry = entries.find(e => e.sourceFile === sourceFile && e.sourceLineNumber === sourceLine);
   if (!entry) return;
 
   editingLine = sourceLine;
+  editingSourceFile = sourceFile;
   editingBaseDate = baseDate;
   editingLevel = entry.level;
   editingPriority = entry.priority;
@@ -1960,11 +1941,11 @@ async function toggleOccurrenceSkipped(): Promise<void> {
   if (editingLine === null || editingBaseDate === null || !addPanelRefs) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const baseSource = editSaveBaseSource();
+  const baseSource = sourceContent(editingSourceFile);
   const updated = addPanelRefs.skipCheckbox.checked
     ? upsertProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, "cancelled")
     : removeProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`);
-  await queueEditSourceSave(updated);
+  await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
 
@@ -1974,11 +1955,11 @@ async function toggleOccurrenceIsLast(): Promise<void> {
   if (!entry) return;
   const nextBaseKey = nextOccurrenceBoundary(pickBaseTimestamp(entry), editingBaseDate);
   if (nextBaseKey === null) return;
-  const baseSource = editSaveBaseSource();
+  const baseSource = sourceContent(editingSourceFile);
   const updated = addPanelRefs.endSeriesCheckbox.checked
     ? upsertProperty(baseSource, entry, "SERIES-UNTIL", nextBaseKey)
     : removeProperty(baseSource, entry, "SERIES-UNTIL");
-  await queueEditSourceSave(updated);
+  await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
 
@@ -1986,8 +1967,8 @@ async function applyOverride(value: string, opts: { resetInput?: boolean } = {})
   if (editingLine === null || editingBaseDate === null) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const updated = upsertProperty(editSaveBaseSource(), entry, `EXCEPTION-${editingBaseDate}`, value);
-  await queueEditSourceSave(updated);
+  const updated = upsertProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-${editingBaseDate}`, value);
+  await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: opts.resetInput ?? true });
 }
 
@@ -1995,8 +1976,8 @@ async function applyNote(text: string): Promise<void> {
   if (editingLine === null || editingBaseDate === null) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const updated = upsertProperty(editSaveBaseSource(), entry, `EXCEPTION-NOTE-${editingBaseDate}`, text);
-  await queueEditSourceSave(updated);
+  const updated = upsertProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-NOTE-${editingBaseDate}`, text);
+  await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection();
 }
 
@@ -2007,8 +1988,8 @@ async function clearException(which: "override" | "note"): Promise<void> {
   const key = which === "override"
     ? `EXCEPTION-${editingBaseDate}`
     : `EXCEPTION-NOTE-${editingBaseDate}`;
-  const updated = removeProperty(editSaveBaseSource(), entry, key);
-  await queueEditSourceSave(updated);
+  const updated = removeProperty(sourceContent(editingSourceFile), entry, key);
+  await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: which === "override" });
 }
 
@@ -2017,14 +1998,15 @@ function closeAddPanel(): void {
   if (editingLine === null) {
     const orgText = buildPanelOrgText({ focusInvalid: false });
     if (orgText !== null) {
-      const before = editSaveBaseSource();
-      const newSource = appendAgendaItemToSource(before, orgText);
-      if (newSource !== before) void queueEditSourceSave(newSource);
+      const before = sourceContent(captureFile);
+      void queueSourceSave(captureFile, appendAgendaItemToSource(before, orgText));
     }
   }
   disarmDeleteBtn();
   addPanelEl.classList.remove("is-open");
   addPanelEl.close();
+  editingLine = null;
+  editingBaseDate = null;
 
   restoreFocusAfterPanelClose();
 }
@@ -2309,102 +2291,113 @@ function exceedsLimit(source: string): boolean {
 
 // ── Source persistence ─────────────────────────────────────────────
 
-/**
- * Probe for a running Mediant server. In server mode, the UI reads/writes
- * the configured Org file via /api/source instead of localStorage, and
- * subscribes to /api/events for external file changes.
- */
-interface ServerSourceData {
-  content: string;
-  version: string;
+interface SourceData {
+  readonly content: string;
+  readonly version: string;
+}
+
+type ServerSourceData = SourceData | { files: Array<SourceData & { path: string }>; inbox: string };
+
+async function readServerSources(): Promise<{ files: Map<string, SourceData>; inbox: string } | null> {
+  const response = await fetch("/api/source");
+  if (!response.ok) return null;
+  const data = await response.json() as ServerSourceData;
+  if ("files" in data) {
+    return { files: new Map(data.files.map(file => [file.path, file])), inbox: data.inbox };
+  }
+  if (typeof data.content !== "string" || typeof data.version !== "string") return null;
+  return { files: new Map([["", data]]), inbox: "" };
 }
 
 async function probeServer(): Promise<boolean> {
   try {
-    const r = await fetch("/api/source");
-    if (!r.ok) return false;
-    const data = await r.json() as ServerSourceData;
-    serverSourceVersion = data.version;
-    applyParsedSource(data.content);
+    const snapshot = await readServerSources();
+    if (!snapshot) return false;
+    sources = snapshot.files;
+    captureFile = snapshot.inbox;
     serverMode = true;
+    refreshEntries();
     return true;
   } catch {
     return false;
   }
 }
 
-/**
- * Write `updated` to the active backend (server PUT or localStorage),
- * then refresh entries and re-render. On a server version mismatch
- * (409), reload the file from disk — the on-disk copy wins.
- */
-async function persistSource(
-  updated: string,
-  opts: { expectedEpoch?: number } = {},
-): Promise<"saved" | "stale" | "failed"> {
-  if (exceedsLimit(updated)) {
-    alert("Source exceeds the 4 MB limit.");
-    return "failed";
-  }
-
-  if (serverMode) {
-    const expectedEpoch = opts.expectedEpoch ?? sourceEpoch;
-    try {
-      const r = await fetch("/api/source", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({ content: updated, version: serverSourceVersion ?? "" }),
-      });
-      if (r.status === 409) {
-        alert("File was modified externally; reloading from disk.");
-        await reloadFromServer();
-        return "stale";
-      }
-      if (!r.ok) {
-        alert(`Failed to save: ${r.status} ${r.statusText}`);
-        return "failed";
-      }
-      if (sourceEpoch !== expectedEpoch) {
-        await reloadFromServer();
-        return "stale";
-      }
-      const result = await r.json() as { version: string };
-      serverSourceVersion = result.version;
-      applyParsedSource(updated);
-      render();
-      return "saved";
-    } catch (e) {
-      alert(`Save failed: ${(e as Error).message}`);
-      return "failed";
+async function persistSource(file: string, content: string, save: SourceSave): Promise<boolean> {
+  try {
+    if (!serverMode) {
+      localStorage.setItem("mediant-org-source", content);
+      sources.set(file, { content, version: "" });
+      return true;
     }
-  }
 
-  localStorage.setItem("mediant-org-source", updated);
-  applyParsedSource(updated);
-  render();
-  return "saved";
+    const version = sources.get(file)?.version ?? "";
+    const response = await fetch("/api/source", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ content, version, ...(file ? { path: file } : {}) }),
+    });
+    if (response.status === 409) {
+      alert("File was modified externally; reloading from disk.");
+      await reloadFromServer();
+      return false;
+    }
+    if (!response.ok) {
+      alert(`Failed to save: ${response.status} ${response.statusText}`);
+      return false;
+    }
+    const result = await response.json() as { version: string };
+    if (sourceSaves.get(file) !== save) {
+      await reloadFromServer();
+      return false;
+    }
+    sources.set(file, { content, version: result.version });
+    return true;
+  } catch (e) {
+    alert(`Save failed: ${(e as Error).message}`);
+    return false;
+  }
 }
 
-async function reloadFromServer(): Promise<void> {
+function reloadFromServer(): Promise<void> {
+  reloadRequested = true;
+  reloadPromise ??= refreshServerSources();
+  return reloadPromise;
+}
+
+async function refreshServerSources(): Promise<void> {
   try {
-    const r = await fetch("/api/source");
-    if (!r.ok) return;
-    const data = await r.json() as ServerSourceData;
-    if (serverSourceVersion === data.version) return;
+    while (reloadRequested) {
+      reloadRequested = false;
+      const before = new Map(sources);
+      const snapshot = await readServerSources();
+      if (!snapshot) return;
+      captureFile = snapshot.inbox;
 
-    const isObservedInFlightSave = data.content === inFlightEditSource;
-    const invalidatesActiveEdit = !isObservedInFlightSave;
-    if (invalidatesActiveEdit) {
-      clearQueuedEditSave();
-      sourceEpoch += 1;
-      if (editingLine !== null) closeInvalidatedEditPanel();
+      let changed = false;
+      for (const file of new Set([...before.keys(), ...snapshot.files.keys()])) {
+        const current = sources.get(file);
+        // A PUT completed after this GET started. Recheck instead of applying
+        // a snapshot that may predate the save.
+        if (current !== before.get(file)) {
+          reloadRequested = true;
+          continue;
+        }
+        const incoming = snapshot.files.get(file);
+        if (current?.version === incoming?.version) continue;
+        if (!incoming || sourceSaves.get(file)?.inFlight !== incoming.content) {
+          invalidateSourceSave(file);
+        }
+        if (incoming) sources.set(file, incoming);
+        else sources.delete(file);
+        changed = true;
+      }
+      if (changed) renderSourceAgenda();
     }
-
-    serverSourceVersion = data.version;
-    applyParsedSource(data.content);
-    render();
   } catch {
-    // swallow — next SSE event or user action will retry
+    // The next SSE event or focus change will retry.
+  } finally {
+    reloadPromise = null;
   }
 }
 
@@ -2422,12 +2415,18 @@ function subscribeToServerChanges(): void {
 
 async function loadFromTextarea(source: string): Promise<void> {
   currentStart = todayMidnight();
-  await persistSource(source);
+  if (source === sourceContent("")) renderSourceAgenda();
+  else await queueSourceSave("", source);
 }
 
-function applyParsedSource(source: string): void {
-  currentSource = source;
-  entries = parseOrg(source);
+function refreshEntries(): void {
+  const files = [...new Set([...sources.keys(), ...sourceSaves.keys()])].sort();
+  entries = files.flatMap(file => parseOrg(sourceContent(file), file));
+}
+
+function renderSourceAgenda(): void {
+  refreshEntries();
+  render();
 }
 
 // ── Render ───────────────────────────────────────────────────────────

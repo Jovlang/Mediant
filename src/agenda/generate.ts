@@ -181,7 +181,9 @@ export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
   results.sort((a, b) => {
     const completionOrder = Number(a.entry.todo === "DONE") - Number(b.entry.todo === "DONE");
     const nextOrder = Number(b.entry.todo === "NEXT") - Number(a.entry.todo === "NEXT");
-    return nextOrder || completionOrder || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
+    return nextOrder || completionOrder
+      || a.entry.sourceFile.localeCompare(b.entry.sourceFile)
+      || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
   });
   return results;
 }

@@ -115,31 +115,90 @@ describe("server/cli.mjs", () => {
     await stream.close();
   });
 
-  it("uses Mediant.org inside a directory target as the only source", async () => {
+  it("loads top-level Org files and writes only the requested file", async () => {
     const server = await startServerInDirectory({
       "Mediant.org": "** TODO Main task\n",
-      "work.org": "** TODO Ignored task\n",
+      "work.org": "** TODO Work task\n",
+      "notes.txt": "** TODO Ignore text file\n",
+      "nested.org/hidden.org": "** TODO Ignore subdirectory\n",
     });
+    await fs.symlink(path.join(server.dirPath, "work.org"), path.join(server.dirPath, "alias.org"));
 
-    const response = await fetch(server.url("/api/source"));
-    const data = await response.json();
-    expect(data.content).toBe("** TODO Main task\n");
-    expect(data.content).not.toContain("Ignored task");
+    const source = await (await fetch(server.url("/api/source"))).json();
+    expect(source.inbox).toBe("Mediant.org");
+    expect(source.files.map(({ path, content }) => [path, content])).toEqual([
+      ["Mediant.org", "** TODO Main task\n"],
+      ["work.org", "** TODO Work task\n"],
+    ]);
 
-    const put = await fetch(server.url("/api/source"), {
+    const main = source.files[0];
+    const work = source.files[1];
+    const put = async (path, content, version) => fetch(server.url("/api/source"), {
       method: "PUT",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        content: "** TODO Main task\n** TODO New capture\n",
-        version: data.version,
-      }),
+      body: JSON.stringify({ path, content, version }),
     });
-    expect(put.status).toBe(200);
+    expect((await put("work.org", "** DONE Work task\n", work.version)).status).toBe(200);
+    expect((await put("work.org", "** TODO Stale edit\n", work.version)).status).toBe(409);
+    expect(await fs.readFile(path.join(server.dirPath, "Mediant.org"), "utf-8")).toBe(main.content);
+    expect(await fs.readFile(path.join(server.dirPath, "work.org"), "utf-8")).toBe("** DONE Work task\n");
+    expect((await put("Mediant.org", "** TODO New capture\n", main.version)).status).toBe(200);
+    expect((await put("../work.org", "", "")).status).toBe(400);
+    expect((await put("nested.org/hidden.org", "", "")).status).toBe(400);
+    expect((await put("alias.org", "", "")).status).toBe(404);
+  });
 
-    expect(await fs.readFile(path.join(server.dirPath, "Mediant.org"), "utf-8"))
-      .toContain("New capture");
-    expect(await fs.readFile(path.join(server.dirPath, "work.org"), "utf-8"))
-      .toBe("** TODO Ignored task\n");
+  it("creates the directory inbox on its first write and returns a usable version", async () => {
+    const server = await startServerInDirectory({});
+    const get = async () => (await fetch(server.url("/api/source"))).json();
+    expect(await get()).toEqual({ files: [], inbox: "Mediant.org" });
+    expect(existsSync(path.join(server.dirPath, "Mediant.org"))).toBe(false);
+
+    const put = async (content, version) => fetch(server.url("/api/source"), {
+      method: "PUT",
+      body: JSON.stringify({ path: "Mediant.org", content, version }),
+    });
+    const first = await put("** TODO First capture\n", "");
+    expect(first.status).toBe(200);
+    const { version } = await first.json();
+    expect((await get()).files[0].version).toBe(version);
+    expect((await put("** TODO Second capture\n", version)).status).toBe(200);
+  });
+
+  it("streams changes when directory sources are added, replaced, renamed, or removed", async () => {
+    const server = await startServerInDirectory({ "work.org": "** TODO Work\n" });
+    const stream = await openEventStream(server.port, "/api/events");
+    const getFiles = async () => (await (await fetch(server.url("/api/source"))).json()).files;
+    let token = await stream.nextEvent();
+    const nextChange = async () => {
+      const next = await stream.nextEvent();
+      expect(Number(next)).toBeGreaterThan(Number(token));
+      token = next;
+      return getFiles();
+    };
+
+    try {
+      await fs.writeFile(path.join(server.dirPath, "personal.org"), "** TODO Personal\n");
+      expect((await nextChange()).map(file => file.path)).toEqual(["personal.org", "work.org"]);
+
+      await fs.writeFile(path.join(server.dirPath, "temp"), "** NEXT Changed\n");
+      await fs.rename(path.join(server.dirPath, "temp"), path.join(server.dirPath, "work.org"));
+      const replaced = (await nextChange()).find(file => file.path === "work.org");
+      expect(replaced.content).toBe("** NEXT Changed\n");
+
+      await fs.rename(path.join(server.dirPath, "work.org"), path.join(server.dirPath, "renamed.org"));
+      expect((await nextChange()).map(file => file.path)).toEqual(["personal.org", "renamed.org"]);
+
+      await fs.unlink(path.join(server.dirPath, "renamed.org"));
+      expect((await nextChange()).map(file => file.path)).toEqual(["personal.org"]);
+      const stale = await fetch(server.url("/api/source"), {
+        method: "PUT",
+        body: JSON.stringify({ path: "work.org", content: "Stale edit", version: replaced.version }),
+      });
+      expect(stale.status).toBe(409);
+      expect(existsSync(path.join(server.dirPath, "work.org"))).toBe(false);
+    } finally {
+      await stream.close();
+    }
   });
 
   it("creates Mediant.org in the current directory when no target is given", async () => {
@@ -201,7 +260,9 @@ async function startServerInDirectory(files: Record<string, string>): Promise<{
 }> {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "mediant-server-test-"));
   for (const [name, content] of Object.entries(files)) {
-    await fs.writeFile(path.join(tmpDir, name), content, "utf-8");
+    const file = path.join(tmpDir, name);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, content, "utf-8");
   }
 
   const port = await getFreePort();
