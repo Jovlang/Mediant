@@ -103,10 +103,9 @@ describe("parseTimestamps", () => {
     expect(results[0].repeater).toEqual({ mark: "++", value: 1, unit: "m" });
   });
 
-  it("ignores zero-value repeaters", () => {
+  it("rejects a non-advancing repeater as a whole", () => {
     const results = parseTimestamps("<2026-04-06 ma. +0d>");
-    expect(results).toHaveLength(1);
-    expect(results[0].repeater).toBeNull();
+    expect(results).toHaveLength(0);
   });
 
   it("handles Norwegian weekday names", () => {

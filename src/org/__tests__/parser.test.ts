@@ -265,14 +265,11 @@ describe("active timestamps", () => {
     expect(entries[0].planning).toHaveLength(1);
   });
 
-  it("mixed prose + timestamp line is ignored (not a timestamp-only line)", () => {
-    // Inline timestamps embedded in prose ("Meet at <date> sharp.") are not
-    // supported — only lines whose entire content is a timestamp are recognised.
-    // Use a #+begin_src description block to store free-text body content.
+  it("extracts an active timestamp embedded in prose", () => {
     const entries = parseOrg(
       "** Event\nMeet at <2026-04-07 ti. 15:00> sharp.\n",
     );
-    expect(entries[0].timestamps).toHaveLength(0);
+    expect(entries[0].timestamps).toHaveLength(1);
     expect(entries[0].body).toBe("");
   });
 });

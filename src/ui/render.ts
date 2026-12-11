@@ -337,6 +337,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       time.setAttribute("aria-label", item.entry.todo === "DONE" ? t("markNotDone") : t("markDone"));
     }
     const title = renderTitle(item.entry);
+    if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
     row.append(time, renderTitleWithTags(title, item.entry.tags, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
     section.appendChild(row);
@@ -358,6 +359,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       time.setAttribute("aria-label", dl.entry.todo === "DONE" ? t("markNotDone") : t("markDone"));
     }
     const title = renderTitle(dl.entry);
+    if (dl.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(dl.sourceTimestamp.offset);
     if (dl.baseDate) title.dataset.baseDate = dl.baseDate;
     const checklist = dl.entry.checkboxItems.length > 0
       ? renderCheckboxItems(dl.entry.checkboxItems, dl.entry.sourceLineNumber, dl.entry.sourceFile)
@@ -486,7 +488,8 @@ function renderItem(
   }
 
   const title = renderTitle(item.entry);
-  if (item.baseDate) title.dataset.baseDate = item.baseDate;
+  if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
+    if (item.baseDate) title.dataset.baseDate = item.baseDate;
   if (item.override) {
     title.insertBefore(document.createTextNode(" "), title.firstChild);
     title.insertBefore(renderOverrideChip(item.override, moveDirection(item)), title.firstChild);

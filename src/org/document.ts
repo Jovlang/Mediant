@@ -1,0 +1,319 @@
+// Absolute, half-open UTF-16 offsets into one immutable source snapshot.
+import { TASK_STATES } from "./model.ts";
+import { timestampCandidate } from "./timestamp.ts";
+
+export interface Span { readonly start: number; readonly end: number }
+export interface Line extends Span {
+  readonly number: number;
+  readonly contentEnd: number;
+  readonly text: string;
+  readonly eol: string;
+}
+export type StampContext = "title" | "text" | "item" | "table" | "scheduled" | "deadline";
+export interface StampSyntax extends Span {
+  readonly line: Line;
+  readonly context: StampContext;
+  readonly field: Span; // includes the planning keyword when present
+}
+export interface Box {
+  readonly line: Line;
+  readonly marker: Span;
+  readonly label: Span;
+}
+export interface Property {
+  readonly line: Line;
+  readonly key: string;
+  readonly value: Span;
+}
+export interface Container {
+  readonly kind: "block" | "drawer" | "latex";
+  readonly name: string;
+  readonly open: Line;
+  readonly parent?: Container;
+  readonly inDrawer: boolean;
+  readonly close?: Line;
+  readonly properties: readonly Property[];
+}
+export type LineKind = "heading" | "block" | "drawer" | "end" | "literal" | "property" | "planning"
+  | "footnote" | "paragraph" | "item" | "table" | "comment" | "keyword" | "blank" | "fixed" | "clock" | "rule" | "latex";
+export interface Element {
+  readonly kind: LineKind;
+  readonly line: Line;
+  readonly container?: Container;
+  readonly parentItem?: Line;
+  readonly footnote?: Line;
+}
+export interface Heading {
+  readonly line: Line;
+  readonly level: number;
+  readonly parent?: Heading;
+  readonly commented: boolean;
+  readonly title: Span;
+  readonly status?: Span;
+  readonly priority?: Span;
+  readonly tags?: Span;
+  readonly stamps: readonly StampSyntax[];
+  readonly boxes: readonly Box[];
+  readonly drawers: readonly Container[];
+  readonly descriptions: readonly Container[];
+  readonly planningEnd: number;
+  readonly sectionEnd: number;
+  readonly subtreeEnd: number;
+}
+// Mutable builders are confined to parsing. Consumers receive read-only views.
+type Builder<T> = { -readonly [K in keyof T]: T[K] extends readonly (infer V)[] ? V[] : T[K] };
+type HeadingBuilder = Builder<Heading>;
+type Frame = Builder<Container>;
+
+export interface OrgObject extends Span {
+  readonly kind: "active" | "inactive" | "link" | "code" | "verbatim" | "inline-src" | "export" | "macro" | "latex" | "target" | "diary";
+  readonly line: Line;
+}
+
+export interface OrgDocument {
+  readonly objects: readonly OrgObject[];
+  readonly source: string;
+  readonly elements: readonly Element[];
+  readonly headings: readonly Heading[];
+  readonly eol: string;
+}
+
+export function slice(source: string, span: Span): string { return source.slice(span.start, span.end); }
+function span(start: number, length: number): Span { return { start, end: start + length }; }
+
+const headingPattern = /^(\*+)(?:[ \t]+|$)/;
+const tagsPattern = /(?:^|[ \t]+)(:[\p{L}\p{N}_@#%:]+:)[ \t]*$/du;
+function headline(line: Line, match: RegExpExecArray, parent: Heading | undefined, eof: number, states: ReadonlySet<string>): HeadingBuilder {
+  let cursor = match[0].length;
+  const first = /^([^ \t]+)(?:[ \t]+|$)/.exec(line.text.slice(cursor));
+  const status = first && states.has(first[1]) ? span(line.start + cursor, first[1].length) : undefined;
+  if (status) cursor += first![0].length;
+  const cookie = /^(\[#[ABC]\])(?:[ \t]+|$)/.exec(line.text.slice(cursor));
+  const priority = cookie ? span(line.start + cursor, cookie[1].length) : undefined;
+  if (cookie) cursor += cookie[0].length;
+  const rest = line.text.slice(cursor);
+  const tags = tagsPattern.exec(rest);
+  const title = rest.slice(0, tags?.index ?? rest.length).trimEnd();
+  const start = line.start + cursor;
+  return { line, level: match[1].length, parent, commented: !!parent?.commented || /^COMMENT(?:\s|$)/.test(title),
+    status, priority, title: span(start, title.length),
+    tags: tags && tags.indices ? span(start + tags.indices[1][0], tags[1].length) : undefined,
+    stamps: [], boxes: [], drawers: [], descriptions: [], planningEnd: line.end, sectionEnd: eof, subtreeEnd: eof };
+}
+
+// Each alternative claims its entire object. Contents of code, macros, link
+// paths and embedded languages cannot introduce an editable date.
+const protectedObjects = [
+  ["link", /\[\[(?:\\[^\r\n]|[^\\\]]|\](?!\]))*\]\]/],
+  ["code", /(?<![^\s({'"–—-])~[^\s~](?:[^~]*?[^\s~])?~(?=$|[\s.,:;!?')}"\[\\–—-])/],
+  ["verbatim", /(?<![^\s({'"–—-])=[^\s=](?:[^=]*?[^\s=])?=(?=$|[\s.,:;!?')}"\[\\–—-])/],
+  ["inline-src", /\bsrc_[\w+-]+(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\}/],
+  ["export", /@@[\w-]+:[\s\S]*?@@/],
+  ["macro", /\{\{\{[\s\S]*?\}\}\}/],
+  ["latex", /\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$/],
+  ["target", /<<<[^<>\r\n]+>>>|<<[^<>\r\n]+>>/],
+  ["diary", /<%%\([^\r\n]*?\)>/],
+] as const;
+const objectPattern = new RegExp([
+  ...protectedObjects.map(([kind, pattern]) => '(?<' + kind.replace("-", "") + '>' + pattern.source + ')'),
+  timestampCandidate.source,
+].join("|"), "g");
+
+interface ObjectRegion extends Span {
+  line: Line;
+  context: StampContext;
+  owner?: HeadingBuilder;
+  frame?: Container;
+  item?: Line;
+}
+
+function scanRegion(source: string, lines: readonly Line[], region: ObjectRegion, objects: OrgObject[]) {
+  let line = region.line;
+  for (const match of slice(source, region).matchAll(objectPattern)) {
+    const field = span(region.start + match.index!, match[0].length);
+    while (line.end <= field.start) line = lines[line.number];
+    const protectedKind = protectedObjects.find(([k]) => match.groups?.[k.replace("-", "")] !== undefined)?.[0];
+    const kind = protectedKind ?? (match[0][0] === "<" ? "active" : "inactive");
+    objects.push({ ...field, line, kind });
+    if (kind !== "active" || !region.owner) continue;
+    region.owner.stamps.push({ ...field, field, line, context: region.context });
+  }
+}
+
+function scanPlanning(line: Line, h: HeadingBuilder, objects: OrgObject[]): boolean {
+  if (!/^\s*(?:DEADLINE|SCHEDULED|CLOSED):/.test(line.text)) return false;
+  const pair = /[ \t]*(SCHEDULED|DEADLINE|CLOSED):[ \t]*(<[^<>]*>(?:--<[^<>]*>)?|\[[^\]]*\])/y;
+  let match;
+  while ((match = pair.exec(line.text))) {
+    const start = line.start + pair.lastIndex - match[2].length;
+    const end = line.start + pair.lastIndex;
+    objects.push({ start, end, line, kind: match[2][0] === "<" ? "active" : "inactive" });
+    if (match[2][0] !== "<" || match[1] === "CLOSED") continue;
+    h.stamps.push({ start, end, line, field: { start: line.start + match.index + match[0].indexOf(match[1]), end },
+      context: match[1] === "SCHEDULED" ? "scheduled" : "deadline" });
+  }
+  h.planningEnd = line.end;
+  return true;
+}
+
+function sourceLines(source: string): Line[] {
+  const lines: Line[] = [];
+  const pattern = /([^\r\n]*)(\r\n|\n|\r|$)/g;
+  for (const match of source.matchAll(pattern)) {
+    if (!match[0]) break;
+    const start = match.index!;
+    lines.push({ start, contentEnd: start + match[1].length, end: start + match[0].length,
+      text: match[1], eol: match[2], number: lines.length + 1 });
+  }
+  return lines;
+}
+
+function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<string>): OrgDocument {
+  const headings: HeadingBuilder[] = [];
+  const elements: Element[] = [];
+  const objects: OrgObject[] = [];
+  const regions: ObjectRegion[] = [];
+  const outline: HeadingBuilder[] = [];
+  const frames: Frame[] = [];
+  const items: { indent: number; line: Line }[] = [];
+  let h: HeadingBuilder | undefined;
+  let footnote: Line | undefined;
+  let blanks = 0;
+  for (const line of lines) {
+    const text = line.text;
+    const trimmed = text.trim();
+    const frame = frames.at(-1);
+    const region = (context: StampContext, field: Span = line, owner: HeadingBuilder | null | undefined = h) => {
+      const item = items.at(-1)?.line;
+      const previous = regions.at(-1);
+      const range = { start: field.start, end: Math.min(field.end, line.contentEnd) };
+      if (context === "text" && previous?.context === context && previous.item === item
+        && previous.frame === frame && previous.owner === owner && previous.end + (lines[line.number - 2]?.eol.length ?? 0) === line.start) {
+        regions[regions.length - 1] = { ...previous, end: range.end };
+      } else regions.push({ ...range, context, owner: owner ?? undefined, line, item, frame });
+    };
+    const record = (kind: LineKind, container = frame) => elements.push({ kind, line, container, parentItem: items.at(-1)?.line, footnote });
+    if (frame) {
+      const closer = frame.kind === "drawer" ? ":end:" : frame.kind === "latex" ? '\\end{' + frame.name + '}'
+        : frame.name === ":" ? "#+end:" : "#+end_" + frame.name;
+      if (trimmed.toLowerCase() === closer) {
+        frame.close = line;
+        frames.pop();
+        record("end");
+        continue;
+      }
+      if (frame.kind === "latex" || (frame.kind === "block" && ["src", "example", "comment", "export"].includes(frame.name))) {
+        record("literal");
+        continue;
+      }
+      if (frame.kind === "drawer" && frame.name === "properties") {
+        const m = /^\s*:([^\s:]+):([ \t]*)(.*?)[ \t]*$/d.exec(text);
+        if (m) {
+          frame.properties.push({ line, key: m[1].toUpperCase(), value: span(line.start + m.indices![3][0], m[3].length) });
+          record("property");
+          continue;
+        }
+        if (!headingPattern.test(text)) { record("literal"); continue; }
+      }
+      if (frame.kind === "block" && frame.name === "verse") {
+        record("paragraph");
+        region("text", line, frame.inDrawer ? null : h);
+        continue;
+      }
+    }
+    const hm = headingPattern.exec(text);
+    if (hm) {
+      frames.length = items.length = 0;
+      footnote = undefined;
+      if (h) h.sectionEnd = line.start;
+      while (outline.length && outline.at(-1)!.level >= hm[1].length) outline.pop()!.subtreeEnd = line.start;
+      h = headline(line, hm, outline.at(-1), source.length, states);
+      outline.push(h);
+      headings.push(h);
+      elements.push({ kind: "heading", line });
+      region("title", h.title);
+      continue;
+    }
+    if (!trimmed) {
+      if (++blanks >= 2) { items.length = 0; footnote = undefined; }
+      record("blank");
+      continue;
+    }
+    blanks = 0;
+    const indent = text.match(/^[ \t]*/)![0].replace(/\t/g, "        ").length;
+    while (items.length && items.at(-1)!.indent >= indent) items.pop();
+    const block = /^#\+begin(?:_([^\s]+)|(:))(?:\s+(.*))?$/i.exec(trimmed);
+    const drawer = /^:([\w-]+):$/i.exec(trimmed);
+    const latex = /^\\begin\{([\w*]+)\}/.exec(trimmed);
+    if (block || latex || (drawer && drawer[1].toLowerCase() !== "end" && frame?.kind !== "drawer")) {
+      const name = (block?.[1] ?? block?.[2] ?? drawer?.[1] ?? latex![1]).toLowerCase();
+      const kind = block ? "block" : latex ? "latex" : "drawer";
+      const container: Frame = { kind, name, open: line, parent: frame, inDrawer: kind === "drawer" || !!frame?.inDrawer, properties: [] };
+      frames.push(container);
+      record(kind, container);
+      if (h && !frame && !items.length) {
+        if (kind === "drawer" && name === "properties") h.drawers.push(container);
+        if (name === "src" && /^description(?:\s|$)/i.test(block?.[3] ?? "")) h.descriptions.push(container);
+      }
+      continue;
+    }
+    if (h && !frame && h.planningEnd === line.start && scanPlanning(line, h, objects)) { record("planning"); continue; }
+    if (/^\[fn:[\p{L}\p{N}_-]+\](?:\s|$)/iu.test(text)) {
+      footnote = line;
+      record("footnote");
+      region("text", line, frame?.inDrawer ? null : h);
+      continue;
+    }
+    const excluded = /^#(?:\s|$)/.test(trimmed) ? "comment" : trimmed.startsWith("#+") ? "keyword"
+      : /^:(?:\s|$)/.test(trimmed) ? "fixed" : /^CLOCK:\s/.test(trimmed) ? "clock"
+      : /^-{5,}$/.test(trimmed) ? "rule" : null;
+    if (excluded) { record(excluded); continue; }
+
+    // Non-property drawers contain structured Org, but their data is outside
+    // the agenda (e.g. LOGBOOK dates). Respect this throughout nested blocks.
+    let owner = h;
+    if (frame?.inDrawer) owner = undefined;
+    const item = /^(\s*)([-+*]|\d+[.)])([ \t]+)(?:\[@\w+\][ \t]+)?(?:\[([ Xx-])\](?:[ \t]+|$))?(.*?)[ \t]*$/d.exec(text);
+    const kind = item ? "item" : trimmed.startsWith("|") ? "table" : "paragraph";
+    record(kind);
+    if (item) {
+      items.push({ indent, line });
+      if (item[4] && owner) owner.boxes.push({ line, marker: span(line.start + item.indices![4][0], 1),
+        label: span(line.start + item.indices![5][0], item[5].length) });
+    }
+    if (kind === "table") {
+      for (const cell of text.matchAll(/\|([^|]*)/g)) region("table", span(line.start + cell.index! + 1, cell[1].length), owner ?? null);
+    } else region(item ? "item" : "text", line, owner ?? null);
+  }
+  for (const region of regions) scanRegion(source, lines, region, objects);
+  for (const heading of headings) heading.stamps.sort((a, b) => a.start - b.start);
+  objects.sort((a, b) => a.start - b.start);
+  return { source, elements, headings, objects, eol: lines.find(line => line.eol)?.eol || "\n" };
+}
+
+export function parseDocument(source: string): OrgDocument {
+  const lines = sourceLines(source);
+  const states = new Set<string>(TASK_STATES);
+  const doc = indexLines(source, lines, states);
+  for (const element of doc.elements) {
+    if (element.kind !== "keyword" || element.container) continue;
+    const declaration = /^\s*#\+(?:TODO|SEQ_TODO|TYP_TODO):\s*(.*)$/i.exec(element.line.text);
+    if (!declaration) continue;
+    for (const token of declaration[1].split(/\s+/)) {
+      const keyword = token.split("(")[0];
+      if (keyword && keyword !== "|") states.add(keyword);
+    }
+  }
+  return states.size === TASK_STATES.length ? doc : indexLines(source, lines, states);
+}
+
+export function serializeDocument(doc: OrgDocument): string {
+  return doc.elements.map(({ line }) => slice(doc.source, line)).join("");
+}
+
+export function description(doc: OrgDocument, container?: Container): string {
+  if (!container) return "";
+  return doc.source.slice(container.open.end, container.close?.start ?? doc.source.length)
+    .replace(/(?:\r\n|[\r\n])$/, "").split(/\r\n|[\r\n]/)
+    .map(line => line.replace(/^  /, "").replace(/^,/, "")).join("\n");
+}

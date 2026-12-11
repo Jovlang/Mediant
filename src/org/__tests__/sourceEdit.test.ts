@@ -443,7 +443,7 @@ describe("deleteOrgBlockInSource", () => {
     );
   });
 
-  it("collapses the blank separator left behind by deletion", () => {
+  it("preserves the preceding entry’s blank separator", () => {
     const source =
       "** One\n" +
       "Body1.\n" +
@@ -453,7 +453,7 @@ describe("deleteOrgBlockInSource", () => {
 
     expect(deleteOrgBlockInSource(source, 4)).toBe(
       "** One\n" +
-      "Body1.",
+      "Body1.\n\n",
     );
   });
 
@@ -492,10 +492,10 @@ describe("appendOrgTextToSource", () => {
     );
   });
 
-  it("trims trailing blank lines before appending", () => {
+  it("preserves trailing blank lines before appending", () => {
     const source = "** Existing\n\n";
     expect(appendOrgTextToSource(source, "** New")).toBe(
-      "** Existing\n** New\n",
+      "** Existing\n\n** New\n",
     );
   });
 });
@@ -528,7 +528,7 @@ describe("appendOrgTextUnderHeading", () => {
 
     expect(appendOrgTextUnderHeading(source, "Tasks", "* TODO Later")).toBe(
       "* Tasks\n" +
-      "** TODO Existing\n" +
+      "** TODO Existing\n\n" +
       "** TODO Later\n" +
       "* Events\n" +
       "** Meeting\n",
@@ -583,7 +583,7 @@ describe("appendQuickCaptureToTasks", () => {
 
     expect(appendQuickCaptureToTasks(source, "Quick task")).toBe(
       "* Tasks\n" +
-      "** TODO Existing\n" +
+      "** TODO Existing\n\n" +
       "** TODO Quick task\n" +
       "* Projects\n" +
       "** TODO Planned\n",

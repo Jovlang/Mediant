@@ -1,270 +1,309 @@
-/**
- * Pure source-text mutation helpers used by the edit panel.
- *
- * These operate on raw Org text and source line numbers so the UI can
- * test its rewrite behavior without going through DOM event handlers.
- */
+// UI operations resolve against the latest source snapshot, including queued edits.
+import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
+import { applyEdits, insertLines, mapOffset, removeLines, type Edit } from "./edits.ts";
+import { formatDescriptionLine } from "./description.ts";
+import { TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
+import { interpretSection, projectHeading, type Section, type Stamp } from "./parser.ts";
+import { closingEndpoint, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
-import { TASK_STATES, type TaskState } from "./model.ts";
-import { stepDate } from "./timestamp.ts";
-
-const TASK_HEADING_RE = new RegExp(`^(\\*+[^\\S\\r\\n]+)(${TASK_STATES.join("|")})([^\\S\\r\\n]+[^\\r\\n]+\\r?)$`);
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):(?:\\s|$)`);
-
-const ACTIVE_TIMESTAMP_RE =
-  /<(\d{4}-\d{2}-\d{2})\s+(\S+)\s*(?:(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?)?\s*((?:\.\+|\+\+|\+)\d+[dwmy])?\s*>/g;
-
 const EN_DAY_ABBREVS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const NO_DAY_ABBREVS = ["sø.", "ma.", "ti.", "on.", "to.", "fr.", "lø."] as const;
 
-const DRAWER_OPEN_RE = /^\s*:([A-Z_]+):\s*$/;
-const DRAWER_CLOSE_RE = /^\s*:END:\s*$/;
-const DESC_BLOCK_OPEN_RE = /^#\+begin_src\s+description\s*$/i;
-const DESC_BLOCK_CLOSE_RE = /^#\+end_src\s*$/i;
-
-/**
- * Return the index of the first line that starts the NEXT entry after
- * `startIdx`, skipping drawer and #+begin_*...#+end_* block contents so
- * that heading-like text inside them is not mistaken for a heading.
- */
-function findEntryEnd(lines: string[], startIdx: number): number {
-  let inDrawer = false;
-  let inBlock = false;
-  for (let i = startIdx + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (inBlock) {
-      if (/^#\+end_\S/i.test(line)) inBlock = false;
-      continue;
-    }
-    if (inDrawer) {
-      if (DRAWER_CLOSE_RE.test(line)) inDrawer = false;
-      continue;
-    }
-    if (/^#\+begin_\S/i.test(line)) { inBlock = true; continue; }
-    const m = line.match(DRAWER_OPEN_RE);
-    if (m) {
-      if (m[1] !== "END") inDrawer = true;
-      continue;
-    }
-    if (/^\*+\s/.test(line)) return i;
-  }
-  return lines.length;
+function atLine(doc: OrgDocument, number: number) {
+  const h = doc.headings.find(h => h.line.number === number);
+  return h && interpretSection(doc, h);
+}
+function replace(span: Span, text: string): Edit { return { ...span, text }; }
+function insert(at: number, text: string): Edit { return { start: at, end: at, text }; }
+function repeatText(ts: OrgTimestamp) {
+  const r = ts.repeater;
+  return r ? r.mark + r.value + r.unit : "";
 }
 
-/**
- * Replace the block for an entry at `sourceLine` with `newText`. The new
- * block text must include all content (heading, planning, checkboxes, body).
- * Standalone timestamps on tasks and extra event timestamps are preserved.
- * The block runs from the heading up to the next heading or EOF.
- */
-export function replaceOrgBlockInSource(source: string, sourceLine: number, newText: string): string {
-  const lines = source.split("\n");
-  const startIdx = sourceLine - 1;
-  if (startIdx < 0 || startIdx >= lines.length) return source;
+function timestampEdits(stamp: Stamp, next: OrgTimestamp): Edit[] {
+  const prev = stamp.value;
+  const endpoint = readEndpoint(prev.raw.slice(0, prev.raw.indexOf(">") + 1))!;
+  const edits: Edit[] = [];
+  const field = (key: string, value: string, insertion: number) => {
+    const offsets = endpoint.spans[key];
+    if (!offsets) { if (value) edits.push(insert(stamp.start + insertion, " " + value)); return; }
+    // A removed token owns a single preceding separator.
+    const start = offsets[0] - (value ? 0 : 1);
+    edits.push({ start: stamp.start + start, end: stamp.start + offsets[1], text: value });
+  };
+  if (prev.date !== next.date) {
+    field("date", next.date, 0);
+    if (endpoint.fields.weekday) field("weekday", formatWeekdayToken(toDate(next), endpoint.fields.weekday), 0);
+  }
+  if (prev.startTime !== next.startTime || prev.endTime !== next.endTime)
+    field("time", [next.startTime, next.endTime].filter(Boolean).join("-"), (endpoint.spans.weekday ?? endpoint.spans.date)[1]);
+  if (repeatText(prev) !== repeatText(next))
+    field("repeat", repeatText(next), (endpoint.spans.time ?? endpoint.spans.weekday ?? endpoint.spans.date)[1]);
+  return edits;
+}
 
-  const endIdx = findEntryEnd(lines, startIdx);
+function removeStamp(doc: OrgDocument, stamp: Stamp): Edit {
+  const { field, line } = stamp;
+  if (!doc.source.slice(line.start, field.start).trim() && !doc.source.slice(field.end, line.contentEnd).trim())
+    return removeLines(doc, line);
+  if (stamp.context === "scheduled" || stamp.context === "deadline") {
+    if (/[ \t]/.test(doc.source[field.end] ?? "")) return { start: field.start, end: field.end + 1, text: "" };
+    if (/[ \t]/.test(doc.source[field.start - 1] ?? "")) return { start: field.start - 1, end: field.end, text: "" };
+  }
+  return replace(field, "");
+}
 
-  const planningRe = /^\s*(?:SCHEDULED|DEADLINE):\s*</;
-  const bareRe = /^\s*<\d{4}-\d{2}-\d{2}/;
-  const inactiveBareRe = /^\s*\[\d{4}-\d{2}-\d{2}/;
-  const checkboxRe = /^\s*-\s+\[[ X]\]\s+/;
-  const drawerOpenRe = /^\s*:([A-Z_]+):\s*$/;
-  const drawerCloseRe = /^\s*:END:\s*$/;
-  const newBlockLines = newText.split("\n");
-  const newHasBareTimestamp = newBlockLines.some((line) => bareRe.test(line));
-  const keepTaskTimestamps = TASK_HEADING_RE.test(lines[startIdx]) && TASK_HEADING_RE.test(newBlockLines[0]);
-  const shouldDropAllBare = !newHasBareTimestamp && !keepTaskTimestamps;
-  let dropReplacementBare = newHasBareTimestamp;
-  const preserved: string[] = [];
-
-  let insideDrawer = false;
-  let currentDrawer = "";
-  let insideDescBlock = false; // #+begin_description ... #+end_description owned by newText
-
-  for (let i = startIdx + 1; i < endIdx; i++) {
-    const line = lines[i];
-
-    if (insideDescBlock) {
-      if (DESC_BLOCK_CLOSE_RE.test(line)) insideDescBlock = false;
-      continue; // description block is owned by newText — drop
-    }
-
-    if (insideDrawer) {
-      if (drawerCloseRe.test(line)) {
-        preserved.push(line);
-        insideDrawer = false;
+// Keep timestamp-scoped properties attached across coordinate changes. A stamp
+// removed with its containing text also loses its own scoped properties.
+function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: PanelTarget["onMap"]): string {
+  if (!edits.length) return doc.source;
+  // Adjacent line removals can share a final newline at EOF.
+  edits.sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: Edit[] = [];
+  for (const e of edits) {
+    const last = merged.at(-1);
+    if (last && !last.text && !e.text && e.start <= last.end) {
+      merged[merged.length - 1] = { start: last.start, end: Math.max(last.end, e.end), text: "" };
+    } else merged.push(e);
+  }
+  const updated = applyEdits(doc.source, merged);
+  const props = h.drawers.flatMap(d => d.properties).filter(p => /^M\d+-/.test(p.key));
+  if (!props.length) {
+    onMap?.(pos => mapOffset(pos, merged));
+    return updated;
+  }
+  const entry = projectHeading(doc, h);
+  const next = parseDocument(updated);
+  const after = atLine(next, h.line.number);
+  if (!after) return updated;
+  const projected = projectHeading(next, after);
+  const values = [...projected.timestamps, ...projected.planning.map(p => p.timestamp)];
+  const migrations: Edit[] = [];
+  const translate = (pos: number) => pos + merged.filter(e => e.end <= pos).reduce((sum, e) => sum + e.text.length - (e.end - e.start), 0);
+  for (const ts of [...entry.timestamps, ...entry.planning.map(p => p.timestamp)]) {
+    const owned = props.filter(p => p.key.startsWith(ts.seriesKey!));
+    if (!owned.length) continue;
+    const target = values.find(v => v.offset === mapOffset(ts.offset!, merged));
+    for (const p of owned) {
+      if (target?.seriesKey === ts.seriesKey) continue;
+      if (!target) {
+        migrations.push({ start: translate(p.line.start), end: translate(p.line.end), text: "" });
       } else {
-        preserved.push(line);
+        const keyStart = translate(p.line.start) + p.line.text.indexOf(":") + 1;
+        migrations.push({ start: keyStart, end: keyStart + ts.seriesKey!.length, text: target.seriesKey! });
       }
-      continue;
     }
+  }
+  onMap?.(pos => {
+    const mapped = mapOffset(pos, merged);
+    return mapped === undefined ? undefined : mapOffset(mapped, migrations);
+  });
+  return applyEdits(updated, migrations);
+}
 
-    if (planningRe.test(line)) continue;
-    if (inactiveBareRe.test(line)) { preserved.push(line); continue; }
-    if (bareRe.test(line)) {
-      if (shouldDropAllBare) continue;
-      if (dropReplacementBare) {
-        dropReplacementBare = false;
-        continue;
+export interface EntryFields {
+  readonly status: string;
+  readonly priority: string;
+  readonly title: string;
+  readonly tags: string;
+  readonly body: string;
+  readonly boxes: readonly CheckboxItem[];
+  readonly when: string;
+  readonly rangeEnd?: string;
+  readonly scheduled: string;
+  readonly deadline: string;
+}
+
+export interface PanelTarget {
+  readonly when?: number;
+  readonly scheduled?: number;
+  readonly deadline?: number;
+  /** Index of each retained checkbox in the current source snapshot. */
+  readonly boxes?: readonly (number | undefined)[];
+  readonly selected?: number;
+  readonly onMap?: (map: (offset: number) => number | undefined) => void;
+}
+
+function firstSlot(heading: Section, key: "when" | "scheduled" | "deadline") {
+  return heading.stamps.find(s => key === "when"
+    ? s.context === "text" || s.context === "table" : s.context === key);
+}
+
+function sourceFields(doc: OrgDocument, h: Section): EntryFields {
+  const field = (s?: Span) => s ? slice(doc.source, s) : "";
+  return {
+    title: field(h.title), status: field(h.status), priority: field(h.priority), tags: field(h.tags),
+    when: firstSlot(h, "when")?.value.raw ?? "", scheduled: firstSlot(h, "scheduled")?.value.raw ?? "",
+    deadline: firstSlot(h, "deadline")?.value.raw ?? "", body: description(doc, h.descriptions[0]),
+    boxes: h.boxes.map(b => ({ text: field(b.label), checked: field(b.marker).toUpperCase() === "X" })),
+  };
+}
+
+// Keep the string-draft entry point for callers that already supply Org.
+export function replaceOrgBlockInSource(source: string, number: number, draft: string): string {
+  const form = parseDocument(draft);
+  if (form.headings.length !== 1) return source;
+  return editEntryFields(source, number, sourceFields(form, interpretSection(form, form.headings[0])));
+}
+
+// Restrict a text edit to the changed substring. Embedded timestamp offsets
+// survive renaming surrounding prose, including edits to a checklist label.
+function textChange(source: string, field: Span, next: string): Edit {
+  const old = slice(source, field);
+  let left = 0;
+  let right = 0;
+  while (left < Math.min(old.length, next.length) && old[left] === next[left]) left++;
+  while (right < Math.min(old.length, next.length) - left && old.at(-right - 1) === next.at(-right - 1)) right++;
+  return { start: field.start + left, end: field.end - right, text: next.slice(left, next.length - right) };
+}
+
+export function editEntryFields(source: string, number: number, next: EntryFields, previous?: EntryFields, target: PanelTarget = {}): string {
+  const doc = parseDocument(source);
+  const h = atLine(doc, number);
+  if (!h) return source;
+  const before = previous ?? sourceFields(doc, h);
+  const edits: Edit[] = [];
+  const eol = h.line.eol || doc.eol;
+  const value = (doc: OrgDocument, field?: Span) => field ? slice(doc.source, field) : "";
+  for (const key of ["status", "priority", "title", "tags"] as const) {
+    const wanted = next[key];
+    const original = h[key];
+    if (wanted === before[key] || wanted === value(doc, original)) continue;
+    if (original) {
+      const cut = !wanted && key !== "title";
+      const start = cut && key === "tags" ? original.start - 1 : original.start;
+      const end = cut && key !== "tags" && /[ \t]/.test(source[original.end] ?? "") ? original.end + 1 : original.end;
+      edits.push(key === "title" ? textChange(source, original, wanted) : { start, end, text: wanted });
+    } else if (wanted) {
+      if (key === "tags") edits.push(insert(h.title.end, " " + wanted));
+      else edits.push(insert(key === "status" ? (h.priority ?? h.title).start : h.title.start, wanted + " "));
+    }
+  }
+
+  const isPlanning = (s: Stamp) => s.context === "scheduled" || s.context === "deadline";
+  const range = h.stamps.find(stamp => stamp.start === target.selected);
+  const closing = closingEndpoint(range?.value);
+  const wantedEnd = next.rangeEnd ? readTimestamp(next.rangeEnd) : null;
+  if (range && closing && next.rangeEnd !== before.rangeEnd) {
+    if (!wantedEnd) return source;
+    const opening = (["when", "scheduled", "deadline"] as const).find(key => target[key] === range.start);
+    const start = opening && readTimestamp(next[opening]);
+    if (wantedEnd.date < (start ? start.date : range.value.date)) return source;
+    edits.push(...timestampEdits({ ...range, start: range.end - closing.raw.length, value: closing }, wantedEnd));
+  }
+  const newPlanning: string[] = [];
+  for (const key of ["deadline", "scheduled", "when"] as const) {
+    const offset = target[key];
+    const original = !previous && offset === undefined ? firstSlot(h, key) : h.stamps.find(s => s.start === offset);
+    const desired = next[key] ? readTimestamp(next[key]) : null;
+    if (next[key] && !desired) return source;
+    if (key === "when" && h.status && next.status && offset === undefined) continue;
+    if (before[key] === next[key]) continue;
+    if (original?.value.endDate && desired && desired.date > ((range === original && wantedEnd?.date) || original.value.endDate)) return source;
+    if (original && desired) edits.push(...timestampEdits(original, desired));
+    else if (original) edits.push(removeStamp(doc, original));
+    else if (desired) {
+      if (key === "when") {
+        const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
+        edits.push(insertLines(doc, at, [desired.raw], eol));
+      } else newPlanning.push(key.toUpperCase() + ": " + desired.raw);
+    }
+  }
+  if (newPlanning.length) {
+    // Reuse the position of a removed planning line (also at an unterminated EOF).
+    const removed = edits.findIndex(e => !e.text && e.start <= h.line.end && e.end >= h.planningEnd);
+    if (removed >= 0 && h.planningEnd > h.line.end) {
+      edits[removed] = { ...edits[removed], text: (edits[removed].start < h.line.end ? eol : "") +
+        newPlanning.join(" ") + (doc.source.slice(0, edits[removed].end).endsWith(eol) ? eol : "") };
+    } else {
+      const existing = h.stamps.find(s => isPlanning(s));
+      if (!existing) edits.push(insertLines(doc, h.line.end, [newPlanning.join(" ")], eol));
+      else if (newPlanning[0].startsWith("DEADLINE:")) edits.push(insert(existing.field.start, newPlanning.join(" ") + " "));
+      else edits.push(insert(existing.field.end, " " + newPlanning.join(" ")));
+    }
+  }
+
+  const desc = h.descriptions[0];
+  if (next.body !== before.body && (!desc || desc.close)) {
+    const lines = next.body.split("\n").map(formatDescriptionLine);
+    if (desc && next.body) {
+      const separator = desc.open.eol || eol;
+      const body = { start: desc.open.end, end: desc.close!.start };
+      // Leave unedited description lines in their original spelling.
+      const original = doc.elements.slice(desc.open.number, desc.close!.number - 1);
+      const oldLines = description(doc, desc).split("\n");
+      const newLines = next.body.split("\n");
+      let prefix = 0;
+      let suffix = 0;
+      while (prefix < Math.min(original.length, newLines.length) && oldLines[prefix] === newLines[prefix]) prefix++;
+      while (suffix < Math.min(original.length, newLines.length) - prefix && oldLines.at(-suffix - 1) === newLines.at(-suffix - 1)) suffix++;
+      edits.push({ start: original[prefix]?.line.start ?? body.end,
+        end: original[original.length - suffix]?.line.start ?? body.end,
+        text: lines.slice(prefix, lines.length - suffix).map(l => l + separator).join("") });
+    } else if (desc) edits.push(removeLines(doc, desc.open, desc.close!));
+    else edits.push(insertLines(doc, h.sectionEnd, ["#+begin_src description", ...lines, "#+end_src"], eol));
+  }
+
+  if (next.status || !previous) {
+    const used = new Set<number>();
+    for (const [i, newBox] of next.boxes.entries()) {
+      const index = target.boxes ? target.boxes[i] : i;
+      const old = index === undefined ? undefined : h.boxes[index];
+      if (old && index !== undefined) {
+        used.add(index);
+        const checked = newBox.checked;
+        if (checked !== (value(doc, old.marker).toUpperCase() === "X")) edits.push(replace(old.marker, checked ? "X" : " "));
+        if (value(doc, old.label) !== newBox.text) edits.push(textChange(source, old.label, newBox.text));
+      } else {
+        const following = target.boxes?.slice(i + 1).find(v => v !== undefined);
+        const at = following !== undefined ? h.boxes[following].line.start : h.boxes.at(-1)?.line.end ?? h.sectionEnd;
+        edits.push(insertLines(doc, at, ["- [" + (newBox.checked ? "X" : " ") + "] " + newBox.text], eol));
       }
-      preserved.push(line);
-      continue;
     }
-    if (checkboxRe.test(line)) continue;
-
-    if (DESC_BLOCK_OPEN_RE.test(line)) { insideDescBlock = true; continue; }
-
-    const drawerMatch = line.match(drawerOpenRe);
-    if (drawerMatch) {
-      currentDrawer = drawerMatch[1];
-      insideDrawer = true;
-      preserved.push(line);
-      continue;
-    }
-
-    preserved.push(line);
+    h.boxes.forEach((box, i) => { if (!used.has(i)) edits.push(removeLines(doc, box.line)); });
   }
-
-  return [
-    ...lines.slice(0, startIdx),
-    ...newBlockLines,
-    ...preserved,
-    ...lines.slice(endIdx),
-  ].join("\n");
+  return commitHeading(doc, h, edits, target.onMap);
 }
 
-/** Set a task's status without changing dates or other source text. */
-export function setTaskStateInSource(source: string, sourceLine: number, state: TaskState): string {
-  const lines = source.split("\n");
-  const idx = sourceLine - 1;
-  const match = lines[idx]?.match(TASK_HEADING_RE);
-  if (!match || match[2] === state) return source;
-  lines[idx] = `${match[1]}${state}${match[3]}`;
-  return lines.join("\n");
+export function setTaskStateInSource(source: string, number: number, state: TaskState): string {
+  const h = atLine(parseDocument(source), number);
+  return h?.status && TASK_STATES.some(s => s === slice(source, h.status!))
+    ? applyEdits(source, [replace(h.status, state)]) : source;
 }
 
-/**
- * Complete an open task or reopen a DONE task as TODO. Completing a repeating
- * task advances its timestamps and keeps its current state.
- */
-export function toggleDoneInSource(source: string, sourceLine: number): string {
-  const lines = source.split("\n");
-  const idx = sourceLine - 1;
-  if (idx < 0 || idx >= lines.length) return source;
-  const match = lines[idx].match(TASK_HEADING_RE);
-  if (!match) return source;
-
-  if (match[2] === "DONE") {
-    lines[idx] = `${match[1]}TODO${match[3]}`;
-    return lines.join("\n");
-  }
-
-  const endIdx = findEntryEnd(lines, idx);
-
-  const now = new Date();
-  let sawRepeater = false;
-  for (let i = idx + 1; i < endIdx; i++) {
-    const original = lines[i];
-    const updated = original.replace(ACTIVE_TIMESTAMP_RE, (...args: string[]) => {
-      const full = args[0];
-      const repeater = args[5] ?? "";
-      if (!repeater) return full;
-      sawRepeater = true;
-      return shiftRepeatingTimestamp(full, now);
-    });
-    lines[i] = updated;
-  }
-
-  if (!sawRepeater) {
-    lines[idx] = `${match[1]}DONE${match[3]}`;
-  }
-  return lines.join("\n");
+export function toggleCheckboxInSource(source: string, number: number, index: number): string {
+  const box = atLine(parseDocument(source), number)?.boxes[index];
+  return box ? applyEdits(source, [replace(box.marker, slice(source, box.marker).toUpperCase() === "X" ? " " : "X")]) : source;
 }
 
-/**
- * Matches a checkbox list item. Captures: 1=indent + `- [`, 2=mark (" " or "X"),
- * 3=`] ` separator, 4=text. Used by checkbox toggling so indexing and
- * progress-cookie counting stay consistent.
- */
-const CHECKBOX_LINE_RE = /^(\s*-\s+\[)([ X])(\]\s+)(.+)$/;
-
-interface CheckboxBlock {
-  readonly lines: string[];
-  readonly startIdx: number;
-  readonly endIdx: number;
-}
-
-function findEntryBlock(source: string, parentSourceLine: number): CheckboxBlock | null {
-  const lines = source.split("\n");
-  const startIdx = parentSourceLine - 1;
-  if (startIdx < 0 || startIdx >= lines.length) return null;
-  if (!/^\*+\s/.test(lines[startIdx])) return null;
-
-  const endIdx = findEntryEnd(lines, startIdx);
-  return { lines, startIdx, endIdx };
-}
-
-function findCheckboxLineForIndex(
-  lines: readonly string[],
-  startIdx: number,
-  endIdx: number,
-  index: number,
-): number {
-  let count = 0;
-  for (let i = startIdx + 1; i < endIdx; i++) {
-    if (CHECKBOX_LINE_RE.test(lines[i])) {
-      if (count === index) return i;
-      count += 1;
+export function toggleDoneInSource(source: string, number: number, offset?: number): string {
+  const doc = parseDocument(source);
+  const h = atLine(doc, number);
+  if (!h?.status || !TASK_STATES.some(s => s === slice(source, h.status!))) return source;
+  if (slice(source, h.status) === "DONE") return applyEdits(source, [replace(h.status, "TODO")]);
+  const repeaters = h.stamps.filter(s => s.value.repeater);
+  if (!repeaters.length) return applyEdits(source, [replace(h.status, "DONE")]);
+  const selected = repeaters.find(s => s.start === offset);
+  const edits = [];
+  for (const stamp of selected ? [selected] : repeaters) {
+    const ts = stamp.value;
+    const { mark, value, unit } = ts.repeater!;
+    const next = nextRepeaterDate(toDate(ts), ts.startTime, mark, value, unit, new Date());
+    if (!Number.isFinite(next.getTime()) || next.getFullYear() > 9999) return source;
+    const date = formatYMD(next);
+    edits.push(...timestampEdits(stamp, { ...ts, date, startTime: ts.startTime && formatHHMM(next),
+      endTime: ts.endTime && shiftEndTime(next, ts.startTime!, ts.endTime) }));
+    if (ts.endDate) {
+      const end = closingEndpoint(ts)!;
+      const shifted = toDate(end);
+      const days = (Date.parse(date) - Date.parse(ts.date)) / 86400000;
+      shifted.setDate(shifted.getDate() + days);
+      edits.push(...timestampEdits({ ...stamp, start: stamp.end - end.raw.length, value: end }, { ...end, date: formatYMD(shifted) }));
     }
   }
-  return -1;
+  return commitHeading(doc, h, edits);
 }
-
-/**
- * Flip the checked state of the `index`th checkbox within the entry block at
- * `parentSourceLine`. No-op if the entry or checkbox isn't found.
- */
-export function toggleCheckboxInSource(source: string, parentSourceLine: number, index: number): string {
-  const block = findEntryBlock(source, parentSourceLine);
-  if (!block) return source;
-  const { lines, startIdx, endIdx } = block;
-
-  const targetIdx = findCheckboxLineForIndex(lines, startIdx, endIdx, index);
-  if (targetIdx === -1) return source;
-
-  lines[targetIdx] = lines[targetIdx].replace(
-    CHECKBOX_LINE_RE,
-    (_match, before: string, mark: string, sep: string, text: string) =>
-      `${before}${mark === "X" ? " " : "X"}${sep}${text}`,
-  );
-
-  return lines.join("\n");
-}
-
-function shiftRepeatingTimestamp(raw: string, now: Date): string {
-  const match = raw.match(/^<(\d{4}-\d{2}-\d{2})\s+(\S+)\s*(?:(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?)?\s*((?:\.\+|\+\+|\+)\d+[dwmy])\s*>$/);
-  if (!match) return raw;
-
-  const [, date, weekdayToken, startTime, endTime, repeaterRaw] = match;
-  const repeater = repeaterRaw.match(/^(\.\+|\+\+|\+)(\d+)([dwmy])$/);
-  if (!repeater) return raw;
-
-  const [, mark, rawValue, unit] = repeater;
-  const value = Number(rawValue);
-  if (!Number.isFinite(value) || value <= 0) return raw;
-
-  const base = parseYMDWithTime(date, startTime ?? null);
-  const next = nextRepeaterDate(base, startTime ?? null, mark as ".+" | "++" | "+", value, unit as "d" | "w" | "m" | "y", now);
-  const nextDate = formatYMD(next);
-  const nextDay = formatWeekdayToken(next, weekdayToken);
-  const timePart = startTime
-    ? endTime
-      ? ` ${formatHHMM(next)}-${shiftEndTime(next, startTime, endTime)}`
-      : ` ${formatHHMM(next)}`
-    : "";
-  return `<${nextDate} ${nextDay}${timePart} ${repeaterRaw}>`;
-}
-
 function nextRepeaterDate(
   base: Date,
   startTime: string | null,
@@ -304,13 +343,6 @@ function formatWeekdayToken(date: Date, sample: string): string {
   return EN_DAY_ABBREVS[date.getDay()];
 }
 
-function parseYMDWithTime(ymd: string, time: string | null): Date {
-  const [y, mo, d] = ymd.split("-").map(Number);
-  if (time === null) return new Date(y, mo - 1, d, 0, 0, 0, 0);
-  const [h, mi] = time.split(":").map(Number);
-  return new Date(y, mo - 1, d, h, mi, 0, 0);
-}
-
 function formatYMD(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -324,37 +356,43 @@ function hhmmToMinutes(s: string): number {
   return h * 60 + m;
 }
 
-export function deleteOrgBlockInSource(source: string, sourceLine: number): string {
-  const lines = source.split("\n");
-  const startIdx = sourceLine - 1;
-  if (startIdx < 0 || startIdx >= lines.length) return source;
-
-  const endIdx = findEntryEnd(lines, startIdx);
-
-  const before = lines.slice(0, startIdx);
-  const after = lines.slice(endIdx);
-  if (before.length > 0 && before[before.length - 1] === "" && (after.length === 0 || after[0] === "")) {
-    before.pop();
+export function deleteOrgBlockInSource(source: string, number: number, offset?: number): string {
+  const doc = parseDocument(source);
+  const h = atLine(doc, number);
+  if (!h) return source;
+  if (offset !== undefined) {
+    const stamp = h.stamps.find(s => s.start === offset);
+    if (!stamp) return source;
+    const embedded = stamp.context !== "scheduled" && stamp.context !== "deadline" && stamp.line.text.trim() !== stamp.value.raw;
+    if (embedded || h.stamps.length > 1 || h.sectionEnd !== h.subtreeEnd)
+      return commitHeading(doc, h, [removeStamp(doc, stamp)]);
   }
-
-  return [...before, ...after].join("\n");
+  return applyEdits(source, [{ start: h.line.start, end: h.sectionEnd, text: "" }]);
 }
 
+function appendAt(doc: OrgDocument, at: number, text: string): string {
+  const eol = doc.elements.find(el => el.line.start === at)?.line.eol || doc.eol;
+  const prefix = at && !/[\r\n]/.test(doc.source[at - 1]) ? eol : "";
+  const block = text.trimEnd().replace(/\r\n|[\r\n]/g, eol);
+  return applyEdits(doc.source, [insert(at, prefix + block + eol)]);
+}
 export function appendOrgTextToSource(source: string, orgText: string): string {
-  return `${source.trimEnd()}\n${orgText}\n`;
+  return appendAt(parseDocument(source), source.length, orgText);
 }
-
 export function appendOrgTextUnderHeading(source: string, heading: "Tasks" | "Events", orgText: string): string {
-  const normalized = normalizeOrgTextLevel(orgText, 2);
-  if (!normalized.trim()) return source;
-  return appendChildUnderTopLevelHeading(source, heading, normalized);
+  const child = parseDocument(orgText).headings[0];
+  if (!child) return source;
+  return appendChildUnderTopLevelHeading(source, heading, "**" + orgText.slice(child.line.start + child.level));
 }
-
 export function appendAgendaItemToSource(source: string, orgText: string): string {
-  const heading = TASK_HEADING_RE.test(orgText.split("\n", 1)[0]) ? "Tasks" : "Events";
+  const heading = parseDocument(orgText).headings[0]?.status ? "Tasks" : "Events";
   return appendOrgTextUnderHeading(source, heading, orgText);
 }
-
+function appendChildUnderTopLevelHeading(source: string, heading: string, child: string): string {
+  const doc = parseDocument(source);
+  const parent = doc.headings.find(h => h.level === 1 && !h.status && slice(source, h.title) === heading);
+  return parent ? appendAt(doc, parent.subtreeEnd, child) : appendAt(doc, source.length, "* " + heading + doc.eol + child);
+}
 export function appendQuickCaptureToTasks(source: string, rawText: string): string {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
@@ -386,41 +424,6 @@ function parseQuickCapture(rawText: string): { priority: string | null; body: st
   text = words.join(" ");
 
   return { priority, body: text, tags };
-}
-
-function appendChildUnderTopLevelHeading(source: string, heading: string, childText: string): string {
-  const lines = source.split("\n");
-  const headingLine = `* ${heading}`;
-  const headingIdx = lines.findIndex(line => line === headingLine);
-
-  if (headingIdx < 0) {
-    const base = source.trimEnd();
-    const prefix = base ? `${base}\n` : "";
-    return `${prefix}${headingLine}\n${childText}\n`;
-  }
-
-  let insertIdx = lines.length;
-  for (let i = headingIdx + 1; i < lines.length; i++) {
-    if (/^\*\s/.test(lines[i])) {
-      insertIdx = i;
-      break;
-    }
-  }
-
-  const before = lines.slice(0, insertIdx);
-  while (before.length > headingIdx + 1 && before[before.length - 1] === "") before.pop();
-  const after = lines.slice(insertIdx);
-  const updated = [...before, childText, ...after].join("\n");
-  return updated.endsWith("\n") ? updated : `${updated}\n`;
-}
-
-function normalizeOrgTextLevel(orgText: string, level: number): string {
-  const lines = orgText.trimEnd().split("\n");
-  if (lines.length === 0) return "";
-  const match = lines[0].match(/^(\*+)(\s+.*)$/);
-  if (!match) return orgText.trimEnd();
-  lines[0] = `${"*".repeat(level)}${match[2]}`;
-  return lines.join("\n");
 }
 
 function sanitizeQuickCaptureHeading(rawText: string): string {

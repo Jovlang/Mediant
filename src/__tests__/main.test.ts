@@ -531,15 +531,16 @@ describe("main.ts integration", () => {
     occurrenceNote!.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
 
+    const series = ":M1-SCHEDULED_2026-04-22_1915___++1W-";
     let sourceWithNote = localStorage.getItem("mediant-org-source") ?? "";
     expect(occurrenceNote!.value).toBe("Bring water");
-    expect(sourceWithNote).toContain(":EXCEPTION-NOTE-2026-04-22: Bring water");
+    expect(sourceWithNote).toContain(series + "EXCEPTION-NOTE-2026-04-22: Bring water");
 
     occurrenceNote!.value = "";
     occurrenceNote!.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
     sourceWithNote = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithNote).not.toContain(":EXCEPTION-NOTE-2026-04-22:");
+    expect(sourceWithNote).not.toContain(series + "EXCEPTION-NOTE-2026-04-22:");
 
     const sourceBeforeInvalidOverride = localStorage.getItem("mediant-org-source") ?? "";
     occurrenceInput!.value = "+45m";
@@ -555,13 +556,13 @@ describe("main.ts integration", () => {
     await flush();
 
     let sourceWithMove = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithMove).toContain(":EXCEPTION-2026-04-22: reschedule 2026-04-29 18:00");
+    expect(sourceWithMove).toContain(series + "EXCEPTION-2026-04-22: reschedule 2026-04-29 18:00");
 
     clearOverrideButton!.click();
     await flush();
 
     sourceWithMove = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithMove).not.toContain(":EXCEPTION-2026-04-22: reschedule 2026-04-29 18:00");
+    expect(sourceWithMove).not.toContain(series + "EXCEPTION-2026-04-22: reschedule 2026-04-29 18:00");
 
     occurrenceInput!.value = "8 jun 18:00";
     occurrenceInput!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -569,7 +570,7 @@ describe("main.ts integration", () => {
     await flush();
 
     sourceWithMove = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithMove).toContain(":EXCEPTION-2026-04-22: reschedule 2026-06-08 18:00");
+    expect(sourceWithMove).toContain(series + "EXCEPTION-2026-04-22: reschedule 2026-06-08 18:00");
 
     clearOverrideButton!.click();
     await flush();
@@ -580,7 +581,7 @@ describe("main.ts integration", () => {
     await flush();
 
     const sourceWithSameDayTimeRange = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithSameDayTimeRange).toContain(":EXCEPTION-2026-04-22: reschedule 2026-04-22 18:30-21:15");
+    expect(sourceWithSameDayTimeRange).toContain(series + "EXCEPTION-2026-04-22: reschedule 2026-04-22 18:30-21:15");
     expect(document.querySelector<HTMLElement>(".occurrence-state")?.textContent).toBe("Moved to 18:30–21:15");
 
     clearOverrideButton!.click();
@@ -591,14 +592,14 @@ describe("main.ts integration", () => {
     await flush();
 
     let sourceWithSeriesEnd = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithSeriesEnd).toContain(":SERIES-UNTIL: 2026-04-29");
+    expect(sourceWithSeriesEnd).toContain(series + "SERIES-UNTIL: 2026-04-29");
 
     endSeriesCheckbox!.checked = false;
     endSeriesCheckbox!.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
 
     sourceWithSeriesEnd = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithSeriesEnd).not.toContain(":SERIES-UNTIL:");
+    expect(sourceWithSeriesEnd).not.toContain(series + "SERIES-UNTIL:");
 
     expect(skipCheckbox.checked).toBe(false);
     skipCheckbox.checked = true;
@@ -606,21 +607,21 @@ describe("main.ts integration", () => {
     await flush();
 
     let sourceWithSkip = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithSkip).toContain(":EXCEPTION-2026-04-22: cancelled");
+    expect(sourceWithSkip).toContain(series + "EXCEPTION-2026-04-22: cancelled");
 
     skipCheckbox.checked = false;
     skipCheckbox.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
 
     sourceWithSkip = localStorage.getItem("mediant-org-source") ?? "";
-    expect(sourceWithSkip).not.toContain(":EXCEPTION-2026-04-22: cancelled");
+    expect(sourceWithSkip).not.toContain(series + "EXCEPTION-2026-04-22: cancelled");
 
     skipCheckbox.checked = true;
     skipCheckbox.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
 
     const finalSource = localStorage.getItem("mediant-org-source") ?? "";
-    expect(finalSource).toContain(":PROPERTIES:\n:EXCEPTION-2026-04-22: cancelled\n:END:");
+    expect(finalSource).toContain(":PROPERTIES:\n" + series + "EXCEPTION-2026-04-22: cancelled\n:END:");
     const skippedTitle = Array.from(document.querySelectorAll<HTMLElement>(".item-title[data-base-date='2026-04-22']"))
       .find(el => el.textContent?.includes("Yoga deluxe")) ?? null;
     expect(skippedTitle).not.toBeNull();
@@ -648,7 +649,7 @@ describe("main.ts integration", () => {
     expect(document.querySelector(".quick-capture-overlay.is-open")).toBeNull();
   });
 
-  it("locks type in edit mode and omits checklist state from events", async () => {
+  it("locks type in edit mode and preserves event checklist source", async () => {
     const serverSource = [
       "* Workshop [1/2] :work:",
       "<2026-04-20 Mon 13:00>",
@@ -701,8 +702,8 @@ describe("main.ts integration", () => {
     expect(updatedSource).toContain("* Workshop updated :work:");
     expect(updatedSource).toContain("<2026-04-20 Mon 13:00>");
     expect(updatedSource).not.toContain("[1/2]");
-    expect(updatedSource).not.toContain("- [X] Slides");
-    expect(updatedSource).not.toContain("- [ ] Notes");
+    expect(updatedSource).toContain("- [X] Slides");
+    expect(updatedSource).toContain("- [ ] Notes");
   });
 
   it("drops queued edit saves after an authoritative server reload", async () => {

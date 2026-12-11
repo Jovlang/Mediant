@@ -56,6 +56,22 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (insert line "\n")
     start))
 
+(ert-deftest mediant-org-agenda-test-scoped-planning-exceptions ()
+  (let ((text (mediant-org-agenda-test--agenda-text
+               (concat "* TODO Duo\n"
+                       "SCHEDULED: <2026-04-21 Tue 09:00 +1w> DEADLINE: <2026-04-21 Tue 10:00 +1w>\n"
+                       ":PROPERTIES:\n:M1-SCHEDULED_2026-04-21_0900___+1W-EXCEPTION-2026-04-21: cancelled\n:END:\n")
+               "2026-04-21" 1)))
+    (should-not (string-match-p "09:00" text))
+    (should (string-match-p "10:00.*Duo" text))))
+
+(ert-deftest mediant-org-agenda-test-literal-drawer-is-inert ()
+  (let ((text (mediant-org-agenda-test--agenda-text
+               (concat "* Yoga\n<2026-04-21 Tue 17:00 +1w>\n#+begin_example\n"
+                       ":PROPERTIES:\n:EXCEPTION-2026-04-21: cancelled\n:END:\n#+end_example\n")
+               "2026-04-21" 1)))
+    (should (string-match-p "17:00.*Yoga" text))))
+
 (ert-deftest mediant-org-agenda-test-cancelled-recurring-occurrence-disappears ()
   (let ((text (mediant-org-agenda-test--agenda-text
                (mediant-org-agenda-test--active-event

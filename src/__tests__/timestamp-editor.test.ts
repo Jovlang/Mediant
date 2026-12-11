@@ -1,0 +1,56 @@
+// @vitest-environment happy-dom
+import { expect, it, vi } from "vitest";
+import { parseOrg } from "../org/parser.ts";
+
+it("edits the clicked inline timestamp, rebinds after saves and deletes only the selected date", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 3, 20, 8));
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+  document.body.innerHTML = '<div id="agenda"></div>';
+  const stamp = "<2026-04-20 9:00 +3w -2d>";
+  const range = "<2026-04-20 Mon 10:00>--<2026-04-24 Fri 14:00>";
+  const initial = "* TODO 🐟 " + stamp + "\r\n  + [ ] Slot " + stamp + " text.\r\nLater " + range + "\r\n";
+  const storage = "mediant-org-source";
+  localStorage.setItem(storage, initial);
+  const el = <T extends HTMLElement>(selector: string) => {
+    const node = document.querySelector<T>(selector);
+    expect(node, selector).not.toBeNull();
+    return node!;
+  };
+  const input = (selector: string, text: string) => {
+    const field = el<HTMLInputElement>(selector);
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  try {
+    await import("../main.ts");
+    await vi.waitFor(() => expect(document.querySelector(".input-load-btn")).not.toBeNull());
+    el(".input-load-btn").click();
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-timestamp]")).toHaveLength(3));
+    const offset = initial.lastIndexOf(stamp);
+    el('[data-timestamp="' + offset + '"] .item-title').click();
+    expect(el<HTMLSelectElement>("#add-repeat").value).toBe("+3w");
+    expect(el<HTMLInputElement>("#add-when").value).toBe("20/04/2026 09:00");
+    input("#add-when", "21/04/2026 11:30");
+    const changed = initial.slice(0, offset) + initial.slice(offset).replace(stamp, "<2026-04-21 11:30 +3w -2d>");
+    expect(localStorage.getItem(storage)).toBe(changed);
+    expect(el<HTMLInputElement>(".edit-checkbox-text").value).toContain("<2026-04-21 11:30 +3w -2d>");
+    input("#add-title", "Revised 🐟 " + stamp);
+    await vi.waitFor(() => expect(localStorage.getItem(storage)).toBe(changed.replace("TODO 🐟", "TODO Revised 🐟")));
+
+    const picker = el<HTMLSelectElement>("#edit-timestamp");
+    picker.selectedIndex = 2;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(el<HTMLInputElement>("#edit-range-end").value).toBe("24/04/2026 14:00");
+    input("#edit-range-end", "25/04/2026 16:00");
+    expect(localStorage.getItem(storage)).toContain("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>\r\n");
+    expect(el<HTMLInputElement>("#add-when").value).toBe("20/04/2026 10:00");
+    el(".add-delete-btn").click();
+    el(".add-delete-btn").click();
+    await vi.waitFor(() => expect(parseOrg(localStorage.getItem(storage)!)[0].timestamps).toHaveLength(2));
+    expect(localStorage.getItem(storage)).toBe(changed.replace("TODO 🐟", "TODO Revised 🐟").replace(range, ""));
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

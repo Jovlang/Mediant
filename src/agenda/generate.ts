@@ -209,10 +209,10 @@ function collectOccurrences(
 ): void {
   const occurrences = expandOccurrences(
     ts,
-    entry.exceptions,
+    ts.exceptions ?? entry.exceptions,
     rangeStart,
     rangeEnd,
-    entry.seriesUntil,
+    ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
   );
   for (const occ of occurrences) {
     const dayIndex = dayOffsetIndex(occ.date, rangeStart);
@@ -241,10 +241,10 @@ function findNextPlanningOccurrence(
     const rangeEnd = endOfDay(addDays(today, windowDays - 1));
     const occurrences = expandOccurrences(
       ts,
-      entry.exceptions,
+      ts.exceptions ?? entry.exceptions,
       today,
       rangeEnd,
-      entry.seriesUntil,
+      ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
     );
     const visible = occurrences.filter((occ) => occ.override?.kind !== "cancelled");
     if (visible.length > 0) return earliestOccurrence(visible);
@@ -273,10 +273,10 @@ function findLatestPastPlanningOccurrence(
     const rangeStart = addDays(today, -windowDays);
     const occurrences = expandOccurrences(
       ts,
-      entry.exceptions,
+      ts.exceptions ?? entry.exceptions,
       rangeStart,
       yesterdayEnd,
-      entry.seriesUntil,
+      ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
     );
     const visible = occurrences.filter((occ) => occ.override?.kind !== "cancelled");
     if (visible.length > 0) return latestOccurrence(visible);

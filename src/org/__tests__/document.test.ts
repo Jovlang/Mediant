@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { parseDocument, serializeDocument, slice } from "../document.ts";
+import type { RecurrenceException } from "../model.ts";
+import { parseOrg, parseOverride } from "../parser.ts";
+import { removeProperty, upsertProperty } from "../drawer.ts";
+import { appendAgendaItemToSource, deleteOrgBlockInSource, editEntryFields, toggleCheckboxInSource,
+  toggleDoneInSource, type EntryFields } from "../sourceEdit.ts";
+import { expandOccurrences, parseTimestamps } from "../timestamp.ts";
+import { generateAgenda } from "../../agenda/generate.ts";
+
+const stamp = "<2026-04-21 9:00 +1w>";
+const literal = ["* TODO Fake", "DEADLINE: " + stamp, ":PROPERTIES:", ":SERIES-UNTIL: 2026-04-21",
+  ":END:", "- [ ] Fake", "#+end_quote", ",#+end_src", stamp].join("\r\n");
+const fields: EntryFields = { title: "Real", status: "TODO", priority: "", tags: "",
+  scheduled: "", deadline: "", when: "", boxes: [], body: "" };
+
+describe("source documents", () => {
+  it.each(["", "\r\n", " unowned  \r\n*\t🐟 é\r** new\n\n#+BeGiN_sRc\n" + literal, ":no-closer:\nunknown\t  "])(
+    "tiles an arbitrary input with exact line spans", source => {
+      const doc = parseDocument(source);
+      let pos = 0;
+      for (const { line } of doc.elements) {
+        expect(line.start).toBe(pos);
+        expect(slice(source, line)).toBe(line.text + line.eol);
+        pos = line.end;
+      }
+      expect(pos).toBe(source.length);
+      expect(serializeDocument(doc)).toBe(source);
+    });
+
+  it.each(["src", "example", "export", "comment"])("keeps every line in an opaque %s block literal", kind => {
+    const block = "  #+BEGIN_" + kind + " args\r\n" + literal + "\r\n  #+END_" + kind;
+    const source = block + "\r\n* TODO Real\n" + block + "\n  + [ ] Yes\n" + stamp;
+    const doc = parseDocument(source);
+    const [entry] = parseOrg(source);
+    expect(doc.headings).toHaveLength(1);
+    expect(doc.objects.map(o => slice(source, o))).toEqual([stamp]);
+    expect(entry.checkboxItems).toEqual([{ text: "Yes", checked: false }]);
+    expect(entry.exceptions.size).toBe(0);
+    const line = entry.sourceLineNumber;
+    expect(toggleCheckboxInSource(source, line, 0)).toBe(source.replace("  + [ ] Yes", "  + [X] Yes"));
+    const [ts] = entry.timestamps;
+    const done = toggleDoneInSource(source, line, ts.offset);
+    expect(done).toBe(source.slice(0, ts.offset) + stamp.replace("21", "28"));
+    const withNote = upsertProperty(source, entry, "EXCEPTION-NOTE-2026-04-21", "ready");
+    expect(removeProperty(withNote, entry, "EXCEPTION-NOTE-2026-04-21")).toBe(source);
+    expect(toggleDoneInSource(source, 2)).toBe(source);
+  });
+
+  it("distinguishes outline sections, subtree ends, nested items, and structured block contents", () => {
+    const source = ["* Tasks", "*** TODO Real", "#+begin_quote", "- [ ] first", "  1) [X] nested " + stamp,
+      "#+begin_example", "a fake " + stamp, "#+end_example", "#+end_quote", "**** child", "** sibling", "* End"].join("\n");
+    const doc = parseDocument(source);
+    const [tasks, real, child, sibling, end] = doc.headings;
+    expect(real.parent).toBe(tasks);
+    expect(child.parent).toBe(real);
+    expect(sibling.parent).toBe(tasks);
+    expect(real.sectionEnd).toBe(child.line.start);
+    expect(real.subtreeEnd).toBe(sibling.line.start);
+    expect(tasks.subtreeEnd).toBe(end.line.start);
+    expect(doc.elements[4].parentItem?.number).toBe(4);
+    expect(doc.elements[6].container?.parent?.name).toBe("quote");
+    expect(parseOrg(source)[1].timestamps.map(ts => ts.origin?.context)).toEqual(["item"]);
+    expect(appendAgendaItemToSource(source, "* TODO Capture")).toBe(source.replace("* End", "** TODO Capture\n* End"));
+  });
+
+  it("preserves object syntax that the agenda cannot interpret", () => {
+    const source = ["#+title: file", "* Real", "[2026-04-20] <2026-02-30> <2026-05-01 +1h>",
+      ":custom-2:", stamp, ":end:", "# comment " + stamp, ": " + stamp, "| " + stamp + " |",
+      "#+begin_verse", "- [ ] " + stamp, "#+end_verse", "** COMMENT hidden", stamp, "*** TODO child"].join("\n");
+    const doc = parseDocument(source);
+    const [entry] = parseOrg(source);
+    expect(doc.headings).toHaveLength(3);
+    expect(parseOrg(source)).toHaveLength(1);
+    expect(entry.timestamps.map(t => t.origin?.context)).toEqual(["table", "text"]);
+    expect(entry.checkboxItems).toEqual([]);
+    expect(doc.objects.filter(o => o.kind === "inactive")).toHaveLength(1);
+    expect(doc.objects.filter(o => o.kind === "active")).toHaveLength(6);
+  });
+
+  it("protects inline literal objects, including a multiline link and multiline verbatim", () => {
+    const source = ["* Event", "Before [[" + stamp, "][" + stamp + "]] after",
+      "=literal", stamp + "= and ~" + stamp + "~", "src_elisp{" + stamp + "} {{{m(" + stamp + ")}}}",
+      "@@html:" + stamp + "@@ \\(" + stamp + "\\)", "Actual " + stamp].join("\n");
+    expect(parseOrg(source)[0].timestamps.map(ts => ts.offset)).toEqual([source.lastIndexOf(stamp)]);
+  });
+
+  it("rejects invalid dates, times, repeaters and range endpoints atomically", () => {
+    for (const raw of ["<2025-02-29>", "<2026-06-31>", "<2026-04-21 24:15>", "<2026-04-21 08:60>",
+      "<2026-04-21 +0w>", "<2026-04-21 +1q>", "<2026-04-21 +99999999999999999w>",
+      "<2026-04-21>--<2026-04-20>", "<2026-04-21>--<2026-04-31>"])
+      expect(parseTimestamps(raw), raw).toEqual([]);
+    expect(parseOverride("reschedule 2026-02-29 14:00")).toBeNull();
+    expect(parseOverride("reschedule 2026-12-11 26:30")).toBeNull();
+    expect(parseTimestamps("<2028-02-29 8:00 +2w -1d>")[0].startTime).toBe("08:00");
+  });
+
+  it("only brings real base slots into the visible range, including distant shifts", () => {
+    const ts = parseTimestamps(stamp)[0];
+    const shifted = { override: { kind: "shift" as const, offsetMinutes: -28 * 1440 }, note: "shifted" };
+    const bogus = { override: { kind: "reschedule" as const, date: ts.date, startTime: null, endTime: null }, note: "fake" };
+    const exceptions = new Map<string, RecurrenceException>([["2026-05-19", shifted], ["2026-03-01", bogus]] as const);
+    const hits = expandOccurrences(ts, exceptions, new Date(2026, 3, 21), new Date(2026, 3, 21, 23, 59));
+    expect(hits.map(o => o.note)).toEqual([null, "shifted"]);
+  });
+
+  it("edits one endpoint on the second of two identical ranges in mixed-EOL prose", () => {
+    const range = "<2026-04-21\t9:00 +2w -1d>--<2026-04-25 11:00>";
+    const source = "* TODO Real\r\n# 🐟\n" + range + " before " + range + " after\r";
+    const [entry] = parseOrg(source, "work.org");
+    const rows = generateAgenda([entry], new Date(2026, 3, 21), 1)[0].items;
+    const second = rows[1].sourceTimestamp;
+    expect(second.origin).toEqual({ sourceFile: "work.org", line: 3, start: source.lastIndexOf(range),
+      end: source.lastIndexOf(range) + range.length, context: "text" });
+    const after = editEntryFields(source, 1, { ...fields, when: "<2026-04-21 10:00 +2w>",
+      rangeEnd: "<2026-04-26 12:00>" }, { ...fields, when: "<2026-04-21 09:00 +2w>", rangeEnd: "<2026-04-25 11:00>" },
+      { when: second.offset, selected: second.offset });
+    expect(after).toBe(source.slice(0, second.offset) + range.replace("9:00", "10:00").replace("25 11", "26 12") + " after\r");
+  });
+
+  it("keeps duplicate series notes attached when a sibling advances or is removed", () => {
+    const source = "* TODO Real\r\n" + stamp + " " + stamp;
+    const [entry] = parseOrg(source);
+    const key = entry.timestamps[1].seriesKey + "EXCEPTION-NOTE-2026-04-28";
+    const noted = upsertProperty(source, entry, key, "second");
+    const [a, b] = parseOrg(noted)[0].timestamps;
+    expect(a.exceptions?.size).toBe(0);
+    expect(b.exceptions?.size).toBe(1);
+    const advanced = toggleDoneInSource(noted, 1, a.offset);
+    expect(parseOrg(advanced)[0].timestamps.map(t => [t.date, t.exceptions!.size])).toEqual([["2026-04-28", 0], ["2026-04-21", 1]]);
+    const removed = deleteOrgBlockInSource(noted, 1, a.offset);
+    expect(parseOrg(removed)[0].timestamps[0].exceptions?.get("2026-04-28")?.note).toBe("second");
+  });
+});

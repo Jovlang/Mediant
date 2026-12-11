@@ -6,13 +6,14 @@ import {
   appendAgendaItemToSource,
   appendQuickCaptureToTasks,
   deleteOrgBlockInSource,
-  replaceOrgBlockInSource,
+  editEntryFields,
+  type EntryFields,
   setTaskStateInSource,
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "./org/sourceEdit.ts";
 import { formatDescriptionLine } from "./org/description.ts";
-import { stepDate } from "./org/timestamp.ts";
+import { closingEndpoint, stepDate } from "./org/timestamp.ts";
 import { generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
@@ -70,9 +71,11 @@ let editingSourceFile = "";
 let editingBaseDate: string | null = null;
 let editingLevel: number = 1;
 let editingPriority: "A" | "B" | "C" | null = null;
-let editingSchedRepeater: string | null = null;
-let editingDeadRepeater: string | null = null;
-let editingCheckboxItems: { text: string; checked: boolean }[] = [];
+type DateSlot = "when" | "scheduled" | "deadline";
+let editingSlot: DateSlot | null = null;
+let bindings: Partial<Record<DateSlot, string>> = {};
+let previousDraft: EntryFields | null = null;
+let editingCheckboxItems: { text: string; checked: boolean; sourceIndex?: number }[] = [];
 
 interface TagPicker {
   container: HTMLElement;
@@ -89,11 +92,13 @@ interface DateTimeInput {
 }
 
 interface AddPanelRefs {
+  stampPicker: ReturnType<typeof makeSelect>;
   typeGroup: HTMLElement;
   priorityGroup: HTMLElement;
   titleInput: HTMLInputElement;
   taskState: HTMLSelectElement;
   when: DateTimeInput;
+  rangeEnd: DateTimeInput;
   sched: DateTimeInput;
   dead: DateTimeInput;
   tagPicker: TagPicker;
@@ -352,11 +357,24 @@ function buildAddPanel(): void {
   });
   detailsSection.appendChild(taskState.container);
 
+  const stampPicker = makeSelect(t("sourceTimestamp"), "edit-timestamp", []);
+  datesSection.appendChild(stampPicker.container);
+  stampPicker.select.addEventListener("change", () => {
+    const entry = findEditingEntry();
+    if (!entry) return;
+    const choice = entryDates(entry).find(c => c.ts.seriesKey === stampPicker.select.value);
+    if (choice) openEditPanel(entry.sourceLineNumber, entry.sourceFile, null, choice.ts.offset);
+  });
+
   // Event: when
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
     onChange: () => scheduleEditAutosave(),
   });
   datesSection.appendChild(whenInput.container);
+
+  const rangeEnd = makeDateTimeInput(t("rangeEnd"), "edit-range-end", { onChange: scheduleEditAutosave });
+  rangeEnd.container.style.display = "none";
+  datesSection.appendChild(rangeEnd.container);
 
   // TODO: scheduled / deadline (combined date+time)
   const schedInput = makeDateTimeInput(t("scheduled"), "add-sched", {
@@ -490,14 +508,15 @@ function buildAddPanel(): void {
     const hasDeadRepeat = deadRepeatSelect.select.value !== "";
     const showSched = isTodo && (hasSchedDate || revealedSched);
     const showDead = isTodo && (hasDeadDate || revealedDead);
-    const showRepeat = !isTodo && (hasRepeat || revealedRepeat);
+    const showWhen = !isTodo || (editingLine !== null && editingSlot === "when");
+    const showRepeat = showWhen && (hasRepeat || revealedRepeat);
     const showSchedRepeat = isTodo && (hasSchedDate || revealedSched) && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = isTodo && (hasDeadDate || revealedDead) && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
     taskState.container.style.display = isTodo ? "" : "none";
-    whenInput.container.style.display = isTodo ? "none" : "";
+    whenInput.container.style.display = showWhen ? "" : "none";
     repeatSelect.container.style.display = showRepeat ? "" : "none";
-    repeatSummonRow.style.display = !isTodo && !showRepeat ? "" : "none";
+    repeatSummonRow.style.display = showWhen && !showRepeat ? "" : "none";
     schedInput.container.style.display = showSched ? "" : "none";
     schedSummonBtn.style.display = isTodo && !showSched ? "" : "none";
     schedRepeatSelect.container.style.display = showSchedRepeat ? "" : "none";
@@ -685,7 +704,7 @@ function buildAddPanel(): void {
     }
     disarmDeleteBtn();
     const source = sourceContent(editingSourceFile);
-    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine));
+    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine, selectedTimestamp(findEditingEntry()!)?.offset));
     closeAddPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
@@ -701,11 +720,13 @@ function buildAddPanel(): void {
   document.body.append(addPanelEl);
 
   addPanelRefs = {
+    stampPicker,
     typeGroup: typeGroup.container,
     priorityGroup: priorityGroup.container,
     titleInput: titleInput.input,
     taskState: taskState.select,
     when: whenInput,
+    rangeEnd,
     sched: schedInput,
     dead: deadInput,
     tagPicker,
@@ -1454,6 +1475,24 @@ interface BuildOrgOpts {
   body?: string;
 }
 
+function makeTs(date: string, time: string | undefined, repeater: string | null | undefined): string {
+  const d = new Date(date + "T00:00:00");
+  const dayAbbrev = DAY_ABBREVS[d.getDay()];
+  const timeStr = time ? ` ${time}` : "";
+  const repStr = repeater ? ` ${repeater}` : "";
+  return `<${date} ${dayAbbrev}${timeStr}${repStr}>`;
+}
+
+function panelFields(opts: BuildOrgOpts): EntryFields {
+  const tags = opts.tags.split(",").map(t => t.trim()).filter(Boolean);
+  return { status: opts.type === "todo" ? opts.todoState ?? "TODO" : "",
+    title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
+    tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
+    when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
+    scheduled: opts.schedDate ? makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater) : "",
+    deadline: opts.deadDate ? makeTs(opts.deadDate, opts.deadTime, opts.deadRepeater) : "" };
+}
+
 function buildOrgText(opts: BuildOrgOpts): string {
   let tagStr = "";
   if (opts.tags) {
@@ -1465,14 +1504,6 @@ function buildOrgText(opts: BuildOrgOpts): string {
   const priorityPrefix = opts.priority ? `[#${opts.priority}] ` : "";
   const stars = "*".repeat(opts.level);
   const headingLine = `${stars} ${todoPrefix}${priorityPrefix}${opts.heading}${tagStr}`;
-
-  const makeTs = (date: string, time: string | undefined, repeater: string | null | undefined): string => {
-    const d = new Date(date + "T00:00:00");
-    const dayAbbrev = DAY_ABBREVS[d.getDay()];
-    const timeStr = time ? ` ${time}` : "";
-    const repStr = repeater ? ` ${repeater}` : "";
-    return `<${date} ${dayAbbrev}${timeStr}${repStr}>`;
-  };
 
   const cbLines = (opts.checkboxItems ?? []).map(
     ci => `- [${ci.checked ? "X" : " "}] ${ci.text}`
@@ -1494,21 +1525,22 @@ function buildOrgText(opts: BuildOrgOpts): string {
   if (opts.deadDate) planningParts.push(`DEADLINE: ${makeTs(opts.deadDate, opts.deadTime, opts.deadRepeater)}`);
   if (opts.schedDate) planningParts.push(`SCHEDULED: ${makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater)}`);
   if (planningParts.length > 0) lines.push(planningParts.join(" "));
+  if (opts.date) lines.push(makeTs(opts.date, opts.time, opts.repeater));
   lines.push(...bodyLines, ...cbLines);
   return lines.join("\n");
 }
 
-function buildPanelOrgText(opts: { focusInvalid: boolean }): string | null {
+function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   if (!addPanelRefs) return null;
   const refs = addPanelRefs;
   const type = checkedRadioValue(refs.typeGroup, "add-type", "event");
   const heading = refs.titleInput.value.trim();
-  if (!heading) {
+  if (!heading && !(editingLine !== null && findEditingEntry()?.title === "")) {
     if (opts.focusInvalid) refs.titleInput.focus();
     return null;
   }
   const tagsVal = refs.tagPicker.getTags().join(", ");
-  const body = refs.bodyTextarea.value.trim() || undefined;
+  const body = (editingLine === null ? refs.bodyTextarea.value.trim() : refs.bodyTextarea.value) || undefined;
 
   const readDateTime = (input: HTMLInputElement): { date: string; time: string } | null => {
     const raw = input.value.trim();
@@ -1528,7 +1560,7 @@ function buildPanelOrgText(opts: { focusInvalid: boolean }): string | null {
       if (opts.focusInvalid) refs.when.input.focus();
       return null;
     }
-    return buildOrgText({
+    return {
       type: "event",
       level: editingLevel,
       heading,
@@ -1538,22 +1570,25 @@ function buildPanelOrgText(opts: { focusInvalid: boolean }): string | null {
       time: dt.time,
       repeater: refs.repeatSelect.value || null,
       body,
-    });
+    };
   }
 
-  const checkboxItems = editingCheckboxItems.filter(ci => ci.text.trim() !== "");
+  const checkboxItems = editingCheckboxItems.filter(ci => ci.sourceIndex !== undefined || ci.text.trim() !== "");
 
+  const active = editingSlot === "when" ? readDateTime(refs.when.input) : { date: "", time: "" };
+  if (!active) return null;
   const scheduled = readDateTime(refs.sched.input);
   if (scheduled === null) return null;
   const deadline = readDateTime(refs.dead.input);
   if (deadline === null) return null;
-  return buildOrgText({
+  return {
     type: "todo",
     level: editingLevel,
     heading,
     tags: tagsVal,
     todoState: TASK_STATES.find(state => state === refs.taskState.value),
     priority: editingPriority,
+    date: active.date, time: active.time, repeater: refs.repeatSelect.value,
     schedDate: scheduled.date,
     schedTime: scheduled.time,
     schedRepeater: scheduled.date ? (refs.schedRepeatSelect.value || null) : null,
@@ -1562,7 +1597,17 @@ function buildPanelOrgText(opts: { focusInvalid: boolean }): string | null {
     deadRepeater: deadline.date ? (refs.deadRepeatSelect.value || null) : null,
     checkboxItems,
     body,
-  });
+  };
+}
+
+function readPanelFields() {
+  const opts = panelOptions({ focusInvalid: false });
+  if (!opts) return null;
+  const fields = panelFields(opts);
+  const end = addPanelRefs!.rangeEnd;
+  if (end.container.style.display === "none") return fields;
+  const parsed = parseDateTime(end.input.value.trim());
+  return parsed ? { ...fields, rangeEnd: makeTs(parsed.date, parsed.time, null) } : null;
 }
 
 function sourceContent(file: string): string {
@@ -1623,10 +1668,56 @@ function invalidateSourceSave(file: string): void {
 function scheduleEditAutosave(): void {
   if (editingLine === null) return;
   if (!addPanelEl?.classList.contains("is-editing")) return;
-  const orgText = buildPanelOrgText({ focusInvalid: false });
-  if (orgText === null) return;
+  const fields = readPanelFields();
+  if (!fields) return;
   const source = sourceContent(editingSourceFile);
-  void queueSourceSave(editingSourceFile, replaceOrgBlockInSource(source, editingLine, orgText));
+  const entry = findEditingEntry();
+  if (!entry || !previousDraft) return;
+  const selected = selectedTimestamp(entry);
+  const boxes = editingCheckboxItems.filter(ci => ci.sourceIndex !== undefined || ci.text.trim() !== "");
+  let mapOffset: (offset: number) => number | undefined = offset => offset;
+  const updated = editEntryFields(source, editingLine, fields, previousDraft, {
+    selected: selected?.offset,
+    when: !entry.todo || editingSlot === "when" ? selected?.offset : undefined,
+    scheduled: dateForSlot(entry, "scheduled")?.offset, deadline: dateForSlot(entry, "deadline")?.offset,
+    boxes: boxes.map(b => b.sourceIndex), onMap: map => { mapOffset = map; },
+  });
+  if (updated === source) return;
+  void queueSourceSave(editingSourceFile, updated);
+  const after = findEditingEntry();
+  if (!after) return;
+  const oldChoices = entryDates(entry);
+  const choices = entryDates(after);
+  const retained = new Set(oldChoices.map(c => mapOffset(c.ts.offset!)));
+  for (const slot of ["when", "scheduled", "deadline"] as const) {
+    const old = dateForSlot(entry, slot);
+    const mapped = old && mapOffset(old.offset!);
+    const retainedChoice = choices.find(c => c.ts.offset === mapped);
+    const added = choices.find(c => c.slot === slot && !retained.has(c.ts.offset));
+    bindings[slot] = retainedChoice?.ts.seriesKey ?? added?.ts.seriesKey;
+  }
+  const current = selectedTimestamp(after);
+  if (editingBaseDate && selected?.seriesKey !== current?.seriesKey) {
+    editingBaseDate = null;
+    addPanelEl.classList.remove("has-occurrence");
+  }
+  if (current && selected?.raw !== current.raw && (editingSlot === "when" || !entry.todo)) {
+    const input = addPanelRefs!.when.input;
+    if (fields.when === previousDraft.when) input.value = tsToDateTimeDisplay(current);
+  }
+  // An inline date can also appear in the editable title or checklist label.
+  if (addPanelRefs!.titleInput.value.trim() !== after.title) addPanelRefs!.titleInput.value = after.title;
+  boxes.forEach((b, i) => {
+    b.sourceIndex = i;
+    if (after.checkboxItems[i] && b.text.trimEnd() !== after.checkboxItems[i].text) {
+      b.text = after.checkboxItems[i].text;
+      const fields = addPanelRefs!.checkboxSection.querySelectorAll<HTMLInputElement>(".edit-checkbox-text");
+      const field = fields[editingCheckboxItems.indexOf(b)];
+      if (field) field.value = b.text;
+    }
+  });
+  refreshStampPicker(after);
+  previousDraft = readPanelFields();
 }
 
 function formatRepeaterValue(
@@ -1640,8 +1731,8 @@ function findEditingEntry() {
   return entries.find(e => e.sourceFile === editingSourceFile && e.sourceLineNumber === editingLine);
 }
 
-async function toggleDone(sourceLine: number, sourceFile: string): Promise<void> {
-  await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine));
+async function toggleDone(sourceLine: number, sourceFile: string, offset?: number): Promise<void> {
+  await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset));
 }
 
 async function toggleCheckbox(parentSourceLine: number, index: number, sourceFile: string): Promise<void> {
@@ -1667,13 +1758,17 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   editingBaseDate = null;
   editingLevel = 1;
   editingPriority = null;
-  editingSchedRepeater = null;
-  editingDeadRepeater = null;
+  editingSlot = null;
+  bindings = {};
+  previousDraft = null;
+  addPanelRefs.stampPicker.container.style.display = "none";
   editingCheckboxItems = [];
   addPanelEl.classList.remove("is-editing");
   addPanelEl.classList.remove("has-occurrence");
 
   const refs = addPanelRefs;
+  refs.rangeEnd.container.style.display = "none";
+  refs.rangeEnd.input.value = "";
   refs.titleInput.value = prefillTitle ?? "";
   refs.taskState.value = "TODO";
   refs.bodyTextarea.value = "";
@@ -1694,7 +1789,7 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   refs.syncVisibility();
 
   refs.titleInput.setAttribute("autofocus", "");
-  addPanelEl.showModal();
+  if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
   refs.titleInput.removeAttribute("autofocus");
 }
@@ -1710,7 +1805,7 @@ function tsToDateTimeDisplay(ts: { date: string; startTime: string | null; endTi
   return t ? `${d} ${t}` : d;
 }
 
-function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string | null = null): void {
+function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string | null = null, offset?: number): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -1731,11 +1826,18 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
 
   editingLine = sourceLine;
   editingSourceFile = sourceFile;
+  previousDraft = null;
+  const choices = entryDates(entry);
+  const clicked = choices.find(c => c.ts.offset === offset) ?? choices[0];
+  editingSlot = clicked?.slot ?? null;
+  bindings = {};
+  for (const choice of choices) bindings[choice.slot] ??= choice.ts.seriesKey;
+  if (clicked) bindings[clicked.slot] = clicked.ts.seriesKey;
   editingBaseDate = baseDate;
   editingLevel = entry.level;
   editingPriority = entry.priority;
   addPanelEl.classList.add("is-editing");
-  addPanelEl.classList.toggle("has-occurrence", baseDate !== null && entryHasRepeater(entry));
+  addPanelEl.classList.toggle("has-occurrence", baseDate !== null && !!clicked?.ts.repeater);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 
   const refs = addPanelRefs;
@@ -1756,31 +1858,29 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   refs.repeatSelect.value = "";
   refs.schedRepeatSelect.value = "";
   refs.deadRepeatSelect.value = "";
-  editingSchedRepeater = null;
-  editingDeadRepeater = null;
+  refreshStampPicker(entry);
 
-  if (type === "event") {
-    const ts = entry.timestamps[0] ?? null;
-    if (ts) {
-      refs.when.input.value = tsToDateTimeDisplay(ts);
-      refs.repeatSelect.value = formatRepeaterValue(ts.repeater);
-    }
-  } else {
-    const sched = entry.planning.find(p => p.kind === "scheduled");
-    const deadline = entry.planning.find(p => p.kind === "deadline");
+  const closing = closingEndpoint(clicked?.ts);
+  refs.rangeEnd.container.style.display = closing ? "" : "none";
+  refs.rangeEnd.input.value = closing ? tsToDateTimeDisplay(closing) : "";
+  refreshDateTimeInput(refs.rangeEnd);
+
+  if (clicked && (type === "event" || clicked.slot === "when")) {
+    refs.when.input.value = tsToDateTimeDisplay(clicked.ts);
+    setRepeatValue(refs.repeatSelect, clicked.ts);
+  }
+  if (type === "todo") {
+    const sched = dateForSlot(entry, "scheduled");
+    const dead = dateForSlot(entry, "deadline");
     if (sched) {
       revealedSched = true;
-      refs.sched.input.value = tsToDateTimeDisplay(sched.timestamp);
-      refs.schedRepeatSelect.value = formatRepeaterValue(sched.timestamp.repeater);
-      editingSchedRepeater = sched.timestamp.repeater
-        ? formatRepeaterValue(sched.timestamp.repeater) : null;
+      refs.sched.input.value = tsToDateTimeDisplay(sched);
+      setRepeatValue(refs.schedRepeatSelect, sched);
     }
-    if (deadline) {
+    if (dead) {
       revealedDead = true;
-      refs.dead.input.value = tsToDateTimeDisplay(deadline.timestamp);
-      refs.deadRepeatSelect.value = formatRepeaterValue(deadline.timestamp.repeater);
-      editingDeadRepeater = deadline.timestamp.repeater
-        ? formatRepeaterValue(deadline.timestamp.repeater) : null;
+      refs.dead.input.value = tsToDateTimeDisplay(dead);
+      setRepeatValue(refs.deadRepeatSelect, dead);
     }
   }
 
@@ -1789,16 +1889,17 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   refreshDateTimeInput(refs.dead);
 
   // Populate checkbox items
-  editingCheckboxItems = entry.checkboxItems.map(ci => ({ text: ci.text, checked: ci.checked }));
+  editingCheckboxItems = entry.checkboxItems.map((ci, sourceIndex) => ({ ...ci, sourceIndex }));
   rebuildCheckboxUI(refs.checkboxSection);
 
   // Populate description (body text)
   refs.bodyTextarea.value = entry.body;
   revealedDescription = entry.body.length > 0;
 
+  previousDraft = readPanelFields();
   refs.syncVisibility();
 
-  addPanelEl.showModal();
+  if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
 }
 
@@ -1809,25 +1910,47 @@ function isoToDisplayDate(iso: string): string {
 
 // ── Occurrence exceptions ───────────────────────────────────────────
 
-function entryHasRepeater(entry: OrgEntry): boolean {
-  for (const ts of entry.timestamps) if (ts.repeater) return true;
-  for (const plan of entry.planning) if (plan.timestamp.repeater) return true;
-  return false;
+function entryDates(entry: OrgEntry) {
+  const counts = { when: 0, scheduled: 0, deadline: 0 };
+  return [...entry.timestamps.map(ts => ({ slot: "when" as const, ts })),
+    ...entry.planning.map(p => ({ slot: p.kind, ts: p.timestamp }))]
+    .sort((a, b) => (a.ts.offset ?? 0) - (b.ts.offset ?? 0))
+    .map(c => ({ ...c, index: counts[c.slot]++ }));
 }
 
-/**
- * Pick the repeating base timestamp used to describe the clicked
- * occurrence. SCHEDULED wins over DEADLINE wins over an active
- * timestamp, matching the agenda's typical primary row for an entry.
- */
-function pickBaseTimestamp(entry: OrgEntry): OrgEntry["timestamps"][number] | OrgEntry["planning"][number]["timestamp"] | null {
-  const sched = entry.planning.find(p => p.kind === "scheduled" && p.timestamp.repeater);
-  if (sched) return sched.timestamp;
-  const dead = entry.planning.find(p => p.kind === "deadline" && p.timestamp.repeater);
-  if (dead) return dead.timestamp;
-  const active = entry.timestamps.find(ts => ts.repeater);
-  if (active) return active;
-  return null;
+function dateForSlot(entry: OrgEntry, slot: DateSlot) {
+  return entryDates(entry).find(c => c.ts.seriesKey === bindings[slot])?.ts;
+}
+
+function selectedTimestamp(entry: OrgEntry) {
+  return editingSlot && dateForSlot(entry, editingSlot);
+}
+
+function refreshStampPicker(entry: OrgEntry) {
+  const picker = addPanelRefs!.stampPicker;
+  const choices = entryDates(entry);
+  picker.select.replaceChildren();
+  for (const choice of choices) {
+    const option = document.createElement("option");
+    option.value = choice.ts.seriesKey!;
+    const label = t(choice.slot === "deadline" ? "deadlineField" : choice.slot === "scheduled" ? "scheduled" : "when");
+    option.textContent = label + " " + (choice.index + 1) + " · " + choice.ts.raw;
+    option.selected = choice.slot === editingSlot && choice.ts.seriesKey === bindings[choice.slot];
+    picker.select.append(option);
+  }
+  picker.container.style.display = choices.length > 1 ? "" : "none";
+}
+
+function setRepeatValue(select: HTMLSelectElement, ts: OrgEntry["timestamps"][number]) {
+  select.querySelector("option[data-source]")?.remove();
+  const value = formatRepeaterValue(ts.repeater);
+  if (!Array.from(select.options).some(o => o.value === value)) {
+    const option = document.createElement("option");
+    option.dataset.source = "";
+    option.value = option.textContent = value;
+    select.append(option);
+  }
+  select.value = value;
 }
 
 function nextOccurrenceBoundary(
@@ -1893,10 +2016,10 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
   const entry = findEditingEntry();
   if (!entry) return;
 
-  const base = pickBaseTimestamp(entry);
+  const base = selectedTimestamp(entry) ?? null;
   refs.occurrenceMeta.textContent = formatOccurrenceHeader(editingBaseDate, base);
 
-  const ex: RecurrenceException | undefined = entry.exceptions.get(editingBaseDate);
+  const ex: RecurrenceException | undefined = (base?.exceptions ?? entry.exceptions).get(editingBaseDate);
   const override = ex?.override ?? null;
   const note = ex?.note ?? null;
   const isSkipped = override?.kind === "cancelled";
@@ -1908,7 +2031,7 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
 
   refs.skipCheckbox.checked = isSkipped;
   const nextBaseKey = nextOccurrenceBoundary(base, editingBaseDate);
-  const isSeriesLast = nextBaseKey !== null && entry.seriesUntil === nextBaseKey;
+  const isSeriesLast = nextBaseKey !== null && base?.seriesUntil === nextBaseKey;
   refs.endSeriesCheckbox.checked = isSeriesLast;
   refs.endSeriesCheckbox.disabled = nextBaseKey === null;
   refs.clearOverrideBtn.style.display = override ? "" : "none";
@@ -1937,14 +2060,26 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
   }
 }
 
+function writeOccurrenceProperty(source: string, entry: OrgEntry, key: string, value: string | null) {
+  const ts = selectedTimestamp(entry);
+  if (!ts?.repeater) return source;
+  const scoped = entryDates(entry).filter(c => c.ts.repeater).length > 1 || ts.hasScopedProperties;
+  const property = (scoped ? ts.seriesKey : "") + key;
+  if (value !== null) return upsertProperty(source, entry, property, value);
+  // A scoped empty value masks a legacy heading-wide setting for this series.
+  const inherited = key === "SERIES-UNTIL" ? entry.seriesUntil :
+    key.startsWith("EXCEPTION-NOTE-") ? entry.exceptions.get(key.slice(15))?.note : entry.exceptions.get(key.slice(10))?.override;
+  return scoped && inherited ? upsertProperty(source, entry, property, "") : removeProperty(source, entry, property);
+}
+
 async function toggleOccurrenceSkipped(): Promise<void> {
   if (editingLine === null || editingBaseDate === null || !addPanelRefs) return;
   const entry = findEditingEntry();
   if (!entry) return;
   const baseSource = sourceContent(editingSourceFile);
   const updated = addPanelRefs.skipCheckbox.checked
-    ? upsertProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, "cancelled")
-    : removeProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`);
+    ? writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, "cancelled")
+    : writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, null);
   await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
@@ -1953,12 +2088,12 @@ async function toggleOccurrenceIsLast(): Promise<void> {
   if (editingLine === null || editingBaseDate === null || !addPanelRefs) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const nextBaseKey = nextOccurrenceBoundary(pickBaseTimestamp(entry), editingBaseDate);
+  const nextBaseKey = nextOccurrenceBoundary(selectedTimestamp(entry) ?? null, editingBaseDate);
   if (nextBaseKey === null) return;
   const baseSource = sourceContent(editingSourceFile);
   const updated = addPanelRefs.endSeriesCheckbox.checked
-    ? upsertProperty(baseSource, entry, "SERIES-UNTIL", nextBaseKey)
-    : removeProperty(baseSource, entry, "SERIES-UNTIL");
+    ? writeOccurrenceProperty(baseSource, entry, "SERIES-UNTIL", nextBaseKey)
+    : writeOccurrenceProperty(baseSource, entry, "SERIES-UNTIL", null);
   await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
@@ -1967,7 +2102,7 @@ async function applyOverride(value: string, opts: { resetInput?: boolean } = {})
   if (editingLine === null || editingBaseDate === null) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const updated = upsertProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-${editingBaseDate}`, value);
+  const updated = writeOccurrenceProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-${editingBaseDate}`, value);
   await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: opts.resetInput ?? true });
 }
@@ -1976,7 +2111,7 @@ async function applyNote(text: string): Promise<void> {
   if (editingLine === null || editingBaseDate === null) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const updated = upsertProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-NOTE-${editingBaseDate}`, text);
+  const updated = writeOccurrenceProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-NOTE-${editingBaseDate}`, text);
   await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection();
 }
@@ -1988,7 +2123,7 @@ async function clearException(which: "override" | "note"): Promise<void> {
   const key = which === "override"
     ? `EXCEPTION-${editingBaseDate}`
     : `EXCEPTION-NOTE-${editingBaseDate}`;
-  const updated = removeProperty(sourceContent(editingSourceFile), entry, key);
+  const updated = writeOccurrenceProperty(sourceContent(editingSourceFile), entry, key, null);
   await queueSourceSave(editingSourceFile, updated);
   refreshOccurrenceSection({ resetOccurrenceInput: which === "override" });
 }
@@ -1996,7 +2131,8 @@ async function clearException(which: "override" | "note"): Promise<void> {
 function closeAddPanel(): void {
   if (!addPanelEl) return;
   if (editingLine === null) {
-    const orgText = buildPanelOrgText({ focusInvalid: false });
+    const opts = panelOptions({ focusInvalid: false });
+    const orgText = opts && buildOrgText(opts);
     if (orgText !== null) {
       const before = sourceContent(captureFile);
       void queueSourceSave(captureFile, appendAgendaItemToSource(before, orgText));
@@ -2257,12 +2393,14 @@ function showInput(): void {
   const textarea = document.createElement("textarea");
   textarea.className = "input-textarea";
   textarea.spellcheck = false;
-  textarea.value = localStorage.getItem("mediant-org-source") ?? "";
+  const stored = localStorage.getItem("mediant-org-source") ?? "";
+  textarea.value = stored;
+  const initialText = textarea.value;
 
   const btn = document.createElement("button");
   btn.className = "input-load-btn";
   btn.textContent = t("loadAgenda");
-  btn.addEventListener("click", () => loadFromTextarea(textarea.value));
+  btn.addEventListener("click", () => loadFromTextarea(textarea.value === initialText ? stored : textarea.value));
 
   const ghLink = document.createElement("a");
   ghLink.className = "github-link";
@@ -2541,12 +2679,12 @@ function setupNavigation(): void {
       const line = Number(btn.dataset.line);
       const sourceFile = btn.dataset.sourceFile ?? "";
       const baseDate = btn.dataset.baseDate ?? null;
-      if (line) openEditPanel(line, sourceFile, baseDate);
+      if (line) openEditPanel(line, sourceFile, baseDate, Number(btn.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp));
     } else if (action === "toggle-done") {
       e.stopPropagation();
       const line = Number(btn.dataset.line);
       const sourceFile = btn.dataset.sourceFile ?? "";
-      if (line) void toggleDone(line, sourceFile);
+      if (line) void toggleDone(line, sourceFile, Number(btn.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp));
     } else if (action === "toggle-checkbox") {
       e.stopPropagation();
       const line = Number(btn.dataset.line);

@@ -31,6 +31,7 @@
 (require 'cl-lib)
 (require 'org)
 (require 'org-agenda)
+(require 'org-element)
 (require 'subr-x)
 
 (defgroup mediant-org-agenda nil
@@ -199,37 +200,86 @@ Return an ISO date string or nil."
                (mediant-org-agenda--valid-date-p (string-trim (cdr prop)))))
         (mediant-org-agenda--entry-property-pairs marker))))
 
+(defun mediant-org-agenda--stamp-signature (stamp kind)
+  "Return the property's series signature for STAMP in KIND context."
+  (let* ((raw (org-element-property :raw-value stamp))
+         (repeat (org-element-property :repeater-type stamp))
+         (unit (org-element-property :repeater-unit stamp))
+         (time (lambda (key)
+                 (let ((hour (org-element-property (intern (concat ":hour-" key)) stamp))
+                       (min (org-element-property (intern (concat ":minute-" key)) stamp)))
+                   (and hour (format "%02d%02d" hour min)))))
+         (range (and raw (string-match ">--<" raw))))
+    (when (and repeat raw)
+      (upcase
+       (mapconcat
+        #'identity
+        (list kind (substring raw 1 11) (or (funcall time "start") "")
+              (or (and (string-match-p "[0-9]:[0-9][0-9]-[0-9]" (if range (substring raw 0 range) raw))
+                       (funcall time "end")) "")
+              (if range (substring raw (+ range 4) (+ range 14)) "")
+              (format "%s%s%s" (pcase repeat ('catch-up "++") ('restart ".+") (_ "+"))
+                      (org-element-property :repeater-value stamp)
+                      (substring (symbol-name unit) 0 1)))
+        "_")))))
+
+(defun mediant-org-agenda--scope-at (tree pos)
+  "Find the scoped key prefix for the active timestamp at POS in TREE."
+  (let ((stamps nil) (counts (make-hash-table :test 'equal)) scope)
+    (org-element-map tree '(timestamp planning)
+      (lambda (el)
+        (if (eq (org-element-type el) 'planning)
+            (dolist (kind '(:scheduled :deadline))
+              (when-let* ((stamp (org-element-property kind el)))
+                (push (cons stamp (substring (symbol-name kind) 1)) stamps)))
+          (unless (org-element-lineage el '(drawer property-drawer))
+            (save-excursion
+              (goto-char (org-element-property :begin el))
+              (push (cons el (cond ((org-at-heading-p) "title")
+                                   ((org-at-item-p) "item")
+                                   ((org-at-table-p) "table")
+                                   (t "text")))
+                    stamps))))))
+    (dolist (pair (sort stamps (lambda (a b) (< (org-element-property :begin (car a))
+                                              (org-element-property :begin (car b))))))
+      (let* ((stamp (car pair))
+             (sig (mediant-org-agenda--stamp-signature stamp (cdr pair))))
+        (when sig
+          (let ((n (1+ (gethash sig counts 0))))
+            (puthash sig n counts)
+            (when (= pos (org-element-property :begin stamp))
+              (setq scope (format "M%d-%s-" n sig)))))))
+    scope))
+
 (defun mediant-org-agenda--entry-property-pairs (&optional marker)
-  "Return raw PROPERTIES drawer pairs for the entry at MARKER.
-Unlike `org-entry-properties', this scans any PROPERTIES drawer in
-the entry body so it can read drawers produced by Mediant after a
-bare active timestamp."
-  (let ((pairs nil))
-    (when (and marker (marker-buffer marker))
-      (with-current-buffer (marker-buffer marker)
-        (save-excursion
+  "Read direct section drawers, including legacy late drawers, at MARKER."
+  (when (and marker (marker-buffer marker))
+    (with-current-buffer (marker-buffer marker)
+      (save-excursion
+        (save-restriction
           (goto-char marker)
-          (when (org-before-first-heading-p)
-            (user-error "Mediant marker is before first Org heading"))
           (org-back-to-heading t)
-          (let ((end (save-excursion (or (outline-next-heading) (point-max))))
-                (in-properties nil))
-            (forward-line 1)
-            (while (< (point) end)
-              (cond
-               ((and (not in-properties)
-                     (looking-at-p "^[ \t]*:PROPERTIES:[ \t]*$"))
-                (setq in-properties t))
-               ((and in-properties
-                     (looking-at-p "^[ \t]*:END:[ \t]*$"))
-                (setq in-properties nil))
-               ((and in-properties
-                     (looking-at "^[ \t]*:\\([^:\n]+\\):[ \t]*\\(.*?\\)[ \t]*$"))
-                (push (cons (upcase (match-string 1))
-                            (match-string 2))
-                      pairs)))
-              (forward-line 1))))))
-    (nreverse pairs)))
+          (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+          (let ((tree (org-element-parse-buffer)) pairs)
+            (org-element-map tree '(property-drawer drawer)
+              (lambda (el)
+                (when (and (eq 'section (org-element-type (org-element-property :parent el)))
+                           (or (eq 'property-drawer (org-element-type el))
+                               (equal "PROPERTIES" (upcase (org-element-property :drawer-name el)))))
+                  (goto-char (org-element-property :post-affiliated el))
+                  (forward-line)
+                  (while (< (point) (or (org-element-property :contents-end el) (point)))
+                    (when (looking-at "^[ \t]*:\\([^:\n]+\\):[ \t]*\\(.*?\\)[ \t]*$")
+                      (push (cons (upcase (match-string 1)) (match-string 2)) pairs))
+                    (forward-line)))))
+            (setq pairs (nreverse pairs))
+            (when (cl-some (lambda (p) (string-match-p "\\`M[0-9]+-" (car p))) pairs)
+              (when-let* ((scope (mediant-org-agenda--scope-at tree (marker-position marker))))
+                (dolist (p (copy-sequence pairs))
+                  (when (string-prefix-p scope (car p))
+                    (let ((key (substring (car p) (length scope))))
+                      (setq pairs (cons (cons key (cdr p)) (assoc-delete-all key pairs))))))))
+            pairs))))))
 
 (defun mediant-org-agenda--line-property (prop)
   "Return text property PROP from anywhere on the current agenda line."
@@ -244,8 +294,8 @@ bare active timestamp."
 
 (defun mediant-org-agenda--line-marker ()
   "Return the Org marker for the current agenda line, or nil."
-  (or (mediant-org-agenda--line-property 'org-hd-marker)
-      (mediant-org-agenda--line-property 'org-marker)))
+  (or (mediant-org-agenda--line-property 'org-marker)
+      (mediant-org-agenda--line-property 'org-hd-marker)))
 
 (defun mediant-org-agenda--line-date ()
   "Return the agenda line absolute date at point, or nil."
@@ -267,8 +317,8 @@ bare active timestamp."
       (with-current-buffer (marker-buffer marker)
         (save-excursion
           (goto-char marker)
-          (let ((line-end (line-end-position)))
-            (re-search-forward "\\(?:\\.\\+\\|\\+\\+\\|\\+\\)[0-9]+[dwmy]" line-end t)))))))
+          (when-let* ((stamp (org-element-timestamp-parser)))
+            (org-element-property :repeater-type stamp)))))))
 
 (defun mediant-org-agenda--shift-target (base-abs base-min override)
   "Return target plist for shift OVERRIDE from BASE-ABS and BASE-MIN."

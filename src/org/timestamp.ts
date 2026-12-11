@@ -1,3 +1,4 @@
+import type { StampContext } from "./document.ts";
 import type { RecurrenceException, RecurrenceOverride } from "./model.ts";
 
 /**
@@ -49,74 +50,74 @@ export interface OrgTimestamp {
   readonly endTime: string | null;
   readonly repeater: OrgRepeater | null;
   readonly raw: string;
-}
-
-// ── Regex ────────────────────────────────────────────────────────────
-
-/**
- * Matches a single active Org timestamp. Exported for use by the parser.
- *
- * Groups:
- *   0 — full match including angle brackets
- *   1 — date "2026-04-07"
- *   2 — start time "15:15" (optional)
- *   3 — end time "16:00" (optional, from range like 15:15-16:00)
- *   4 — repeater "+1w" / ".+1w" / "++1w" (optional)
- *   5 — end date from an Org day range like `<start>--<end>` (optional)
- *   6 — range end start time (currently parsed but not surfaced)
- *   7 — range end end time (currently parsed but not surfaced)
- *   8 — range end repeater (currently parsed but not surfaced)
- *
- * Day names (ti., sø., Sat, etc.) are consumed by \S+ but not
- * captured — the date string is authoritative. We use \S+ rather
- * than \w+ because \w does not match non-ASCII characters like ø.
- */
-export const TIMESTAMP_RE =
-  /<(\d{4}-\d{2}-\d{2})\s+\S+\s*(?:(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?)?\s*((?:\.\+|\+\+|\+)\d+[dwmy])?\s*>(?:--<(\d{4}-\d{2}-\d{2})\s+\S+\s*(?:(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?)?\s*((?:\.\+|\+\+|\+)\d+[dwmy])?\s*>)?/g;
-
-// ── Parsing ──────────────────────────────────────────────────────────
-
-function parseRepeater(raw: string): OrgRepeater | null {
-  const match = raw.match(/^(\.\+|\+\+|\+)(\d+)([dwmy])$/);
-  if (!match) return null;
-  const value = parseInt(match[2], 10);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  const mark = match[1] as OrgRepeater["mark"];
-  const unit = match[3] as OrgRepeater["unit"];
-  return { mark, value, unit };
-}
-
-/**
- * Build an OrgTimestamp from a RegExp match produced by TIMESTAMP_RE.
- * Exposed so the parser can drive its own regex control flow if needed.
- */
-export function timestampFromMatch(match: RegExpMatchArray): OrgTimestamp {
-  const repeater = match[4] ? parseRepeater(match[4]) : null;
-  return {
-    date: match[1],
-    endDate: match[5] ?? null,
-    startTime: match[2] ?? null,
-    endTime: match[3] ?? null,
-    repeater,
-    raw: match[0],
+  /** Absolute UTF-16 offset in the originating document snapshot. */
+  readonly offset?: number;
+  readonly origin?: {
+    readonly sourceFile: string;
+    readonly line: number;
+    readonly start: number;
+    readonly end: number;
+    readonly context: StampContext;
   };
+  readonly hasScopedProperties?: boolean;
+  readonly seriesKey?: string;
+  readonly exceptions?: ReadonlyMap<string, RecurrenceException>;
+  readonly seriesUntil?: string | null;
 }
 
-/**
- * Parse all active timestamps found in a string.
- * Returns an empty array if none are found.
- *
- * Works on any input — a full line, a heading, a body block.
- * The parser calls this where needed.
- */
+/** Candidate recognition consumes an entire range even when its semantics are unsupported. */
+export const timestampCandidate = /(?:<[0-9]{4}-[^<>\r\n]*>(?:--<[^<>\r\n]*>)?|\[[0-9]{4}-[^\[\]\r\n]*\](?:--\[[^\[\]\r\n]*\])?)/g;
+
+export function validDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return year >= 100 && month >= 1 && month <= 12 && day >= 1
+    && day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+export function validTime(value: string): boolean {
+  return /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+// Named field extents let the editor retain tabs, weekday spelling, warnings
+// and an independently authored closing endpoint.
+const endpoint = /^<(?<date>\d{4}-\d{2}-\d{2})(?:[ \t]+(?<weekday>[^\s+\-\]><0-9:]+))?(?:[ \t]+(?<time>\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?))?(?:[ \t]+(?<earlyWarning>--?\d+[hdwmy]))?(?:[ \t]+(?<repeat>(?<mark>\.\+|\+\+|\+)(?<count>\d+)(?<unit>[dwmy])))?(?:[ \t]+(?<warning>--?\d+[hdwmy]))?[ \t]*>$/du;
+
+export function readEndpoint(raw: string) {
+  const match = endpoint.exec(raw);
+  const fields = match?.groups;
+  if (!fields || !validDate(fields.date)) return null;
+  const times = fields.time?.split("-") ?? [];
+  if (!times.every(validTime)) return null;
+  if (fields.earlyWarning && fields.warning) return null;
+  const count = Number(fields.count);
+  if (fields.repeat && (!Number.isSafeInteger(count) || count <= 0)) return null;
+  const repeater: OrgRepeater | null = fields.repeat
+    ? { mark: fields.mark as OrgRepeater["mark"], value: count, unit: fields.unit as OrgRepeater["unit"] }
+    : null;
+  return { date: fields.date, startTime: times[0]?.padStart(5, "0") ?? null,
+    endTime: times[1]?.padStart(5, "0") ?? null, repeater, fields, spans: match.indices!.groups! };
+}
+
+export function readTimestamp(raw: string): OrgTimestamp | null {
+  const boundary = raw.indexOf(">--<");
+  const opening = readEndpoint(boundary < 0 ? raw : raw.slice(0, boundary + 1));
+  if (!opening) return null;
+  const closing = boundary < 0 ? null : readEndpoint(raw.slice(boundary + 3));
+  if (boundary >= 0 && (!closing || closing.date < opening.date || closing.repeater)) return null;
+  const { date, startTime, endTime, repeater } = opening;
+  return { date, startTime, endTime, repeater, endDate: closing?.date ?? null, raw };
+}
+
+/** A range is one agenda object with two independently editable endpoints. */
+export function closingEndpoint(ts?: OrgTimestamp | null): OrgTimestamp | null {
+  if (!ts?.endDate) return null;
+  return readTimestamp(ts.raw.slice(ts.raw.indexOf(">--") + 3));
+}
+
 export function parseTimestamps(text: string): OrgTimestamp[] {
-  const results: OrgTimestamp[] = [];
-  const re = new RegExp(TIMESTAMP_RE.source, TIMESTAMP_RE.flags);
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
-    results.push(timestampFromMatch(match));
-  }
-  return results;
+  return [...text.matchAll(timestampCandidate)].flatMap(match => readTimestamp(match[0]) ?? []);
 }
 
 // ── Date conversion helpers ──────────────────────────────────────────
@@ -218,6 +219,13 @@ export function expandRecurrences(
   // Walk forward from base, skip until rangeStart, stop after rangeEnd.
   let candidate = new Date(baseDate);
 
+  if ((unit === "d" || unit === "w") && candidate < rangeStart) {
+    const dayNumber = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+    const days = value * (unit === "w" ? 7 : 1);
+    const steps = Math.floor((dayNumber(rangeStart) - dayNumber(candidate)) / days);
+    if (steps > 0) candidate = stepDate(candidate, steps * value, unit);
+  }
+
   // Fast-forward: skip occurrences before rangeStart
   while (candidate < rangeStart) {
     if (untilDate !== null && candidate >= untilDate) return results;
@@ -292,16 +300,6 @@ export interface OccurrenceInstance {
 }
 
 /**
- * How many days outside the requested range we still expand base
- * occurrences for, so that a shift can pull an occurrence from just
- * outside the range into it (or push one just inside it out). Bigger
- * shifts than this remain a corner case; reschedules that move from a
- * far-out base into range are handled separately by iterating the
- * exception map.
- */
-const SHIFT_BUFFER_DAYS = 7;
-
-/**
  * Expand a timestamp's occurrences into a date range, applying any
  * per-occurrence exceptions on the way.
  *
@@ -343,11 +341,7 @@ export function expandOccurrences(
   const results: OccurrenceInstance[] = [];
   const seenBaseKeys = new Set<string>();
 
-  // Step 1: expand base occurrences in a slightly wider window so shifts
-  // that tip across the range edge are still considered.
-  const wideStart = addDays(rangeStart, -SHIFT_BUFFER_DAYS);
-  const wideEnd = addDays(rangeEnd, SHIFT_BUFFER_DAYS);
-  for (const baseDate of expandRecurrences(ts, wideStart, wideEnd, seriesUntil)) {
+  for (const baseDate of expandRecurrences(ts, rangeStart, rangeEnd, seriesUntil)) {
     const baseKey = formatYMD(baseDate);
     seenBaseKeys.add(baseKey);
     const exception = exceptions.get(baseKey) ?? null;
@@ -356,20 +350,15 @@ export function expandOccurrences(
     results.push(occ);
   }
 
-  // Step 2: pick up reschedules whose base date is outside the wider
-  // window but whose target lands inside the requested range. We trust
-  // the exception's base key to identify a real slot in the series; if
-  // the user wrote a key that doesn't line up with the repeater, we
-  // still emit (harmless and cheap). Base slots at or after
-  // `seriesUntil` are filtered because the cutoff is defined on the
-  // original series slot, not on the moved-to date.
+  // A moved slot may enter the window from any distance. Validate the
+  // original slot against the same recurrence and exclusive cutoff.
   for (const [baseKey, exception] of exceptions) {
-    if (seenBaseKeys.has(baseKey)) continue;
-    if (exception.override?.kind !== "reschedule") continue;
-    if (seriesUntil !== null && baseKey >= seriesUntil) continue;
+    if (seenBaseKeys.has(baseKey) || !exception.override || exception.override.kind === "cancelled") continue;
+    if (!validDate(baseKey) || (seriesUntil !== null && baseKey >= seriesUntil)) continue;
     const baseDate = parseYMDWithTime(baseKey, ts.startTime);
     const occ = applyException(ts, baseDate, baseKey, exception);
-    if (occ.date < rangeStart || occ.date > rangeEnd) continue;
+    if (!(occ.date >= rangeStart && occ.date <= rangeEnd)) continue;
+    if (!expandRecurrences(ts, baseDate, baseDate, seriesUntil).length) continue;
     results.push(occ);
   }
 
@@ -486,7 +475,7 @@ function formatYMD(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return `${String(y).padStart(4, "0")}-${m}-${d}`;
 }
 
 function formatHHMM(date: Date): string {
