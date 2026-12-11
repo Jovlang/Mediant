@@ -11,17 +11,17 @@
 ;; Events sections of a Mediant.org file.
 ;;
 ;; Templates:
-;;   t  Someday task                 — plain SOMEDAY heading
-;;   a  To-do task                   — plain TODO heading
-;;   r  Waiting task                 — plain WAITING heading
+;;   t  To-do task                   — plain TODO heading
+;;   w  Waiting task                 — plain WAITING heading
+;;   y  Someday task                 — plain SOMEDAY heading
 ;;   f  Completed task               — plain DONE heading
 ;;   d  Task with deadline           — choose a status, then a DEADLINE
 ;;   s  Scheduled task               — choose a status, then a SCHEDULED date
 ;;   b  Scheduled task with deadline — choose a status, then both dates
 ;;   e  Event                        — plain heading with a standalone timestamp
-;;   w  Weekly event                 — event with a +1w repeating timestamp
+;;   W  Weekly event                 — event with a +1w repeating timestamp
 ;;   m  Monthly event                — event with a +1m repeating timestamp
-;;   y  Yearly event                 — event with a +1y repeating timestamp
+;;   Y  Yearly event                 — event with a +1y repeating timestamp
 ;;
 ;; Load this file after org-capture is available:
 ;;
@@ -61,15 +61,15 @@ PROMPT overrides the default minibuffer prompt."
 (with-eval-after-load 'org-capture
   (let ((mediant-file (expand-file-name "Mediant.org" org-directory)))
     (dolist (template
-           `(("t" "Someday task" entry
-              (file+headline ,mediant-file "Tasks")
-              "* SOMEDAY %?\n")
-             ("a" "To-do task" entry
+           `(("t" "To-do task" entry
               (file+headline ,mediant-file "Tasks")
               "* TODO %?\n")
-             ("r" "Waiting task" entry
+             ("w" "Waiting task" entry
               (file+headline ,mediant-file "Tasks")
               "* WAITING %?\n")
+             ("y" "Someday task" entry
+              (file+headline ,mediant-file "Tasks")
+              "* SOMEDAY %?\n")
              ("f" "Completed task" entry
               (file+headline ,mediant-file "Tasks")
               "* DONE %?\n")
@@ -92,7 +92,7 @@ PROMPT overrides the default minibuffer prompt."
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp nil "Event: ") "\n"))))
-             ("w" "Weekly event" entry
+             ("W" "Weekly event" entry
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1w" "Weekly: ") "\n"))))
@@ -100,7 +100,7 @@ PROMPT overrides the default minibuffer prompt."
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1m" "Monthly: ") "\n"))))
-             ("y" "Yearly event" entry
+             ("Y" "Yearly event" entry
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1y" "Yearly: ") "\n"))))))

@@ -627,17 +627,17 @@ The templates registered are:
 
 | Key | Name                        | Target section | Planning |
 | --- | --------------------------- | -------------- | -------- |
-| `t` | Someday task                 | Tasks         | none |
-| `a` | To-do task                   | Tasks         | none |
-| `r` | Waiting task                 | Tasks         | none |
+| `t` | To-do task                   | Tasks         | none |
+| `w` | Waiting task                 | Tasks         | none |
+| `y` | Someday task                 | Tasks         | none |
 | `f` | Completed task               | Tasks         | none |
 | `d` | Task with deadline           | Tasks         | `DEADLINE:` |
 | `s` | Scheduled task               | Tasks         | `SCHEDULED:` |
 | `b` | Scheduled task with deadline | Tasks         | `DEADLINE: … SCHEDULED:` |
 | `e` | Event                        | Events        | standalone active timestamp |
-| `w` | Weekly event                 | Events        | repeating timestamp (`+1w`) |
+| `W` | Weekly event                 | Events        | repeating timestamp (`+1w`) |
 | `m` | Monthly event                | Events        | repeating timestamp (`+1m`) |
-| `y` | Yearly event                 | Events        | repeating timestamp (`+1y`) |
+| `Y` | Yearly event                 | Events        | repeating timestamp (`+1y`) |
 
 The task templates with dates (`d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `WAITING`, `SOMEDAY`, or `DONE`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
 

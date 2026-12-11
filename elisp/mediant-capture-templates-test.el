@@ -68,12 +68,12 @@
 
 (ert-deftest mediant-capture-templates-test-all-keys-registered ()
   "All eleven templates are present in org-capture-templates."
-  (dolist (key '("t" "a" "r" "f" "d" "s" "b" "e" "w" "m" "y"))
+  (dolist (key '("t" "w" "y" "f" "d" "s" "b" "e" "W" "m" "Y"))
     (should (assoc key org-capture-templates))))
 
 (ert-deftest mediant-capture-templates-test-template-order ()
   "Undated tasks come before planned tasks, followed by events."
-  (let* ((keys '("t" "a" "r" "f" "d" "s" "b" "e" "w" "m" "y"))
+  (let* ((keys '("t" "w" "y" "f" "d" "s" "b" "e" "W" "m" "Y"))
          (positions (mapcar (lambda (key)
                               (seq-position org-capture-templates key
                                             (lambda (tpl k) (equal (car tpl) k))))
@@ -82,7 +82,7 @@
 
 (ert-deftest mediant-capture-templates-test-task-templates-target-tasks-heading ()
   "All task templates target the Tasks headline."
-  (dolist (key '("t" "a" "r" "f" "d" "s" "b"))
+  (dolist (key '("t" "w" "y" "f" "d" "s" "b"))
     (let* ((tpl (assoc key org-capture-templates))
            (target (nth 3 tpl)))
       (should (eq 'file+headline (car target)))
@@ -90,7 +90,7 @@
 
 (ert-deftest mediant-capture-templates-test-undated-task-statuses ()
   "Each undated template writes its task status without a planning line."
-  (dolist (entry '(("a" . "TODO") ("r" . "WAITING") ("t" . "SOMEDAY") ("f" . "DONE")))
+  (dolist (entry '(("t" . "TODO") ("w" . "WAITING") ("y" . "SOMEDAY") ("f" . "DONE")))
     (let ((template (nth 4 (assoc (car entry) org-capture-templates))))
       (should (equal (format "* %s %%?\n" (cdr entry)) template)))))
 
@@ -117,7 +117,7 @@
 
 (ert-deftest mediant-capture-templates-test-event-templates-target-events-heading ()
   "Event templates e w m y target the Events headline."
-  (dolist (key '("e" "w" "m" "y"))
+  (dolist (key '("e" "W" "m" "Y"))
     (let* ((tpl (assoc key org-capture-templates))
            (target (nth 3 tpl)))
       (should (eq 'file+headline (car target)))
@@ -126,7 +126,7 @@
 (ert-deftest mediant-capture-templates-test-file-path-uses-org-directory ()
   "All templates resolve Mediant.org relative to org-directory."
   (let ((expected (expand-file-name "Mediant.org" org-directory)))
-    (dolist (key '("t" "a" "r" "f" "d" "s" "b" "e" "w" "m" "y"))
+    (dolist (key '("t" "w" "y" "f" "d" "s" "b" "e" "W" "m" "Y"))
       (let* ((tpl (assoc key org-capture-templates))
              (file (nth 1 (nth 3 tpl))))
         (should (equal expected file))))))
