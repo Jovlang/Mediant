@@ -628,6 +628,9 @@ The templates registered are:
 | Key | Name                        | Target section | Planning |
 | --- | --------------------------- | -------------- | -------- |
 | `t` | Someday task                 | Tasks         | none |
+| `a` | To-do task                   | Tasks         | none |
+| `r` | Waiting task                 | Tasks         | none |
+| `f` | Completed task               | Tasks         | none |
 | `d` | Task with deadline           | Tasks         | `DEADLINE:` |
 | `s` | Scheduled task               | Tasks         | `SCHEDULED:` |
 | `b` | Scheduled task with deadline | Tasks         | `DEADLINE: … SCHEDULED:` |
@@ -636,7 +639,7 @@ The templates registered are:
 | `m` | Monthly event                | Events        | repeating timestamp (`+1m`) |
 | `y` | Yearly event                 | Events        | repeating timestamp (`+1y`) |
 
-Each date-bearing template prompts for a date using `org-read-date` and produces a timestamp in the format Mediant expects.
+The task templates with dates (`d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `WAITING`, `SOMEDAY`, or `DONE`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
 
 ---
 

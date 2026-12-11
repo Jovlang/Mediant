@@ -12,9 +12,12 @@
 ;;
 ;; Templates:
 ;;   t  Someday task                 — plain SOMEDAY heading
-;;   d  Task with deadline           — TODO with DEADLINE
-;;   s  Scheduled task               — TODO with SCHEDULED
-;;   b  Scheduled task with deadline — TODO with DEADLINE and SCHEDULED
+;;   a  To-do task                   — plain TODO heading
+;;   r  Waiting task                 — plain WAITING heading
+;;   f  Completed task               — plain DONE heading
+;;   d  Task with deadline           — choose a status, then a DEADLINE
+;;   s  Scheduled task               — choose a status, then a SCHEDULED date
+;;   b  Scheduled task with deadline — choose a status, then both dates
 ;;   e  Event                        — plain heading with a standalone timestamp
 ;;   w  Weekly event                 — event with a +1w repeating timestamp
 ;;   m  Monthly event                — event with a +1m repeating timestamp
@@ -42,34 +45,49 @@ PROMPT overrides the default minibuffer prompt."
             (if repeater (concat " " repeater) "")
             ">")))
 
+(defun mediant--capture-planned-task (&rest fields)
+  "Prompt for a task status and dates for the Org planning FIELDS."
+  (let* ((status (completing-read "Task status: "
+                                  '("TODO" "WAITING" "SOMEDAY" "DONE")
+                                  nil t nil nil "TODO"))
+         (planning
+          (mapconcat (lambda (field)
+                       (concat field ": "
+                               (mediant--read-timestamp nil
+                                                        (concat (capitalize field) ": "))))
+                     fields " ")))
+    (concat "* " status " %?\n" planning "\n")))
+
 (with-eval-after-load 'org-capture
   (let ((mediant-file (expand-file-name "Mediant.org" org-directory)))
     (dolist (template
            `(("t" "Someday task" entry
               (file+headline ,mediant-file "Tasks")
               "* SOMEDAY %?\n")
+             ("a" "To-do task" entry
+              (file+headline ,mediant-file "Tasks")
+              "* TODO %?\n")
+             ("r" "Waiting task" entry
+              (file+headline ,mediant-file "Tasks")
+              "* WAITING %?\n")
+             ("f" "Completed task" entry
+              (file+headline ,mediant-file "Tasks")
+              "* DONE %?\n")
              ("d" "Task with deadline" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()
-                           (concat "* TODO %?\nDEADLINE: "
-                                   (mediant--read-timestamp nil "Deadline: ")
-                                   "\n"))))
+                           (mediant--capture-planned-task "DEADLINE"))))
              ("s" "Scheduled task" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()
-                           (concat "* TODO %?\nSCHEDULED: "
-                                   (mediant--read-timestamp nil "Scheduled: ")
-                                   "\n"))))
+                           (mediant--capture-planned-task "SCHEDULED"))))
              ;; Note: DEADLINE and SCHEDULED must be on the same line (separated
              ;; by a space), in that order, for Mediant (and Org agenda) to
              ;; parse them as planning info.
              ("b" "Scheduled task with deadline" entry
               (file+headline ,mediant-file "Tasks")
               (function ,(lambda ()
-                           (let ((deadline (mediant--read-timestamp nil "Deadline: "))
-                                 (scheduled (mediant--read-timestamp nil "Scheduled: ")))
-                             (concat "* TODO %?\nDEADLINE: " deadline
-                                     " SCHEDULED: " scheduled "\n")))))
+                           (mediant--capture-planned-task "DEADLINE" "SCHEDULED"))))
              ("e" "Event" entry
               (file+headline ,mediant-file "Events")
               (function ,(lambda ()

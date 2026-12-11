@@ -67,13 +67,13 @@
 ;; ── Template registration ────────────────────────────────────────────────────
 
 (ert-deftest mediant-capture-templates-test-all-keys-registered ()
-  "All eight templates are present in org-capture-templates."
-  (dolist (key '("t" "d" "s" "b" "e" "w" "m" "y"))
+  "All eleven templates are present in org-capture-templates."
+  (dolist (key '("t" "a" "r" "f" "d" "s" "b" "e" "w" "m" "y"))
     (should (assoc key org-capture-templates))))
 
 (ert-deftest mediant-capture-templates-test-template-order ()
-  "Templates appear in the order t d s b e w m y (not reversed)."
-  (let* ((keys '("t" "d" "s" "b" "e" "w" "m" "y"))
+  "Undated tasks come before planned tasks, followed by events."
+  (let* ((keys '("t" "a" "r" "f" "d" "s" "b" "e" "w" "m" "y"))
          (positions (mapcar (lambda (key)
                               (seq-position org-capture-templates key
                                             (lambda (tpl k) (equal (car tpl) k))))
@@ -81,16 +81,39 @@
     (should (equal positions (sort (copy-sequence positions) #'<)))))
 
 (ert-deftest mediant-capture-templates-test-task-templates-target-tasks-heading ()
-  "Task templates t d s b target the Tasks headline."
-  (dolist (key '("t" "d" "s" "b"))
+  "All task templates target the Tasks headline."
+  (dolist (key '("t" "a" "r" "f" "d" "s" "b"))
     (let* ((tpl (assoc key org-capture-templates))
            (target (nth 3 tpl)))
       (should (eq 'file+headline (car target)))
       (should (equal "Tasks" (nth 2 target))))))
 
-(ert-deftest mediant-capture-templates-test-someday-keyword ()
-  "The someday capture writes the explicit SOMEDAY state."
-  (should (equal "* SOMEDAY %?\n" (nth 4 (assoc "t" org-capture-templates)))))
+(ert-deftest mediant-capture-templates-test-undated-task-statuses ()
+  "Each undated template writes its task status without a planning line."
+  (dolist (entry '(("a" . "TODO") ("r" . "WAITING") ("t" . "SOMEDAY") ("f" . "DONE")))
+    (let ((template (nth 4 (assoc (car entry) org-capture-templates))))
+      (should (equal (format "* %s %%?\n" (cdr entry)) template)))))
+
+(ert-deftest mediant-capture-templates-test-planned-task-statuses ()
+  "Each planning template accepts every status and keeps planning canonical."
+  (dolist (status '("TODO" "WAITING" "SOMEDAY" "DONE"))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (_prompt choices _predicate require-match _initial _history default)
+                 (should (equal choices '("TODO" "WAITING" "SOMEDAY" "DONE")))
+                 (should require-match)
+                 (should (equal default "TODO"))
+                 status))
+              ((symbol-function 'mediant--read-timestamp)
+               (lambda (repeater prompt)
+                 (should-not repeater)
+                 (cdr (assoc prompt '(("Deadline: " . "<2026-06-16 Tue>")
+                                      ("Scheduled: " . "<2026-06-15 Mon>")))))))
+      (dolist (entry '(("d" . "DEADLINE: <2026-06-16 Tue>")
+                       ("s" . "SCHEDULED: <2026-06-15 Mon>")
+                       ("b" . "DEADLINE: <2026-06-16 Tue> SCHEDULED: <2026-06-15 Mon>")))
+        (let ((template (nth 4 (assoc (car entry) org-capture-templates))))
+          (should (equal (format "* %s %%?\n%s\n" status (cdr entry))
+                         (funcall (cadr template)))))))))
 
 (ert-deftest mediant-capture-templates-test-event-templates-target-events-heading ()
   "Event templates e w m y target the Events headline."
@@ -103,7 +126,7 @@
 (ert-deftest mediant-capture-templates-test-file-path-uses-org-directory ()
   "All templates resolve Mediant.org relative to org-directory."
   (let ((expected (expand-file-name "Mediant.org" org-directory)))
-    (dolist (key '("t" "d" "s" "b" "e" "w" "m" "y"))
+    (dolist (key '("t" "a" "r" "f" "d" "s" "b" "e" "w" "m" "y"))
       (let* ((tpl (assoc key org-capture-templates))
              (file (nth 1 (nth 3 tpl))))
         (should (equal expected file))))))
