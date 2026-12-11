@@ -11,7 +11,7 @@
 ;; Events sections of a Mediant.org file.
 ;;
 ;; Templates:
-;;   t  Task                        — choose a status for an undated task
+;;   t  Task                         — choose a status for an undated task
 ;;   d  Task with deadline           — choose a status, then a DEADLINE
 ;;   s  Scheduled task               — choose a status, then a SCHEDULED date
 ;;   b  Scheduled task with deadline — choose a status, then both dates
