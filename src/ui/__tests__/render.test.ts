@@ -335,6 +335,23 @@ describe("renderAgenda", () => {
     expect(container.querySelectorAll<HTMLElement>(".date-label")[1]?.textContent).toBe("mandag 11. mai");
   });
 
+  it("renders separate Norwegian sections for undated tasks, waiting, and someday", () => {
+    setLocale("nb");
+    const container = document.createElement("div");
+    const undated: UndatedTaskItem[] = [
+      { section: "tasks", entry: makeEntry({ todo: "TODO", title: "Ring veterinæren" }) },
+      { section: "waiting", entry: makeEntry({ todo: "WAITING", title: "Svar fra kommunen" }) },
+      { section: "someday", entry: makeEntry({ todo: "SOMEDAY", title: "Les Shakespeare" }) },
+    ];
+
+    renderAgenda(container, makeWeek([]), [], [], undated, new Date(2026, 3, 20, 8, 30));
+
+    const headings = [...container.querySelectorAll(".undated-section .date-label")];
+    expect(headings.map(heading => heading.textContent)).toEqual(["Oppgaver", "Venter", "Når jeg har lyst"]);
+    expect(container.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Svar fra kommunen");
+    expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
+  });
+
   it("hides completed and skipped items when requested", () => {
     const container = document.createElement("div");
     const week = makeWeek([

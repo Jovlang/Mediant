@@ -14,7 +14,8 @@ Mediant groups the agenda by how you use it:
 
 * **Deadlines** — things that exert pressure
 * **Calendar** — things that have a place in time
-* **Tasks** — undated work and follow-ups
+* **Tasks** — undated work you have committed to
+* **Waiting** — undated tasks that depend on a reply or other prerequisite
 * **Someday** — undated possibilities you have set aside
 
 ```org
@@ -59,7 +60,7 @@ This section answers questions like:
 * When do I actually need to be somewhere?
 * What have I committed to on specific days?
 
-### Tasks and Someday
+### Tasks, Waiting, and Someday
 
 Task status records your relationship to the work:
 
@@ -72,7 +73,7 @@ Task status records your relationship to the work:
 
 Dates control time-based placement. Any task status can have a scheduled date, a deadline, or a standalone timestamp. For example, `WAITING` with a deadline still appears in the deadline overview. The overview includes open tasks and the calendar can also show completed tasks.
 
-Undated `TODO` and `WAITING` entries appear under **Tasks** in source order, with undated `DONE` entries underneath when shown. Undated `SOMEDAY` entries appear under **Someday**. Existing undated `TODO` entries keep their status and appear under **Tasks**.
+Undated `TODO` entries appear under **Tasks** in source order, with undated `DONE` entries underneath when shown. Undated `WAITING` entries appear under **Waiting** (**Venter** in Norwegian), and undated `SOMEDAY` entries appear under **Someday** (**Når jeg har lyst** in Norwegian). Existing undated `TODO` entries keep their status and appear under **Tasks**.
 
 ---
 
@@ -86,7 +87,7 @@ It gives you:
 * upcoming deadlines grouped by temporal urgency or shown on their calendar day
 * scheduled tasks and events in the calendar
 * recurring tasks and events with per-occurrence exceptions
-* Tasks and Someday sections for undated work
+* Tasks, Waiting, and Someday sections for undated work
 * quick capture with keybindings
 * add and edit panels
 * autosaving field edits
@@ -702,7 +703,7 @@ The UI renders the agenda and wires interaction:
 
 * combined deadline/overdue overview
 * calendar
-* Tasks and Someday lists
+* Tasks, Waiting, and Someday lists
 * filters
 * settings
 * quick capture

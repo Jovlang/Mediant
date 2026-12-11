@@ -94,7 +94,7 @@ DEADLINE: <2026-04-10 Fri> SCHEDULED: <2026-04-07 Tue>
 ```
 
 - The status keyword appears immediately after the heading stars and space. Other keywords such as `NEXT` or `CANCELLED` are part of the title.
-- Status and dates are independent. A dated `WAITING` or `SOMEDAY` task keeps its calendar and deadline placement. Undated `SOMEDAY` tasks appear under Someday. Other undated tasks appear under Tasks.
+- Status and dates are independent. A dated `WAITING` or `SOMEDAY` task keeps its calendar and deadline placement. Undated `WAITING` tasks appear under Waiting and undated `SOMEDAY` tasks appear under Someday. Undated `TODO` and `DONE` tasks appear under Tasks.
 - `DONE` tasks are parsed fully and appear dimmed when displayed.
 
 ### Priority cookies

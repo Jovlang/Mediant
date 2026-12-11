@@ -105,7 +105,7 @@ function renderAgendaBase(
 
   const visibleUndated = undated.filter(item => matchesStatus(item)
     && (!hideCompleted || item.entry.todo !== "DONE"));
-  for (const section of ["tasks", "someday"] as const) {
+  for (const section of ["tasks", "waiting", "someday"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
     if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items));
   }
@@ -369,14 +369,15 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
   return section;
 }
 
-// ── Someday ─────────────────────────────────────────────────────────
+// ── Undated tasks ─────────────────────────────────────────────────────────
 
 function renderUndatedTaskSection(kind: UndatedTaskItem["section"], items: UndatedTaskItem[]): HTMLElement {
   const section = el("section", `undated-section ${kind}-section`);
 
   const header = el("header", "day-header");
   const label = el("span", "date-label");
-  label.textContent = t(kind === "someday" ? "someday" : "undatedTasks");
+  const labels = { tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday" } as const;
+  label.textContent = t(labels[kind]);
   header.appendChild(label);
   section.appendChild(header);
 
@@ -389,8 +390,7 @@ function renderUndatedTaskSection(kind: UndatedTaskItem["section"], items: Undat
       ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
       : null;
 
-    const metadata = kind === "tasks" ? extraTaskStateMetadata(item.entry) : [];
-    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist, metadata));
+    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist));
     section.appendChild(row);
   }
 

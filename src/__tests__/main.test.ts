@@ -857,7 +857,9 @@ describe("main.ts integration", () => {
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     await flush();
     expect(localStorage.getItem("mediant-org-source")).toContain("** WAITING Insurance\n");
-    expect(document.querySelector(".tasks-section")?.textContent).toContain("Insurance");
+    expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Feedback");
+    expect(document.querySelector(".waiting-section")?.textContent).toContain("Insurance");
+    expect(document.querySelector(".tasks-section")?.textContent).not.toContain("Insurance");
   });
 
 });

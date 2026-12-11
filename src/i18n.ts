@@ -288,7 +288,7 @@ const messages = {
     quickTaskCapture: "Legg til oppgave",
     couldNotSaveTask: "Kunne ikke lagre oppgaven.",
 
-    someday: "Når det passer",
+    someday: "Når jeg har lyst",
     taskStatus: "Oppgavestatus",
     allTaskStatuses: "Alle statuser",
     undatedTasks: "Oppgaver",
@@ -296,7 +296,7 @@ const messages = {
     taskStateWaiting: "Venter",
     taskStateDone: "Ferdig",
     taskWaitingMeta: "venter",
-    taskSomedayMeta: "når det passer",
+    taskSomedayMeta: "når jeg har lyst",
 
     appTitle: "Mediant",
     loadAgenda: "Last inn agenda",

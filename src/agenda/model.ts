@@ -82,7 +82,7 @@ export interface OverdueItem {
  */
 export interface UndatedTaskItem {
   readonly entry: OrgEntry;
-  readonly section: "tasks" | "someday";
+  readonly section: "tasks" | "waiting" | "someday";
 }
 
 /**

@@ -1102,7 +1102,7 @@ it("uses status for undated sections and dates for calendar and deadline placeme
   ].join("\n"));
 
   expect(collectUndatedTasks(entries).map(({ entry, section }) => [entry.title, section])).toEqual([
-    ["Action", "tasks"], ["Idea", "someday"], ["Reply", "tasks"],
+    ["Action", "tasks"], ["Idea", "someday"], ["Reply", "waiting"],
   ]);
   expect(collectDeadlines(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
   expect(collectOverdueItems(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
