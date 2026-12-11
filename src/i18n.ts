@@ -294,7 +294,7 @@ const messages = {
     taskStatus: "Oppgavestatus",
     allTaskStatuses: "Alle statuser",
     undatedTasks: "Når jeg har tid",
-    taskStateOpen: "Å gjøre",
+    taskStateOpen: "Må gjøres",
     taskStateNext: "Neste",
     taskNextMeta: "neste",
     taskStateWaiting: "Venter",
