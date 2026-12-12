@@ -1,3 +1,51 @@
+# Org compatibility
+
+Mediant works directly with ordinary Org files. You don't need to convert
+your documents or adopt a Mediant-specific file structure.
+
+## Supported
+
+- Nested headings and sections
+- Scheduled tasks and deadlines
+- Active timestamps in headings, paragraphs, lists and tables
+- Multiple independently editable timestamps per heading
+- Recurring events and multi-day events
+- Tags, priorities and checklists
+- Comments, drawers and block boundaries
+- Source-preserving editing
+
+## Current limitations
+
+- Inherited tags
+- Custom TODO workflows
+- Habit-style and hourly repeaters
+- Diary sexp evaluation
+- Emacs-specific agenda configuration
+
+## Mediant extensions
+
+Mediant extends Org's recurrence model with:
+
+- Individual occurrence cancellations
+- Individual occurrence rescheduling
+- Occurrence-specific notes
+- Recurring series end dates
+
+These extensions are stored as ordinary Org properties. An optional
+Elisp package makes them available in Emacs' `org-agenda` as well.
+
+## What happens to unsupported syntax?
+
+It remains in your Org file. Mediant edits specific source regions
+rather than reconstructing the document. Unsupported constructs,
+unrelated prose, whitespace and formatting are preserved.
+
+You can continue editing your documents in Emacs alongside Mediant.
+
+---
+
+Detailed syntax, parsing behavior and compatibility notes follow below.
+
 # Org syntax and source editing
 
 Mediant opens ordinary Org documents. Its agenda projects selected task and calendar information from the document. You can keep your outline, prose, planning order, code examples and existing formatting. The capture form provides a convenient starting shape for *new* entries.
