@@ -57,7 +57,7 @@ let quickCaptureLastFocusEl: HTMLElement | null = null;
 function collectAllTags(): string[] {
   const tags = new Set<string>();
   for (const entry of entries) {
-    for (const tag of entry.tags) tags.add(tag);
+    for (const tag of entry.effectiveTags) tags.add(tag);
   }
   return [...tags].sort();
 }
@@ -1826,7 +1826,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
 
   refs.titleInput.value = entry.title;
   refs.taskState.value = entry.todo ?? "TODO";
-  refs.tagPicker.setTags([...entry.tags]);
+  refs.tagPicker.setTags([...entry.localTags]);
 
   syncPriorityStepper(refs.priorityGroup);
 
@@ -2239,16 +2239,16 @@ function navigateWeek(direction: "prev" | "next" | "today"): void {
   render();
 }
 
-function entryMatchesTagFilters(entry: Pick<OrgEntry, "tags">): boolean {
+function entryMatchesTagFilters(entry: Pick<OrgEntry, "effectiveTags">): boolean {
   if (activeTagFilters.size === 0) return true;
-  return [...activeTagFilters].every(tag => entry.tags.includes(tag));
+  return [...activeTagFilters].every(tag => entry.effectiveTags.includes(tag));
 }
 
 function entryMatchesPriorityFilter(entry: Pick<OrgEntry, "priority">): boolean {
   return activePriorityFilter === null || entry.priority === activePriorityFilter;
 }
 
-function entryMatchesActiveFilters(entry: Pick<OrgEntry, "tags" | "priority">): boolean {
+function entryMatchesActiveFilters(entry: Pick<OrgEntry, "effectiveTags" | "priority">): boolean {
   return entryMatchesTagFilters(entry) && entryMatchesPriorityFilter(entry);
 }
 
@@ -2259,7 +2259,7 @@ function filterWeekByTags(week: readonly AgendaDay[]): readonly AgendaDay[] {
   }));
 }
 
-function filterByTags<T extends { entry: Pick<OrgEntry, "tags" | "priority"> }>(items: T[]): T[] {
+function filterByTags<T extends { entry: Pick<OrgEntry, "effectiveTags" | "priority"> }>(items: T[]): T[] {
   return items.filter(item => entryMatchesActiveFilters(item.entry));
 }
 

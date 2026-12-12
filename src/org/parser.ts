@@ -56,6 +56,13 @@ export function scopedProperty(key: string) {
 
 export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): OrgEntry {
   const text = (field: Parameters<typeof slice>[1]) => slice(doc.source, field);
+  const readTags = (heading: Heading) => heading.tags ? text(heading.tags).split(":").filter(Boolean) : [];
+  const localTags = readTags(h);
+  const effectiveTags = new Set(localTags);
+  for (let ancestor = h.parent; ancestor; ancestor = ancestor.parent) {
+    for (const tag of readTags(ancestor)) effectiveTags.add(tag);
+  }
+
   const pairs = new Map<string, string>();
   for (const drawer of h.drawers) {
     if (drawer.close) for (const prop of drawer.properties) pairs.set(prop.key, text(prop.value));
@@ -92,7 +99,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
   return {
     level: h.level, title: text(h.title), todo: TASK_STATES.find(state => h.status && state === text(h.status)) ?? null,
     priority: h.priority ? text(h.priority)[2] as Priority : null,
-    tags: h.tags ? text(h.tags).split(":").filter(Boolean) : [], planning, timestamps,
+    localTags, effectiveTags: [...effectiveTags], planning, timestamps,
     checkboxItems: h.boxes.map(box => ({ text: text(box.label), checked: text(box.marker).toUpperCase() === "X" })),
     body: description(doc, h.descriptions[0]), sourceFile, sourceLineNumber: h.line.number, ...common,
   };

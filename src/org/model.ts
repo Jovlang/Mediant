@@ -78,7 +78,8 @@ export interface OrgEntry {
   readonly todo: TodoState;
   readonly priority: Priority;
   readonly title: string;
-  readonly tags: readonly string[];
+  readonly localTags: readonly string[];
+  readonly effectiveTags: readonly string[];
   readonly planning: readonly OrgPlanning[];
   readonly timestamps: readonly OrgTimestamp[];
   readonly checkboxItems: readonly CheckboxItem[];

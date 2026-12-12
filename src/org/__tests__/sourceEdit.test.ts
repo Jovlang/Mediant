@@ -633,7 +633,7 @@ describe("appendQuickCaptureToTasks", () => {
     const task = parseOrg(updated).find(entry => entry.todo === "TODO");
     expect(task?.title).toBe("#A Ship (2026-04-20 Mon) (1/2) ;work;");
     expect(task?.priority).toBeNull();
-    expect(task?.tags).toEqual([]);
+    expect(task?.localTags).toEqual([]);
     expect(task?.timestamps).toEqual([]);
     expect(task?.planning).toEqual([]);
   });
@@ -673,7 +673,7 @@ describe("appendQuickCaptureToTasks", () => {
     const updated = appendQuickCaptureToTasks("", "Buy milk #home");
     expect(updated).toBe("* Tasks\n** TODO Buy milk  :home:\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
-    expect(task.tags).toContain("home");
+    expect(task.localTags).toContain("home");
     expect(task.title).toBe("Buy milk");
   });
 
@@ -681,7 +681,7 @@ describe("appendQuickCaptureToTasks", () => {
     const updated = appendQuickCaptureToTasks("", "Send report #work #urgent");
     expect(updated).toBe("* Tasks\n** TODO Send report  :work:urgent:\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
-    expect(task.tags).toEqual(["work", "urgent"]);
+    expect(task.localTags).toEqual(["work", "urgent"]);
   });
 
   it("combines priority and tags", () => {
@@ -689,7 +689,7 @@ describe("appendQuickCaptureToTasks", () => {
     expect(updated).toBe("* Tasks\n** TODO [#A] Ship it  :work:release:\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
     expect(task.priority).toBe("A");
-    expect(task.tags).toEqual(["work", "release"]);
+    expect(task.localTags).toEqual(["work", "release"]);
     expect(task.title).toBe("Ship it");
   });
 });

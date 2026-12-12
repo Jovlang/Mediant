@@ -952,7 +952,7 @@ function makeDeadlineItem(overrides: Partial<DeadlineItem> & {
   };
 }
 
-function makeEntry(overrides: Partial<AgendaItem["entry"]> & { title: string }) {
+function makeEntry(overrides: Partial<AgendaItem["entry"]> & { title: string; tags?: string[] }) {
   const {
     title,
     tags,
@@ -968,7 +968,8 @@ function makeEntry(overrides: Partial<AgendaItem["entry"]> & { title: string }) 
     todo: null,
     priority: null,
     title,
-    tags: tags ?? [],
+    localTags: tags ?? [],
+    effectiveTags: tags ?? [],
     planning: [],
     timestamps: [],
     checkboxItems: checkboxItems ?? [],

@@ -810,6 +810,25 @@ describe("main.ts integration", () => {
     expect(titles.some(text => text.includes("Yoga two"))).toBe(false);
   });
 
+  it("filters by inherited tags and only edits local tags", async () => {
+    const original = "* Project :work:\n** TODO Call :urgent:\n* TODO Other\n";
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLButtonElement>(".input-load-btn")!.click();
+    await waitFor(() => document.querySelector(".days-card") !== null);
+
+    document.querySelector<HTMLElement>(".tag[data-tag='work']")!.click();
+    const titles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
+    expect(titles()).toEqual(["Call"]);
+    document.querySelector<HTMLElement>(".item-title")!.click();
+    expect([...document.querySelectorAll(".tag-picker-pill span")].map(el => el.textContent)).toEqual(["#urgent"]);
+    document.querySelector<HTMLButtonElement>(".tag-picker-pill-x")!.click();
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(original.replace(" :urgent:", ""));
+    expect(titles()).toEqual(["Call"]);
+  });
+
   it("captures, edits, and filters task statuses independently of dates", async () => {
     const original = [
       "** WAITING Permit :work:",

@@ -12,7 +12,8 @@ function entry(overrides: Partial<OrgEntry> & { title: string }): OrgEntry {
     level: 2,
     todo: null,
     priority: null,
-    tags: [],
+    localTags: [],
+    effectiveTags: [],
     planning: [],
     timestamps: [],
     body: "",
@@ -225,7 +226,7 @@ describe("exceptions in agenda", () => {
     expect(items[0].endTime).toBe("18:45");
     expect(items[0].entry.title).toBe("Yoga");
     expect(items[0].entry.todo).toBe("TODO");
-    expect(items[0].entry.tags).toEqual(["health"]);
+    expect(items[0].entry.effectiveTags).toEqual(["health"]);
     expect(items[0].baseDate).toBe("2026-04-27");
     expect(items[0].override).toEqual({ kind: "shift", detail: "+45m" });
   });
@@ -245,7 +246,7 @@ describe("exceptions in agenda", () => {
     expect(wed[0].startTime).toBe("18:00");
     expect(wed[0].endTime).toBe("19:00"); // base 60-min duration preserved
     expect(wed[0].entry.priority).toBe("B");
-    expect(wed[0].entry.tags).toEqual(["health"]);
+    expect(wed[0].entry.effectiveTags).toEqual(["health"]);
     expect(wed[0].baseDate).toBe("2026-04-27");
     expect(wed[0].override).toEqual({ kind: "reschedule", detail: "from 2026-04-27 17:00-18:00" });
   });
@@ -575,7 +576,7 @@ describe("entry data", () => {
     const item = week[3].items[0];
     expect(item.entry.title).toBe("Task");
     expect(item.entry.todo).toBe("TODO");
-    expect(item.entry.tags).toEqual(["study"]);
+    expect(item.entry.effectiveTags).toEqual(["study"]);
   });
 
   it("preserves sourceTimestamp for debugging", () => {

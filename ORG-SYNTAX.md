@@ -10,13 +10,14 @@ your documents or adopt a Mediant-specific file structure.
 - Active timestamps in headings, paragraphs, lists and tables
 - Multiple independently editable timestamps per heading
 - Recurring events and multi-day events
-- Tags, priorities and checklists
+- Local and inherited heading tags, priorities and checklists
 - Comments, drawers and block boundaries
 - Source-preserving editing
 
+The agenda shows and filters by local tags followed by tags from ancestor headings, nearest first. Each tag appears once. The editor reads and writes only local tags. To change an inherited tag, edit the heading that defines it. Mediant always inherits heading tags and ignores `#+FILETAGS`, `org-use-tag-inheritance`, `org-tags-exclude-from-inheritance` and `org-agenda-use-tag-inheritance`.
+
 ## Current limitations
 
-- Inherited tags
 - Custom TODO workflows
 - Habit-style and hourly repeaters
 - Diary sexp evaluation
@@ -57,7 +58,7 @@ Emacs Org is the reference for the document grammar. The parser indexes structur
 | Source | Structural and agenda behavior |
 | --- | --- |
 | Headings and sections | Stars at column zero establish outline ancestry. Each heading has its own section and a separate subtree extent. The preamble remains part of the document. A `COMMENT` heading and its descendants stay out of the agenda. |
-| Heading fields | The agenda uses `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, `DONE`, priorities A–C and direct tags. A declared custom TODO keyword is a separate source field. The task controls use the five built-in states. Progress cookies stay in the title. |
+| Heading fields | The agenda uses `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, `DONE`, priorities A–C and local and inherited tags. A declared custom TODO keyword is a separate source field. The task controls use the five built-in states. Progress cookies stay in the title. |
 | Planning | Immediate `SCHEDULED:`, `DEADLINE:` and `CLOSED:` fields can share a line. Consecutive planning lines are accepted for existing files. Each supported active scheduled or deadline timestamp generates its own appearances. Closing logs remain in the source. |
 | Paragraphs, lists and tables | Active dates can occur in heading titles, prose, list items and Org table cells. Indentation identifies nested items. Unordered and numeric ordered bullets can carry checkbox markers. |
 | Drawers | Named drawers have explicit boundaries. Their contents stay outside the agenda. Direct `PROPERTIES` drawers supply selected recurrence properties. Older drawers after body text are still readable. New property drawers go directly after the heading and planning. |
@@ -97,7 +98,7 @@ An unchanged document serializes to the original string, including indentation, 
 ## Compatibility limits
 
 - The document model is source preserving and extensible. It does not implement every Org object grammar, exporter, Babel language, external setup file, Emacs variable or agenda customization. Link interiors, rich emphasis, citations, table formulas and inline tasks have limited structural detail. Unknown text remains in the source.
-- Agenda semantics are local to a heading. Preamble dates, inactive dates, drawer timestamps, inherited tags, custom TODO workflows, hourly and habit-style repeaters, diary expressions and closing-endpoint repeaters have no independent calendar behavior. Unsupported timestamp forms stay intact. Mediant skips balanced diary expressions without evaluating Lisp. It ignores dates inside quoted strings even after a `>` comparison, where Org 9.7.11 can expose them as active timestamps.
+- Preamble dates, inactive dates, drawer timestamps, custom TODO workflows, hourly and habit-style repeaters, diary expressions and closing-endpoint repeaters have no independent calendar behavior. Unsupported timestamp forms stay intact. Mediant skips balanced diary expressions without evaluating Lisp. It ignores dates inside quoted strings even after a `>` comparison, where Org 9.7.11 can expose them as active timestamps.
 - Mediant treats heading-like text inside a closed opaque block as literal, even at column zero. Emacs can split the outline at an unescaped heading there. Comma escaping is portable. An unterminated opaque block conservatively absorbs the remaining text. Repair its closing delimiter in the Org file.
 - The file carries no timezone. Date projection uses local civil time. An externally changed file invalidates the active editor for that file. Source offsets are meaningful within a single snapshot.
 

@@ -339,7 +339,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
     const title = renderTitle(item.entry);
     if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
-    row.append(time, renderTitleWithTags(title, item.entry.tags, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
+    row.append(time, renderTitleWithTags(title, item.entry.effectiveTags, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
     section.appendChild(row);
   }
 
@@ -364,7 +364,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
     const checklist = dl.entry.checkboxItems.length > 0
       ? renderCheckboxItems(dl.entry.checkboxItems, dl.entry.sourceLineNumber, dl.entry.sourceFile)
       : null;
-    row.append(time, renderTitleWithTags(title, dl.entry.tags, dl.instanceNote, checklist, extraTaskStateMetadata(dl.entry)));
+    row.append(time, renderTitleWithTags(title, dl.entry.effectiveTags, dl.instanceNote, checklist, extraTaskStateMetadata(dl.entry)));
     section.appendChild(row);
   }
 
@@ -393,7 +393,7 @@ function renderUndatedTaskSection(kind: UndatedTaskItem["section"], items: Undat
       : null;
 
     const metadata = kind === "tasks" ? extraTaskStateMetadata(item.entry) : [];
-    row.append(state, renderTitleWithTags(title, item.entry.tags, null, checklist, metadata));
+    row.append(state, renderTitleWithTags(title, item.entry.effectiveTags, null, checklist, metadata));
     section.appendChild(row);
   }
 
@@ -498,7 +498,7 @@ function renderItem(
     ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
     : null;
   const metadata = metadataForItem(item, hasTime, stateBadge);
-  row.append(renderTitleWithTags(title, item.entry.tags, item.instanceNote, checklist, metadata));
+  row.append(renderTitleWithTags(title, item.entry.effectiveTags, item.instanceNote, checklist, metadata));
   return row;
 }
 

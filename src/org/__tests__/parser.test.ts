@@ -19,6 +19,22 @@ describe("file preamble", () => {
 // ── Heading parsing ──────────────────────────────────────────────────
 
 describe("headings", () => {
+  it("inherits distinct ancestor tags across skipped levels within a subtree", () => {
+    const [, , child, sibling, next] = parseOrg([
+      "#+FILETAGS: :file:",
+      "* Root :team:shared:",
+      "** Project :work:",
+      "**** TODO Child :shared:own:",
+      "** Sibling",
+      "* Next",
+    ].join("\n"));
+    expect(child.localTags).toEqual(["shared", "own"]);
+    expect(child.effectiveTags).toEqual(["shared", "own", "work", "team"]);
+    expect(sibling.localTags).toEqual([]);
+    expect(sibling.effectiveTags).toEqual(["team", "shared"]);
+    expect(next.effectiveTags).toEqual([]);
+  });
+
   it("parses heading level", () => {
     const entries = parseOrg("* Top\n** Second\n*** Third\n");
     expect(entries).toHaveLength(3);
@@ -55,7 +71,8 @@ describe("todo states", () => {
       todo: state,
       title: "Review proposal",
       priority: "B",
-      tags: ["work"],
+      localTags: ["work"],
+      effectiveTags: ["work"],
       planning: [{ kind: "deadline", timestamp: { date: "2026-04-22" } }],
     });
   });
@@ -92,7 +109,7 @@ describe("priority", () => {
     expect(entries[0].priority).toBe("C");
     expect(entries[0].todo).toBe("DONE");
     expect(entries[0].title).toBe("Done task");
-    expect(entries[0].tags).toEqual(["work"]);
+    expect(entries[0].localTags).toEqual(["work"]);
   });
 
   it("priority is null when no cookie present", () => {
@@ -112,18 +129,18 @@ describe("priority", () => {
 describe("tags", () => {
   it("parses a single tag", () => {
     const entries = parseOrg("** Heading :study:\n");
-    expect(entries[0].tags).toEqual(["study"]);
+    expect(entries[0].localTags).toEqual(["study"]);
     expect(entries[0].title).toBe("Heading");
   });
 
   it("parses multiple tags", () => {
     const entries = parseOrg("** Heading :dance:birthday:\n");
-    expect(entries[0].tags).toEqual(["dance", "birthday"]);
+    expect(entries[0].localTags).toEqual(["dance", "birthday"]);
   });
 
   it("heading with no tags has empty array", () => {
     const entries = parseOrg("** Plain heading\n");
-    expect(entries[0].tags).toEqual([]);
+    expect(entries[0].localTags).toEqual([]);
   });
 
   it("tags are removed from title", () => {
@@ -135,13 +152,13 @@ describe("tags", () => {
     const entries = parseOrg("** TODO Finish project draft :study:\n");
     expect(entries[0].todo).toBe("TODO");
     expect(entries[0].title).toBe("Finish project draft");
-    expect(entries[0].tags).toEqual(["study"]);
+    expect(entries[0].localTags).toEqual(["study"]);
   });
 
   it("parses Unicode tags", () => {
     const entries = parseOrg("** TODO Open meeting :résumé:economics:\n");
     expect(entries[0].title).toBe("Open meeting");
-    expect(entries[0].tags).toEqual(["résumé", "economics"]);
+    expect(entries[0].localTags).toEqual(["résumé", "economics"]);
   });
 });
 
@@ -936,7 +953,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     expect(task.level).toBe(2);
     expect(task.todo).toBe("TODO");
     expect(task.title).toBe("Finish project draft");
-    expect(task.tags).toEqual(["study"]);
+    expect(task.localTags).toEqual(["study"]);
     expect(task.planning).toHaveLength(1);
     expect(task.planning[0].kind).toBe("deadline");
     expect(task.planning[0].timestamp.date).toBe("2026-05-05");
@@ -949,7 +966,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const task = entries[5]; // ** TODO Bring a charged laptop
     expect(task.todo).toBe("TODO");
     expect(task.title).toBe("Bring a charged laptop to the work session");
-    expect(task.tags).toEqual([]);
+    expect(task.localTags).toEqual([]);
     expect(task.planning).toHaveLength(1);
     expect(task.planning[0].kind).toBe("scheduled");
     expect(task.planning[0].timestamp.startTime).toBe("12:00");
@@ -959,7 +976,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const entries = parseOrg(INBOX);
     const event = entries[7]; // Easter Sunday
     expect(event.title).toBe("Easter Sunday");
-    expect(event.tags).toEqual(["holiday"]);
+    expect(event.localTags).toEqual(["holiday"]);
     expect(event.timestamps).toHaveLength(1);
     expect(event.timestamps[0].date).toBe("2026-04-05");
     expect(event.timestamps[0].startTime).toBeNull();
@@ -970,7 +987,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const entries = parseOrg(INBOX);
     const event = entries[9]; // Dance class A
     expect(event.title).toBe("Dance class A");
-    expect(event.tags).toEqual(["dance"]);
+    expect(event.localTags).toEqual(["dance"]);
     expect(event.timestamps[0].startTime).toBe("20:00");
     expect(event.timestamps[0].endTime).toBe("21:30");
     expect(event.timestamps[0].repeater).toEqual({ mark: "+", value: 1, unit: "w" });
@@ -980,7 +997,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const entries = parseOrg(INBOX);
     const event = entries[18]; // Annual reminder A
     expect(event.title).toBe("Annual reminder A");
-    expect(event.tags).toEqual(["birthday"]);
+    expect(event.localTags).toEqual(["birthday"]);
     expect(event.timestamps[0].repeater).toEqual({ mark: "+", value: 1, unit: "y" });
   });
 
@@ -988,7 +1005,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const entries = parseOrg(INBOX);
     const event = entries[22]; // Outdoor activity
     expect(event.title).toBe("Outdoor activity");
-    expect(event.tags).toEqual(["outdoors"]);
+    expect(event.localTags).toEqual(["outdoors"]);
     expect(event.body).toBe("Meet at the main entrance.");
     expect(event.timestamps).toHaveLength(1);
     expect(event.timestamps[0].startTime).toBe("14:00");
@@ -999,7 +1016,7 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const task = entries[3]; // Install Syncthing on VPS
     expect(task.todo).toBe("TODO");
     expect(task.title).toBe("Install Syncthing on VPS");
-    expect(task.tags).toEqual(["tech"]);
+    expect(task.localTags).toEqual(["tech"]);
     expect(task.planning).toHaveLength(0);
     expect(task.timestamps).toHaveLength(0);
   });
@@ -1008,6 +1025,6 @@ SCHEDULED: <2026-04-14 ti. 12:00>
     const entries = parseOrg(INBOX);
     const event = entries.find((e) => e.title === "Dance practice");
     expect(event).toBeDefined();
-    expect(event!.tags).toEqual(["dance"]);
+    expect(event!.localTags).toEqual(["dance"]);
   });
 });
