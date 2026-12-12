@@ -62,6 +62,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
   for (let ancestor = h.parent; ancestor; ancestor = ancestor.parent) {
     for (const tag of readTags(ancestor)) effectiveTags.add(tag);
   }
+  for (const tag of doc.fileTags) effectiveTags.add(tag);
 
   const pairs = new Map<string, string>();
   for (const drawer of h.drawers) {

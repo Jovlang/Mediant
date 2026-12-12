@@ -811,7 +811,7 @@ describe("main.ts integration", () => {
   });
 
   it("filters by inherited tags and only edits local tags", async () => {
-    const original = "* Project :work:\n** TODO Call :urgent:\n* TODO Other\n";
+    const original = "#+FILETAGS: :team:\n* Project :work:\n** TODO Call :urgent:\n* TODO Other\n";
     localStorage.setItem("mediant-org-source", original);
     await import("../main.ts");
     await waitFor(() => document.querySelector(".input-load-btn") !== null);
@@ -820,6 +820,8 @@ describe("main.ts integration", () => {
 
     document.querySelector<HTMLElement>(".tag[data-tag='work']")!.click();
     const titles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
+    expect(titles()).toEqual(["Call"]);
+    document.querySelector<HTMLElement>(".tag[data-tag='team']")!.click();
     expect(titles()).toEqual(["Call"]);
     document.querySelector<HTMLElement>(".item-title")!.click();
     expect([...document.querySelectorAll(".tag-picker-pill span")].map(el => el.textContent)).toEqual(["#urgent"]);

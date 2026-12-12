@@ -9,6 +9,31 @@ describe("file preamble", () => {
     expect(entries).toHaveLength(0);
   });
 
+  it("appends file tags once after local and ancestor tags in this document only", () => {
+    const [parent, task] = parseOrg([
+      "#+FILETAGS: :work:project:",
+      "* Development :software:",
+      "** TODO Fix parser :bug:",
+      "#+filetags: :software:work:extra:",
+    ].join("\n"), "work.org");
+    expect(parent.effectiveTags).toEqual(["software", "work", "project", "extra"]);
+    expect(task.localTags).toEqual(["bug"]);
+    expect(task.effectiveTags).toEqual(["bug", "software", "work", "project", "extra"]);
+    expect(parseOrg("* TODO Other", "home.org")[0].effectiveTags).toEqual([]);
+  });
+
+  it("ignores FILETAGS in literal, nested and commented content", () => {
+    const [task] = parseOrg([
+      "#+begin_src org", "#+FILETAGS: :src:", "#+end_src",
+      "#+begin_example", "#+FILETAGS: :example:", "#+end_example",
+      ": #+FILETAGS: :fixed:",
+      "* TODO Real",
+      ":LOGBOOK:", "#+FILETAGS: :drawer:", ":END:",
+      "* COMMENT Hidden", "#+FILETAGS: :hidden:",
+    ].join("\n"));
+    expect(task.effectiveTags).toEqual([]);
+  });
+
   it("ignores blank lines before any heading", () => {
     const entries = parseOrg("\n\n\n** TODO Task\n");
     expect(entries).toHaveLength(1);
@@ -21,7 +46,6 @@ describe("file preamble", () => {
 describe("headings", () => {
   it("inherits distinct ancestor tags across skipped levels within a subtree", () => {
     const [, , child, sibling, next] = parseOrg([
-      "#+FILETAGS: :file:",
       "* Root :team:shared:",
       "** Project :work:",
       "**** TODO Child :shared:own:",

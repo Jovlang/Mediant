@@ -14,7 +14,7 @@ your documents or adopt a Mediant-specific file structure.
 - Comments, drawers and block boundaries
 - Source-preserving editing
 
-The agenda shows and filters by local tags followed by tags from ancestor headings, nearest first. Each tag appears once. The editor reads and writes only local tags. To change an inherited tag, edit the heading that defines it. Mediant always inherits heading tags and ignores `#+FILETAGS`, `org-use-tag-inheritance`, `org-tags-exclude-from-inheritance` and `org-agenda-use-tag-inheritance`.
+Tags are inherited from parent headings and then from `#+FILETAGS: :work:project:` in the same file. The agenda shows each tag once. The editor changes only local tags. Emacs-specific inheritance settings are not supported.
 
 ## Current limitations
 

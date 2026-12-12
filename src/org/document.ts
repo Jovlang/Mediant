@@ -76,6 +76,7 @@ export interface OrgDocument {
   readonly source: string;
   readonly elements: readonly Element[];
   readonly headings: readonly Heading[];
+  readonly fileTags: readonly string[];
   readonly unclosed: readonly Container[];
   readonly eol: string;
 }
@@ -223,6 +224,7 @@ function sourceLines(source: string): Line[] {
 
 function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<string>): OrgDocument {
   const headings: HeadingBuilder[] = [];
+  const fileTags = new Set<string>();
   const elements: Element[] = [];
   const objects: OrgObject[] = [];
   const regions: ObjectRegion[] = [];
@@ -322,6 +324,14 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
     const excluded = /^#(?:\s|$)/.test(trimmed) ? "comment" : trimmed.startsWith("#+") ? "keyword"
       : /^:(?:\s|$)/.test(trimmed) ? "fixed" : /^CLOCK:\s/.test(trimmed) ? "clock"
       : /^-{5,}$/.test(trimmed) ? "rule" : null;
+    if (excluded === "keyword" && !frame && !items.length && !footnote && !h?.commented) {
+      const declaration = /^#\+FILETAGS:\s*(.*)$/i.exec(trimmed);
+      if (declaration) {
+        for (const tag of declaration[1].split(/[:\s]+/)) {
+          if (/^[\p{L}\p{N}_@#%]+$/u.test(tag)) fileTags.add(tag);
+        }
+      }
+    }
     if (excluded) { record(excluded); continue; }
 
     // Non-property drawers contain structured Org, but their data is outside
@@ -343,7 +353,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
   for (const region of regions) scanRegion(source, lines, region, objects);
   for (const heading of headings) heading.stamps.sort((a, b) => a.start - b.start);
   objects.sort((a, b) => a.start - b.start);
-  return { source, elements, headings, objects, unclosed: unclosed.concat(frames), eol: lines.find(line => line.eol)?.eol || "\n" };
+  return { source, elements, headings, fileTags: [...fileTags], objects, unclosed: unclosed.concat(frames), eol: lines.find(line => line.eol)?.eol || "\n" };
 }
 
 export function parseDocument(source: string): OrgDocument {
