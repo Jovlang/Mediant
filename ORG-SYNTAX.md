@@ -44,7 +44,7 @@ Click a calendar, deadline or overdue title to open the timestamp that produced 
 
 An unchanged document serializes to the original string, including indentation, mixed line endings, trailing spaces and the presence or absence of the final newline. Edits splice the current source at parser-owned UTF-16 ranges. An existing date stays inside its original sentence, list item or planning field. An edit to one series preserves neighboring timestamps even if their text is identical.
 
-**Delete timestamp** removes the selected date from a multi-date heading, an embedded date, or a heading with descendants. A whole-entry deletion removes its own heading and section. Capture uses the true top-level Tasks or Events subtree.
+**Delete timestamp** removes the selected date from a multi-date heading, an embedded date, or a heading with descendants. A whole-entry deletion removes its own heading and section and promotes every descendant by one level. Capture uses the true top-level Tasks or Events subtree.
 
 ## Compatibility limits
 

@@ -426,6 +426,28 @@ describe("toggleCheckboxInSource", () => {
 });
 
 describe("deleteOrgBlockInSource", () => {
+  it("promotes every descendant one level when deleting a parent", () => {
+    const source = `* Prosjekt A
+* TODO Prosjekt B
+** TODO Kjøp materialer
+*** TODO Sammenlign priser
+** TODO Bestill transport`;
+
+    expect(deleteOrgBlockInSource(source, 2)).toBe(`* Prosjekt A
+* TODO Kjøp materialer
+** TODO Sammenlign priser
+* TODO Bestill transport`);
+  });
+
+  it("preserves literal stars, line endings and the next sibling's subtree", () => {
+    const blocks = "#+begin_src text\r\n*** Literal\r\n#+end_src\r\n" +
+      "#+begin_src description\r\n* Literal\r\n#+end_src\r\n";
+    const sibling = "** Other\r\n*** Child\r\n";
+    const source = "* Root\r\n** TODO Remove\r\nBody\r\n*** Keep\r\n" + blocks + sibling;
+
+    expect(deleteOrgBlockInSource(source, 2)).toBe("* Root\r\n** Keep\r\n" + blocks + sibling);
+  });
+
   it("removes an entry block and keeps neighboring entries intact", () => {
     const source =
       "** One\n" +

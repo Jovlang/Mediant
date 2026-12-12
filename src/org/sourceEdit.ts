@@ -390,7 +390,14 @@ export function deleteOrgBlockInSource(source: string, number: number, offset?: 
     if (!stamp) return source;
     if (deleteOnlyDate(doc, h, stamp)) return commitHeading(doc, h, [removeStamp(doc, stamp)]);
   }
-  return applyEdits(source, [{ start: h.line.start, end: h.sectionEnd, text: "" }]);
+  const edits: Edit[] = [{ start: h.line.start, end: h.sectionEnd, text: "" }];
+  for (const { line } of doc.headings) {
+    if (line.start >= h.subtreeEnd) break;
+    if (line.start >= h.sectionEnd) {
+      edits.push({ start: line.start, end: line.start + 1, text: "" });
+    }
+  }
+  return applyEdits(source, edits);
 }
 
 function appendAt(doc: OrgDocument, at: number, text: string): string {
