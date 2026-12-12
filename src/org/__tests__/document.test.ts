@@ -95,6 +95,56 @@ describe("source documents", () => {
     expect(parseTimestamps("<2028-02-29 8:00 +2w -1d>")[0].startTime).toBe("08:00");
   });
 
+  it("preserves file-declared states and ignores declarations inside examples", () => {
+    const src = ["#+SEQ_TODO: OPEN(o) | FILED(f)", "#+begin_example", "#+TODO: FAKE | NOPE", "#+end_example",
+      "* OPEN Real", stamp, "* FAKE Example", ""].join("\n");
+    const doc = parseDocument(src);
+    expect(slice(src, doc.headings[0].status!)).toBe("OPEN");
+    const [custom, plain] = parseOrg(src);
+    expect([custom.todo, custom.title, plain.title]).toEqual([null, "Real", "FAKE Example"]);
+    expect(toggleDoneInSource(src, 5)).toBe(src);
+    expect(editEntryFields(src, 5, { ...fields, status: "", title: "Renamed" }, { ...fields, status: "" }))
+      .toBe(src.replace("* OPEN Real", "* OPEN Renamed"));
+  });
+
+  it("quarantines an unterminated literal and captures before its owning subtree", () => {
+    const src = "* Tasks\r\n** TODO Real\r\n#+begin_example\r\n" + literal;
+    const doc = parseDocument(src);
+    expect(doc.unclosed.map(c => c.name)).toEqual(["example"]);
+    const output = appendAgendaItemToSource(src, "* TODO Captured");
+    expect(output).toBe(src.replace("** TODO Real", "** TODO Captured\r\n** TODO Real"));
+    expect(parseOrg(output).map(e => e.title)).toEqual(["Tasks", "Captured", "Real"]);
+  });
+
+  it("preserves malformed and unsupported ranges on the same line", () => {
+    const src = "* TODO Real\n<2026-04-21>--<2026-04-22";
+    expect(parseOrg(src)[0].timestamps).toEqual([]);
+    expect(parseTimestamps("<2026-04-21>--[2026-04-22]")).toEqual([]);
+    expect(parseTimestamps("<2026-04-21 9:00 --1d +2w>")[0].repeater?.value).toBe(2);
+  });
+
+  it("keeps an unsupported sibling date when deleting a supported date", () => {
+    const src = "* TODO Real\n<2026-04-21>\n<2026-04-22 09:00 +1h>";
+    const [date] = parseOrg(src)[0].timestamps;
+    expect(deleteOrgBlockInSource(src, 1, date.offset)).toBe("* TODO Real\n<2026-04-22 09:00 +1h>");
+  });
+
+  it("retains first and last line formatting when editing a description in place", () => {
+    const src = "* TODO Real\r\n  #+begin_src description :exports none\n  first\r\n  middle\r  last\n  #+END_SRC  ";
+    expect(editEntryFields(src, 1, { ...fields, body: "first\nnew\nlast" }, { ...fields, body: "first\nmiddle\nlast" }))
+      .toBe(src.replace("middle", "new"));
+  });
+
+  it("deletes duplicate properties across adjacent drawers with an unterminated last line", () => {
+    const src = "* Real\r\n:properties:\r\n:a: one\r\n:end:\r\n:properties:\r\n:a: two\r\n:end:";
+    expect(removeProperty(src, parseOrg(src)[0], "A").trimEnd()).toBe("* Real");
+  });
+
+  it("keeps unmatched object openers within the bounds of a long paragraph", () => {
+    const src = "* Real\n" + "[".repeat(100000) + "\n\n" + stamp;
+    expect(parseOrg(src)[0].timestamps.map(t => t.offset)).toEqual([src.indexOf(stamp)]);
+  });
+
   it("only brings real base slots into the visible range, including distant shifts", () => {
     const ts = parseTimestamps(stamp)[0];
     const shifted = { override: { kind: "shift" as const, offsetMinutes: -28 * 1440 }, note: "shifted" };

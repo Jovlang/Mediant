@@ -6,13 +6,14 @@ import {
   appendAgendaItemToSource,
   appendQuickCaptureToTasks,
   deleteOrgBlockInSource,
+  deletionEditsTimestamp,
   editEntryFields,
+  formatCapture,
   type EntryFields,
   setTaskStateInSource,
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "./org/sourceEdit.ts";
-import { formatDescriptionLine } from "./org/description.ts";
 import { closingEndpoint, stepDate } from "./org/timestamp.ts";
 import { generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { renderAgenda } from "./ui/render.ts";
@@ -703,8 +704,12 @@ function buildAddPanel(): void {
       return;
     }
     disarmDeleteBtn();
+    const entry = findEditingEntry();
+    if (!entry) return;
+    const selected = selectedTimestamp(entry);
+    if (editingSlot && !selected && entryDates(entry).length) return;
     const source = sourceContent(editingSourceFile);
-    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine, selectedTimestamp(findEditingEntry()!)?.offset));
+    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine, selected?.offset));
     closeAddPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
@@ -1493,43 +1498,6 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
     deadline: opts.deadDate ? makeTs(opts.deadDate, opts.deadTime, opts.deadRepeater) : "" };
 }
 
-function buildOrgText(opts: BuildOrgOpts): string {
-  let tagStr = "";
-  if (opts.tags) {
-    const tagList = opts.tags.split(",").map(t => t.trim()).filter(Boolean);
-    if (tagList.length > 0) tagStr = " :" + tagList.join(":") + ":";
-  }
-
-  const todoPrefix = opts.type === "todo" ? `${opts.todoState ?? "TODO"} ` : "";
-  const priorityPrefix = opts.priority ? `[#${opts.priority}] ` : "";
-  const stars = "*".repeat(opts.level);
-  const headingLine = `${stars} ${todoPrefix}${priorityPrefix}${opts.heading}${tagStr}`;
-
-  const cbLines = (opts.checkboxItems ?? []).map(
-    ci => `- [${ci.checked ? "X" : " "}] ${ci.text}`
-  );
-
-  const bodyLines = opts.body
-    ? ["#+begin_src description", ...opts.body.split("\n").map(formatDescriptionLine), "#+end_src"]
-    : [];
-
-  if (opts.type === "event") {
-    if (!opts.date) return [headingLine, ...bodyLines, ...cbLines].join("\n");
-    return [headingLine, makeTs(opts.date, opts.time, opts.repeater), ...bodyLines, ...cbLines].join("\n");
-  }
-
-  // TODO: up to one SCHEDULED and one DEADLINE, emitted together on a single
-  // planning line per Org convention (DEADLINE first, then SCHEDULED).
-  const lines: string[] = [headingLine];
-  const planningParts: string[] = [];
-  if (opts.deadDate) planningParts.push(`DEADLINE: ${makeTs(opts.deadDate, opts.deadTime, opts.deadRepeater)}`);
-  if (opts.schedDate) planningParts.push(`SCHEDULED: ${makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater)}`);
-  if (planningParts.length > 0) lines.push(planningParts.join(" "));
-  if (opts.date) lines.push(makeTs(opts.date, opts.time, opts.repeater));
-  lines.push(...bodyLines, ...cbLines);
-  return lines.join("\n");
-}
-
 function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   if (!addPanelRefs) return null;
   const refs = addPanelRefs;
@@ -1717,6 +1685,7 @@ function scheduleEditAutosave(): void {
     }
   });
   refreshStampPicker(after);
+  disarmDeleteBtn();
   previousDraft = readPanelFields();
 }
 
@@ -1859,6 +1828,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   refs.schedRepeatSelect.value = "";
   refs.deadRepeatSelect.value = "";
   refreshStampPicker(entry);
+  disarmDeleteBtn();
 
   const closing = closingEndpoint(clicked?.ts);
   refs.rangeEnd.container.style.display = closing ? "" : "none";
@@ -2132,7 +2102,7 @@ function closeAddPanel(): void {
   if (!addPanelEl) return;
   if (editingLine === null) {
     const opts = panelOptions({ focusInvalid: false });
-    const orgText = opts && buildOrgText(opts);
+    const orgText = opts && formatCapture(panelFields(opts), opts.level);
     if (orgText !== null) {
       const before = sourceContent(captureFile);
       void queueSourceSave(captureFile, appendAgendaItemToSource(before, orgText));
@@ -2175,7 +2145,11 @@ function disarmDeleteBtn(): void {
   }
   if (!addPanelDeleteBtnEl) return;
   addPanelDeleteBtnEl.classList.remove("is-armed");
-  addPanelDeleteBtnEl.textContent = t("delete");
+  const entry = findEditingEntry();
+  const selected = entry && selectedTimestamp(entry);
+  addPanelDeleteBtnEl.disabled = !!(entry && editingSlot && !selected && entryDates(entry).length);
+  const onlyDate = entry && deletionEditsTimestamp(sourceContent(entry.sourceFile), entry.sourceLineNumber, selected?.offset);
+  addPanelDeleteBtnEl.textContent = t(onlyDate ? "deleteTimestamp" : "delete");
 }
 
 function navigateWeek(direction: "prev" | "next" | "today"): void {

@@ -24,16 +24,16 @@ Support deleting or editing a repeating item from the selected occurrence onward
 
 ## Multi-day timestamps (`--`)
 
-Render Org's `<DATE …>--<DATE …>` timestamps across every covered day and support editing both endpoints. The parser already records `endDate`. The agenda uses the opening timestamp, and a full event edit writes a single timestamp. See [the syntax reference](ORG-SYNTAX.md#timestamp-ranges-spanning-days).
+Render Org's `<DATE …>--<DATE …>` timestamps across every covered day. The parser records both endpoints and the edit panel can change them independently. The agenda uses the opening timestamp. See [the syntax reference](ORG-SYNTAX.md#timestamp-ranges-spanning-days).
 
 ### Data model
 
 - [x] Extend `OrgTimestamp` with `endDate: string | null` (parallel to `endTime`); single-day timestamps keep `endDate: null`
-- [ ] At parse time, drop the range and leave the line as raw source if `endDate < date` or if the two endpoints carry different repeaters
+- [x] At parse time, drop the range and leave the line as raw source if `endDate < date` or if the two endpoints carry different repeaters
 
 ### Parser
 
-- [x] Recognize `<DATE …>--<DATE …>` in `TIMESTAMP_RE` (or a sibling regex driven from the same parser entry point) and emit a single `OrgTimestamp` with `endDate` set
+- [x] Recognize `<DATE …>--<DATE …>` as one source object and emit a single `OrgTimestamp` with `endDate` set
 - [x] Carry the repeater from the opening endpoint
 - [ ] Require any closing-endpoint repeater to match
 
@@ -59,7 +59,7 @@ Render Org's `<DATE …>--<DATE …>` timestamps across every covered day and su
 
 - [ ] Add an "End date" field next to the date picker, shown only when toggled on
 - [ ] Round-trip writes through `<…>--<…>`; clearing the end date emits a single timestamp instead of an empty range
-- [ ] DONE-toggle advances both endpoints together using the existing repeater semantics
+- [x] DONE-toggle advances both endpoints together using the existing repeater semantics
 
 ### Tests
 

@@ -49,6 +49,11 @@ export function interpretSection(doc: OrgDocument, h: Heading): Section {
   return { ...h, stamps };
 }
 
+export function scopedProperty(key: string) {
+  const match = /^(M\d+-.+?-)(EXCEPTION-(?:NOTE-)?\d{4}-\d{2}-\d{2}|SERIES-UNTIL)$/.exec(key);
+  return match && { prefix: match[1], name: match[2] };
+}
+
 export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): OrgEntry {
   const text = (field: Parameters<typeof slice>[1]) => slice(doc.source, field);
   const pairs = new Map<string, string>();
@@ -60,11 +65,11 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
   const common = recurrenceProperties(pairs);
   const scopedPairs = new Map<string, Map<string, string>>();
   for (const [key, value] of pairs) {
-    const m = /^(M\d+-.+?-)(EXCEPTION-(?:NOTE-)?\d{4}-\d{2}-\d{2}|SERIES-UNTIL)$/.exec(key);
-    if (!m) continue;
-    const properties = scopedPairs.get(m[1]) ?? new Map();
-    properties.set(m[2], value);
-    scopedPairs.set(m[1], properties);
+    const scope = scopedProperty(key);
+    if (!scope) continue;
+    const properties = scopedPairs.get(scope.prefix) ?? new Map();
+    properties.set(scope.name, value);
+    scopedPairs.set(scope.prefix, properties);
   }
   const counts = new Map<string, number>();
   for (const stamp of h.stamps) {

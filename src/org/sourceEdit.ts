@@ -1,15 +1,13 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
+import { sourceWeekday } from "../weekdays.ts";
 import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, removeLines, type Edit } from "./edits.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
-import { interpretSection, projectHeading, type Section, type Stamp } from "./parser.ts";
-import { closingEndpoint, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
+import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
+import { closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):(?:\\s|$)`);
-const EN_DAY_ABBREVS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const NO_DAY_ABBREVS = ["sø.", "ma.", "ti.", "on.", "to.", "fr.", "lø."] as const;
-
 function atLine(doc: OrgDocument, number: number) {
   const h = doc.headings.find(h => h.line.number === number);
   return h && interpretSection(doc, h);
@@ -34,7 +32,7 @@ function timestampEdits(stamp: Stamp, next: OrgTimestamp): Edit[] {
   };
   if (prev.date !== next.date) {
     field("date", next.date, 0);
-    if (endpoint.fields.weekday) field("weekday", formatWeekdayToken(toDate(next), endpoint.fields.weekday), 0);
+    if (endpoint.fields.weekday) field("weekday", sourceWeekday(toDate(next), endpoint.fields.weekday), 0);
   }
   if (prev.startTime !== next.startTime || prev.endTime !== next.endTime)
     field("time", [next.startTime, next.endTime].filter(Boolean).join("-"), (endpoint.spans.weekday ?? endpoint.spans.date)[1]);
@@ -65,10 +63,11 @@ function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: Pane
     const last = merged.at(-1);
     if (last && !last.text && !e.text && e.start <= last.end) {
       merged[merged.length - 1] = { start: last.start, end: Math.max(last.end, e.end), text: "" };
-    } else merged.push(e);
+    } else if (last && e.start < last.end) return doc.source;
+    else merged.push(e);
   }
   const updated = applyEdits(doc.source, merged);
-  const props = h.drawers.flatMap(d => d.properties).filter(p => /^M\d+-/.test(p.key));
+  const props = h.drawers.flatMap(d => d.properties).filter(p => scopedProperty(p.key));
   if (!props.length) {
     onMap?.(pos => mapOffset(pos, merged));
     return updated;
@@ -90,7 +89,7 @@ function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: Pane
       if (!target) {
         migrations.push({ start: translate(p.line.start), end: translate(p.line.end), text: "" });
       } else {
-        const keyStart = translate(p.line.start) + p.line.text.indexOf(":") + 1;
+        const keyStart = translate(p.keySpan.start);
         migrations.push({ start: keyStart, end: keyStart + ts.seriesKey!.length, text: target.seriesKey! });
       }
     }
@@ -113,6 +112,23 @@ export interface EntryFields {
   readonly rangeEnd?: string;
   readonly scheduled: string;
   readonly deadline: string;
+}
+
+/** Choose a conventional layout only when creating new source. */
+export function formatCapture(fields: EntryFields, level: number): string {
+  const lines = [[ "*".repeat(level), fields.status, fields.priority, fields.title, fields.tags ].filter(Boolean).join(" ")];
+  const planning = [];
+  if (fields.deadline) planning.push("DEADLINE: " + fields.deadline);
+  if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
+  if (planning.length) lines.push(planning.join(" "));
+  if (fields.when) lines.push(fields.when);
+  if (fields.body) {
+    lines.push("#+begin_src description");
+    for (const line of fields.body.split("\n")) lines.push(formatDescriptionLine(line));
+    lines.push("#+end_src");
+  }
+  for (const box of fields.boxes) lines.push("- [" + (box.checked ? "X" : " ") + "] " + box.text);
+  return lines.join("\n");
 }
 
 export interface PanelTarget {
@@ -165,6 +181,7 @@ export function editEntryFields(source: string, number: number, next: EntryField
   const before = previous ?? sourceFields(doc, h);
   const edits: Edit[] = [];
   const eol = h.line.eol || doc.eol;
+  const bodyEnd = doc.unclosed.find(c => c.open.start >= h.line.end && c.open.start < h.sectionEnd)?.open.start ?? h.sectionEnd;
   const value = (doc: OrgDocument, field?: Span) => field ? slice(doc.source, field) : "";
   for (const key of ["status", "priority", "title", "tags"] as const) {
     const wanted = next[key];
@@ -174,7 +191,11 @@ export function editEntryFields(source: string, number: number, next: EntryField
       const cut = !wanted && key !== "title";
       const start = cut && key === "tags" ? original.start - 1 : original.start;
       const end = cut && key !== "tags" && /[ \t]/.test(source[original.end] ?? "") ? original.end + 1 : original.end;
-      edits.push(key === "title" ? textChange(source, original, wanted) : { start, end, text: wanted });
+      if (key === "title" && original.start === original.end && wanted) {
+        const left = /[ \t]/.test(source[start - 1]) ? "" : " ";
+        const right = h.tags?.start === end ? " " : "";
+        edits.push(insert(start, left + wanted + right));
+      } else edits.push(key === "title" ? textChange(source, original, wanted) : { start, end, text: wanted });
     } else if (wanted) {
       if (key === "tags") edits.push(insert(h.title.end, " " + wanted));
       else edits.push(insert(key === "status" ? (h.priority ?? h.title).start : h.title.start, wanted + " "));
@@ -238,11 +259,18 @@ export function editEntryFields(source: string, number: number, next: EntryField
       let suffix = 0;
       while (prefix < Math.min(original.length, newLines.length) && oldLines[prefix] === newLines[prefix]) prefix++;
       while (suffix < Math.min(original.length, newLines.length) - prefix && oldLines.at(-suffix - 1) === newLines.at(-suffix - 1)) suffix++;
+      const replacement = lines.slice(prefix, lines.length - suffix).map((formatted, i) => {
+        const index = prefix + i;
+        const old = index < original.length - suffix ? original[index].line : undefined;
+        if (!old) return formatted + separator;
+        if (oldLines[index] === newLines[index]) return slice(source, old);
+        const indent = old.text.startsWith("  ") || /^(?:  |\*+\s)/.test(newLines[index]);
+        return (indent ? formatted : formatted.slice(2)) + old.eol;
+      });
       edits.push({ start: original[prefix]?.line.start ?? body.end,
-        end: original[original.length - suffix]?.line.start ?? body.end,
-        text: lines.slice(prefix, lines.length - suffix).map(l => l + separator).join("") });
+        end: original[original.length - suffix]?.line.start ?? body.end, text: replacement.join("") });
     } else if (desc) edits.push(removeLines(doc, desc.open, desc.close!));
-    else edits.push(insertLines(doc, h.sectionEnd, ["#+begin_src description", ...lines, "#+end_src"], eol));
+    else edits.push(insertLines(doc, bodyEnd, ["#+begin_src description", ...lines, "#+end_src"], eol));
   }
 
   if (next.status || !previous) {
@@ -257,7 +285,7 @@ export function editEntryFields(source: string, number: number, next: EntryField
         if (value(doc, old.label) !== newBox.text) edits.push(textChange(source, old.label, newBox.text));
       } else {
         const following = target.boxes?.slice(i + 1).find(v => v !== undefined);
-        const at = following !== undefined ? h.boxes[following].line.start : h.boxes.at(-1)?.line.end ?? h.sectionEnd;
+        const at = following !== undefined ? h.boxes[following].line.start : h.boxes.at(-1)?.line.end ?? bodyEnd;
         edits.push(insertLines(doc, at, ["- [" + (newBox.checked ? "X" : " ") + "] " + newBox.text], eol));
       }
     }
@@ -338,22 +366,18 @@ function shiftEndTime(start: Date, baseStartTime: string, baseEndTime: string): 
   return formatHHMM(shiftedEnd);
 }
 
-function formatWeekdayToken(date: Date, sample: string): string {
-  if (NO_DAY_ABBREVS.includes(sample as typeof NO_DAY_ABBREVS[number])) return NO_DAY_ABBREVS[date.getDay()];
-  return EN_DAY_ABBREVS[date.getDay()];
+function deleteOnlyDate(doc: OrgDocument, h: Section, stamp: Stamp): boolean {
+  const syntax = doc.headings.find(heading => heading.line === h.line)!;
+  return syntax.stamps.length > 1 || h.sectionEnd !== h.subtreeEnd ||
+    (stamp.context !== "scheduled" && stamp.context !== "deadline" && stamp.line.text.trim() !== stamp.value.raw);
 }
 
-function formatYMD(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function formatHHMM(date: Date): string {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-function hhmmToMinutes(s: string): number {
-  const [h, m] = s.split(":").map(Number);
-  return h * 60 + m;
+export function deletionEditsTimestamp(source: string, number: number, offset?: number): boolean {
+  if (offset === undefined) return false;
+  const doc = parseDocument(source);
+  const h = atLine(doc, number);
+  const stamp = h?.stamps.find(s => s.start === offset);
+  return !!(h && stamp && deleteOnlyDate(doc, h, stamp));
 }
 
 export function deleteOrgBlockInSource(source: string, number: number, offset?: number): string {
@@ -363,9 +387,7 @@ export function deleteOrgBlockInSource(source: string, number: number, offset?: 
   if (offset !== undefined) {
     const stamp = h.stamps.find(s => s.start === offset);
     if (!stamp) return source;
-    const embedded = stamp.context !== "scheduled" && stamp.context !== "deadline" && stamp.line.text.trim() !== stamp.value.raw;
-    if (embedded || h.stamps.length > 1 || h.sectionEnd !== h.subtreeEnd)
-      return commitHeading(doc, h, [removeStamp(doc, stamp)]);
+    if (deleteOnlyDate(doc, h, stamp)) return commitHeading(doc, h, [removeStamp(doc, stamp)]);
   }
   return applyEdits(source, [{ start: h.line.start, end: h.sectionEnd, text: "" }]);
 }
@@ -391,7 +413,21 @@ export function appendAgendaItemToSource(source: string, orgText: string): strin
 function appendChildUnderTopLevelHeading(source: string, heading: string, child: string): string {
   const doc = parseDocument(source);
   const parent = doc.headings.find(h => h.level === 1 && !h.status && slice(source, h.title) === heading);
-  return parent ? appendAt(doc, parent.subtreeEnd, child) : appendAt(doc, source.length, "* " + heading + doc.eol + child);
+  const end = parent?.subtreeEnd ?? source.length;
+  const tail = doc.unclosed.find(c => c.open.start >= (doc.headings.at(-1)?.line.start ?? 0));
+  // An unterminated block at EOF would swallow the capture. Insert before
+  // the affected subtree when possible. Never add a closing marker for it.
+  if (end === source.length && tail) {
+    let owner = doc.headings.at(-1);
+    if (owner && parent && owner.line.start >= parent.line.start) {
+      while (owner.parent && owner.parent !== parent) owner = owner.parent;
+      if (owner.parent === parent) return appendAt(doc, owner.line.start, child);
+    }
+    while (owner?.parent) owner = owner.parent;
+    const at = owner?.line.start ?? doc.unclosed[0].open.start;
+    return appendAt(doc, at, "* " + heading + doc.eol + child);
+  }
+  return parent ? appendAt(doc, end, child) : appendAt(doc, end, "* " + heading + doc.eol + child);
 }
 export function appendQuickCaptureToTasks(source: string, rawText: string): string {
   const text = rawText.trim();

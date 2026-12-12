@@ -1,4 +1,4 @@
-import { parseDocument, slice } from "./document.ts";
+import { parseDocument } from "./document.ts";
 import { applyEdits, insertLines, removeLines } from "./edits.ts";
 import type { OrgEntry } from "./model.ts";
 
@@ -19,7 +19,8 @@ function editProperty(source: string, entry: OrgEntry, key: string, value: strin
           return [removeLines(doc, drawer.open, drawer.close!)];
         return props.map(({ prop }) => removeLines(doc, prop.line));
       });
-      return applyEdits(source, edits);
+      const distinct = edits.map((edit, i) => ({ ...edit, start: Math.max(edit.start, edits[i - 1]?.end ?? 0) }));
+      return applyEdits(source, distinct);
     }
     const { prop } = existing;
     const needsSpace = source[prop.value.start - 1] === ":" && prop.value.start === prop.value.end;

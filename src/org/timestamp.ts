@@ -66,7 +66,7 @@ export interface OrgTimestamp {
 }
 
 /** Candidate recognition consumes an entire range even when its semantics are unsupported. */
-export const timestampCandidate = /(?:<[0-9]{4}-[^<>\r\n]*>(?:--<[^<>\r\n]*>)?|\[[0-9]{4}-[^\[\]\r\n]*\](?:--\[[^\[\]\r\n]*\])?)/g;
+export const timestampCandidate = /(?:<[0-9]{4}-[^<>\r\n]*>|\[[0-9]{4}-[^\[\]\r\n]*\])(?:--(?:<[^<>\r\n]*>?|\[[^\[\]\r\n]*\]?))?/g;
 
 export function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -471,20 +471,20 @@ function addDays(date: Date, days: number): Date {
   return result;
 }
 
-function formatYMD(date: Date): string {
+export function formatYMD(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${String(y).padStart(4, "0")}-${m}-${d}`;
 }
 
-function formatHHMM(date: Date): string {
+export function formatHHMM(date: Date): string {
   const h = String(date.getHours()).padStart(2, "0");
   const m = String(date.getMinutes()).padStart(2, "0");
   return `${h}:${m}`;
 }
 
-function hhmmToMinutes(s: string): number {
+export function hhmmToMinutes(s: string): number {
   const [h, m] = s.split(":").map(Number);
   return h * 60 + m;
 }

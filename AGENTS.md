@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Mediant is a minimal Org-mode parser and agenda viewer. It parses a focused subset of Org syntax and renders a rolling agenda in HTML/CSS, with a 7-day default and optional 30-day month-ahead view. It runs in two modes: a **static mode** where users paste Org content into a textarea (localStorage-backed), and a **server mode** where a local Node CLI (`mediant [file.org | dir]`) serves the UI against an Org file (`Mediant.org` by default) or all top-level Org files in a directory and streams changes over `/api/source` + SSE. No framework dependencies.
+Mediant is an Org document parser and minimal agenda viewer. It projects calendar and task semantics and renders a rolling agenda in HTML/CSS, with a 7-day default and optional 30-day month-ahead view. It runs in two modes: a **static mode** where users paste Org content into a textarea (localStorage-backed), and a **server mode** where a local Node CLI (`mediant [file.org | dir]`) serves the UI against an Org file (`Mediant.org` by default) or all top-level Org files in a directory and streams changes over `/api/source` + SSE. No framework dependencies.
 
 ## Architecture
 
@@ -25,11 +25,13 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | File | Responsibility |
 |---|---|
 | `src/org/timestamp.ts` | Timestamp parsing, Date conversion, recurrence expansion, per-occurrence exception application. Owns Org timestamp conversion and recurrence stepping. Exports `expandRecurrences()` for base slots and `expandOccurrences()` for occurrences with exceptions applied. |
-| `src/org/parser.ts` | Line-by-line Org parser → `OrgEntry[]`. Uses `timestamp.ts` to parse timestamp values and records the source file and its line numbers. Reads `:EXCEPTION-<date>:`, `:EXCEPTION-NOTE-<date>:`, and `:SERIES-UNTIL:` keys inside `:PROPERTIES:` drawers; every other drawer and every other property key is skipped. |
+| `src/org/document.ts` | Source snapshot, heading and list ancestry, containers, inline objects and field spans. Owns structural boundaries. |
+| `src/org/parser.ts` | Interprets structural nodes, validates supported dates, projects source-aware entries and resolves per-series properties. |
+| `src/org/edits.ts` | Applies source splices and maps offsets to the updated snapshot. |
 | `src/org/model.ts` | Parser output types: `OrgEntry` (including `seriesUntil`), `OrgPlanning`, `TodoState`, `Priority`, `CheckboxItem`, `RecurrenceOverride`, `RecurrenceException`. |
 | `src/org/description.ts` | Description block formatting helpers: `formatDescriptionLine()` indents lines by two spaces and comma-escapes `#+begin_src`/`#+end_src` markers and leading commas so body text round-trips safely as literal src-block content. |
 | `src/org/drawer.ts` | Property-drawer text mutation helpers (`upsertProperty`, `removeProperty`). Operate on raw source strings; preserve key order and other drawer content; used by the edit panel to write exception properties. |
-| `src/org/sourceEdit.ts` | Pure raw-source mutation helpers used by UI actions: replace an entry block while preserving body text, set a task status, toggle completion, advance repeating timestamps when marking done, and toggle checkbox completion. |
+| `src/org/sourceEdit.ts` | Pure raw-source mutation helpers used by UI actions: edit the changed fields at their structural spans, set a task status, toggle completion, advance repeating timestamps when marking done, and toggle checkbox completion. |
 | `src/agenda/model.ts` | Agenda/render types: `AgendaItem`, `AgendaDay`, `AgendaWeek`, `DeadlineItem`, `OverdueItem`, `UndatedTaskItem`, `RenderCategory`, `AgendaItemOverride`. |
 | `src/agenda/generate.ts` | Range generation from a start date, recurrence expansion with exceptions (bounded to requested range), classification, sorting, overdue and undated-task collection. |
 | `src/dateLabels.ts` | Locale-aware day/month labels for agenda headers and date formatting. Picks the correct array for the active locale (`en`/`nb`/`it`/`de`). Keep display labels centralized here instead of duplicating arrays. |
@@ -82,12 +84,10 @@ emacs -Q --batch -L elisp \
 
 ## Design principles
 
-- **Mediant.org is an Org-readable dialect, not just a subset.** The source should remain readable and editable as Org text, but Mediant's syntax choices serve Mediant's agenda model first.
-- **Do not chase broad Org compatibility.** Reject Org features when they would create ambiguous editing, multiple plausible source locations, or DevTools-like UI. Do not add a feature merely because Org-mode supports it.
-- **Add Mediant syntax only for agenda behavior.** A Mediant-specific extension is appropriate when it models real calendar/task behavior the app needs while preserving one clear source location and one clear UI meaning. Recurrence exceptions are the model: one repeating heading owns its per-occurrence changes in its property drawer.
-- **Keep one canonical temporal source per item.** Every editable UI field must map to one obvious source location. Unknown Org should be preserved where possible, not interpreted.
-- **Preservation and editing are different.** Mediant may preserve more Org than it understands, and may understand more Org than it edits. It should only edit canonical, simple fields.
-- **Keep source selection and parsing separate.** Directory mode selects files. The parser reads each file independently. Org-roam, backlinks, inherited tags, and arbitrary timestamps in prose stay outside the agenda model.
+- **Org is the input language.** Use Emacs Org as the grammar reference. Extend structural coverage independently of the agenda and its five task states.
+- **Preserve source.** Keep unknown text and formatting. Add editable fields only when their syntax elements can be addressed precisely.
+- **Track individual dates.** A heading may own many distinct timestamps. Carry the source snapshot location and base slot through the agenda, renderer and edit panel.
+- **Keep source selection and parsing separate.** Directory mode selects files and the parser reads each independently.
 - **Parser types stay close to Org semantics.** `OrgEntry` mirrors the source. No display logic leaks in.
 - **Timestamps store strings, not Dates.** `date` is `"2026-04-07"`, times are `"15:15"`. Conversion happens via helpers in `timestamp.ts`.
 - **Recurrence expansion is always bounded.** `expandRecurrences()` and `expandOccurrences()` only generate occurrences within a given date range. Never expand globally.
@@ -97,20 +97,14 @@ emacs -Q --batch -L elisp \
 - **New property drawers must stay Org-compatible.** When creating a drawer, place it immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser and optional Elisp integration still read legacy drawers later in an entry, but new writes should work with Org's property APIs.
 - **Override is behaviour, note is metadata.** A single occurrence can carry both (e.g. `shift +45m` + a note, or `cancelled` + a note). A cancelled+note pair is intentionally allowed.
 - **All dates use local time.** No timezone handling — Org files don't encode timezones.
-- **Task status and dates are independent.** Recognize the five fixed heading keywords `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. Other keywords remain part of the title.
+- **Task status and dates are independent.** Recognize the five fixed heading keywords `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, and `DONE`. File-declared custom states remain source fields outside the task UI.
 - **Readonly stage outputs.** Keep parser and agenda fields readonly across stage boundaries. Use local mutable state for parsing and UI updates.
 
 ## Org syntax scope
 
 See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and unsupported syntax.
 
-**Canonical entries.** The editor writes events as a plain heading with one standalone active timestamp. It writes tasks with `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` and an optional planning line, placing `DEADLINE:` before `SCHEDULED:`. The parser can read either planning order, consecutive planning lines, and standalone timestamps on tasks.
-
-**Supported fields.** Headings, fixed task statuses, priority cookies, heading tags, active dates and same-day time ranges, repeaters, descriptions, and checkbox lists. Progress cookies stay as literal title text. Multi-day timestamp ranges store the closing date as metadata and render from the opening timestamp.
-
-**Mediant extensions.** `EXCEPTION-<date>` and `EXCEPTION-NOTE-<date>` apply to the unshifted base slot. `SERIES-UNTIL` is an exclusive cutoff on base slots. The optional Emacs integration applies these properties to Org agenda display.
-
-**Raw source.** Prose, inactive timestamps, plain lists, and tables generally remain as raw lines. Only `#+begin_src description` is opaque to the parser. Generic block contents can contain lines that the parser recognizes as agenda syntax. See [source editing](ORG-SYNTAX.md#source-editing) for the rewrite boundary.
+The capture form writes conventional new headings. Existing entries are edited at their original syntax locations. Active dates may appear in titles, planning, prose, tables and list items. Closed opaque blocks protect all their contents. The editor exposes a selector for multiple timestamps and a closing endpoint for ranges. Legacy properties retain their heading-wide meaning. Scoped properties isolate edits to individual repeating timestamps.
 
 ## UI structure
 
@@ -133,6 +127,8 @@ See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and
 Vitest covers the parser, agenda, browser, and server. The CLI suite opens local loopback listeners. ERT covers the optional Emacs packages.
 
 - `src/org/__tests__/timestamp.test.ts` — parsing, helpers, recurrence expansion edge cases (month boundaries, leap years), per-occurrence exception application (cancelled / shift / reschedule, including midnight rollover in both directions)
+- `src/org/__tests__/document.test.ts` and `emacs.test.ts` — lossless structure, mutation identity and batch Org differential tests
+- `src/__tests__/timestamp-editor.test.ts` — browser edits to individual inline dates and range endpoints
 - `src/org/__tests__/parser.test.ts` — headings, states, tags, planning, timestamps, body text, drawers, checkbox items, `parseOverride` grammar, exception-key scanning inside PROPERTIES drawers, full integration
 - `src/org/__tests__/description.test.ts` — `formatDescriptionLine` formatting: ordinary lines, src-block marker escaping, and leading-comma escaping
 - `src/org/__tests__/drawer.test.ts` — `upsertProperty` / `removeProperty` round-trips (create drawer in correct position, append/update/remove keys, drop empty drawer, idempotent writes)
@@ -155,11 +151,10 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 - `sourceLineNumber` is 1-based within `sourceFile`. The unnamed source is used for static and single-file mode.
 - Description lines come from `#+begin_src description`. Parsing strips two leading spaces when present and removes one leading escape comma. Lines outside the block are raw source unless they match another recognised construct.
 - Planning is scanned on consecutive `DEADLINE:`- or `SCHEDULED:`-led lines immediately below a heading. Active timestamp-only lines populate `entry.timestamps`.
-- Full entry edits rebuild canonical fields and can move retained raw lines. Keep reusable raw-source edits in `src/org/sourceEdit.ts` or `src/org/drawer.ts` so they can be tested without DOM setup.
+- Make source changes with parser-owned ranges. Keep element mutations in `src/org/sourceEdit.ts` and property mutations in `src/org/drawer.ts`.
 
 ## Non-goals (v1)
 
-- Full Org-mode syntax
 - Heading hierarchy in the agenda
 - Arbitrary property drawers beyond `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
 - "This and future" split operations (tracked in TODO.md)

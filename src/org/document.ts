@@ -23,6 +23,7 @@ export interface Box {
 export interface Property {
   readonly line: Line;
   readonly key: string;
+  readonly keySpan: Span;
   readonly value: Span;
 }
 export interface Container {
@@ -75,6 +76,7 @@ export interface OrgDocument {
   readonly source: string;
   readonly elements: readonly Element[];
   readonly headings: readonly Heading[];
+  readonly unclosed: readonly Container[];
   readonly eol: string;
 }
 
@@ -101,23 +103,44 @@ function headline(line: Line, match: RegExpExecArray, parent: Heading | undefine
     stamps: [], boxes: [], drawers: [], descriptions: [], planningEnd: line.end, sectionEnd: eof, subtreeEnd: eof };
 }
 
-// Each alternative claims its entire object. Contents of code, macros, link
-// paths and embedded languages cannot introduce an editable date.
-const protectedObjects = [
-  ["link", /\[\[(?:\\[^\r\n]|[^\\\]]|\](?!\]))*\]\]/],
-  ["code", /(?<![^\s({'"–—-])~[^\s~](?:[^~]*?[^\s~])?~(?=$|[\s.,:;!?')}"\[\\–—-])/],
-  ["verbatim", /(?<![^\s({'"–—-])=[^\s=](?:[^=]*?[^\s=])?=(?=$|[\s.,:;!?')}"\[\\–—-])/],
-  ["inline-src", /\bsrc_[\w+-]+(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\}/],
-  ["export", /@@[\w-]+:[\s\S]*?@@/],
-  ["macro", /\{\{\{[\s\S]*?\}\}\}/],
-  ["latex", /\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$/],
-  ["target", /<<<[^<>\r\n]+>>>|<<[^<>\r\n]+>>/],
-  ["diary", /<%%\([^\r\n]*?\)>/],
+// Find openers first. Each successful delimiter search skips its body.
+// Remember failed searches within the region so a line of unmatched opening
+// brackets cannot repeatedly scan the rest of a large paragraph.
+const delimited = [
+  { kind: "link", open: /\[\[/, close: /\]\]/g },
+  { kind: "code", open: /(?<![^\s({'"-])~(?=[^\s~])/, close: /(?<!\s)~(?=$|[\s.,:;!?')}"\[\\-])/g },
+  { kind: "verbatim", open: /(?<![^\s({'"-])=(?=[^\s=])/, close: /(?<!\s)=(?=$|[\s.,:;!?')}"\[\\-])/g },
+  { kind: "inline-src", open: /\bsrc_[\w+-]+(?:\[[^\]\r\n]*\])?\{/, close: /[{}]/g },
+  { kind: "export", open: /@@[\w-]+:/, close: /@@/g },
+  { kind: "macro", open: /\{\{\{/, close: /\}\}\}/g },
+  { kind: "latex", open: /\\\(/, close: /\\\)/g },
+  { kind: "latex", open: /\\\[/, close: /\\\]/g },
+  { kind: "latex", open: /\$\$/, close: /\$\$/g },
+  { kind: "latex", open: /(?<!\w)\$(?=[^\s$])/, close: /(?<!\s)\$(?=$|[\s.,:;!?')-])/g },
+  { kind: "target", open: /<<</, close: />>>/g },
+  { kind: "target", open: /<</, close: />>/g },
+  { kind: "diary", open: /<%%\(/, close: />/g },
 ] as const;
-const objectPattern = new RegExp([
-  ...protectedObjects.map(([kind, pattern]) => '(?<' + kind.replace("-", "") + '>' + pattern.source + ')'),
-  timestampCandidate.source,
-].join("|"), "g");
+const objectOpen = new RegExp([...delimited.map(rule => "(" + rule.open.source + ")"), timestampCandidate.source].join("|"), "g");
+
+function objectEnd(rule: typeof delimited[number], text: string, start: number): number | undefined {
+  const closer = rule.close;
+  closer.lastIndex = start;
+  let depth = 1;
+  let match;
+  while ((match = closer.exec(text))) {
+    if (rule.kind === "link" && text[match.index - 1] === "\\") {
+      let pos = match.index - 1;
+      while (pos >= 0 && text[pos] === "\\") pos--;
+      if ((match.index - 1 - pos) % 2) { closer.lastIndex = match.index + 1; continue; }
+    }
+    if (rule.kind === "inline-src") {
+      depth += match[0] === "{" ? 1 : -1;
+      if (depth) continue;
+    }
+    return closer.lastIndex;
+  }
+}
 
 interface ObjectRegion extends Span {
   line: Line;
@@ -128,21 +151,37 @@ interface ObjectRegion extends Span {
 }
 
 function scanRegion(source: string, lines: readonly Line[], region: ObjectRegion, objects: OrgObject[]) {
+  const text = slice(source, region);
   let line = region.line;
-  for (const match of slice(source, region).matchAll(objectPattern)) {
-    const field = span(region.start + match.index!, match[0].length);
+  const missing = new Set<number>();
+  let match;
+  objectOpen.lastIndex = 0;
+  while ((match = objectOpen.exec(text))) {
+    const start = match.index;
+    const rule = match.slice(1).findIndex(group => group !== undefined);
+    if (rule >= 0) {
+      if (missing.has(rule)) continue;
+      const end = objectEnd(delimited[rule], text, objectOpen.lastIndex);
+      if (end === undefined) {
+        // An incomplete embedded source form has no safe editable interior.
+        if (delimited[rule].kind === "inline-src") break;
+        missing.add(rule);
+        continue;
+      }
+      objectOpen.lastIndex = end;
+    }
+    const field = { start: region.start + start, end: region.start + objectOpen.lastIndex };
     while (line.end <= field.start) line = lines[line.number];
-    const protectedKind = protectedObjects.find(([k]) => match.groups?.[k.replace("-", "")] !== undefined)?.[0];
-    const kind = protectedKind ?? (match[0][0] === "<" ? "active" : "inactive");
+    const kind = rule >= 0 ? delimited[rule].kind : match[0][0] === "<" ? "active" : "inactive";
     objects.push({ ...field, line, kind });
-    if (kind !== "active" || !region.owner) continue;
-    region.owner.stamps.push({ ...field, field, line, context: region.context });
+    if (kind === "active" && region.owner)
+      region.owner.stamps.push({ ...field, field, line, context: region.context });
   }
 }
 
 function scanPlanning(line: Line, h: HeadingBuilder, objects: OrgObject[]): boolean {
   if (!/^\s*(?:DEADLINE|SCHEDULED|CLOSED):/.test(line.text)) return false;
-  const pair = /[ \t]*(SCHEDULED|DEADLINE|CLOSED):[ \t]*(<[^<>]*>(?:--<[^<>]*>)?|\[[^\]]*\])/y;
+  const pair = new RegExp("[ \t]*(SCHEDULED|DEADLINE|CLOSED):[ \t]*(" + timestampCandidate.source + ")", "y");
   let match;
   while ((match = pair.exec(line.text))) {
     const start = line.start + pair.lastIndex - match[2].length;
@@ -175,6 +214,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
   const regions: ObjectRegion[] = [];
   const outline: HeadingBuilder[] = [];
   const frames: Frame[] = [];
+  const unclosed: Container[] = [];
   const items: { indent: number; line: Line }[] = [];
   let h: HeadingBuilder | undefined;
   let footnote: Line | undefined;
@@ -209,7 +249,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
       if (frame.kind === "drawer" && frame.name === "properties") {
         const m = /^\s*:([^\s:]+):([ \t]*)(.*?)[ \t]*$/d.exec(text);
         if (m) {
-          frame.properties.push({ line, key: m[1].toUpperCase(), value: span(line.start + m.indices![3][0], m[3].length) });
+          frame.properties.push({ line, key: m[1].toUpperCase(), keySpan: span(line.start + m.indices![1][0], m[1].length), value: span(line.start + m.indices![3][0], m[3].length) });
           record("property");
           continue;
         }
@@ -223,6 +263,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
     }
     const hm = headingPattern.exec(text);
     if (hm) {
+      for (const open of frames) unclosed.push(open);
       frames.length = items.length = 0;
       footnote = undefined;
       if (h) h.sectionEnd = line.start;
@@ -251,7 +292,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
       const container: Frame = { kind, name, open: line, parent: frame, inDrawer: kind === "drawer" || !!frame?.inDrawer, properties: [] };
       frames.push(container);
       record(kind, container);
-      if (h && !frame && !items.length) {
+      if (h && !frame && !items.length && !footnote) {
         if (kind === "drawer" && name === "properties") h.drawers.push(container);
         if (name === "src" && /^description(?:\s|$)/i.test(block?.[3] ?? "")) h.descriptions.push(container);
       }
@@ -288,7 +329,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
   for (const region of regions) scanRegion(source, lines, region, objects);
   for (const heading of headings) heading.stamps.sort((a, b) => a.start - b.start);
   objects.sort((a, b) => a.start - b.start);
-  return { source, elements, headings, objects, eol: lines.find(line => line.eol)?.eol || "\n" };
+  return { source, elements, headings, objects, unclosed: unclosed.concat(frames), eol: lines.find(line => line.eol)?.eol || "\n" };
 }
 
 export function parseDocument(source: string): OrgDocument {

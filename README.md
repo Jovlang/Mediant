@@ -104,13 +104,9 @@ Mediant is for "my stuff".
 
 ---
 
-## The Mediant dialect of Org
+## Working with Org documents
 
-Mediant intentionally supports only a minimal subset of Emacs Org-mode.
-
-Org-mode is enormous, and trying to parse all of it would turn Mediant into a second Org implementation. That is not the goal.
-
-Use the canonical shapes in [the Org syntax reference](ORG-SYNTAX.md) for entries you want to edit in Mediant. The app and the bundled Emacs capture templates write those shapes.
+Open an existing Org file or directory, or paste Org text in static mode. Mediant reads the outline and grammatical context of each date. A heading can contribute several calendar rows. Clicking a row edits the date that produced it, wherever it appears in the section. See the [Org syntax and editing reference](ORG-SYNTAX.md).
 
 ## The basic model
 
@@ -122,13 +118,11 @@ Org sources → parser → agenda → UI
 
 In server mode, the Org files on disk are the source of truth.
 
-The parser reads the Mediant.org dialect into structured entries.
+The parser indexes each source document and derives the entries consumed by the agenda.
 
 The agenda generator decides what should appear in the deadline overview, calendar, or an undated task list for the current view.
 
 The UI renders that agenda and writes edits back to each item’s original source.
-
-Parsing is about the source dialect. Agenda classification is about what the interface needs to show.
 
 ---
 
@@ -138,7 +132,7 @@ Mediant can run in two modes. They share the same parser and UI, but they store 
 
 ### Static mode
 
-Paste Mediant.org dialect content into the browser.
+Paste Org content into the browser.
 
 Everything stays in `localStorage`.
 
@@ -329,7 +323,7 @@ Click an item to open the edit panel.
 
 Valid edits autosave as fields change. The type chosen at creation determines which fields the edit panel offers. To remove the entry from its source file, use **Delete** and activate it again to confirm.
 
-The editor rewrites the canonical fields of the entry in its original source. Changing **Task status** updates only the heading keyword, including for a recurring task. See [source editing](ORG-SYNTAX.md#source-editing) for how the editor handles other Org content.
+The editor updates changed fields in place in the original source. Changing **Task status** updates only the heading keyword, including for a recurring task. See [source editing](ORG-SYNTAX.md#source-editing) for how the editor handles other Org content.
 
 The completion control on an agenda row marks an open task `DONE` or reopens a completed task as `TODO`. Completing a recurring task through that control advances its repeating dates and keeps its open status.
 
@@ -347,7 +341,7 @@ Select a highlighted tag again to remove that filter. **Hide tags** hides tag la
 
 ### Work with priorities
 
-Mediant understands Org priority cookies in the Mediant.org dialect, such as:
+Mediant displays Org priority cookies such as
 
 ```org
 ** TODO [#A] Pay invoice
@@ -439,33 +433,25 @@ Month abbreviations accept an optional trailing dot. German `mär` and `mar` bot
 
 ## Mediant.org syntax
 
-Mediant reads and writes a small Org-readable dialect. Its model is intentionally narrow:
+A heading can have active dates in its title, paragraphs, planning, lists and tables. The calendar follows each supported timestamp independently. When an entry has several dates, its panel includes a timestamp selector. A range also exposes its closing endpoint.
 
-- **Events** — plain headings with an active timestamp on a standalone line.
-- **Tasks** — `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, or `DONE` headings with an optional planning line containing `DEADLINE:`, `SCHEDULED:`, or both.
-- **Standalone timestamps only** — active timestamps are only recognised when they are the sole content of a line. Timestamps embedded in heading titles or body prose are not extracted into the agenda.
-- **No tag inheritance** — tags are only read from the heading they appear on; parent tags do not propagate to children.
-- **Fixed task statuses** — the five built-in keywords are recognised immediately after the heading stars. Other keywords are part of the title.
-
-Every editable field maps to one obvious location in the source file. Tag inheritance and inline timestamps fall outside that editing model.
-
-Canonical event:
+New event captures use this form.
 
 ```org
 ** Public holiday :holiday:
 <2026-04-05 Sun>
 ```
 
-Canonical task:
+New task captures can include planning.
 
 ```org
 ** TODO Pay tax balance :finance:
 DEADLINE: <2026-05-31 Sun +1y>
 ```
 
-When a task has both deadline and scheduled planning, `DEADLINE:` must come before `SCHEDULED:`.
+Either planning order is accepted. New captures put the deadline first.
 
-Only `#+begin_src description` blocks supply the description shown in the edit panel. Raw prose and inline timestamps remain literal text in the source. See the [Org syntax reference](ORG-SYNTAX.md) for what Mediant reads, what it rewrites, and the limits of round-tripping.
+Only `#+begin_src description` blocks supply the description shown in the edit panel. Inline dates in prose retain their original positions. See the [Org syntax reference](ORG-SYNTAX.md) for what Mediant reads, what it rewrites, and the limits of round-tripping.
 
 | Feature          | Example                                     |
 | ---------------- | ------------------------------------------- |
@@ -473,7 +459,7 @@ Only `#+begin_src description` blocks supply the description shown in the edit p
 | Task status      | `** WAITING Permit reply` / `** SOMEDAY Read Shakespeare` |
 | Priority cookies | `** TODO [#A] Urgent task`                  |
 | Tags             | `** Heading :tag1:tag2:`                    |
-| Active timestamp | `<2026-04-07 Tue 15:15-16:00>` (standalone line only) |
+| Active timestamp | `<2026-04-07 Tue 15:15-16:00>` |
 | Repeater         | `<2026-04-07 Tue 15:15-16:00 +1w>`          |
 | SCHEDULED        | `SCHEDULED: <2026-04-14 Tue 12:00>`         |
 | DEADLINE         | `DEADLINE: <2026-05-05 Tue>`                |
@@ -639,20 +625,7 @@ Org files → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 
 ### Parser layer
 
-The parser reads each Org source separately and records its filename and line numbers alongside the parsed content:
-
-* headings
-* TODO state
-* priority cookies
-* tags
-* planning lines
-* timestamps
-* checkbox items
-* progress cookies (treated as text)
-* body text (from `#+begin_src description` blocks; raw prose lines are preserved but not parsed as body, and inline timestamps in prose are ignored as agenda semantics)
-* selected property drawer values
-
-Parser types should describe Mediant.org source faithfully. They should not decide how an entry appears in the agenda.
+Each file has a lossless document snapshot containing line spans, outline ancestry, container boundaries and inline objects. Semantic interpretation validates timestamps, reads task metadata and resolves recurrence properties. Each dated agenda row retains its filename, originating timestamp extent and syntax context. Source mutations use the same snapshot model. See the [architecture decisions and verification record](ORG-IMPLEMENTATION.md).
 
 ### Agenda layer
 
@@ -694,10 +667,12 @@ src/
   org/
     model.ts            — Parser output types
     timestamp.ts        — Timestamp parsing, Date conversion, recurrence expansion, exception handling
-    parser.ts           — Line-by-line Mediant.org parser
+    document.ts         — Source spans, outline, element and object recognition
+    parser.ts           — Semantic interpretation and agenda input projection
+    edits.ts            — Non-overlapping source splices and offset mapping
     description.ts      — Description block formatting helpers (indent + escape for #+begin_src description)
     drawer.ts           — Property-drawer mutation helpers
-    sourceEdit.ts       — Raw Mediant.org source mutation helpers for UI writes
+    sourceEdit.ts       — Field, timestamp, checklist and capture edits
     __tests__/          — Timestamp, parser, description, drawer, and source-edit tests
 
   agenda/
@@ -782,7 +757,6 @@ In server mode, source content lives on disk in the selected file or the top-lev
 
 ## Non-goals
 
-* full or arbitrary Org-mode syntax
 * heading hierarchy in the agenda view
 * arbitrary property drawer semantics
 * habits
@@ -791,7 +765,6 @@ In server mode, source content lives on disk in the selected file or the top-lev
 * custom TODO keyword workflows
 * advanced state machines
 * tag inheritance
-* inline timestamps
 * export
 * collaborative editing
 * built-in authentication

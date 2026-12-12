@@ -1,14 +1,9 @@
 import { getLocale } from "./i18n.ts";
 
-const DAY_ABBREVS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const DAY_ABBREVS_NB = ["søn", "man", "tir", "ons", "tor", "fre", "lør"] as const;
-const DAY_ABBREVS_IT = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"] as const;
-const DAY_ABBREVS_DE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"] as const;
-
-const DAY_NAMES_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-const DAY_NAMES_NB = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"] as const;
-const DAY_NAMES_IT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"] as const;
-const DAY_NAMES_DE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"] as const;
+import {
+  DAY_ABBREVS_EN, DAY_ABBREVS_NB, DAY_ABBREVS_IT, DAY_ABBREVS_DE,
+  DAY_NAMES_EN, DAY_NAMES_NB, DAY_NAMES_IT, DAY_NAMES_DE,
+} from "./weekdays.ts";
 
 const MONTH_ABBREVS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const MONTH_ABBREVS_NB = ["jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des."] as const;
