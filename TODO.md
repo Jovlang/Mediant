@@ -14,7 +14,7 @@
 
 ## Recurring items
 
-- [ ] Delete this and future occurrences
+- [x] Stop a series from the selected occurrence onward
 - [ ] Edit this and future occurrences by splitting the series
 - [ ] Define how future exceptions are handled when splitting a series
 
