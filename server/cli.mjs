@@ -7,6 +7,7 @@
 // Directory target: mediant ~/org/
 //   Reads top-level .org files and captures new entries to ~/org/Mediant.org.
 
+import { createHash } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import fs from "node:fs";
@@ -142,35 +143,32 @@ function sourcePaths() {
     .sort();
 }
 
-function sourceStat(file) {
-  const options = { bigint: directoryMode, throwIfNoEntry: false };
-  const stat = directoryMode ? fs.lstatSync(file, options) : fs.statSync(file, options);
-  return stat?.isFile() ? stat : null;
+function documentVersion(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
-function fileVersion(stat) {
-  if (!stat) return "";
-  // Directory tokens also detect replacement with another file at the same mtime.
-  if (directoryMode) return `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}`;
-  return String(stat.mtimeMs);
-}
-
-function readSource(file) {
+function readDocument(file) {
   const flags = fs.constants.O_RDONLY | fs.constants.O_NONBLOCK
     | (directoryMode ? fs.constants.O_NOFOLLOW : 0);
   let fd;
   try {
     fd = fs.openSync(file, flags);
-    const stat = fs.fstatSync(fd, { bigint: directoryMode });
+    const stat = fs.fstatSync(fd, { bigint: true });
     if (stat.isFile()) {
-      return { content: fs.readFileSync(fd, "utf-8"), version: fileVersion(stat) };
+      const bytes = fs.readFileSync(fd);
+      return { bytes, version: documentVersion(bytes), stat };
     }
   } catch (e) {
     if (e.code !== "ENOENT" && !(directoryMode && e.code === "ELOOP")) throw e;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
   }
-  return { content: "", version: "" };
+  return { bytes: Buffer.alloc(0), version: "", stat: null };
+}
+
+function readSource(file) {
+  const { bytes, version } = readDocument(file);
+  return { content: bytes.toString("utf8"), version };
 }
 
 function readSources() {
@@ -182,10 +180,13 @@ function readSources() {
   return { files, inbox: DEFAULT_SOURCE_FILE };
 }
 
-function sourceVersions() {
+// Always check directory membership, even when a rename only reports one name.
+// Reuse unchanged paths only for notifications, never for GET or PUT.
+function sourceVersions(previous = new Map(), dirty = null) {
   const versions = new Map();
   for (const file of sourcePaths()) {
-    const version = fileVersion(sourceStat(file));
+    const cached = dirty && !dirty.has(file) ? previous.get(file) : undefined;
+    const version = cached ?? readDocument(file).version;
     if (version) versions.set(file, version);
   }
   return versions;
@@ -201,14 +202,20 @@ function broadcastChange() {
 }
 
 let watchTimer = null;
+const dirtyFiles = new Set();
+let rescan = false;
 function startWatcher(directory, isSourceName) {
   try {
     fs.watch(directory, { recursive: false }, (_event, name) => {
       if (name && !isSourceName(name)) return;
+      if (!name) rescan = true;
+      else dirtyFiles.add(directoryMode ? path.join(directory, name) : targetPath);
       if (watchTimer) clearTimeout(watchTimer);
       watchTimer = setTimeout(() => {
         try {
-          const versions = sourceVersions();
+          const versions = sourceVersions(watchedVersions, rescan ? null : dirtyFiles);
+          dirtyFiles.clear();
+          rescan = false;
           if (versions.size === watchedVersions.size
             && [...versions].every(([file, version]) => watchedVersions.get(file) === version)) return;
           watchedVersions = versions;
@@ -230,30 +237,50 @@ if (!directoryMode) {
   }
 }
 
-function writeDirectorySource(file, content, stat) {
-  if (stat) fs.accessSync(file, fs.constants.W_OK);
-  const tempDir = fs.mkdtempSync(path.join(sourceDir, ".mediant-"));
-  const tempFile = path.join(tempDir, "source");
-  try {
-    fs.writeFileSync(tempFile, content, "utf-8");
-    if (stat) fs.chmodSync(tempFile, Number(stat.mode & 0o777n));
+// Metadata only tells us when to repeat the byte check before committing.
+// Never use a watcher snapshot to authorize a write.
+function sameSnapshot(a, b) {
+  return b?.isFile() && a.dev === b.dev && a.ino === b.ino
+    && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs && a.size === b.size;
+}
 
-    const version = fileVersion(sourceStat(file));
-    if (version !== fileVersion(stat)) return { version, conflict: true };
-    if (stat) {
-      fs.renameSync(tempFile, file);
-    } else {
+function writeSource(file, bytes, expected, current) {
+  const version = documentVersion(bytes);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      // Resolve only explicitly selected symlinks. Stage on the same filesystem.
+      const destination = !directoryMode && current.stat ? fs.realpathSync(file) : file;
+      const tempDir = fs.mkdtempSync(path.join(path.dirname(destination), ".mediant-"));
+      const tempFile = path.join(tempDir, "source");
       try {
-        fs.linkSync(tempFile, file);
-      } catch (e) {
-        if (e.code !== "EEXIST") throw e;
-        return { version: fileVersion(sourceStat(file)), conflict: true };
+        fs.writeFileSync(tempFile, bytes);
+        if (!current.stat) {
+          // Exclusive creation cannot overwrite a newly arrived file or link.
+          fs.linkSync(tempFile, destination);
+          return { version };
+        }
+        fs.accessSync(destination, fs.constants.W_OK);
+        fs.chmodSync(tempFile, Number(current.stat.mode & 0o777n));
+        const selected = destination === file || sameSnapshot(current.stat, fs.statSync(file, { bigint: true }));
+        if (selected && sameSnapshot(current.stat, fs.lstatSync(destination, { bigint: true }))) {
+          fs.renameSync(tempFile, destination);
+          return { version };
+        }
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
       }
+    } catch (e) {
+      if (e.code === "EEXIST" && !current.stat) {
+        return { version: readDocument(file).version, conflict: true };
+      }
+      if (e.code !== "ENOENT") throw e;
     }
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
+    // The path changed during staging. Retry identical replacements with
+    // their own permissions, but never carry a stale edit onto new content.
+    current = readDocument(file);
+    if (current.version !== expected) return { version: current.version, conflict: true };
   }
-  return { version: fileVersion(sourceStat(file)) };
+  throw new Error("Source changed repeatedly during save");
 }
 
 function serveStatic(req, res) {
@@ -348,25 +375,21 @@ const server = http.createServer(async (req, res) => {
         file = path.join(sourceDir, name);
       }
 
-      const stat = sourceStat(file);
-      const onDisk = fileVersion(stat);
-      if (version !== onDisk) {
+      const current = readDocument(file);
+      if (version !== current.version) {
         res.writeHead(409, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ version: onDisk }));
+        res.end(JSON.stringify({ version: current.version }));
         return;
       }
-      if (directoryMode && !stat && payload.path !== DEFAULT_SOURCE_FILE) {
+      if (directoryMode && !current.stat && payload.path !== DEFAULT_SOURCE_FILE) {
         res.writeHead(404); res.end("source file not found");
         return;
       }
 
-      let result;
-      if (directoryMode) {
-        result = writeDirectorySource(file, content, stat);
-      } else {
-        fs.writeFileSync(file, content, "utf-8");
-        result = { version: fileVersion(sourceStat(file)) };
-      }
+      const bytes = Buffer.from(content, "utf8");
+      const result = current.stat && current.bytes.equals(bytes)
+        ? { version: current.version }
+        : writeSource(file, bytes, version, current);
       if (result.conflict) {
         res.writeHead(409, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ version: result.version }));

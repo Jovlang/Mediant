@@ -149,11 +149,10 @@ describe("main.ts server mode", () => {
 
       if (putCalls.length === 1) {
         return new Promise((resolve) => {
-          resolveFirstPut = () => {
-            serverSource = bodyJson.content;
-            serverVersion = "v1a";
-            resolve(makePutResponse("v1a"));
-          };
+          // The CLI broadcasts the new bytes before the PUT response arrives.
+          serverSource = bodyJson.content;
+          serverVersion = "v1a";
+          resolveFirstPut = () => resolve(makePutResponse("v1a"));
         });
       }
 
@@ -193,6 +192,10 @@ describe("main.ts server mode", () => {
     await flush();
     expect(putCalls).toHaveLength(1);
 
+    eventSources[0].emit("stable");
+    await flush();
+    expect(document.querySelector(".add-panel.is-open")).not.toBeNull();
+    expect(titleInput!.value).toBe("Work two");
     expect(resolveFirstPut).not.toBeNull();
     resolveFirstPut!();
     await waitFor(() => putCalls.length === 2);
@@ -218,6 +221,45 @@ describe("main.ts server mode", () => {
     eventSources[0].emit("external");
     await flush();
     expect(document.querySelector(".add-panel.is-open")).toBeNull();
+  });
+
+  it("discards queued edits on a real conflict and reopens the latest disk source", async () => {
+    let source = "** TODO Work\n";
+    const puts: string[] = [];
+    let conflict!: () => void;
+    vi.stubGlobal("alert", vi.fn());
+    vi.stubGlobal("EventSource", class {});
+    vi.stubGlobal("fetch", vi.fn((_input: string, init?: RequestInit) => {
+      if (init?.method !== "PUT") return Promise.resolve(makeServerGetResponse(source, puts.length ? "disk" : "base"));
+      puts.push(JSON.parse(String(init.body)).version);
+      if (puts.length > 1) return Promise.resolve(makePutResponse("saved"));
+      return new Promise(resolve => {
+        conflict = () => {
+          source = "** TODO External\n";
+          resolve(makeMockResponse(409, JSON.stringify({ version: "disk" })));
+        };
+      });
+    }));
+    await import("../main.ts");
+    const title = () => document.querySelector<HTMLElement>(".item-title");
+    await waitFor(() => !!title());
+    title()!.click();
+    const input = document.querySelector<HTMLInputElement>("#add-title")!;
+    const edit = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    edit("First");
+    edit("Pending");
+    conflict();
+    await waitFor(() => title()?.textContent === "External");
+    await flush();
+    expect(puts).toEqual(["base"]);
+    expect(document.querySelector(".add-panel.is-open")).toBeNull();
+    title()!.click();
+    expect(input.value).toBe("External");
+    edit("Recovered");
+    expect(puts).toEqual(["base", "disk"]);
   });
 
   it("routes edits by file and keeps queued saves when another file changes", async () => {

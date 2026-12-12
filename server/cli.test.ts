@@ -1,6 +1,7 @@
 // @ts-nocheck
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import http from "node:http";
@@ -82,7 +83,6 @@ describe("server/cli.mjs", () => {
     const staleVersion = initData.version;
     expect(staleVersion).toBeTruthy();
 
-    await forceMtimeTick();
     await fs.writeFile(server.orgPath, "** TODO External\n", "utf-8");
 
     const put = await fetch(server.url("/api/source"), {
@@ -98,6 +98,106 @@ describe("server/cli.mjs", () => {
     expect(await fs.readFile(server.orgPath, "utf-8")).toBe("** TODO External\n");
   });
 
+  it.each(["single", "directory"])("versions exact bytes across saves and replacements in %s mode", async mode => {
+    const initial = "\uFEFF* Før\r\nSecond line\n";
+    const server = mode === "single" ? await startServer(initial)
+      : await startServerInDirectory({ "work.org": initial });
+    const file = server.orgPath ?? path.join(server.dirPath, "work.org");
+    const digest = content => createHash("sha256").update(content).digest("hex");
+    const get = async () => {
+      const data = await (await fetch(server.url("/api/source"))).json();
+      return data.files?.[0] ?? data;
+    };
+    const put = async (content, version) => {
+      const response = await fetch(server.url("/api/source"), {
+        method: "PUT",
+        body: JSON.stringify({ content, version, ...(mode === "directory" && { path: "work.org" }) }),
+      });
+      return { status: response.status, ...await response.json() };
+    };
+    const stream = await openEventStream(server.port, "/api/events");
+    try {
+      const token = Number(await stream.nextEvent());
+      expect(await get()).toMatchObject({ content: initial, version: digest(initial) });
+      const first = initial + "A\r\n";
+      const saved = await put(first, digest(initial));
+      expect(saved).toMatchObject({ status: 200, version: digest(first), combined: String(token + 1) });
+      expect(await stream.nextEvent()).toBe(saved.combined);
+      await fs.chmod(file, 0o600);
+      await sleep(200);
+      expect((await get()).version).toBe(saved.version);
+      const second = initial + "B\r\n";
+      const next = await put(second, saved.version);
+      expect(next).toMatchObject({ status: 200, version: digest(second), combined: String(token + 2) });
+      expect(await stream.nextEvent()).toBe(next.combined);
+      expect(await fs.readFile(file)).toEqual(Buffer.from(second));
+      expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+
+      await fs.writeFile(file + ".tmp", second);
+      await fs.rename(file + ".tmp", file);
+      const fixed = new Date("2026-01-01T00:00:00Z");
+      await fs.utimes(file, fixed, fixed);
+      await sleep(200);
+      expect(await put(second, next.version)).toMatchObject({ status: 200, combined: next.combined });
+      const third = initial + "C\r\n";
+      expect(await put(third, next.version)).toMatchObject({ status: 200, combined: String(token + 3) });
+      expect(await stream.nextEvent()).toBe(String(token + 3));
+
+      // Same inode, length and mtime, different bytes. Do not wait for fs.watch.
+      await fs.utimes(file, fixed, fixed);
+      const stale = (await get()).version;
+      const external = initial + "D\r\n";
+      await fs.writeFile(file, external);
+      await fs.utimes(file, fixed, fixed);
+      expect(await put(first, stale)).toMatchObject({ status: 409, version: digest(external) });
+      expect(await fs.readFile(file)).toEqual(Buffer.from(external));
+      expect(await stream.nextEvent()).toBe(String(token + 4));
+    } finally {
+      await stream.close();
+    }
+  });
+
+  it("rechecks replacements between staging and rename", async () => {
+    // Interleave an external rename deterministically in the CLI child process.
+    const preload = `
+      import fs from "node:fs";
+      import path from "node:path";
+      const write = fs.writeFileSync;
+      fs.writeFileSync = (file, ...args) => {
+        write(file, ...args);
+        if (path.basename(file) !== "source") return;
+        const dir = path.dirname(path.dirname(file));
+        const replacement = path.join(dir, "replacement");
+        if (fs.existsSync(replacement)) fs.renameSync(replacement, path.join(dir, "work.org"));
+      };
+    `;
+    const server = await startServerInDirectory({ "work.org": "before", replacement: "before" }, preload);
+    const url = server.url("/api/source");
+    const get = async () => (await (await fetch(url)).json()).files[0];
+    const put = (version, content) => fetch(url, {
+      method: "PUT", body: JSON.stringify({ path: "work.org", version, content }),
+    });
+    expect((await put((await get()).version, "first")).status).toBe(200);
+    await fs.writeFile(path.join(server.dirPath, "replacement"), "other");
+    const stale = await put((await get()).version, "second");
+    expect(stale.status).toBe(409);
+    expect(await get()).toMatchObject({ content: "other", version: (await stale.json()).version });
+    expect(await fs.readdir(server.dirPath)).toEqual(["work.org"]);
+  });
+
+  it("preserves an explicitly selected symlink on atomic save", async () => {
+    const server = await startServer("original");
+    const target = server.orgPath + ".target";
+    await fs.rename(server.orgPath, target);
+    await fs.symlink(target, server.orgPath);
+    const url = server.url("/api/source");
+    const { version } = await (await fetch(url)).json();
+    const saved = await fetch(url, { method: "PUT", body: JSON.stringify({ version, content: "edited" }) });
+    expect(saved.status).toBe(200);
+    expect(await fs.readlink(server.orgPath)).toBe(target);
+    expect(await fs.readFile(target, "utf8")).toBe("edited");
+  });
+
   it("pushes SSE version updates when the org file changes externally", async () => {
     const server = await startServer("** TODO Watch me\n");
     const stream = await openEventStream(server.port, "/api/events");
@@ -105,7 +205,6 @@ describe("server/cli.mjs", () => {
     const initialVersion = await stream.nextEvent();
     expect(initialVersion).toBeTruthy();
 
-    await forceMtimeTick();
     await fs.writeFile(server.orgPath, "** TODO Changed elsewhere\n", "utf-8");
 
     const changedVersion = await stream.nextEvent();
@@ -145,6 +244,10 @@ describe("server/cli.mjs", () => {
     expect((await put("../work.org", "", "")).status).toBe(400);
     expect((await put("nested.org/hidden.org", "", "")).status).toBe(400);
     expect((await put("alias.org", "", "")).status).toBe(404);
+    await fs.unlink(path.join(server.dirPath, "Mediant.org"));
+    await fs.symlink("work.org", path.join(server.dirPath, "Mediant.org"));
+    expect((await put("Mediant.org", "overwrite", "")).status).toBe(409);
+    expect(await fs.readFile(path.join(server.dirPath, "work.org"), "utf-8")).toBe("** DONE Work task\n");
   });
 
   it("creates the directory inbox on its first write and returns a usable version", async () => {
@@ -253,7 +356,7 @@ async function startServer(initialSource: string): Promise<{
   };
 }
 
-async function startServerInDirectory(files: Record<string, string>): Promise<{
+async function startServerInDirectory(files: Record<string, string>, preload?: string): Promise<{
   port: number;
   dirPath: string;
   url: (pathname: string) => string;
@@ -266,7 +369,8 @@ async function startServerInDirectory(files: Record<string, string>): Promise<{
   }
 
   const port = await getFreePort();
-  const proc = spawn(process.execPath, ["server/cli.mjs", tmpDir, "--port", String(port)], {
+  const options = preload ? ["--import", "data:text/javascript," + encodeURIComponent(preload)] : [];
+  const proc = spawn(process.execPath, [...options, "server/cli.mjs", tmpDir, "--port", String(port)], {
     cwd: repoRoot,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -486,10 +590,6 @@ async function openEventStream(port: number, pathname: string): Promise<{
 
     req.on("error", reject);
   });
-}
-
-async function forceMtimeTick(): Promise<void> {
-  await sleep(25);
 }
 
 async function sleep(ms: number): Promise<void> {

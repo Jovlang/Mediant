@@ -280,7 +280,7 @@ kill <pid>
 
 In single-file mode, the chosen file receives both edits and captures. If the file is missing on startup, Mediant creates it. In directory mode, each existing item keeps its own source file and new captures go to `Mediant.org`.
 
-The server tracks versions per file and pushes change notifications via Server-Sent Events. If an external editor changes a file before a browser save reaches the server, the server rejects that save with `409` and the UI reloads from disk. Pending saves to other files can continue.
+The server tracks each file by its exact contents and pushes changes via Server-Sent Events. Touching a file, changing its permissions, or replacing it with identical bytes leaves the editor and queued saves intact. If an external editor changes a file before a browser save reaches the server, the server rejects that save with `409` and the UI reloads from disk. Pending saves to other files can continue.
 
 ### Security
 
@@ -613,7 +613,9 @@ In server mode, Mediant exposes three endpoints on top of the static UI.
 | `PUT` | `/api/source` | Saves `{ content, version }` | Saves one file using `{ path, content, version }` |
 | `GET` | `/api/events` | Streams source changes | Streams changes to files and directory membership |
 
-In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing inbox with an empty version. Each version token applies to one file.
+In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing inbox with an empty version. In both modes, `version` is the lowercase hexadecimal SHA-256 digest of the file’s exact bytes, including any UTF-8 BOM and original line endings. An empty file has the SHA-256 digest of zero bytes. The empty string denotes a missing file. Send back the version from the last GET or successful PUT for that filename.
+
+The server checks the current bytes on disk before saving. It stages changes beside the destination and atomically replaces the file, preserving its permission bits. This requires write access to the containing directory. An explicitly selected symlink keeps pointing to its target. Directory mode skips symlinks. Saving unchanged content leaves the file in place.
 
 SSE messages carry a monotonic `data: <changeToken>` hint for the current server process. Clients re-read `/api/source` and compare file versions. A successful PUT returns `{ version, combined }` with the saved file version and the current SSE token. A stale write returns HTTP `409` with the current file version, and the UI reloads the sources from disk.
 
