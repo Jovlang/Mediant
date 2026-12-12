@@ -1,5 +1,13 @@
 # Browser reference
 
+## Unsaved changes
+
+If a date or required field prevents saving, closing the panel prompts you to discard the unsaved changes. Cancel to keep editing. Correcting the field resumes autosave for an existing entry.
+
+If a save fails or an external edit interrupts your changes, expand **Unsaved draft** to copy the latest local Org source. Invalid form values that never reached the save queue appear as a separate JSON snapshot. Copy the parts you need into the current entry and verify the result before choosing **Discard draft**. Mediant never merges or retries a rejected draft automatically.
+
+Drafts stay in memory only. Reloading or closing the tab removes them. The browser may warn before you leave, but mobile browsers can close a tab without warning.
+
 ## Date input shorthand
 
 Add and edit fields accept a few shorthand forms:

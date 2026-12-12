@@ -364,6 +364,7 @@ function buildAddPanel(): void {
     const entry = findEditingEntry();
     if (!entry) return;
     const choice = entryDates(entry).find(c => c.ts.seriesKey === stampPicker.select.value);
+    if (!canLeavePanel()) return refreshStampPicker(entry);
     if (choice) openEditPanel(entry.sourceLineNumber, entry.sourceFile, null, choice.ts.offset);
   });
 
@@ -708,9 +709,10 @@ function buildAddPanel(): void {
     if (!entry) return;
     const selected = selectedTimestamp(entry);
     if (editingSlot && !selected && entryDates(entry).length) return;
+    if (!canLeavePanel()) return;
     const source = sourceContent(editingSourceFile);
     void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine, selected?.offset));
-    closeAddPanel();
+    closeInvalidatedEditPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
 
@@ -1594,6 +1596,7 @@ function queueSourceSave(file: string, updated: string): Promise<boolean> {
   const existing = sourceSaves.get(file);
   if (updated === sourceContent(file)) return existing?.promise ?? Promise.resolve(true);
   if (exceedsLimit(updated)) {
+    preserveDraft(file, updated);
     alert("Source exceeds the 4 MB limit.");
     return Promise.resolve(false);
   }
@@ -1629,8 +1632,13 @@ async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean
 }
 
 function invalidateSourceSave(file: string): void {
+  const editing = editingLine !== null && editingSourceFile === file;
+  const save = sourceSaves.get(file);
+  const local = save?.pending ?? save?.inFlight;
+  const invalid = editing && hasInvalidDraft();
+  if (local != null || invalid) preserveDraft(file, local, invalid);
   sourceSaves.delete(file);
-  if (editingLine !== null && editingSourceFile === file) closeInvalidatedEditPanel();
+  if (editing) closeInvalidatedEditPanel();
 }
 
 function scheduleEditAutosave(): void {
@@ -1757,6 +1765,7 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   syncPriorityStepper(refs.priorityGroup);
   refs.syncVisibility();
 
+  initialCapture = panelSnapshot();
   refs.titleInput.setAttribute("autofocus", "");
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
@@ -2098,8 +2107,74 @@ async function clearException(which: "override" | "note"): Promise<void> {
   refreshOccurrenceSection({ resetOccurrenceInput: which === "override" });
 }
 
+// Keep raw inputs too. An invalid date can prevent the entire form from
+// reaching the source queue, including a newly typed description.
+function panelSnapshot(): string {
+  const r = addPanelRefs!;
+  return JSON.stringify({
+    title: r.titleInput.value, description: r.bodyTextarea.value,
+    when: r.when.input.value, end: r.rangeEnd.input.value,
+    scheduled: r.sched.input.value, deadline: r.dead.input.value,
+    repeat: [r.repeatSelect.value, r.schedRepeatSelect.value, r.deadRepeatSelect.value],
+    priority: editingPriority, tags: r.tagPicker.getTags(), checklist: editingCheckboxItems,
+    ...(editingBaseDate && { base: editingBaseDate, move: r.occurrenceInput.value, note: r.noteTextarea.value }),
+  }, null, 2);
+}
+
+let initialCapture = "";
+
+function hasInvalidDraft(): boolean {
+  const move = addPanelRefs!.occurrenceInput.value;
+  if (editingBaseDate && move.trim() && !parseOccurrenceOverrideInput(move, editingBaseDate)) return true;
+  return !readPanelFields() && (editingLine !== null || panelSnapshot() !== initialCapture);
+}
+
+function canLeavePanel(): boolean {
+  return !hasInvalidDraft() || window.confirm(t("discardInvalid"));
+}
+
+// Keep each rejection separate from the live agenda and from subsequent saves.
+function preserveDraft(file: string, source?: string | null, includePanel = false): void {
+  let tray = document.querySelector<HTMLElement>(".drafts");
+  if (!tray) {
+    tray = document.createElement("aside");
+    tray.className = "drafts";
+    document.body.append(tray);
+  }
+  const draft = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = [t("unsavedDraft"), file].filter(Boolean).join(" · ");
+  draft.append(summary);
+  for (const value of [includePanel ? panelSnapshot() : null, source]) {
+    if (value == null) continue;
+    const copy = document.createElement("textarea");
+    copy.readOnly = true;
+    copy.value = value;
+    copy.setAttribute("aria-label", summary.textContent);
+    copy.addEventListener("focus", () => copy.select());
+    draft.append(copy);
+  }
+  const discard = document.createElement("button");
+  discard.textContent = t("discardDraft");
+  discard.onclick = () => {
+    draft.remove();
+    if (!tray.childElementCount) tray.remove();
+  };
+  draft.append(discard);
+  tray.prepend(draft);
+  draft.open = true;
+}
+
+window.addEventListener("beforeunload", event => {
+  if (sourceSaves.size || document.querySelector(".drafts") ||
+      (addPanelEl?.open && (editingLine === null ? panelSnapshot() !== initialCapture : hasInvalidDraft()))) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
 function closeAddPanel(): void {
-  if (!addPanelEl) return;
+  if (!addPanelEl || !canLeavePanel()) return;
   if (editingLine === null) {
     const opts = panelOptions({ focusInvalid: false });
     const orgText = opts && formatCapture(panelFields(opts), opts.level);
@@ -2293,7 +2368,7 @@ async function init(): Promise<void> {
     } else if (action === "today") {
       e.preventDefault();
       navigateWeek("today");
-    } else if (action === "add") {
+    } else if (action === "add" && !addPanelEl?.open) {
       e.preventDefault();
       openAddPanel();
     } else if (action === "quick-capture") {
@@ -2632,7 +2707,7 @@ function setupNavigation(): void {
 
     if (action === "prev" || action === "next" || action === "today") {
       navigateWeek(action);
-    } else if (action === "add") {
+    } else if (action === "add" && !addPanelEl?.open) {
       openAddPanel(null);
     } else if (action === "add-on-date") {
       openAddPanel(btn.dataset.date ?? null, null, "event");

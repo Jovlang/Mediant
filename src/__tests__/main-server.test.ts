@@ -216,14 +216,22 @@ describe("main.ts server mode", () => {
     expect(putCalls[2].version).toBe("v3");
     expect(serverSource).toContain("** TODO Work three");
 
+    const sched = document.querySelector<HTMLInputElement>("#add-sched")!;
+    sched.value = "31/0";
+    sched.dispatchEvent(new Event("input", { bubbles: true }));
+    const body = document.querySelector<HTMLTextAreaElement>("#add-description")!;
+    body.value = "Unqueued notes";
+    body.dispatchEvent(new Event("input", { bubbles: true }));
     serverSource = "** TODO Changed externally\n";
     serverVersion = "v4";
     eventSources[0].emit("external");
     await flush();
+    const fields = document.querySelector<HTMLTextAreaElement>(".drafts textarea")!;
+    expect(JSON.parse(fields.value)).toMatchObject({ scheduled: "31/0", description: "Unqueued notes" });
     expect(document.querySelector(".add-panel.is-open")).toBeNull();
   });
 
-  it("discards queued edits on a real conflict and reopens the latest disk source", async () => {
+  it("preserves the latest queued draft separately on conflict and reopens the latest disk source", async () => {
     let source = "** TODO Work\n";
     const puts: string[] = [];
     let conflict!: () => void;
@@ -255,11 +263,35 @@ describe("main.ts server mode", () => {
     await waitFor(() => title()?.textContent === "External");
     await flush();
     expect(puts).toEqual(["base"]);
+    const draft = document.querySelector<HTMLTextAreaElement>(".drafts textarea")!;
+    expect(draft.value).toBe("** TODO Pending\n");
+    expect(draft.readOnly).toBe(true);
+    document.querySelector<HTMLButtonElement>(".drafts button")!.click();
+    expect(document.querySelector(".drafts")).toBeNull();
     expect(document.querySelector(".add-panel.is-open")).toBeNull();
     title()!.click();
     expect(input.value).toBe("External");
     edit("Recovered");
     expect(puts).toEqual(["base", "disk"]);
+  });
+
+  it("keeps a failed save available after the editor has closed", async () => {
+    vi.stubGlobal("alert", vi.fn());
+    vi.stubGlobal("EventSource", class {});
+    vi.stubGlobal("fetch", vi.fn(async (_input: string, init?: RequestInit) => {
+      if (init?.method === "PUT") throw new Error("Offline");
+      return makeServerGetResponse("** TODO Original\n", "base");
+    }));
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".item-title"));
+    document.querySelector<HTMLElement>(".item-title")!.click();
+    const body = document.querySelector<HTMLTextAreaElement>("#add-description")!;
+    body.value = "My notes";
+    body.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    await flush();
+    expect(document.querySelector<HTMLTextAreaElement>(".drafts textarea")!.value).toContain("My notes");
+    expect(localStorage.getItem("mediant-org-source")).toBeNull();
   });
 
   it("routes edits by file and keeps queued saves when another file changes", async () => {

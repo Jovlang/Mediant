@@ -496,6 +496,12 @@ describe("main.ts integration", () => {
     invalidSchedInput!.value = "31/0";
     invalidSchedInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect(invalidSchedPreview?.textContent).toBe("");
+    const confirmDiscard = vi.spyOn(window, "confirm").mockReturnValue(false);
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    expect(confirmDiscard).toHaveBeenCalledOnce();
+    expect(document.querySelector(".add-panel.is-open")).not.toBeNull();
+    expect(invalidTitleInput!.value).toBe("Yoga should not save");
+    confirmDiscard.mockRestore();
     await flush();
 
     expect(localStorage.getItem("mediant-org-source")).toBe(sourceBeforeInvalidSave);

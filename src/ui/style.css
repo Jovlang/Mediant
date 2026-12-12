@@ -2123,3 +2123,28 @@ body:has(.add-panel[open]) {
     font-size: 1rem;
   }
 }
+
+.drafts {
+  position: fixed;
+  z-index: 1000;
+  inset: auto 1rem 1rem auto;
+  width: min(32rem, 100% - 2rem);
+  max-height: 50vh;
+  overflow: auto;
+  background: var(--bg-card);
+  box-shadow: var(--panel-shadow);
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.drafts summary, .drafts button { cursor: pointer; }
+.drafts button { padding: .4rem; }
+.drafts textarea {
+  display: block;
+  width: 100%;
+  height: 10rem;
+  margin: .6rem 0;
+  font: .9rem var(--font-mono);
+}
