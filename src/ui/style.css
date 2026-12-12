@@ -860,6 +860,10 @@ body {
   min-width: 0;
 }
 
+.item-title-text:empty::before {
+  content: "✎";
+}
+
 .item-title-stack {
   display: flex;
   flex-direction: column;

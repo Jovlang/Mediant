@@ -10,7 +10,6 @@
 
 - [ ] Time-grid view
 - [ ] Event locations
-- [ ] Locale-aware presentation of inline Org timestamps in agenda titles, without modifying the source
 
 ## Recurring items
 

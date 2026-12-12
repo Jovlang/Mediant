@@ -98,7 +98,8 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     else timestamps.push(value);
   }
   return {
-    level: h.level, title: text(h.title), todo: TASK_STATES.find(state => h.status && state === text(h.status)) ?? null,
+    level: h.level, title: text(h.title), titleStart: h.title.start,
+    todo: TASK_STATES.find(state => h.status && state === text(h.status)) ?? null,
     priority: h.priority ? text(h.priority)[2] as Priority : null,
     localTags, effectiveTags: [...effectiveTags], planning, timestamps,
     checkboxItems: h.boxes.map(box => ({ text: text(box.label), checked: text(box.marker).toUpperCase() === "X" })),

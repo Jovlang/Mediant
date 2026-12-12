@@ -78,6 +78,8 @@ export interface OrgEntry {
   readonly todo: TodoState;
   readonly priority: Priority;
   readonly title: string;
+  /** Source offset of the first character of the unmodified title. */
+  readonly titleStart?: number;
   readonly localTags: readonly string[];
   readonly effectiveTags: readonly string[];
   readonly planning: readonly OrgPlanning[];

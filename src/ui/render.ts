@@ -618,9 +618,25 @@ function renderStateTextBadge(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function renderTitle(
-  entry: { title: string; priority: "A" | "B" | "C" | null; sourceLineNumber: number; sourceFile: string },
-): HTMLElement {
+function agendaTitle({ title, titleStart, timestamps }: OrgEntry): string {
+  if (titleStart === undefined) return title;
+  let result = "";
+  let cursor = 0;
+  for (const { origin } of timestamps) {
+    if (origin?.context !== "title") continue;
+    const start = origin.start - titleStart;
+    const end = origin.end - titleStart;
+    result += title.slice(cursor, start).trimEnd();
+    cursor = end;
+    while (cursor < title.length && /\s/.test(title[cursor])) cursor++;
+    if (result && cursor < title.length && (cursor > end || /\s/.test(title[start - 1] ?? ""))) {
+      result += " ";
+    }
+  }
+  return (result + title.slice(cursor)).trim();
+}
+
+function renderTitle(entry: OrgEntry): HTMLElement {
   const title = el("span", "item-title");
   title.dataset.action = "edit";
   title.dataset.line = String(entry.sourceLineNumber);
@@ -634,7 +650,8 @@ function renderTitle(
     title.appendChild(document.createTextNode(" "));
   }
   const titleText = el("span", "item-title-text");
-  titleText.textContent = entry.title;
+  titleText.textContent = agendaTitle(entry);
+  if (!titleText.textContent) title.setAttribute("aria-label", t(entry.todo ? "editTask" : "editEvent"));
   title.appendChild(titleText);
   return title;
 }

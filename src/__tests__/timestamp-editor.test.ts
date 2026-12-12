@@ -27,11 +27,16 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     await vi.waitFor(() => expect(document.querySelector(".input-load-btn")).not.toBeNull());
     el(".input-load-btn").click();
     await vi.waitFor(() => expect(document.querySelectorAll("[data-timestamp]")).toHaveLength(7));
+    for (const title of document.querySelectorAll(".item-title-text")) {
+      expect(title.textContent).toBe("🐟");
+    }
     const rows = document.querySelectorAll('[data-timestamp="' + initial.indexOf(range) + '"]');
     expect(rows).toHaveLength(5);
     expect(rows[2].textContent).toContain("(3/5)");
     expect(rows[4].textContent).toContain("–14:00");
     rows[2].querySelector<HTMLElement>(".item-title")!.click();
+    expect(el<HTMLInputElement>("#add-title").value).toBe("🐟 " + stamp);
+    expect(localStorage.getItem(storage)).toBe(initial);
     expect(el<HTMLInputElement>("#add-when").value).toBe("20/04/2026 10:00");
     expect(el<HTMLInputElement>("#edit-range-end").value).toBe("24/04/2026 14:00");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

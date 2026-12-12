@@ -24,6 +24,7 @@ vi.mock("../notifications.ts", () => ({
 }));
 
 import { createNotificationToggle, renderAgenda } from "../render.ts";
+import { parseOrg } from "../../org/parser.ts";
 import { setLocale } from "../../i18n.ts";
 
 describe("renderAgenda", () => {
@@ -35,6 +36,36 @@ describe("renderAgenda", () => {
     notificationFns.requestPermission.mockClear();
     notificationFns.setNotificationsEnabled.mockClear();
     setLocale("en");
+  });
+
+  it("omits only structural title timestamps and keeps their source addresses", () => {
+    const stamp = "<2026-04-20 Mon>";
+    const repeat = "<2026-04-20 Mon 09:00 +1w>";
+    const range = stamp + "--<2026-04-21 Tue>";
+    const literal = `=${stamp}= ~${stamp}~ [[url][${stamp}]] [2026-04-20] <2026-02-30>`;
+    const title = `${stamp}  Plan 🐟   ${repeat}     with ${literal} ${range}`;
+    const source = `* TODO [#A] ${title} :work:`;
+    const [entry] = parseOrg(source);
+    const date = new Date(2026, 3, 20);
+    const items = entry.timestamps.map(sourceTimestamp => makeItem({ entry, date, sourceTimestamp }));
+    const container = document.createElement("div");
+    renderAgenda(container, makeWeek([items]), [], [], [], date);
+    const titles = [...container.querySelectorAll(".item-title-text")];
+    expect(titles.map(node => node.textContent)).toEqual(Array(3).fill(`Plan 🐟 with ${literal}`));
+    expect(titles.map(node => Number(node.closest("[data-timestamp]")?.getAttribute("data-timestamp"))))
+      .toEqual([source.indexOf(stamp), source.indexOf(repeat), source.indexOf(range)]);
+    expect(entry.title).toBe(title);
+  });
+
+  it("keeps a timestamp-only heading accessible for editing", () => {
+    const [entry] = parseOrg("* <2026-04-20 Mon>");
+    const date = new Date(2026, 3, 20);
+    const container = document.createElement("div");
+    renderAgenda(container, makeWeek([[makeItem({ entry, date })]]), [], [], [], date);
+    const title = container.querySelector(".item-title")!;
+    expect(title.textContent).toBe("");
+    expect(title.getAttribute("aria-label")).toBe("Edit event");
+    expect(title.getAttribute("data-action")).toBe("edit");
   });
 
   it("renders overdue, deadlines, days, and undated tasks in order", () => {

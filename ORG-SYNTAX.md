@@ -89,6 +89,8 @@ The first direct `#+begin_src description` block provides the description field.
 
 ### Source editing
 
+Agenda titles omit recognized active timestamps, including ranges and repeaters. The editor shows the full heading title. Dates in code, verbatim text and other protected contexts stay visible.
+
 Click a calendar, deadline or overdue title to open the timestamp that produced that row. A heading with several dates gets a **Timestamp** selector, including dates outside the visible week. The title, status, tags, priority, description and checklist belong to the heading. Date, time, repeater, range end and per-occurrence fields belong to the selected date source. The status selector changes the heading keyword. Completion from a repeating row advances that row's series.
 
 An unchanged document serializes to the original string, including indentation, mixed line endings, trailing spaces and the presence or absence of the final newline. Edits splice the current source at parser-owned UTF-16 ranges. An existing date stays inside its original sentence, list item or planning field. An edit to one series preserves neighboring timestamps even if their text is identical.
