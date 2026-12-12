@@ -34,4 +34,9 @@ Preserve earlier occurrences, unrelated timestamps and surrounding source conten
 - [ ] Habit-style repeaters and habit history
 - [ ] Evaluate support for common diary expressions
 
+## Emacs integration
+
+- [ ] Interactive commands for cancelling, rescheduling and annotating individual recurring occurrences directly from Org agenda
+- [ ] Interactive controls for recurring series end dates
+
 See [ORG-SYNTAX.md](ORG-SYNTAX.md) for current compatibility and [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) for architectural decisions.
