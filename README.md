@@ -119,6 +119,8 @@ mediant ~/org/ --port 7000
 mediant ~/org/ --daemon
 ```
 
+See the [server API](docs/API.md) for reading, saving and watching files.
+
 A daemon prints its PID. Stop it with `kill <pid>`.
 
 The server binds to `127.0.0.1` and has no built-in authentication. Use Tailscale, an SSH tunnel or an appropriately secured reverse proxy for remote access.
@@ -131,7 +133,7 @@ The browser interface also works without the server.
 npx vite
 ```
 
-Paste an Org document into the input screen and load the agenda. The source and preferences are stored in the browser's `localStorage`.
+Paste an Org document into the input screen and load the agenda. The source and preferences are stored in the browser's [`localStorage`](docs/BROWSER.md#local-storage).
 
 The bundled [Mediant.org](Mediant.org) contains examples of supported syntax.
 
@@ -165,7 +167,7 @@ Date fields accept convenient shorthand:
 | `mon` | Next Monday |
 | `15 dec 14:30` | Date and time |
 
-Times and time ranges can be entered directly. Month and weekday names are supported in English, Norwegian, Italian and German.
+See the [date input rules](docs/BROWSER.md#date-input-shorthand) for time ranges, date defaults and supported abbreviations in all four languages.
 
 ### Keyboard shortcuts
 
@@ -248,7 +250,7 @@ This display-only integration makes Org agenda interpret Mediant's recurrence ex
 (load "mediant-capture-templates")
 ```
 
-The templates use `org-directory` and target `Mediant.org`. Capture tasks and events through the standard `org-capture` interface.
+The templates use `org-directory` and target `Mediant.org`. See the [capture template keys and prompts](docs/EMACS-CAPTURE.md) for tasks and events.
 
 To use the same task states in Emacs, add:
 

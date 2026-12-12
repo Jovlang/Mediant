@@ -1,0 +1,55 @@
+# Server API
+
+In server mode, Mediant exposes three endpoints on top of the static UI.
+
+| Method | Path | Single-file target | Directory target |
+| ------ | ---- | ------------------ | ---------------- |
+| `GET` | `/api/source` | Returns `{ content, version }` | Returns `{ files: [{ path, content, version }], inbox }` |
+| `PUT` | `/api/source` | Saves `{ content, version }` | Saves one file using `{ path, content, version }` |
+| `GET` | `/api/events` | Streams source changes | Streams changes to files and directory membership |
+
+In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing inbox with an empty version. In both modes, `version` is the lowercase hexadecimal SHA-256 digest of the file’s exact bytes, including any UTF-8 BOM and original line endings. An empty file has the SHA-256 digest of zero bytes. The empty string denotes a missing file. Send back the version from the last GET or successful PUT for that filename.
+
+The server checks the current bytes on disk before saving. It stages changes beside the destination and atomically replaces the file, preserving its permission bits. This requires write access to the containing directory. An explicitly selected symlink keeps pointing to its target. Directory mode skips symlinks. Saving unchanged content leaves the file in place.
+
+## Read and save a file
+
+`GET /api/source` returns HTTP 200 with UTF-8 JSON and `Cache-Control: no-store`. Directory results contain regular files with a lowercase `.org` suffix, sorted by filename. The inbox name is present even when the file is absent from `files`.
+
+Send the complete UTF-8 document as the JSON string `content` in `PUT /api/source`. The server writes the supplied text without parsing Org. For example, to append a heading to an existing file in directory mode from the same origin:
+
+```js
+const response = await fetch("/api/source")
+if (!response.ok) throw new Error(await response.text())
+const { files } = await response.json()
+const file = files.find(f => f.path === "work.org")
+if (!file) throw new Error("Missing work.org")
+
+const save = await fetch("/api/source", {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ ...file, content: file.content + "\n* TODO Review notes\n" })
+})
+if (!save.ok) throw new Error(await save.text())
+const { version, combined } = await save.json()
+```
+
+For a missing directory inbox, send `{"path":"Mediant.org","content":"* Tasks\n","version":""}`. In single-file mode omit `path`. The CLI creates a missing single-file target on startup.
+
+| Status | Response and client action |
+| --- | --- |
+| 200 PUT | JSON `{ version, combined }`. Keep the returned version for the next save to that file. Both values are strings. |
+| 400 PUT | Plain text. Check JSON syntax, string fields and the directory filename. Paths must be basenames ending in `.org` without NUL characters. |
+| 404 PUT | `source file not found`. Only the inbox can be created in directory mode. Version comparison happens first. |
+| 409 PUT | JSON `{ version }` with the current disk version. Fetch the latest snapshot and reconcile edits before retrying. |
+| 500 GET or PUT | Plain text beginning with `read failed:` or `write failed:`. Check filesystem access. |
+
+The browser queues writes per filename. On conflict it discards stale queued saves for the affected file and refreshes from disk. Other files retain their independent queues.
+
+## Watch for changes
+
+`GET /api/events` opens a `text/event-stream`. The server immediately sends the current token, then sends new tokens when content or directory membership changes. A message ends with a blank line, for example `data: 42\n\n`. The server sends a `: ping` comment every 30 seconds.
+
+The token increases within one server process and matches the meaning of `combined` in PUT responses. Re-read the snapshot on connection, reconnection and change notifications. Compare versions per filename and check for additions and removals. Filesystem notifications are debounced for 100 ms. Metadata changes and byte-identical replacements leave the token unchanged.
+
+The CLI listens on `127.0.0.1` without built-in authentication. See [server setup](../README.md#server-mode).
