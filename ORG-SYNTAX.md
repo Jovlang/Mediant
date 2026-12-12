@@ -32,7 +32,7 @@ The supported recurrence units are days, weeks, months and years. Agenda display
 
 ### Timestamp ranges spanning days
 
-`<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows its opening day. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating range advances both dates together.
+`<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows every day through the closing date, with a position such as (2/4) even when the opening falls outside the view. Only the opening time triggers a reminder. The last row shows the closing time when present. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating range advances both dates together.
 
 ### Descriptions and checklists
 

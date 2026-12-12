@@ -28,6 +28,12 @@ export interface AgendaItemOverride {
  * are `null` for one-off timestamps.
  */
 export interface AgendaItem {
+  readonly range?: {
+    readonly opening: Date;
+    readonly day: number;
+    readonly total: number;
+    readonly closingTime: string | null;
+  };
   readonly entry: OrgEntry;
   readonly date: Date;
   readonly startTime: string | null;

@@ -24,6 +24,7 @@
 import type { OrgEntry, RecurrenceOverride } from "../org/model.ts";
 import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 import {
+  closingEndpoint,
   expandOccurrences,
   isDateOnly,
   toDate,
@@ -207,17 +208,41 @@ function collectOccurrences(
   rangeEnd: Date,
   days: AgendaDay[],
 ): void {
+  // Include earlier openings whose last day can still reach the window.
+  const closing = closingEndpoint(ts);
+  const span = closing ? diffCalendarDays(toDate(closing), toDate(ts)) : 0;
   const occurrences = expandOccurrences(
     ts,
     ts.exceptions ?? entry.exceptions,
-    rangeStart,
+    addDays(rangeStart, -span),
     rangeEnd,
     ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
   );
   for (const occ of occurrences) {
-    const dayIndex = dayOffsetIndex(occ.date, rangeStart);
-    if (dayIndex < 0 || dayIndex >= days.length) continue;
-    (days[dayIndex].items as AgendaItem[]).push(buildAgendaItem(entry, ts, category, occ));
+    const first = diffCalendarDays(occ.date, rangeStart);
+    const item = buildAgendaItem(entry, ts, category, occ);
+    for (let i = Math.max(0, first); i <= first + span && i < days.length; i++) {
+      const items = days[i].items as AgendaItem[];
+      if (!span) {
+        items.push(item);
+        continue;
+      }
+      // Only the opening starts an event and can trigger a reminder.
+      const continuation = i > first;
+      items.push({
+        ...item,
+        date: continuation ? days[i].date : occ.date,
+        category: continuation && category === "timed" ? "all-day" : category,
+        startTime: continuation ? null : occ.startTime,
+        endTime: continuation ? null : occ.endTime,
+        range: {
+          opening: occ.date,
+          day: i - first + 1,
+          total: span + 1,
+          closingTime: i === first + span ? closing?.startTime ?? null : null,
+        },
+      });
+    }
   }
 }
 
@@ -361,15 +386,6 @@ function formatRescheduleDetail(
 function formatBaseTimeRange(start: string | null, end: string | null): string {
   if (!start) return "";
   return end ? `${start}-${end}` : start;
-}
-
-/**
- * Convert a Date to a 0-based offset from the range start date.
- */
-function dayOffsetIndex(date: Date, rangeStart: Date): number {
-  const dateMs = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const startMs = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate()).getTime();
-  return Math.round((dateMs - startMs) / (1000 * 60 * 60 * 24));
 }
 
 function diffCalendarDays(a: Date, b: Date): number {

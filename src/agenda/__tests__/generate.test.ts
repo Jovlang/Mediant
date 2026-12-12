@@ -96,13 +96,13 @@ describe("classification", () => {
     expect(week[0].items[0].category).toBe("all-day");
   });
 
-  it("day range active timestamp renders on the initial day only", () => {
+  it("day range active timestamp shares one source across all days", () => {
     const entries = parseOrg("** Retreat\n<2026-04-07 ti.>--<2026-04-09 to.>\n");
     const week = generateWeek(entries, APRIL_6);
     expect(week[1].items).toHaveLength(1);
     expect(week[1].items[0].sourceTimestamp.endDate).toBe("2026-04-09");
-    expect(week[2].items).toHaveLength(0);
-    expect(week[3].items).toHaveLength(0);
+    expect(week[2].items[0].sourceTimestamp).toBe(entries[0].timestamps[0]);
+    expect(week[3].items[0].sourceTimestamp).toBe(entries[0].timestamps[0]);
   });
 
   it("timed active timestamp → timed", () => {
@@ -1111,4 +1111,24 @@ it("uses status for undated sections and dates for calendar and deadline placeme
   expect(collectDeadlines(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
   expect(collectOverdueItems(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
   expect(generateWeek(entries, APRIL_6)[2].items.map(item => item.entry.title)).toEqual(["Optional meeting"]);
+});
+
+describe("multi-day timestamps", () => {
+  it("includes both endpoints and retains day numbers across windows", () => {
+    const entries = parseOrg("* Det skjer på <2026-12-12 lø.>--<2026-12-17 to.>.");
+    const week = generateWeek(entries, new Date(2026, 11, 12));
+    expect(week.map(d => d.items.map(i => i.range?.day))).toEqual([[1], [2], [3], [4], [5], [6], []]);
+    const clipped = generateAgenda(entries, new Date(2026, 11, 15), 2);
+    expect(clipped[0].items[0].range).toMatchObject({ day: 4, total: 6 });
+  });
+
+  it("keeps the base slot for a moved repeating range across a clock change", () => {
+    const entries = parseOrg("* Trip\n:PROPERTIES:\n:EXCEPTION-2026-03-27: reschedule 2026-03-28 09:00\n:END:\n<2026-03-27 10:00 +1w>--<2026-03-29 15:00>");
+    const days = generateAgenda(entries, new Date(2026, 2, 30), 2);
+    expect(days[0].items[0]).toMatchObject({
+      baseDate: "2026-03-27", startTime: null, category: "all-day",
+      range: { day: 3, total: 3, closingTime: "15:00" },
+    });
+    expect(days[1].items).toHaveLength(0);
+  });
 });

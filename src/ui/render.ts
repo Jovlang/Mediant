@@ -518,7 +518,9 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
     parts.push(...extraTaskStateMetadata(item.entry));
   }
   if (hasTime && !stateBadge) parts.push(formatTimeRange(item.startTime, item.endTime));
-  if (item.category === "all-day") parts.push(t("allDay"));
+  if (item.range?.closingTime) parts.push(`–${item.range.closingTime}`);
+  else if (item.category === "all-day") parts.push(t("allDay"));
+  if (item.range) parts.push(`(${item.range.day}/${item.range.total})`);
   return parts;
 }
 
@@ -560,7 +562,7 @@ function moveDirection(item: AgendaItem): "earlier" | "later" {
   const baseInstantMs =
     new Date(parts[0], parts[1] - 1, parts[2]).getTime() +
     (item.baseStartMinutes ?? 0) * 60_000;
-  return item.date.getTime() < baseInstantMs ? "earlier" : "later";
+  return (item.range?.opening ?? item.date).getTime() < baseInstantMs ? "earlier" : "later";
 }
 
 function renderItemForCategory(item: AgendaItem): HTMLElement {
