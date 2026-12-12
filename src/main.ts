@@ -2497,6 +2497,11 @@ async function refreshServerSources(): Promise<void> {
         }
         const incoming = snapshot.files.get(file);
         if (current?.version === incoming?.version) continue;
+        // A version-only refresh leaves the editor's source spans intact.
+        if (incoming && incoming.content === current?.content) {
+          sources.set(file, incoming);
+          continue;
+        }
         if (!incoming || sourceSaves.get(file)?.inFlight !== incoming.content) {
           invalidateSourceSave(file);
         }

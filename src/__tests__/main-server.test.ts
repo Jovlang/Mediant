@@ -199,6 +199,25 @@ describe("main.ts server mode", () => {
 
     expect(putCalls[1].version).toBe("v1a");
     expect(JSON.parse(putCalls[1].body).content).toContain("** TODO Work two");
+    await flush();
+
+    // A watcher can report a new version after the PUT has settled.
+    serverVersion = "v3";
+    eventSources[0].emit("version-only");
+    await flush();
+    expect(document.querySelector(".add-panel.is-open")).not.toBeNull();
+
+    titleInput!.value = "Work three";
+    titleInput!.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(putCalls[2].version).toBe("v3");
+    expect(serverSource).toContain("** TODO Work three");
+
+    serverSource = "** TODO Changed externally\n";
+    serverVersion = "v4";
+    eventSources[0].emit("external");
+    await flush();
+    expect(document.querySelector(".add-panel.is-open")).toBeNull();
   });
 
   it("routes edits by file and keeps queued saves when another file changes", async () => {
