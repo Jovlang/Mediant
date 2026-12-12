@@ -24,7 +24,7 @@ Support deleting or editing a repeating item from the selected occurrence onward
 
 ## Multi-day timestamps (`--`)
 
-Render Org's `<DATE …>--<DATE …>` timestamps across every covered day. The parser records both endpoints and the edit panel can change them independently. The agenda uses the opening timestamp. See [the syntax reference](ORG-SYNTAX.md#timestamp-ranges-spanning-days).
+The calendar shows each day of an Org `<DATE …>--<DATE …>` range, including both endpoints. Each row opens the same source timestamp. Only the opening time can trigger a reminder. See [the syntax reference](ORG-SYNTAX.md#timestamp-ranges-spanning-days).
 
 ### Data model
 
@@ -39,21 +39,22 @@ Render Org's `<DATE …>--<DATE …>` timestamps across every covered day. The p
 
 ### Agenda generation
 
-- [ ] Treat a multi-day occurrence as one entry that occupies every day in `[date, endDate]` clamped to the visible window
-- [ ] Carry `dayIndex` / `dayCount` onto each generated `AgendaItem` so the renderer can tag continuation days
+- [x] Treat a multi-day occurrence as one entry that occupies every day in `[date, endDate]` clamped to the visible window
+- [x] Carry `range.day` and `range.total` onto each generated `AgendaItem` so the renderer can tag continuation days
 
 ### Render
 
-- [ ] All-day multi-day spans render on each day in the all-day band, title shown on every day
-- [ ] Timed multi-day spans show start time on the first day and end time on the last day; middle days show title only
-- [ ] Small `n/N` badge on continuation days (e.g. `2/5`)
+- [x] All-day multi-day spans render on each day in the all-day band, title shown on every day
+- [x] Timed multi-day spans show start time on the first day and end time on the last day; middle days show no time
+- [x] Show the position on every day, including clipped views (e.g. `(2/5)`)
 
 ### Exceptions
 
-- [ ] `cancelled` suppresses the whole span on that base occurrence
-- [ ] `shift ±N{m,h,d}` shifts both endpoints by the same delta; duration preserved
-- [ ] `reschedule YYYY-MM-DD [HH:MM[-HH:MM]]` moves the start; preserve span length; explicit times apply to the first day only
-- [ ] `EXCEPTION-NOTE` renders once on the first day of the span
+- [x] Mark every day of a cancelled occurrence as skipped
+- [ ] Decide whether cancelled ranges should always be hidden or follow **Hide completed & skipped** as they do now
+- [ ] `shift ±N{m,h,d}` should shift both endpoints equally. The closing clock time currently stays fixed.
+- [x] `reschedule YYYY-MM-DD [HH:MM[-HH:MM]]` moves the start; preserve span length; explicit times apply to the first day only
+- [ ] `EXCEPTION-NOTE` should appear only on the first day. Each row currently inherits the note.
 
 ### Source edit / edit panel
 
@@ -66,14 +67,17 @@ Render Org's `<DATE …>--<DATE …>` timestamps across every covered day. The p
 
 - [x] Parser: timed and untimed ranges, opening repeater, and rejection of reversed dates
 - [ ] Parser: reject closing repeaters with no opening repeater, a matching repeater, or a different repeater
+- [x] Agenda coverage for inclusive endpoints and day numbers in clipped views
+- [x] Rescheduled weekly range retains its base slot and closing time across a daylight saving change
 - [ ] Recurrence: weekly multi-day event expands one occurrence per spanned day across the visible window
-- [ ] Exceptions: shift / reschedule / cancel applied to a multi-day occurrence preserve span semantics
-- [ ] Render: continuation-day badge, time only on first and last days
+- [ ] Exceptions: shift and cancel applied to a multi-day occurrence preserve span semantics
+- [x] Browser coverage for the continuation position, closing time and editing from a middle day
+- [ ] Verify the opening time appears only on the first day and middle days show neither time
 - [x] Source edit: round-trip edits to existing ranges and preserve surrounding text
 - [ ] Source edit: verify that DONE advances both endpoints of a repeating range
 
 ### Open questions
 
-- [ ] Should overdue / upcoming-deadline use the start date, end date, or both?
+- [ ] Should overdue and upcoming deadlines keep using the opening date, use the closing date, or consider both?
 - [ ] Multi-day SCHEDULED vs DEADLINE: does either need different display treatment?
 - [ ] Optional Elisp integration: any extra work beyond what plain Org agenda already does for `--` ranges?
