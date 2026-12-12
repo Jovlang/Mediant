@@ -312,7 +312,7 @@ It deliberately avoids proprietary storage, accounts, database backends and appl
 - [ORG-SYNTAX.md](ORG-SYNTAX.md) — syntax, compatibility and extensions
 - [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) — architecture and implementation decisions
 - [AGENTS.md](AGENTS.md) — development conventions and project structure
-- [TODO.md](TODO.md) — future work
+- [SOMEDAY.md](SOMEDAY.md) — future work
 
 ## License
 

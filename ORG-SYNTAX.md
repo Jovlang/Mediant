@@ -190,7 +190,7 @@ SCHEDULED: <2026-04-27 Mon 17:00-18:00 +1w>
 
 **Rules and edge cases:**
 
-- Exclusive by design. An occurrence keyed exactly to `:SERIES-UNTIL:` is *not* rendered. This matches the "split into two headings" model (see TODO.md): a successor heading may start *on* the same date without overlap.
+- Exclusive by design. An occurrence keyed exactly to `:SERIES-UNTIL:` is *not* rendered. This matches the "split into two headings" model (see SOMEDAY.md): a successor heading may start *on* the same date without overlap.
 - A reschedule keyed to a base date at or after `:SERIES-UNTIL:` is filtered out — the base slot doesn't exist, so there is nothing to move. Reschedules keyed *before* the end still apply, even if they push the occurrence to a date after `:SERIES-UNTIL:`.
 - On a heading with no repeater, `:SERIES-UNTIL:` is **parsed but inert**, mirroring the exceptions invariant.
 - A malformed value (anything other than `YYYY-MM-DD`) is silently dropped.

@@ -159,7 +159,7 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 
 - Heading hierarchy in the agenda
 - Arbitrary property drawers beyond `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
-- "This and future" split operations (tracked in TODO.md)
+- "This and future" split operations (tracked in SOMEDAY.md)
 - Timezone handling
 - Advanced state workflows / custom TODO sequences
 - Export to other formats
