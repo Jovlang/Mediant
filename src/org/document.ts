@@ -119,7 +119,7 @@ const delimited = [
   { kind: "latex", open: /(?<!\w)\$(?=[^\s$])/, close: /(?<!\s)\$(?=$|[\s.,:;!?')-])/g },
   { kind: "target", open: /<<</, close: />>>/g },
   { kind: "target", open: /<</, close: />>/g },
-  { kind: "diary", open: /<%%\(/, close: />/g },
+  { kind: "diary", open: /<%%\(/, close: /[()"\\]/g },
 ] as const;
 const objectOpen = new RegExp([...delimited.map(rule => "(" + rule.open.source + ")"), timestampCandidate.source].join("|"), "g");
 
@@ -127,8 +127,22 @@ function objectEnd(rule: typeof delimited[number], text: string, start: number):
   const closer = rule.close;
   closer.lastIndex = start;
   let depth = 1;
+  let quoted = false;
   let match;
   while ((match = closer.exec(text))) {
+    if (rule.kind === "diary") {
+      const token = match[0];
+      if (token === "\\") closer.lastIndex++;
+      else if (token === '"') quoted = !quoted;
+      else if (!quoted) {
+        depth += token === "(" ? 1 : -1;
+        if (!depth) {
+          const suffix = /^[ \t]*(?:\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)?>/.exec(text.slice(closer.lastIndex));
+          return suffix ? closer.lastIndex + suffix[0].length : undefined;
+        }
+      }
+      continue;
+    }
     if (rule.kind === "link" && text[match.index - 1] === "\\") {
       let pos = match.index - 1;
       while (pos >= 0 && text[pos] === "\\") pos--;
@@ -227,7 +241,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
       const item = items.at(-1)?.line;
       const previous = regions.at(-1);
       const range = { start: field.start, end: Math.min(field.end, line.contentEnd) };
-      if (context === "text" && previous?.context === context && previous.item === item
+      if (context === "text" && (previous?.context === "text" || previous?.context === "item") && previous.item === item
         && previous.frame === frame && previous.owner === owner && previous.end + (lines[line.number - 2]?.eol.length ?? 0) === line.start) {
         regions[regions.length - 1] = { ...previous, end: range.end };
       } else regions.push({ ...range, context, owner: owner ?? undefined, line, item, frame });

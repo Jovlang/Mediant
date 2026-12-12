@@ -330,7 +330,7 @@ Check the button label before deleting. Click once, then click again to confirm.
 
 The editor updates changed fields in place in the original source. Changing **Task status** updates only the heading keyword, including for a recurring task. See [source editing](ORG-SYNTAX.md#source-editing) for how the editor handles other Org content.
 
-The completion control on an agenda row marks an open task `DONE` or reopens a completed task as `TODO`. Completing a recurring task through that control advances its repeating dates and keeps its open status.
+The completion control on an agenda row marks an open task `DONE` or reopens a completed task as `TODO`. Completing a row with a repeater advances only that timestamp and keeps the task open. Completing a one-off row marks the whole task `DONE` and leaves all dates unchanged, even if another date repeats.
 
 ### Filter by task status
 

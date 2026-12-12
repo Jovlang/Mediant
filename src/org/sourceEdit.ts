@@ -309,12 +309,13 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   const doc = parseDocument(source);
   const h = atLine(doc, number);
   if (!h?.status || !TASK_STATES.some(s => s === slice(source, h.status!))) return source;
+  const selected = offset === undefined ? undefined : h.stamps.find(s => s.start === offset);
+  if (offset !== undefined && !selected) return source;
   if (slice(source, h.status) === "DONE") return applyEdits(source, [replace(h.status, "TODO")]);
-  const repeaters = h.stamps.filter(s => s.value.repeater);
+  const repeaters = (selected ? [selected] : h.stamps).filter(s => s.value.repeater);
   if (!repeaters.length) return applyEdits(source, [replace(h.status, "DONE")]);
-  const selected = repeaters.find(s => s.start === offset);
   const edits = [];
-  for (const stamp of selected ? [selected] : repeaters) {
+  for (const stamp of repeaters) {
     const ts = stamp.value;
     const { mark, value, unit } = ts.repeater!;
     const next = nextRepeaterDate(toDate(ts), ts.startTime, mark, value, unit, new Date());

@@ -182,3 +182,31 @@ describe("source documents", () => {
     expect(parseOrg(removed)[0].timestamps[0].exceptions?.get("2026-04-28")?.note).toBe("second");
   });
 });
+
+describe("timestamp boundaries", () => {
+  it("keeps the whole diary expression opaque even where Org 9.7.11 exposes a date", () => {
+    const source = '* Event\n<%%(and (> 2 1) (string= "<2026-12-12>" "x"))>';
+    expect(parseDocument(source).headings[0].stamps).toEqual([]);
+  });
+
+  it("ignores comparisons and quoted delimiters inside diary expressions", () => {
+    const source = String.raw`* Event
+<%%(and (> 2 1) (string= "\")> <2026-12-12>" "x"))> <2026-12-13>`;
+    expect(parseOrg(source)[0].timestamps.map(t => t.date)).toEqual(["2026-12-13"]);
+  });
+
+  it("keeps multiline verbatim within its list item", () => {
+    const source = "* Event\n- =literal\n  <2026-12-12>= <2026-12-13>\n- =open\n- <2026-12-14>=";
+    expect(parseOrg(source)[0].timestamps.map(t => t.date)).toEqual(["2026-12-13", "2026-12-14"]);
+  });
+
+  const mixed = "* TODO Practice\nSCHEDULED: <2026-12-12 Sat +1w>\n<2026-12-13 Sun>";
+  it("completes a one-off row without advancing another date", () => {
+    expect(toggleDoneInSource(mixed, 1, mixed.lastIndexOf("<"))).toBe(mixed.replace("TODO", "DONE"));
+  });
+
+  it("ignores stale offsets while retaining heading-wide completion without an offset", () => {
+    expect(toggleDoneInSource(mixed, 1, 1)).toBe(mixed);
+    expect(toggleDoneInSource(mixed, 1)).toBe(mixed.replace("12-12", "12-19"));
+  });
+});

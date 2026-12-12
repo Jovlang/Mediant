@@ -49,7 +49,7 @@ An unchanged document serializes to the original string, including indentation, 
 ## Compatibility limits
 
 - The document model is source preserving and extensible. It does not implement every Org object grammar, exporter, Babel language, external setup file, Emacs variable or agenda customization. Link interiors, rich emphasis, citations, table formulas and inline tasks have limited structural detail. Unknown text remains in the source.
-- Agenda semantics are local to a heading. Preamble dates, inactive dates, drawer timestamps, inherited tags, custom TODO workflows, hourly and habit-style repeaters, diary expressions and closing-endpoint repeaters have no independent calendar behavior. Unsupported timestamp forms stay intact.
+- Agenda semantics are local to a heading. Preamble dates, inactive dates, drawer timestamps, inherited tags, custom TODO workflows, hourly and habit-style repeaters, diary expressions and closing-endpoint repeaters have no independent calendar behavior. Unsupported timestamp forms stay intact. Mediant skips balanced diary expressions without evaluating Lisp. It ignores dates inside quoted strings even after a `>` comparison, where Org 9.7.11 can expose them as active timestamps.
 - Mediant treats heading-like text inside a closed opaque block as literal, even at column zero. Emacs can split the outline at an unescaped heading there. Comma escaping is portable. An unterminated opaque block conservatively absorbs the remaining text. Repair its closing delimiter in the Org file.
 - The file carries no timezone. Date projection uses local civil time. An externally changed file invalidates the active editor for that file. Source offsets are meaningful within a single snapshot.
 

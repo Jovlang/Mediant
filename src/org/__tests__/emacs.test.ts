@@ -32,7 +32,8 @@ it.skipIf(spawnSync("emacs", ["--version"]).error?.message.includes("ENOENT"))(
       "#+begin_src description", "  ,* not a heading", "  - [ ] <2026-06-06>", "#+end_src",
       "** Child", "#+begin_quote", " - [X] lunch <2026-04-20>", "   + [ ] groceries", "#+begin_example",
       "  <2026-05-05>", "#+end_example", "#+end_quote", "paragraph =<2026-05-07>= then <2026-04-24 Fri +2w>",
-      "| cell <2026-04-25>--<2026-04-26> |", "# <2026-06-06>", "* Last", ""].join("\n");
+      "| cell <2026-04-25>--<2026-04-26> |", "# <2026-06-06>", "* Last",
+      "- =literal", "  <2026-12-12>= <2026-12-13>", ""].join("\n");
     const source = upsertProperty(body, parseOrg(body)[0], "SERIES-UNTIL", "2026-06-10");
     const result = spawnSync("emacs", ["-Q", "--batch", "--eval", oracle], { env: { ...process.env, MEDIANT_ORACLE_ORG: source }, encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toBe(0);

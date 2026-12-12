@@ -2658,7 +2658,8 @@ function setupNavigation(): void {
       e.stopPropagation();
       const line = Number(btn.dataset.line);
       const sourceFile = btn.dataset.sourceFile ?? "";
-      if (line) void toggleDone(line, sourceFile, Number(btn.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp));
+      const timestamp = btn.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp;
+      if (line) void toggleDone(line, sourceFile, timestamp === undefined ? undefined : Number(timestamp));
     } else if (action === "toggle-checkbox") {
       e.stopPropagation();
       const line = Number(btn.dataset.line);
