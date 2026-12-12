@@ -626,10 +626,18 @@ function agendaTitle({ title, titleStart, timestamps }: OrgEntry): string {
     if (origin?.context !== "title") continue;
     const start = origin.start - titleStart;
     const end = origin.end - titleStart;
-    result += title.slice(cursor, start).trimEnd();
-    cursor = end;
-    while (cursor < title.length && /\s/.test(title[cursor])) cursor++;
-    if (result && cursor < title.length && (cursor > end || /\s/.test(title[start - 1] ?? ""))) {
+    let left = result + title.slice(cursor, start);
+    let right = title.slice(end);
+    // Only unwrap parentheses made empty by this omission.
+    if (left.trimEnd().endsWith("(") && right.trimStart().startsWith(")")) {
+      left = left.trimEnd().slice(0, -1);
+      right = right.trimStart().slice(1);
+    }
+    result = left.trimEnd();
+    const rest = right.trimStart();
+    cursor = title.length - rest.length;
+    const hadSpace = left !== result || right !== rest;
+    if (hadSpace && result && rest && !result.endsWith("(") && !/^[.,;:!?)…]/.test(rest)) {
       result += " ";
     }
   }

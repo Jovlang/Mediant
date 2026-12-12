@@ -57,6 +57,26 @@ describe("renderAgenda", () => {
     expect(entry.title).toBe(title);
   });
 
+  const saturday = "<2026-12-19 Sat 19:00>";
+  const sunday = "<2026-12-20 Sun 19:00>";
+  it.each([
+    [`Møte med Ola ${saturday}`, "Møte med Ola"],
+    [`Konsert (${saturday})`, "Konsert"],
+    [`${saturday} Konsert`, "Konsert"],
+    [`Konsert ${saturday} abc ${sunday}`, "Konsert abc"],
+    [`Konsert ( ${saturday} ), Oslo`, "Konsert, Oslo"],
+    [`Konsert (${saturday} Oslo) ${sunday}!`, "Konsert (Oslo)!"],
+    [`Konsert ${saturday}  ${sunday}, Oslo`, "Konsert, Oslo"],
+    [`Test () (<2026-02-30>) [2026-12-19] <dato> ${saturday}`, "Test () (<2026-02-30>) [2026-12-19] <dato>"],
+  ])("cleans up only the gaps left by active dates in %s", (title, expected) => {
+    const [entry] = parseOrg("* " + title);
+    const date = new Date(2026, 11, 19);
+    const container = document.createElement("div");
+    const item = makeItem({ entry, date, sourceTimestamp: entry.timestamps[0] });
+    renderAgenda(container, makeWeek([[item]], date), [], [], [], date);
+    expect(container.querySelector(".item-title-text")?.textContent).toBe(expected);
+  });
+
   it("keeps a timestamp-only heading accessible for editing", () => {
     const [entry] = parseOrg("* <2026-04-20 Mon>");
     const date = new Date(2026, 3, 20);
