@@ -29,13 +29,13 @@ Render Org's `<DATE …>--<DATE …>` timestamps across every covered day. The p
 ### Data model
 
 - [x] Extend `OrgTimestamp` with `endDate: string | null` (parallel to `endTime`); single-day timestamps keep `endDate: null`
-- [x] At parse time, drop the range and leave the line as raw source if `endDate < date` or if the two endpoints carry different repeaters
+- [x] Leave the entire range as raw source if `endDate < date`
 
 ### Parser
 
 - [x] Recognize `<DATE …>--<DATE …>` as one source object and emit a single `OrgTimestamp` with `endDate` set
 - [x] Carry the repeater from the opening endpoint
-- [ ] Require any closing-endpoint repeater to match
+- [x] Reject the entire range if the closing endpoint has a repeater, even if it matches the opening repeater
 
 ### Agenda generation
 
@@ -57,17 +57,20 @@ Render Org's `<DATE …>--<DATE …>` timestamps across every covered day. The p
 
 ### Source edit / edit panel
 
-- [ ] Add an "End date" field next to the date picker, shown only when toggled on
-- [ ] Round-trip writes through `<…>--<…>`; clearing the end date emits a single timestamp instead of an empty range
+- [x] Show **Range end** for existing ranges and edit either endpoint in place while preserving the other
+- [ ] Allow adding an end date to a single timestamp to create a range
+- [ ] Convert a range to a single timestamp when the end date is cleared
 - [x] DONE-toggle advances both endpoints together using the existing repeater semantics
 
 ### Tests
 
-- [ ] Parser: with/without times, repeater on both endpoints, mismatched repeater rejected, `endDate < date` rejected
+- [x] Parser: timed and untimed ranges, opening repeater, and rejection of reversed dates
+- [ ] Parser: reject closing repeaters with no opening repeater, a matching repeater, or a different repeater
 - [ ] Recurrence: weekly multi-day event expands one occurrence per spanned day across the visible window
 - [ ] Exceptions: shift / reschedule / cancel applied to a multi-day occurrence preserve span semantics
 - [ ] Render: continuation-day badge, time only on first and last days
-- [ ] Source edit: round-trip, DONE advances both endpoints
+- [x] Source edit: round-trip edits to existing ranges and preserve surrounding text
+- [ ] Source edit: verify that DONE advances both endpoints of a repeating range
 
 ### Open questions
 

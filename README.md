@@ -321,7 +321,12 @@ Enter a title and close the panel to capture the item. Events also require a val
 
 Click an item to open the edit panel.
 
-Valid edits autosave as fields change. The type chosen at creation determines which fields the edit panel offers. To remove the entry from its source file, use **Delete** and activate it again to confirm.
+Valid edits autosave as fields change. The type chosen at creation determines which fields the edit panel offers.
+
+Check the button label before deleting. Click once, then click again to confirm.
+
+- **Delete** removes the heading and its own section from the source file. Child headings are preserved.
+- **Delete timestamp** removes only the selected timestamp and keeps the heading. This option appears when the heading has multiple timestamps or child headings, or when the selected date is embedded in a title, prose, table, or list item.
 
 The editor updates changed fields in place in the original source. Changing **Task status** updates only the heading keyword, including for a recurring task. See [source editing](ORG-SYNTAX.md#source-editing) for how the editor handles other Org content.
 

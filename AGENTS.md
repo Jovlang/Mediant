@@ -77,7 +77,7 @@ emacs -Q --batch -L elisp \
 - `server/cli.mjs` uses Node built-ins. The server binds to `127.0.0.1` and relies on the surrounding access layer for authentication.
 - An explicit file or the default `./Mediant.org` uses the single-file API. GET returns `{ content, version }`, and PUT accepts the same fields. The version is `mtimeMs` as a string. The CLI creates a missing single-file target on startup.
 - Directory mode scans top-level regular `.org` files. Symbolic links and nested directories are out of scope. GET returns `{ files: [{ path, content, version }], inbox }`. PUT accepts `{ path, content, version }` for one file. The path is a basename and the version is opaque and per-file.
-- An existing entry is addressed by its filename and line number within that file. New captures go to the selected file in single-file mode or the directory’s `Mediant.org` inbox. A PUT with an empty version can create a missing inbox.
+- A heading is addressed by filename and heading line number within that file. A dated agenda item also identifies its timestamp by its source span in the current document snapshot. Recurring occurrences additionally carry the base slot. New captures go to the selected file in single-file mode or the directory’s `Mediant.org` inbox. A PUT with an empty version can create a missing inbox.
 - Saves queue independently per file. The rendered agenda includes pending edits so row line numbers match the text used by the next edit. The browser refreshes the affected source after a conflict and discards its stale queued saves. A change to one file leaves the editor and queue for a different file active.
 - The directory watcher compares versions after a 100 ms debounce. SSE emits `data: <changeToken>\n\n` after saves and external changes, additions, renames, or removals. The browser re-reads the snapshot and compares versions. PUT returns the saved version and current SSE token. A stale write returns HTTP 409 with the current file version.
 - `--daemon` re-execs the CLI detached with `MEDIANT_CHILD=1` and prints its PID. Stop a daemon with `kill <pid>`.
@@ -150,7 +150,7 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 - Calendar ranges run from midnight on the first visible day through 23:59:59.999 on the last visible day, in local time. The deadline overview has its own horizon relative to today.
 - `sourceLineNumber` is 1-based within `sourceFile`. The unnamed source is used for static and single-file mode.
 - Description lines come from `#+begin_src description`. Parsing strips two leading spaces when present and removes one leading escape comma. Lines outside the block are raw source unless they match another recognised construct.
-- Planning is scanned on consecutive `DEADLINE:`- or `SCHEDULED:`-led lines immediately below a heading. Active timestamp-only lines populate `entry.timestamps`.
+- Planning is scanned on consecutive `DEADLINE:`- or `SCHEDULED:`-led lines immediately below a heading. Planning timestamps populate `entry.planning`. Other supported active timestamps populate `entry.timestamps`, whether they appear in heading titles, prose, tables, list items, or on their own lines.
 - Make source changes with parser-owned ranges. Keep element mutations in `src/org/sourceEdit.ts` and property mutations in `src/org/drawer.ts`.
 
 ## Non-goals (v1)
