@@ -32,7 +32,7 @@ Preserve earlier occurrences, unrelated timestamps and surrounding source conten
 - [ ] Deadline warning cookies
 - [ ] Scheduled delay cookies
 - [ ] Habit-style repeaters and habit history
-- [ ] Evaluate support for common diary expressions
+- [ ] Support a documented subset of diary expressions without arbitrary Elisp evaluation
 
 ## Emacs integration
 

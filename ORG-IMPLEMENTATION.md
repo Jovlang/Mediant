@@ -1,5 +1,13 @@
 # Org document migration
 
+Mediant treats Org documents as data rather than executable
+programs. Arbitrary Emacs Lisp evaluation is intentionally
+outside the scope of the project.
+
+Full Org compatibility is neither a requirement nor a goal.
+Compatibility is driven by practical agenda and editing needs,
+source preservation, interoperability and security.
+
 ## Plan and progress
 
 1. **Complete — baseline and research.** All 384 Vitest tests passed before changes. Traced static/server saves through the rendered heading line, canonical panel draft, block replacement and drawer functions. Repeater completion and checkbox counting each scan different text. Agenda items already retain a semantic timestamp, but the DOM drops its identity.
