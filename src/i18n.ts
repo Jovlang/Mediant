@@ -64,6 +64,7 @@ const messages = {
     taskScheduledMeta: "scheduled",
     taskOpenMeta: "task",
     taskDoneMeta: "done",
+    taskCancelledMeta: "cancelled",
     allDay: "all day",
     markDone: "Mark done",
     markNotDone: "Mark not done",
@@ -160,6 +161,7 @@ const messages = {
     taskNextMeta: "next",
     taskStateWaiting: "Waiting",
     taskStateDone: "Done",
+    taskStateCancelled: "Cancelled",
     taskWaitingMeta: "waiting",
     taskSomedayMeta: "someday",
 
@@ -222,6 +224,7 @@ const messages = {
     taskScheduledMeta: "planlagt",
     taskOpenMeta: "oppgave",
     taskDoneMeta: "ferdig",
+    taskCancelledMeta: "avlyst",
     allDay: "hele dagen",
     markDone: "Marker som ferdig",
     markNotDone: "Marker som ikke ferdig",
@@ -311,6 +314,7 @@ const messages = {
     taskNextMeta: "neste",
     taskStateWaiting: "Venter",
     taskStateDone: "Ferdig",
+    taskStateCancelled: "Avlyst",
     taskWaitingMeta: "venter",
     taskSomedayMeta: "når jeg har lyst",
 
@@ -372,6 +376,7 @@ const messages = {
     taskScheduledMeta: "pianificata",
     taskOpenMeta: "attività",
     taskDoneMeta: "fatta",
+    taskCancelledMeta: "annullata",
     allDay: "tutto il giorno",
     markDone: "Segna come fatto",
     markNotDone: "Segna come non fatto",
@@ -461,6 +466,7 @@ const messages = {
     taskNextMeta: "prossima",
     taskStateWaiting: "In attesa",
     taskStateDone: "Completata",
+    taskStateCancelled: "Annullata",
     taskWaitingMeta: "in attesa",
     taskSomedayMeta: "un giorno",
 
@@ -522,6 +528,7 @@ const messages = {
     taskScheduledMeta: "geplant",
     taskOpenMeta: "aufgabe",
     taskDoneMeta: "erledigt",
+    taskCancelledMeta: "abgebrochen",
     allDay: "ganztägig",
     markDone: "Als erledigt markieren",
     markNotDone: "Als nicht erledigt markieren",
@@ -611,6 +618,7 @@ const messages = {
     taskNextMeta: "als Nächstes",
     taskStateWaiting: "Wartet",
     taskStateDone: "Erledigt",
+    taskStateCancelled: "Abgebrochen",
     taskWaitingMeta: "wartet",
     taskSomedayMeta: "irgendwann",
 
@@ -677,6 +685,7 @@ export function taskStateLabel(state: TaskState): string {
     WAITING: "taskStateWaiting",
     SOMEDAY: "someday",
     DONE: "taskStateDone",
+    CANCELLED: "taskStateCancelled",
   } as const;
   return t(labels[state]);
 }

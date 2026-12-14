@@ -15,13 +15,13 @@
  *   | SCHEDULED planning | Either    | "scheduled"  |
  *
  * Recurrence expansion is always bounded to the requested day range.
- * DONE entries are included (the UI renders them as dimmed grey).
+ * Closed entries are included (the UI renders them as dimmed grey).
  *
  * Range semantics: startDate 00:00:00 through the final requested day
  * at 23:59:59, local time.
  */
 
-import type { OrgEntry, RecurrenceOverride } from "../org/model.ts";
+import { isClosedTask, type OrgEntry, type RecurrenceOverride } from "../org/model.ts";
 import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 import {
   closingEndpoint,
@@ -109,7 +109,7 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
   const results: DeadlineItem[] = [];
 
   for (const entry of entries) {
-    if (entry.todo === null || entry.todo === "DONE") continue;
+    if (entry.todo === null || isClosedTask(entry.todo)) continue;
     for (const plan of entry.planning) {
       if (plan.kind !== "deadline") continue;
       const occurrence = findNextPlanningOccurrence(entry, plan.timestamp, today);
@@ -133,14 +133,14 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
 /**
  * Collect open tasks that are past their DEADLINE or SCHEDULED date.
  * Returns items sorted by most overdue first (highest daysOverdue).
- * Only includes non-DONE entries where daysOverdue > 0.
+ * Only includes open tasks where daysOverdue > 0.
  */
 export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): OverdueItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const results: OverdueItem[] = [];
 
   for (const entry of entries) {
-    if (entry.todo === null || entry.todo === "DONE") continue;
+    if (entry.todo === null || isClosedTask(entry.todo)) continue;
 
     for (const plan of entry.planning) {
       const occurrence = findLatestPastPlanningOccurrence(entry, plan.timestamp, today);
@@ -168,10 +168,11 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 
 /**
  * Collect undated tasks for the Tasks, Waiting, and Someday sections. Keep source
- * order within each group, with NEXT tasks first and completed tasks last.
+ * order within each group, with NEXT tasks first and closed tasks last.
  */
 export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
-  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
+  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", CANCELLED: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
+  const order = { NEXT: 0, TODO: 1, WAITING: 1, SOMEDAY: 1, DONE: 2, CANCELLED: 3 };
   const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
@@ -180,9 +181,7 @@ export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
   }
 
   results.sort((a, b) => {
-    const completionOrder = Number(a.entry.todo === "DONE") - Number(b.entry.todo === "DONE");
-    const nextOrder = Number(b.entry.todo === "NEXT") - Number(a.entry.todo === "NEXT");
-    return nextOrder || completionOrder
+    return order[a.entry.todo!] - order[b.entry.todo!]
       || a.entry.sourceFile.localeCompare(b.entry.sourceFile)
       || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
   });

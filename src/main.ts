@@ -1,6 +1,6 @@
 import { parseOrg } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
-import { TASK_STATES } from "./org/model.ts";
+import { isClosedTask, TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
@@ -2655,7 +2655,7 @@ function render(): void {
   const notifItems: { title: string; dateStr: string; startTime: string }[] = [];
   for (const day of filteredWeek) {
     for (const item of day.items) {
-      if (item.startTime && !item.skipped && item.entry.todo !== "DONE") {
+      if (item.startTime && !item.skipped && !isClosedTask(item.entry.todo)) {
         const d = item.date;
         const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         if (ds === todayStr) {

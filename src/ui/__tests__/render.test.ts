@@ -409,6 +409,7 @@ describe("renderAgenda", () => {
       [
         makeItem({ title: "Open task", date: new Date(2026, 3, 20, 9, 0), startTime: "09:00", entry: makeEntry({ title: "Open task", todo: "TODO" }) }),
         makeItem({ title: "Finished", date: new Date(2026, 3, 20, 10, 0), startTime: "10:00", entry: makeEntry({ title: "Finished", todo: "DONE" }) }),
+        makeItem({ title: "Dropped", date: new Date(2026, 3, 20, 10, 0), startTime: "10:00", entry: makeEntry({ title: "Dropped", todo: "CANCELLED" }) }),
         makeItem({ title: "Skipped", date: new Date(2026, 3, 20, 11, 0), startTime: "11:00", skipped: true }),
       ],
       [],
@@ -421,6 +422,7 @@ describe("renderAgenda", () => {
     const undated: UndatedTaskItem[] = [
       { section: "tasks", entry: makeEntry({ title: "Pending idea", todo: "TODO", sourceLineNumber: 30 }) },
       { section: "tasks", entry: makeEntry({ title: "Done idea", todo: "DONE", sourceLineNumber: 31 }) },
+      { section: "tasks", entry: makeEntry({ title: "Dropped idea", todo: "CANCELLED", sourceLineNumber: 32 }) },
     ];
 
     renderAgenda(container, week, [], [], undated, new Date(2026, 3, 20, 8, 30), {
@@ -437,6 +439,15 @@ describe("renderAgenda", () => {
     expect(toggle?.textContent).toBe("Show completed & skipped");
     expect(toggle?.getAttribute("aria-pressed")).toBe("true");
     expect(toggle?.classList.contains("is-on")).toBe(true);
+
+    renderAgenda(container, week, [], [], undated, new Date(2026, 3, 20), {
+      hideCompletedAndSkipped: true,
+      activeTaskState: "CANCELLED",
+    });
+    expect(Array.from(container.querySelectorAll(".item-done .item-title"), el => el.textContent))
+      .toEqual(["Dropped", "Dropped idea"]);
+    expect(container.querySelector(".item-meta-state")?.textContent).toContain("cancelled");
+    expect(container.querySelector(".undated-item")?.textContent).toContain("cancelled");
   });
 
   it("deduplicates only the upcoming deadline appearance when overview shows it", () => {

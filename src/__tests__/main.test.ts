@@ -35,8 +35,10 @@ describe("main.ts integration", () => {
     }));
   });
 
-  it("excludes DONE tasks from reminders while keeping open scheduled tasks", async () => {
+  it("excludes DONE and CANCELLED tasks from reminders while keeping open scheduled tasks", async () => {
     localStorage.setItem("mediant-org-source", [
+      "* CANCELLED Meeting",
+      "SCHEDULED: <2026-04-20 Mon 12:00>",
       "* DONE Filed",
       "SCHEDULED: <2026-04-20 Mon 13:00>",
       "* TODO Review",

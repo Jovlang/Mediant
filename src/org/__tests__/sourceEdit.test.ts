@@ -226,6 +226,11 @@ describe("replaceOrgBlockInSource", () => {
 });
 
 describe("toggleDoneInSource", () => {
+  it("reopens a cancelled task without advancing its repeater", () => {
+    const source = "** CANCELLED Review\nSCHEDULED: <2026-04-22 Wed +1w>\n";
+    expect(toggleDoneInSource(source, 1)).toBe(source.replace("CANCELLED", "TODO"));
+  });
+
   it("completes a waiting task with a deadline and reopens it as TODO", () => {
     const source = "** WAITING Reply\nDEADLINE: <2026-04-24 Fri>\n";
     const completed = toggleDoneInSource(source, 1);

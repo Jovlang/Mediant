@@ -65,7 +65,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | --- | --- |
 | `mediant-hide-tags` | Hide tag labels while retaining active filters. |
 | `mediant-hide-empty-days` | Hide days with no visible items after filtering. |
-| `mediant-hide-completed` | Hide completed tasks, skipped occurrences and checked checklist rows. The Done filter reveals completed tasks. |
+| `mediant-hide-completed` | Hide completed and cancelled tasks, skipped occurrences and checked checklist rows. The Done and Cancelled filters reveal their respective tasks. |
 | `mediant-hide-deadlines` | Show upcoming deadlines on calendar days instead of in the overview. |
 | `mediant-month-ahead` | Show 30 days. The default is 7. |
 | `mediant-notifications` | `"on"` or `"off"`, off by default. Reminders also require browser permission. |

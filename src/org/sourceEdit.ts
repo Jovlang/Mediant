@@ -3,7 +3,7 @@ import { sourceWeekday } from "../weekdays.ts";
 import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, removeLines, type Edit } from "./edits.ts";
 import { formatDescriptionLine } from "./description.ts";
-import { TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
+import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
 import { closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
@@ -311,7 +311,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   if (!h?.status || !TASK_STATES.some(s => s === slice(source, h.status!))) return source;
   const selected = offset === undefined ? undefined : h.stamps.find(s => s.start === offset);
   if (offset !== undefined && !selected) return source;
-  if (slice(source, h.status) === "DONE") return applyEdits(source, [replace(h.status, "TODO")]);
+  if (isClosedTask(slice(source, h.status))) return applyEdits(source, [replace(h.status, "TODO")]);
   const repeaters = (selected ? [selected] : h.stamps).filter(s => s.value.repeater);
   if (!repeaters.length) return applyEdits(source, [replace(h.status, "DONE")]);
   const edits = [];

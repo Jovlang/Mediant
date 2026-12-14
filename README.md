@@ -61,8 +61,9 @@ Task status describes your relationship to the work.
 | `WAITING` | Work that depends on something else |
 | `SOMEDAY` | A possibility |
 | `DONE` | Completed work |
+| `CANCELLED` | Work you no longer intend to do |
 
-Dates and task states are independent.
+Dates and task states are independent. Both `DONE` and `CANCELLED` close a task and stop its reminders. Closed tasks stay out of the deadline and overdue overview. Toggle either state in the agenda to reopen the task as `TODO` without advancing repeating dates. To skip just one occurrence, use **This occurrence**.
 
 ## Features
 
@@ -255,7 +256,7 @@ The templates use `org-directory` and target `Mediant.org`. See the [capture tem
 To use the same task states in Emacs, add:
 
 ```org
-#+TODO: NEXT TODO WAITING SOMEDAY | DONE
+#+TODO: NEXT TODO WAITING SOMEDAY | DONE CANCELLED
 ```
 
 ## Architecture

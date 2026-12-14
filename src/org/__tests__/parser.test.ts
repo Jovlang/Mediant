@@ -89,7 +89,7 @@ describe("todo states", () => {
     expect(entries[0].title).toBe("Finished task");
   });
 
-  it.each(["NEXT", "WAITING", "SOMEDAY"])("parses %s with priority, dates, and tags", state => {
+  it.each(["NEXT", "WAITING", "SOMEDAY", "CANCELLED"])("parses %s with priority, dates, and tags", state => {
     const [entry] = parseOrg(`** ${state} [#B] Review proposal :work:\nDEADLINE: <2026-04-22 Wed>\n`);
     expect(entry).toMatchObject({
       todo: state,
@@ -102,9 +102,9 @@ describe("todo states", () => {
   });
 
   it("treats unknown keywords as part of the title", () => {
-    const entries = parseOrg("** CANCELLED Some task\n");
+    const entries = parseOrg("** DEFERRED Some task\n");
     expect(entries[0].todo).toBeNull();
-    expect(entries[0].title).toBe("CANCELLED Some task");
+    expect(entries[0].title).toBe("DEFERRED Some task");
   });
 
   it("heading with no state has null todo", () => {

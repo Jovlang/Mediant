@@ -801,11 +801,11 @@ describe("collectOverdueItems", () => {
     expect(items[0].kind).toBe("scheduled");
   });
 
-  it("excludes DONE items", () => {
+  it.each(["DONE", "CANCELLED"] as const)("excludes %s items", (todo) => {
     const entries = [
       entry({
         title: "Done task",
-        todo: "DONE",
+        todo,
         planning: [{
           kind: "deadline",
           timestamp: { endDate: null, date: "2026-04-05", startTime: null, endTime: null, repeater: null, raw: "" },
@@ -991,8 +991,8 @@ describe("collectDeadlines", () => {
     expect(items[0].daysUntil).toBe(0);
   });
 
-  it("excludes DONE deadlines", () => {
-    const entries = parseOrg("** DONE Filed taxes\nDEADLINE: <2026-04-10 fr.>\n");
+  it.each(["DONE", "CANCELLED"])("excludes %s deadlines", (todo) => {
+    const entries = parseOrg(`** ${todo} Filed taxes\nDEADLINE: <2026-04-10 fr.>\n`);
     const items = collectDeadlines(entries, new Date(2026, 3, 9, 9, 0));
     expect(items).toHaveLength(0);
   });
@@ -1071,8 +1071,9 @@ describe("collectUndatedTasks", () => {
     ]);
   });
 
-  it("puts NEXT first and DONE last while preserving source order within each group", () => {
+  it("puts NEXT first and CANCELLED last while preserving source order within each group", () => {
     const entries = parseOrg(
+      "** CANCELLED cancelled first\n" +
       "** DONE done first\n" +
       "** TODO todo first\n" +
       "** DONE done second\n" +
@@ -1088,6 +1089,7 @@ describe("collectUndatedTasks", () => {
       "todo second",
       "done first",
       "done second",
+      "cancelled first",
     ]);
   });
 });
