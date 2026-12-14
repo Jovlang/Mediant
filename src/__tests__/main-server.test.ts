@@ -58,27 +58,63 @@ describe("main.ts server mode", () => {
     }));
     await import("../main.ts");
     const toggle = () => document.querySelector<HTMLButtonElement>(".notification-toggle");
-    await waitFor(() => !!toggle());
+    await vi.advanceTimersByTimeAsync(0);
+    const menu = () => document.querySelector<HTMLDetailsElement>(".agenda-settings-menu")!;
+    menu().open = true;
     const testButton = () => document.querySelector<HTMLButtonElement>(".push-test");
     expect(testButton()).toBeNull();
     toggle()!.click();
-    await waitFor(() => !!toggle()?.classList.contains("is-on"));
+    expect(toggle()?.textContent).toBe("Updating notifications…");
+    expect(menu().open).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(menu().open).toBe(true);
+    expect(toggle()?.classList.contains("is-on")).toBe(true);
     expect(register).toHaveBeenCalledWith("/push-worker.js");
     expect(pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array(65) });
     expect(localStorage.getItem("mediant-push-key")).toBe(key);
     expect(testButton()?.textContent).toBe("Send test notification");
     testButton()!.click();
     expect(testButton()!.disabled).toBe(true);
-    await waitFor(() => !testButton()!.disabled);
+    await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledWith("/api/push/test", expect.objectContaining({
       method: "POST", body: JSON.stringify(subscription.toJSON()),
     }));
     toggle()!.click();
-    await waitFor(() => !localStorage.getItem("mediant-push-key"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(localStorage.getItem("mediant-push-key")).toBeNull();
     expect(subscription.unsubscribe).toHaveBeenCalledOnce();
     expect(methods).toEqual(["PUT", "POST", "DELETE"]);
     expect(testButton()).toBeNull();
     expect(notificationMocks.scheduleNotifications).not.toHaveBeenCalled();
+  });
+
+  it("identifies a stalled subscription and permits a retry without reloading", async () => {
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const pushManager = {
+      getSubscription: async () => null,
+      subscribe: vi.fn().mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValue({ toJSON: () => ({ endpoint: "https://fcm.googleapis.com/example" }) }),
+    };
+    vi.stubGlobal("navigator", { language: "en", serviceWorker: {
+      register: async () => ({}), ready: Promise.resolve({ pushManager }),
+    } });
+    vi.stubGlobal("EventSource", class { close() {} });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url === "/api/push" ? { status: 204 } : {
+      headers: new Headers({ "Mediant-Push-Key": "A".repeat(87) }), ok: true,
+      json: async () => ({ content: "* Event", version: "1" }),
+    }));
+    await import("../main.ts");
+    await vi.advanceTimersByTimeAsync(0);
+    const toggle = () => document.querySelector<HTMLButtonElement>(".notification-toggle")!;
+    toggle().click();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining("PushManager.subscribe (TimeoutError)"));
+    expect(toggle().disabled).toBe(false);
+    expect(localStorage.getItem("mediant-push-key")).toBeNull();
+    toggle().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toggle().classList.contains("is-on")).toBe(true);
+    alert.mockRestore();
   });
 
   it("writes existing edits and new items to the single server source", async () => {

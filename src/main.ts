@@ -2660,6 +2660,7 @@ function render(): void {
   const filteredOverdue = filterByTags(overdue);
   const filteredUndated = filterByTags(undated);
 
+  const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
     activeTaskState,
     activeTagFilters: [...activeTagFilters].sort(),
@@ -2670,6 +2671,7 @@ function render(): void {
     monthAhead,
     hideDeadlines,
   });
+  if (keepSettings) container.querySelector(".agenda-settings-menu")?.setAttribute("open", "");
 }
 
 // ── Navigation ───────────────────────────────────────────────────────

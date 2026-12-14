@@ -8,7 +8,7 @@
 import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, UndatedTaskItem } from "../agenda/model.ts";
 import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
-import { pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
+import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
 import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
@@ -28,6 +28,8 @@ interface ToggleButtonOptions {
   readonly label?: boolean;
 }
 
+let updatingPush = false;
+
 export function createNotificationToggle(options: ToggleButtonOptions = {}): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.className = options.label ? "notification-toggle is-labeled" : "notification-toggle";
@@ -35,7 +37,8 @@ export function createNotificationToggle(options: ToggleButtonOptions = {}): HTM
   const bellFilled = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
   const update = () => {
     const on = pushConfigured() ? pushEnabled() : notificationsEnabled();
-    const nextNotificationLabel = on ? t("disableNotifications") : t("enableNotifications");
+    btn.disabled = updatingPush;
+    const nextNotificationLabel = updatingPush ? t("pushPending") : on ? t("disableNotifications") : t("enableNotifications");
     if (options.label) {
       btn.textContent = nextNotificationLabel;
     } else {
@@ -44,30 +47,37 @@ export function createNotificationToggle(options: ToggleButtonOptions = {}): HTM
     btn.setAttribute("aria-label", options.label ? nextNotificationLabel : t("toggleNotifications"));
     btn.classList.toggle("is-on", on);
   };
+  btn.setAttribute("aria-live", "polite");
   update();
   btn.addEventListener("click", async () => {
     if (pushConfigured()) {
-      btn.disabled = true;
+      updatingPush = true;
+      update();
       try {
         const enable = !pushEnabled();
-        if (enable && !await requestPermission()) throw new Error();
+        if (enable && !await pushStep("Notification.requestPermission", requestPermission)) {
+          window.alert(t("pushPermission"));
+          return;
+        }
         await setPushEnabled(enable);
-      } catch {
-        window.alert(t("pushError"));
-        return;
+      } catch (error) {
+        const detail = error instanceof PushError ? "\n" + error.message : "";
+        window.alert(t("pushError") + detail);
       } finally {
-        btn.disabled = false;
+        updatingPush = false;
+        update();
+        document.dispatchEvent(new CustomEvent("notification-toggled"));
       }
+      return;
     } else if (notificationsEnabled()) {
       setNotificationsEnabled(false);
       clearScheduled();
     } else {
       const granted = await requestPermission();
-      if (!granted) return;
+      if (!granted) { window.alert(t("pushPermission")); return; }
       setNotificationsEnabled(true);
     }
     update();
-    // Re-render to pick up scheduling
     btn.dispatchEvent(new CustomEvent("notification-toggled", { bubbles: true }));
   });
   return btn;
@@ -339,12 +349,13 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
     createHideDeadlinesToggle(options),
     createMonthAheadToggle(options),
     createNotificationToggle({ label: true }),
-    ...(pushEnabled() ? [createPushTestButton()] : []),
+    ...(pushEnabled() && !updatingPush ? [createPushTestButton()] : []),
     ...createLanguageButtons(),
   );
   menu.appendChild(panel);
 
   panel.querySelectorAll("button:not(.push-test)").forEach((button) => {
+    if (pushConfigured() && button.classList.contains("notification-toggle")) return;
     button.addEventListener("click", () => {
       menu.open = false;
     });
