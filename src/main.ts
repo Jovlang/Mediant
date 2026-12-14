@@ -20,7 +20,7 @@ import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
 import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
-import { t, taskStateLabel } from "./i18n.ts";
+import { getLocale, t, taskStateLabel } from "./i18n.ts";
 
 // ── Constants ───────────────────────────────────────────────────────
 
@@ -353,7 +353,7 @@ function buildAddPanel(): void {
     const state = TASK_STATES.find(value => value === taskState.select.value);
     if (editingLine !== null && state) {
       const source = sourceContent(editingSourceFile);
-      void queueSourceSave(editingSourceFile, setTaskStateInSource(source, editingLine, state));
+      void queueSourceSave(editingSourceFile, setTaskStateInSource(source, editingLine, state, getLocale()));
     }
   });
   detailsSection.appendChild(taskState.container);
@@ -1709,7 +1709,7 @@ function findEditingEntry() {
 }
 
 async function toggleDone(sourceLine: number, sourceFile: string, offset?: number): Promise<void> {
-  await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset));
+  await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset, getLocale()));
 }
 
 async function toggleCheckbox(parentSourceLine: number, index: number, sourceFile: string): Promise<void> {

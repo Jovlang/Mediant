@@ -1,5 +1,5 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
-import { sourceWeekday } from "../weekdays.ts";
+import { STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
 import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, removeLines, type Edit } from "./edits.ts";
 import { formatDescriptionLine } from "./description.ts";
@@ -294,10 +294,27 @@ export function editEntryFields(source: string, number: number, next: EntryField
   return commitHeading(doc, h, edits, target.onMap);
 }
 
-export function setTaskStateInSource(source: string, number: number, state: TaskState): string {
-  const h = atLine(parseDocument(source), number);
-  return h?.status && TASK_STATES.some(s => s === slice(source, h.status!))
-    ? applyEdits(source, [replace(h.status, state)]) : source;
+function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale: keyof typeof STATE_LOG_DAYS): string {
+  if (!h.status) return doc.source;
+  const previous = slice(doc.source, h.status);
+  if (previous === state || !TASK_STATES.some(s => s === previous)) return doc.source;
+  const edits = [replace(h.status, state)];
+  if (isClosedTask(state)) {
+    const now = new Date();
+    const day = STATE_LOG_DAYS[locale][now.getDay()];
+    const time = `[${formatYMD(now)} ${day} ${formatHHMM(now)}]`;
+    const column = (value: string) => `"${value}"`.padEnd(12);
+    const log = `- State ${column(state)} from ${column(previous)} ${time}`;
+    const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
+    edits.push(insertLines(doc, at, [log], h.line.eol || doc.eol));
+  }
+  return applyEdits(doc.source, edits);
+}
+
+export function setTaskStateInSource(source: string, number: number, state: TaskState, locale: keyof typeof STATE_LOG_DAYS = "en"): string {
+  const doc = parseDocument(source);
+  const h = atLine(doc, number);
+  return h ? changeTaskState(doc, h, state, locale) : source;
 }
 
 export function toggleCheckboxInSource(source: string, number: number, index: number): string {
@@ -305,7 +322,7 @@ export function toggleCheckboxInSource(source: string, number: number, index: nu
   return box ? applyEdits(source, [replace(box.marker, slice(source, box.marker).toUpperCase() === "X" ? " " : "X")]) : source;
 }
 
-export function toggleDoneInSource(source: string, number: number, offset?: number): string {
+export function toggleDoneInSource(source: string, number: number, offset?: number, locale: keyof typeof STATE_LOG_DAYS = "en"): string {
   const doc = parseDocument(source);
   const h = atLine(doc, number);
   if (!h?.status || !TASK_STATES.some(s => s === slice(source, h.status!))) return source;
@@ -313,7 +330,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   if (offset !== undefined && !selected) return source;
   if (isClosedTask(slice(source, h.status))) return applyEdits(source, [replace(h.status, "TODO")]);
   const repeaters = (selected ? [selected] : h.stamps).filter(s => s.value.repeater);
-  if (!repeaters.length) return applyEdits(source, [replace(h.status, "DONE")]);
+  if (!repeaters.length) return changeTaskState(doc, h, "DONE", locale);
   const edits = [];
   for (const stamp of repeaters) {
     const ts = stamp.value;

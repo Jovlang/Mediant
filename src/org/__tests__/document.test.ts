@@ -202,7 +202,8 @@ describe("timestamp boundaries", () => {
 
   const mixed = "* TODO Practice\nSCHEDULED: <2026-12-12 Sat +1w>\n<2026-12-13 Sun>";
   it("completes a one-off row without advancing another date", () => {
-    expect(toggleDoneInSource(mixed, 1, mixed.lastIndexOf("<"))).toBe(mixed.replace("TODO", "DONE"));
+    const completed = toggleDoneInSource(mixed, 1, mixed.lastIndexOf("<"));
+    expect(completed.replace(/^- State .*\n/m, "")).toBe(mixed.replace("TODO", "DONE"));
   });
 
   it("ignores stale offsets while retaining heading-wide completion without an offset", () => {

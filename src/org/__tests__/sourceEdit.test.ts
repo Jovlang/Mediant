@@ -6,6 +6,7 @@ import {
   appendQuickCaptureToTasks,
   deleteOrgBlockInSource,
   replaceOrgBlockInSource,
+  setTaskStateInSource,
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "../sourceEdit.ts";
@@ -234,8 +235,21 @@ describe("toggleDoneInSource", () => {
   it("completes a waiting task with a deadline and reopens it as TODO", () => {
     const source = "** WAITING Reply\nDEADLINE: <2026-04-24 Fri>\n";
     const completed = toggleDoneInSource(source, 1);
-    expect(completed).toBe("** DONE Reply\nDEADLINE: <2026-04-24 Fri>\n");
-    expect(toggleDoneInSource(completed, 1)).toBe("** TODO Reply\nDEADLINE: <2026-04-24 Fri>\n");
+    const log = '- State "DONE"       from "WAITING"    [2026-04-22 Wed 10:00]\n';
+    expect(completed).toBe(source.replace("WAITING", "DONE") + log);
+    expect(toggleDoneInSource(completed, 1)).toBe(source.replace("WAITING", "TODO") + log);
+  });
+
+  it("logs closed states newest first below properties, preserving CRLF and the final line", () => {
+    vi.setSystemTime(new Date(2026, 11, 11, 11, 35));
+    const source = "* SOMEDAY Read\r\n:PROPERTIES:\r\n:ID: book\r\n:END:\r\nNotes";
+    const done = setTaskStateInSource(source, 1, "DONE", "nb");
+    const log = '- State "DONE"       from "SOMEDAY"    [2026-12-11 fr. 11:35]';
+    expect(done).toBe(source.replace("SOMEDAY", "DONE").replace("Notes", log + "\r\nNotes"));
+    expect(setTaskStateInSource(done, 1, "DONE")).toBe(done);
+    const cancelled = setTaskStateInSource(done, 1, "CANCELLED", "nb");
+    expect(cancelled).toBe(done.replace("DONE", "CANCELLED").replace(log,
+      '- State "CANCELLED"  from "DONE"       [2026-12-11 fr. 11:35]\r\n' + log));
   });
 
   it("advances a repeating someday task while keeping its status", () => {
@@ -252,6 +266,7 @@ describe("toggleDoneInSource", () => {
     expect(toggleDoneInSource(source, 1)).toBe(
       "** DONE Task :work:\n" +
       "SCHEDULED: <2026-04-07 ti.>\n" +
+      '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n' +
       "Body.\n",
     );
   });
@@ -336,6 +351,7 @@ describe("toggleDoneInSource", () => {
       "#+end_src\n";
     expect(toggleDoneInSource(source, 1)).toBe(
       "** DONE Task\n" +
+      '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n' +
       "#+begin_src description\n" +
       "  * not a heading\n" +
       "  ** also not a heading\n" +

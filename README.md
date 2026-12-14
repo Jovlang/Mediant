@@ -63,6 +63,8 @@ Task status describes your relationship to the work.
 | `DONE` | Completed work |
 | `CANCELLED` | Work you no longer intend to do |
 
+Changing an existing task to `DONE` or `CANCELLED` adds an Org state log below planning and properties, newest first. It records the previous state and local time using the selected language for the weekday. Reopening keeps the history. Advancing a repeater leaves its status unchanged and adds no log.
+
 Dates and task states are independent. Both `DONE` and `CANCELLED` close a task and stop its reminders. Closed tasks stay out of the deadline and overdue overview. Toggle either state in the agenda to reopen the task as `TODO` without advancing repeating dates. To skip just one occurrence, use **This occurrence**.
 
 ## Features
