@@ -11,6 +11,11 @@
 - [ ] Time-grid view
 - [ ] Event locations
 
+## Notifications
+
+- [ ] Select today’s reminders independently of the visible date range and agenda filters. Test that navigating away from today or changing filters preserves scheduled reminders.
+- [ ] Share reminder eligibility rules between browser notifications and any future Web Push implementation.
+
 ## Recurring items
 
 - [x] Stop a series from the selected occurrence onward
