@@ -57,3 +57,19 @@ export async function setPushEnabled(on: boolean) {
     localStorage.removeItem(preference);
   }
 }
+
+// Only the server can confirm acceptance by the push provider.
+export async function sendTestPush(): Promise<boolean> {
+  const subscription = await (await manager()).getSubscription();
+  if (subscription) {
+    const response = await fetch("/api/push/test", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(subscription.toJSON()),
+    });
+    if (response.status === 204) return true;
+    if (response.status !== 410) throw new Error("Push test failed");
+    await subscription.unsubscribe();
+  }
+  localStorage.removeItem(preference);
+  return false;
+}

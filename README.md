@@ -139,10 +139,11 @@ MEDIANT_VAPID_SUBJECT=mailto:you@example.org TZ=Europe/Oslo npm start -- ~/org/
 1. Serve Mediant through an authenticated HTTPS origin. Keep the source and push endpoints behind the same access controls. Anyone with access can subscribe to reminders for the entire target.
 2. Open Mediant on each device. On [iOS or iPadOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), add it to the Home Screen and launch it there.
 3. Choose **Enable notifications** in settings and grant permission. Choose **Disable notifications** on that device to unsubscribe.
+4. Reopen settings and choose **Send test notification**. This sends a Web Push to just this device, even with an empty agenda. **Test sent** confirms that the push provider accepted the message. Check the device for the Mediant notification to confirm delivery.
 
 The server checks Org files on changes and every 15 seconds while subscriptions exist. It sends the title and start time one hour before each timed occurrence, including events shortly after midnight. Times follow the server’s local clock. Filters and navigation have no effect. Skipped occurrences and closed tasks are excluded. Titles may appear on the lock screen.
 
-The server needs outbound HTTPS to the browser’s push provider. The device needs network access to receive a push. Reminders expire two minutes after the scheduled reminder time. For a quick test, create an event 62 minutes from now, close Mediant and wait about two minutes.
+The server needs outbound HTTPS to the browser’s push provider. The device needs network access to receive a push. After a restart, the server sends missed reminders less than two minutes old and discards older ones. Test messages expire after one minute.
 
 The server stores VAPID keys, subscriptions and recent delivery receipts per absolute source path under `~/.mediant/push/`. Override this with `MEDIANT_PUSH_DIR`. Keep this directory private, persistent and outside the served files. Run one scheduler per target. Changing the target path or losing the keys requires enabling notifications again.
 

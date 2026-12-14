@@ -8,7 +8,7 @@
 import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, UndatedTaskItem } from "../agenda/model.ts";
 import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
-import { pushConfigured, pushEnabled, setPushEnabled } from "./push.ts";
+import { pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
 import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
@@ -295,6 +295,30 @@ function createTaskStateFilter(activeState: TaskState | null): HTMLElement {
   return field;
 }
 
+function createPushTestButton(): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.className = "push-test";
+  button.textContent = t("pushTest");
+  button.setAttribute("aria-live", "polite");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      if (!await sendTestPush()) {
+        document.dispatchEvent(new CustomEvent("notification-toggled"));
+        window.alert(t("pushExpired"));
+        return;
+      }
+      button.textContent = t("pushTestSent");
+      window.setTimeout(() => { button.textContent = t("pushTest"); }, 2500);
+    } catch {
+      window.alert(t("pushTestFailed"));
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
 function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   const menu = document.createElement("details");
   menu.className = "agenda-settings-menu";
@@ -315,11 +339,12 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
     createHideDeadlinesToggle(options),
     createMonthAheadToggle(options),
     createNotificationToggle({ label: true }),
+    ...(pushEnabled() ? [createPushTestButton()] : []),
     ...createLanguageButtons(),
   );
   menu.appendChild(panel);
 
-  panel.querySelectorAll("button").forEach((button) => {
+  panel.querySelectorAll("button:not(.push-test)").forEach((button) => {
     button.addEventListener("click", () => {
       menu.open = false;
     });

@@ -25,6 +25,10 @@ const messages = {
 
     // Settings toggles
     toggleNotifications: "Toggle notifications",
+    pushTest: "Send test notification",
+    pushTestSent: "Test sent",
+    pushTestFailed: "Could not send the test notification. Check the server and network connection.",
+    pushExpired: "Subscription expired. Enable notifications again.",
     pushError: "Could not update notifications. Check the server, HTTPS and notification permission. On iOS, open Mediant from the Home Screen.",
     enableNotifications: "Enable notifications",
     disableNotifications: "Disable notifications",
@@ -188,6 +192,10 @@ const messages = {
     viewOnGitHub: "Se på GitHub",
 
     toggleNotifications: "Slå av/på varsler",
+    pushTest: "Send testvarsel",
+    pushTestSent: "Testvarsel sendt",
+    pushTestFailed: "Kunne ikke sende testvarselet. Sjekk serveren og nettforbindelsen.",
+    pushExpired: "Abonnementet er utløpt. Slå på varsler igjen.",
     pushError: "Kunne ikke oppdatere varsler. Sjekk serveren, HTTPS og varslingstillatelsen. På iOS må du åpne Mediant fra hjemskjermen.",
     enableNotifications: "Slå på varsler",
     disableNotifications: "Slå av varsler",
@@ -341,6 +349,10 @@ const messages = {
     viewOnGitHub: "Vedi su GitHub",
 
     toggleNotifications: "Attiva/disattiva notifiche",
+    pushTest: "Invia notifica di prova",
+    pushTestSent: "Prova inviata",
+    pushTestFailed: "Invio non riuscito. Controlla il server e la connessione.",
+    pushExpired: "Iscrizione scaduta. Riattiva le notifiche.",
     pushError: "Impossibile aggiornare le notifiche. Verifica il server, HTTPS e i permessi. Su iOS apri Mediant dalla schermata Home.",
     enableNotifications: "Attiva notifiche",
     disableNotifications: "Disattiva notifiche",
@@ -494,6 +506,10 @@ const messages = {
     viewOnGitHub: "Auf GitHub ansehen",
 
     toggleNotifications: "Benachrichtigungen umschalten",
+    pushTest: "Testnachricht senden",
+    pushTestSent: "Test gesendet",
+    pushTestFailed: "Senden fehlgeschlagen. Prüfe Server und Netzwerkverbindung.",
+    pushExpired: "Abonnement abgelaufen. Aktiviere Benachrichtigungen erneut.",
     pushError: "Benachrichtigungen konnten nicht aktualisiert werden. Prüfe Server, HTTPS und Berechtigungen. Öffne Mediant auf iOS vom Home-Bildschirm.",
     enableNotifications: "Benachrichtigungen aktivieren",
     disableNotifications: "Benachrichtigungen deaktivieren",

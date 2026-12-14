@@ -350,7 +350,8 @@ function readBody(req, limit = MAX_BODY_BYTES) {
 const server = http.createServer(async (req, res) => {
   const url = (req.url ?? "/").split("?")[0];
 
-  if (push && url === "/api/push" && ["PUT", "DELETE"].includes(req.method)) {
+  const pushTest = url === "/api/push/test" && req.method === "POST";
+  if (push && (pushTest || (url === "/api/push" && ["PUT", "DELETE"].includes(req.method)))) {
     if (req.headers["content-type"] !== "application/json"
       || (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin")) {
       res.writeHead(403).end();
@@ -358,7 +359,8 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const data = JSON.parse(await readBody(req, 8192));
-      res.writeHead(push.update(req.method, data) ? 204 : 400).end();
+      if (pushTest) res.writeHead(await push.sendTest(data)).end();
+      else res.writeHead(push.update(req.method, data) ? 204 : 400).end();
     } catch (error) {
       res.writeHead(error instanceof SyntaxError ? 400 : 500).end();
     }

@@ -2395,7 +2395,9 @@ async function init(): Promise<void> {
   });
 
   document.addEventListener("notification-toggled", () => {
-    if (agendaLoaded) refreshLocalReminders();
+    if (!agendaLoaded) return;
+    if (pushConfigured()) render();
+    else refreshLocalReminders();
   });
 
   // If a local Mediant server is running, hydrate from the configured

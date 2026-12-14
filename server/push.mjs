@@ -54,10 +54,40 @@ export function createPush({ directory, target, subject, readSources, plan, send
     return true;
   }
 
+  async function deliver(device, message, ttl) {
+    try {
+      await send(device.subscription, JSON.stringify(message), {
+        vapidDetails: { ...state.keys, subject }, timeout: 8000,
+        TTL: ttl, urgency: "high", topic: message.tag.slice(0, 32),
+      });
+      return 204;
+    } catch (error) {
+      if (error.statusCode === 404 || error.statusCode === 410) {
+        if (state.devices.includes(device)) update("DELETE", device.subscription);
+        return 410;
+      }
+      console.warn("mediant: push delivery failed", error.statusCode ?? "network error");
+      return 502;
+    }
+  }
+
+  function sendTest(data) {
+    const device = state.devices.find(({ subscription }) =>
+      subscription.endpoint === data?.endpoint && subscription.keys.auth === data?.keys?.auth);
+    if (!device) return 410;
+    return deliver(device, { title: "Mediant", body: "Web Push · Test", tag: hash(randomUUID()) }, 60);
+  }
+
   let busy = false;
+  let refreshPending = false;
   let cache;
   async function tick() {
-    if (busy || !state.devices.length) return;
+    if (busy) {
+      // A file may have changed while a provider was accepting a delivery.
+      refreshPending = true;
+      return;
+    }
+    if (!state.devices.length) return;
     busy = true;
     try {
       const now = Date.now();
@@ -67,35 +97,30 @@ export function createPush({ directory, target, subject, readSources, plan, send
       const version = JSON.stringify([today.toDateString(), files.map(f => [f.path, f.version])]);
       if (cache?.version !== version) cache = { version, items: plan(files, today) };
       for (const device of state.devices) {
-        const { subscription, sent } = device;
+        const { sent } = device;
         for (const [key, time] of Object.entries(sent)) if (time < now - grace) delete sent[key];
         for (const { due, id, title, startTime } of cache.items) {
+          if (refreshPending) return;
           const remaining = due + grace - Date.now();
           if (due < device.since || due > now || remaining <= 0) continue;
           const tag = hash(id);
           if (sent[tag] || !state.devices.includes(device)) continue;
-          const payload = JSON.stringify({ title: title.slice(0, 350), tag,
-            body: device.body.replaceAll("{time}", startTime) });
-          try {
-            await send(subscription, payload, {
-              vapidDetails: { ...state.keys, subject }, timeout: 8000,
-              TTL: Math.ceil(remaining / 1000), urgency: "high", topic: tag.slice(0, 32),
-            });
-          } catch (error) {
-            if (error.statusCode === 404 || error.statusCode === 410) {
-              if (state.devices.includes(device)) update("DELETE", subscription);
-              break;
-            }
-            console.warn("mediant: push delivery failed", error.statusCode ?? "network error");
-            continue;
-          }
+          const status = await deliver(device, {
+            title: title.slice(0, 350), tag, body: device.body.replaceAll("{time}", startTime),
+          }, Math.ceil(remaining / 1000));
+          if (status === 410) break;
+          if (status !== 204) continue;
           sent[tag] = due;
           save();
         }
       }
     } finally {
       busy = false;
+      if (refreshPending) {
+        refreshPending = false;
+        await tick();
+      }
     }
   }
-  return { publicKey: state.keys.publicKey, tick, update };
+  return { publicKey: state.keys.publicKey, tick, update, sendTest };
 }

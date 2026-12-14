@@ -63,4 +63,6 @@ Send same-origin requests to `/api/push` with `Content-Type: application/json`. 
 - `PUT` registers or refreshes a device. Send the browser subscription JSON with `endpoint`, `keys.p256dh`, `keys.auth` and a localized `body` template containing `{time}`. Supported HTTPS providers include Apple, FCM, Mozilla and Windows.
 - `DELETE` removes the subscription by `endpoint`. Also unsubscribe through the browser’s Push API.
 
+To test delivery, send the browser subscription JSON to `POST /api/push/test` with the same content type. The server matches the endpoint and auth key against a registered subscription and sends a fixed message immediately. A 204 means provider acceptance, 410 indicates a missing or expired subscription, and 502 indicates delivery failure. Tests leave the reminder schedule and delivery receipts unchanged.
+
 Treat endpoints and subscription keys as private. No subscription list is exposed.

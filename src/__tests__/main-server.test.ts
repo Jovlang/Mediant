@@ -32,7 +32,7 @@ describe("main.ts server mode", () => {
     notificationMocks.setNotificationsEnabled.mockClear();
   });
 
-  it("enables and removes server subscriptions without starting local timers", async () => {
+  it("enables, tests and removes server subscriptions without starting local timers", async () => {
     const key = "A".repeat(87);
     const subscription = {
       toJSON: () => ({ endpoint: "https://web.push.apple.com/example" }),
@@ -47,7 +47,7 @@ describe("main.ts server mode", () => {
     vi.stubGlobal("EventSource", class { close() {} });
     const methods: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/push") {
+      if (url === "/api/push" || url === "/api/push/test") {
         methods.push(init!.method!);
         return { status: 204 };
       }
@@ -59,15 +59,25 @@ describe("main.ts server mode", () => {
     await import("../main.ts");
     const toggle = () => document.querySelector<HTMLButtonElement>(".notification-toggle");
     await waitFor(() => !!toggle());
+    const testButton = () => document.querySelector<HTMLButtonElement>(".push-test");
+    expect(testButton()).toBeNull();
     toggle()!.click();
     await waitFor(() => !!toggle()?.classList.contains("is-on"));
     expect(register).toHaveBeenCalledWith("/push-worker.js");
     expect(pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array(65) });
     expect(localStorage.getItem("mediant-push-key")).toBe(key);
+    expect(testButton()?.textContent).toBe("Send test notification");
+    testButton()!.click();
+    expect(testButton()!.disabled).toBe(true);
+    await waitFor(() => !testButton()!.disabled);
+    expect(fetch).toHaveBeenCalledWith("/api/push/test", expect.objectContaining({
+      method: "POST", body: JSON.stringify(subscription.toJSON()),
+    }));
     toggle()!.click();
     await waitFor(() => !localStorage.getItem("mediant-push-key"));
     expect(subscription.unsubscribe).toHaveBeenCalledOnce();
-    expect(methods).toEqual(["PUT", "DELETE"]);
+    expect(methods).toEqual(["PUT", "POST", "DELETE"]);
+    expect(testButton()).toBeNull();
     expect(notificationMocks.scheduleNotifications).not.toHaveBeenCalled();
   });
 

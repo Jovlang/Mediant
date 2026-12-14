@@ -154,3 +154,57 @@ it("displays a background notification and opens the agenda on click", async () 
   await pending;
   expect(openWindow).toHaveBeenCalledWith(scope);
 });
+
+it("sends an immediate test to only the registered requester, leaving reminders intact", async () => {
+  const send = vi.fn();
+  const push = start(send);
+  const second = { ...device, endpoint: "https://fcm.googleapis.com/second" };
+  push.update("PUT", device);
+  push.update("PUT", second);
+  expect(await push.sendTest({ ...second, keys: {} })).toBe(410);
+  expect(await push.sendTest({ ...second, endpoint: "https://web.push.apple.com/unknown" })).toBe(410);
+  expect(send).not.toHaveBeenCalled();
+  expect(await push.sendTest(second)).toBe(204);
+  expect(send).toHaveBeenCalledOnce();
+  expect(send.mock.calls[0][0].endpoint).toBe(second.endpoint);
+  expect(JSON.parse(send.mock.calls[0][1])).toMatchObject({ title: "Mediant", body: "Web Push · Test" });
+  expect(send.mock.calls[0][2].TTL).toBe(60);
+  vi.advanceTimersByTime(60000);
+  await push.tick();
+  expect(send).toHaveBeenCalledTimes(3);
+});
+
+it("retains subscriptions on a transient test failure and forgets expired devices", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const send = vi.fn().mockRejectedValueOnce({ statusCode: 503 }).mockRejectedValueOnce({ statusCode: 404 });
+  const push = start(send);
+  push.update("PUT", device);
+  expect(await push.sendTest(device)).toBe(502);
+  expect(await push.sendTest(device)).toBe(410);
+  expect(await start(send).sendTest(device)).toBe(410);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("catches up within two minutes of the due time and drops stale reminders after downtime", async () => {
+  const send = vi.fn();
+  start(send).update("PUT", device);
+  content += "\n* Stale\n<2026-04-21 Tue 00:29>";
+  vi.advanceTimersByTime(150000);
+  await start(send).tick();
+  expect(send).toHaveBeenCalledOnce();
+  expect(JSON.parse(send.mock.calls[0][1]).title).toBe("Review");
+  expect(send.mock.calls[0][2].TTL).toBe(30);
+});
+
+it("rechecks an external edit before sending remaining reminders during a slow delivery", async () => {
+  content += "\n* TODO Other\n<2026-04-21 Tue 00:30>";
+  const send = vi.fn(async () => {
+    content = content.replace("* TODO Other", "* DONE Other").replace("* Review", "* CANCELLED Review");
+    await push.tick();
+  });
+  const push = start(send);
+  push.update("PUT", device);
+  vi.advanceTimersByTime(60000);
+  await push.tick();
+  expect(send).toHaveBeenCalledOnce();
+});
