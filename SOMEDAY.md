@@ -13,8 +13,13 @@
 
 ## Notifications
 
-- [ ] Select today’s reminders independently of the visible date range and agenda filters. Test that navigating away from today or changing filters preserves scheduled reminders.
-- [ ] Share reminder eligibility rules between browser notifications and any future Web Push implementation.
+Use server-scheduled Web Push for both desktop and mobile in server mode. Static mode only has browser-local Org content. Its timers depend on the page getting runtime.
+
+- [ ] Derive reminders from the authoritative Org files using the shared parser and bounded agenda expansion. Schedule one hour before each timed occurrence, including across midnight. Respect moves, skips, series cutoffs and closed states.
+- [ ] Rebuild the schedule on startup and source changes, even without connected browsers. Define the server time zone for local Org dates. Test edits, deletions, restarts and duplicate prevention for multiple timestamps and recurring slots.
+- [ ] Register a service worker for push delivery. Request permission on user action over HTTPS. Test on desktop and with a suspended iOS 16.4+ Home Screen app.
+- [ ] Store per-device subscriptions and persistent VAPID keys outside Org files. Protect subscription management through the existing access layer. Send to each subscription endpoint, remove expired subscriptions and expire stale reminders.
+- [ ] Verify that changing filters, navigating away from today or closing the page leaves delivery intact. Avoid duplicate browser timers on subscribed devices. Document network and server availability requirements.
 
 ## Recurring items
 
