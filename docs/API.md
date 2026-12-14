@@ -53,3 +53,14 @@ The browser queues writes per filename. On conflict it discards stale queued sav
 The token increases within one server process and matches the meaning of `combined` in PUT responses. Re-read the snapshot on connection, reconnection and change notifications. Compare versions per filename and check for additions and removals. Filesystem notifications are debounced for 100 ms. Metadata changes and byte-identical replacements leave the token unchanged.
 
 The CLI listens on `127.0.0.1` without built-in authentication. See [server setup](../README.md#server-mode).
+
+## Web Push
+
+When configured, `GET /api/source` includes the base64url VAPID public key in the `Mediant-Push-Key` response header. The source JSON and versions are unchanged.
+
+Send same-origin requests to `/api/push` with `Content-Type: application/json`. A successful update returns 204. Invalid subscriptions return 400. The server rejects cross-site browser requests and other content types with 403.
+
+- `PUT` registers or refreshes a device. Send the browser subscription JSON with `endpoint`, `keys.p256dh`, `keys.auth` and a localized `body` template containing `{time}`. Supported HTTPS providers include Apple, FCM, Mozilla and Windows.
+- `DELETE` removes the subscription by `endpoint`. Also unsubscribe through the browser’s Push API.
+
+Treat endpoints and subscription keys as private. No subscription list is exposed.

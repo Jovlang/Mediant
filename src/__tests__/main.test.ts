@@ -43,6 +43,7 @@ describe("main.ts integration", () => {
       "SCHEDULED: <2026-04-20 Mon 13:00>",
       "* TODO Review",
       "SCHEDULED: <2026-04-20 Mon 14:00>",
+      "* TODO Other :work:",
     ].join("\n"));
 
     await import("../main.ts");
@@ -53,6 +54,10 @@ describe("main.ts integration", () => {
     expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
       { title: "Review", dateStr: "2026-04-20", startTime: "14:00" },
     ]);
+    notificationMocks.scheduleNotifications.mockClear();
+    document.querySelector<HTMLElement>(".tag[data-tag='work']")!.click();
+    document.querySelector<HTMLElement>("[data-action='next']")!.click();
+    expect(notificationMocks.scheduleNotifications).not.toHaveBeenCalled();
   });
 
   it("loads static mode, toggles DONE, edits the series, and saves a recurring occurrence exception", async () => {

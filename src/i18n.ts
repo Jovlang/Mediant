@@ -25,6 +25,7 @@ const messages = {
 
     // Settings toggles
     toggleNotifications: "Toggle notifications",
+    pushError: "Could not update notifications. Check the server, HTTPS and notification permission. On iOS, open Mediant from the Home Screen.",
     enableNotifications: "Enable notifications",
     disableNotifications: "Disable notifications",
     hideEmptyDays: "Hide empty days",
@@ -187,6 +188,7 @@ const messages = {
     viewOnGitHub: "Se på GitHub",
 
     toggleNotifications: "Slå av/på varsler",
+    pushError: "Kunne ikke oppdatere varsler. Sjekk serveren, HTTPS og varslingstillatelsen. På iOS må du åpne Mediant fra hjemskjermen.",
     enableNotifications: "Slå på varsler",
     disableNotifications: "Slå av varsler",
     hideEmptyDays: "Skjul tomme dager",
@@ -339,6 +341,7 @@ const messages = {
     viewOnGitHub: "Vedi su GitHub",
 
     toggleNotifications: "Attiva/disattiva notifiche",
+    pushError: "Impossibile aggiornare le notifiche. Verifica il server, HTTPS e i permessi. Su iOS apri Mediant dalla schermata Home.",
     enableNotifications: "Attiva notifiche",
     disableNotifications: "Disattiva notifiche",
     hideEmptyDays: "Nascondi giorni vuoti",
@@ -491,6 +494,7 @@ const messages = {
     viewOnGitHub: "Auf GitHub ansehen",
 
     toggleNotifications: "Benachrichtigungen umschalten",
+    pushError: "Benachrichtigungen konnten nicht aktualisiert werden. Prüfe Server, HTTPS und Berechtigungen. Öffne Mediant auf iOS vom Home-Bildschirm.",
     enableNotifications: "Benachrichtigungen aktivieren",
     disableNotifications: "Benachrichtigungen deaktivieren",
     hideEmptyDays: "Leere Tage ausblenden",

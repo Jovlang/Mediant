@@ -32,6 +32,45 @@ describe("main.ts server mode", () => {
     notificationMocks.setNotificationsEnabled.mockClear();
   });
 
+  it("enables and removes server subscriptions without starting local timers", async () => {
+    const key = "A".repeat(87);
+    const subscription = {
+      toJSON: () => ({ endpoint: "https://web.push.apple.com/example" }),
+      options: {}, unsubscribe: vi.fn(async () => true),
+    };
+    const pushManager = {
+      getSubscription: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(subscription),
+      subscribe: vi.fn(async () => subscription),
+    };
+    const register = vi.fn(async () => ({ pushManager }));
+    vi.stubGlobal("navigator", { language: "en", serviceWorker: { register, ready: Promise.resolve({ pushManager }) } });
+    vi.stubGlobal("EventSource", class { close() {} });
+    const methods: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/push") {
+        methods.push(init!.method!);
+        return { status: 204 };
+      }
+      return {
+        headers: new Headers({ "Mediant-Push-Key": key }), ok: true,
+        json: async () => ({ content: "* Event\n<2026-04-20 Mon 13:00>", version: "1" }),
+      };
+    }));
+    await import("../main.ts");
+    const toggle = () => document.querySelector<HTMLButtonElement>(".notification-toggle");
+    await waitFor(() => !!toggle());
+    toggle()!.click();
+    await waitFor(() => !!toggle()?.classList.contains("is-on"));
+    expect(register).toHaveBeenCalledWith("/push-worker.js");
+    expect(pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array(65) });
+    expect(localStorage.getItem("mediant-push-key")).toBe(key);
+    toggle()!.click();
+    await waitFor(() => !localStorage.getItem("mediant-push-key"));
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce();
+    expect(methods).toEqual(["PUT", "DELETE"]);
+    expect(notificationMocks.scheduleNotifications).not.toHaveBeenCalled();
+  });
+
   it("writes existing edits and new items to the single server source", async () => {
     let serverSource = [
       "** TODO Work task",

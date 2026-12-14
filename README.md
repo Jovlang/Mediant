@@ -128,6 +128,26 @@ A daemon prints its PID. Stop it with `kill <pid>`.
 
 The server binds to `127.0.0.1` and has no built-in authentication. Use Tailscale, an SSH tunnel or an appropriately secured reverse proxy for remote access.
 
+### Web Push reminders
+
+To receive reminders with the agenda closed, run the server continuously. Replace the example address with your contact email and set the time zone used by your Org files.
+
+```sh
+MEDIANT_VAPID_SUBJECT=mailto:you@example.org TZ=Europe/Oslo npm start -- ~/org/
+```
+
+1. Serve Mediant through an authenticated HTTPS origin. Keep the source and push endpoints behind the same access controls. Anyone with access can subscribe to reminders for the entire target.
+2. Open Mediant on each device. On [iOS or iPadOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), add it to the Home Screen and launch it there.
+3. Choose **Enable notifications** in settings and grant permission. Choose **Disable notifications** on that device to unsubscribe.
+
+The server checks Org files on changes and every 15 seconds while subscriptions exist. It sends the title and start time one hour before each timed occurrence, including events shortly after midnight. Times follow the server’s local clock. Filters and navigation have no effect. Skipped occurrences and closed tasks are excluded. Titles may appear on the lock screen.
+
+The server needs outbound HTTPS to the browser’s push provider. The device needs network access to receive a push. Reminders expire two minutes after the scheduled reminder time. For a quick test, create an event 62 minutes from now, close Mediant and wait about two minutes.
+
+The server stores VAPID keys, subscriptions and recent delivery receipts per absolute source path under `~/.mediant/push/`. Override this with `MEDIANT_PUSH_DIR`. Keep this directory private, persistent and outside the served files. Run one scheduler per target. Changing the target path or losing the keys requires enabling notifications again.
+
+Without `MEDIANT_VAPID_SUBJECT`, the server uses the same browser timers as static mode. These cover today’s events while the page gets runtime. When switching to Web Push, enable notifications again on each device.
+
 ### Static mode
 
 The browser interface also works without the server.
@@ -281,7 +301,7 @@ Edits operate directly on these source intervals rather than reconstructing the 
 
 In server mode, content-based SHA-256 versions detect concurrent modifications. Writes are atomic, and Server-Sent Events notify clients of source changes. Metadata-only changes do not constitute document conflicts.
 
-Mediant is written in TypeScript, HTML and CSS, with a small optional Node server. It has no runtime npm dependencies.
+Mediant is written in TypeScript, HTML and CSS, with a small optional Node server. The server uses the [web-push](https://github.com/web-push-libs/web-push) package for optional Web Push delivery.
 
 See [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) for the architecture decisions, upstream research and verification record.
 

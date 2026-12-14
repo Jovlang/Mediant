@@ -44,7 +44,7 @@ export function clearScheduled(): void {
 
 /**
  * Schedule notifications for timed events happening today.
- * Call this on every render when notifications are enabled.
+ * Refresh when sources, the local calendar day or notification settings change.
  *
  * @param items - Array of { title, date (ISO string), startTime (HH:MM) }
  */
@@ -54,7 +54,7 @@ export function scheduleNotifications(
   clearScheduled();
 
   if (!notificationsEnabled()) return;
-  if (Notification.permission !== "granted") return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
 
   const now = Date.now();
   const todayStr = formatLocalDateKey(new Date());

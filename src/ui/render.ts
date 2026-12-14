@@ -8,7 +8,8 @@
 import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, UndatedTaskItem } from "../agenda/model.ts";
 import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
-import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled, scheduleNotifications } from "./notifications.ts";
+import { pushConfigured, pushEnabled, setPushEnabled } from "./push.ts";
+import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
 import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
@@ -33,7 +34,7 @@ export function createNotificationToggle(options: ToggleButtonOptions = {}): HTM
   const bellOutline = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
   const bellFilled = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
   const update = () => {
-    const on = notificationsEnabled();
+    const on = pushConfigured() ? pushEnabled() : notificationsEnabled();
     const nextNotificationLabel = on ? t("disableNotifications") : t("enableNotifications");
     if (options.label) {
       btn.textContent = nextNotificationLabel;
@@ -45,7 +46,19 @@ export function createNotificationToggle(options: ToggleButtonOptions = {}): HTM
   };
   update();
   btn.addEventListener("click", async () => {
-    if (notificationsEnabled()) {
+    if (pushConfigured()) {
+      btn.disabled = true;
+      try {
+        const enable = !pushEnabled();
+        if (enable && !await requestPermission()) throw new Error();
+        await setPushEnabled(enable);
+      } catch {
+        window.alert(t("pushError"));
+        return;
+      } finally {
+        btn.disabled = false;
+      }
+    } else if (notificationsEnabled()) {
       setNotificationsEnabled(false);
       clearScheduled();
     } else {

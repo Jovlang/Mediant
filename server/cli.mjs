@@ -9,6 +9,7 @@
 
 import { createHash } from "node:crypto";
 import http from "node:http";
+import os from "node:os";
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
@@ -118,6 +119,7 @@ if (!fs.existsSync(distDir) || !fs.existsSync(path.join(distDir, "index.html")))
 }
 
 const MIME = {
+  ".webmanifest": "application/manifest+json",
   ".html": "text/html; charset=utf-8",
   ".js":   "application/javascript; charset=utf-8",
   ".mjs":  "application/javascript; charset=utf-8",
@@ -194,7 +196,22 @@ function sourceVersions(previous = new Map(), dirty = null) {
 
 let watchedVersions = sourceVersions();
 
+let push;
+if (process.env.MEDIANT_VAPID_SUBJECT) {
+  const { createPush } = await import("./push.mjs");
+  const { plan } = await import("../dist/server/reminders.js");
+  push = createPush({
+    directory: process.env.MEDIANT_PUSH_DIR || path.join(os.homedir(), ".mediant", "push"),
+    target: targetPath, subject: process.env.MEDIANT_VAPID_SUBJECT, readSources, plan,
+  });
+}
+
+function checkReminders() {
+  push?.tick().catch(() => console.warn("mediant: could not refresh push reminders"));
+}
+
 function broadcastChange() {
+  checkReminders();
   changeSerial += 1;
   for (const res of sseClients) {
     try { res.write(`data: ${changeSerial}\n\n`); } catch {}
@@ -312,13 +329,13 @@ function serveStatic(req, res) {
   });
 }
 
-function readBody(req) {
+function readBody(req, limit = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
     req.on("data", (c) => {
       total += c.length;
-      if (total > MAX_BODY_BYTES) {
+      if (total > limit) {
         reject(new Error("request body too large"));
         req.destroy();
         return;
@@ -333,7 +350,23 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = (req.url ?? "/").split("?")[0];
 
+  if (push && url === "/api/push" && ["PUT", "DELETE"].includes(req.method)) {
+    if (req.headers["content-type"] !== "application/json"
+      || (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin")) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const data = JSON.parse(await readBody(req, 8192));
+      res.writeHead(push.update(req.method, data) ? 204 : 400).end();
+    } catch (error) {
+      res.writeHead(error instanceof SyntaxError ? 400 : 500).end();
+    }
+    return;
+  }
+
   if (url === "/api/source" && req.method === "GET") {
+    if (push) res.setHeader("Mediant-Push-Key", push.publicKey);
     try {
       const body = JSON.stringify(readSources());
       console.log(`mediant: read  ${new Date().toISOString()}  ${targetPath}`);
@@ -440,6 +473,10 @@ server.on("error", (e) => {
 });
 
 server.listen(args.port, "127.0.0.1", () => {
+  if (push) {
+    checkReminders();
+    setInterval(checkReminders, 15000).unref();
+  }
   if (!process.env.MEDIANT_CHILD) {
     console.log(`mediant: serving ${targetPath}`);
     console.log(`mediant: http://localhost:${args.port}`);

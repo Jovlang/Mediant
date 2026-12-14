@@ -1,6 +1,8 @@
 import { parseOrg } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
-import { isClosedTask, TASK_STATES } from "./org/model.ts";
+import { reminders } from "./reminders.ts";
+import { configurePush, pushConfigured } from "./ui/push.ts";
+import { TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
@@ -2393,7 +2395,7 @@ async function init(): Promise<void> {
   });
 
   document.addEventListener("notification-toggled", () => {
-    if (agendaLoaded) render();
+    if (agendaLoaded) refreshLocalReminders();
   });
 
   // If a local Mediant server is running, hydrate from the configured
@@ -2415,7 +2417,9 @@ async function init(): Promise<void> {
  */
 function startClockTicker(): void {
   const tick = (): void => {
-    if (agendaLoaded && document.visibilityState === "visible") render();
+    if (!agendaLoaded || document.visibilityState !== "visible") return;
+    if (reminderDay !== new Date().toDateString()) refreshLocalReminders();
+    render();
   };
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   setTimeout(() => {
@@ -2423,9 +2427,7 @@ function startClockTicker(): void {
     setInterval(tick, 60_000);
   }, msToNextMinute);
   // Also refresh immediately when the tab becomes visible again.
-  document.addEventListener("visibilitychange", () => {
-    if (agendaLoaded && document.visibilityState === "visible") render();
-  });
+  document.addEventListener("visibilitychange", tick);
 }
 
 function showInput(): void {
@@ -2489,6 +2491,12 @@ async function readServerSources(): Promise<{ files: Map<string, SourceData>; in
   const response = await fetch("/api/source");
   if (!response.ok) return null;
   const data = await response.json() as ServerSourceData;
+  const key = response.headers?.get?.("Mediant-Push-Key");
+  if (!serverMode && key) {
+    void configurePush(key).then(() => {
+      if (agendaLoaded) render();
+    }).catch(() => console.warn("Could not refresh push subscription"));
+  }
   if ("files" in data) {
     return { files: new Map(data.files.map(file => [file.path, file])), inbox: data.inbox };
   }
@@ -2611,9 +2619,20 @@ async function loadFromTextarea(source: string): Promise<void> {
   else await queueSourceSave("", source);
 }
 
+let reminderDay = "";
+
+function refreshLocalReminders(): void {
+  const today = new Date();
+  reminderDay = today.toDateString();
+  if (pushConfigured()) return;
+  scheduleNotifications(reminders(entries, today, 1).map(({ title, dateStr, startTime }) =>
+    ({ title, dateStr, startTime })));
+}
+
 function refreshEntries(): void {
   const files = [...new Set([...sources.keys(), ...sourceSaves.keys()])].sort();
   entries = files.flatMap(file => parseOrg(sourceContent(file), file));
+  refreshLocalReminders();
 }
 
 function renderSourceAgenda(): void {
@@ -2649,23 +2668,6 @@ function render(): void {
     monthAhead,
     hideDeadlines,
   });
-
-  // Schedule notifications for today's timed events
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const notifItems: { title: string; dateStr: string; startTime: string }[] = [];
-  for (const day of filteredWeek) {
-    for (const item of day.items) {
-      if (item.startTime && !item.skipped && !isClosedTask(item.entry.todo)) {
-        const d = item.date;
-        const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        if (ds === todayStr) {
-          notifItems.push({ title: item.entry.title, dateStr: ds, startTime: item.startTime });
-        }
-      }
-    }
-  }
-  scheduleNotifications(notifItems);
-
 }
 
 // ── Navigation ───────────────────────────────────────────────────────

@@ -68,7 +68,8 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | `mediant-hide-completed` | Hide completed and cancelled tasks, skipped occurrences and checked checklist rows. The Done and Cancelled filters reveal their respective tasks. |
 | `mediant-hide-deadlines` | Show upcoming deadlines on calendar days instead of in the overview. |
 | `mediant-month-ahead` | Show 30 days. The default is 7. |
-| `mediant-notifications` | `"on"` or `"off"`, off by default. Reminders also require browser permission. |
+| `mediant-push-key` | Public VAPID key for the enabled server subscription on this device. |
+| `mediant-notifications` | Browser timers only. `"on"` or `"off"`, off by default. Reminders also require browser permission. |
 | `mediant-locale` | `en`, `nb`, `it` or `de`. Without a saved choice, use browser language detection with English fallback. |
 | `mediant-org-source` | Raw Org text in static mode, initially empty. Server mode reads and saves files on disk. |
 
