@@ -35,6 +35,24 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("excludes DONE tasks from reminders while keeping open scheduled tasks", async () => {
+    localStorage.setItem("mediant-org-source", [
+      "* DONE Filed",
+      "SCHEDULED: <2026-04-20 Mon 13:00>",
+      "* TODO Review",
+      "SCHEDULED: <2026-04-20 Mon 14:00>",
+    ].join("\n"));
+
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLButtonElement>(".input-load-btn")!.click();
+    await waitFor(() => document.querySelector(".days-card") !== null);
+
+    expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
+      { title: "Review", dateStr: "2026-04-20", startTime: "14:00" },
+    ]);
+  });
+
   it("loads static mode, toggles DONE, edits the series, and saves a recurring occurrence exception", async () => {
     const originalAddEventListener = document.addEventListener.bind(document);
     let keydownHandler: ((e: KeyboardEvent) => void) | null = null;
