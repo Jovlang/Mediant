@@ -10,7 +10,6 @@
 import { createHash } from "node:crypto";
 import http from "node:http";
 import os from "node:os";
-import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,6 +67,12 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distDir = path.resolve(__dirname, "..", "dist");
+if (!fs.existsSync(distDir) || !fs.existsSync(path.join(distDir, "index.html"))) {
+  die(`No build found at ${distDir}\nRun: npm run build`);
+}
+
 const targetPath = path.resolve(args.target ?? DEFAULT_SOURCE_FILE);
 const targetStat = fs.statSync(targetPath, { throwIfNoEntry: false });
 const directoryMode = args.target !== null && targetStat?.isDirectory() === true;
@@ -82,41 +87,26 @@ if (!directoryMode) {
   if (!targetStat) fs.writeFileSync(targetPath, "", { flag: "a" });
 }
 
-function probePort(port) {
-  return new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.once("error", (e) => resolve(e.code === "EADDRINUSE" ? "in-use" : "error"));
-    probe.once("listening", () => probe.close(() => resolve("free")));
-    probe.listen(port, "127.0.0.1");
-  });
-}
-
-// Daemon mode: re-exec ourselves detached with the flag stripped and exit.
+// Wait for the actual listener, including all startup work in the child.
 if (args.daemon && !process.env.MEDIANT_CHILD) {
-  const status = await probePort(args.port);
-  if (status === "in-use") {
-    die(`mediant: port ${args.port} is already in use — another daemon may already be running`);
-  }
   const childArgs = process.argv.slice(1).filter((a) => a !== "--daemon");
   const child = spawn(process.execPath, childArgs, {
     detached: true,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
     env: { ...process.env, MEDIANT_CHILD: "1" },
   });
+  child.once("error", error => die(error.message));
+  child.once("exit", (code, signal) => die(`mediant: startup failed (${signal ?? code})`));
+  const message = await new Promise(resolve => child.once("message", resolve));
+  if (message !== "ready") die(message.error);
+  child.disconnect();
   child.unref();
   console.log(`mediant: started in background (pid ${child.pid})`);
   console.log(`mediant: http://localhost:${args.port}`);
-  console.log(`mediant: stop with: pkill mediant`);
+  console.log(`mediant: stop with: kill ${child.pid}`);
   process.exit(0);
 }
-
 process.title = "mediant";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distDir = path.resolve(__dirname, "..", "dist");
-if (!fs.existsSync(distDir) || !fs.existsSync(path.join(distDir, "index.html"))) {
-  die(`No build found at ${distDir}\nRun: npm run build`);
-}
 
 const MIME = {
   ".webmanifest": "application/manifest+json",
@@ -488,8 +478,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on("error", (e) => {
-  if (e.code === "EADDRINUSE") die(`Port ${args.port} is in use`);
-  die(`server error: ${e.message}`);
+  const error = e.code === "EADDRINUSE" ? `Port ${args.port} is in use` : `server error: ${e.message}`;
+  if (process.env.MEDIANT_CHILD && process.connected) {
+    process.send({ error }, () => process.exit(1));
+  } else die(error);
 });
 
 server.listen(args.port, "127.0.0.1", () => {
@@ -497,6 +489,7 @@ server.listen(args.port, "127.0.0.1", () => {
     checkReminders();
     setInterval(checkReminders, 15000).unref();
   }
+  if (process.env.MEDIANT_CHILD && process.connected) process.send("ready");
   if (!process.env.MEDIANT_CHILD) {
     console.log(`mediant: serving ${targetPath}`);
     console.log(`mediant: http://localhost:${args.port}`);

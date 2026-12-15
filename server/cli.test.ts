@@ -8,7 +8,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -40,6 +40,35 @@ afterAll(async () => {
 });
 
 describe("server/cli.mjs", () => {
+  it("reports daemon readiness only after binding and fails on a busy port or missing build", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mediant-daemon-"));
+    const port = await getFreePort();
+    const cli = path.join(repoRoot, "server/cli.mjs");
+    const launch = script => spawnSync(process.execPath, [script, "--daemon", "--port", String(port)],
+      { cwd: dir, encoding: "utf8", timeout: 3000 });
+    let pid;
+    try {
+      const copy = path.join(dir, "server/cli.mjs");
+      await fs.mkdir(path.dirname(copy));
+      await fs.copyFile(cli, copy);
+      const missing = launch(copy);
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain("No build found");
+      const started = launch(cli);
+      pid = Number(started.stdout.match(/pid (\d+)/)?.[1]);
+      expect(started.status).toBe(0);
+      expect(pid).toBeGreaterThan(0);
+      expect((await fetch(`http://127.0.0.1:${port}/api/source`)).status).toBe(200);
+      const busy = launch(cli);
+      expect(busy.status).toBe(1);
+      expect(busy.stderr).toContain("in use");
+      expect(busy.stdout).not.toContain("started");
+    } finally {
+      if (pid) process.kill(pid, "SIGTERM");
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("checks public hosts, origins and source media types before writing", async () => {
     const server = await startServer("original");
     const url = server.url("/api/source");

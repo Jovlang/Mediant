@@ -126,7 +126,7 @@ mediant ~/org/ --daemon
 
 See the [server API](docs/API.md) for reading, saving and watching files.
 
-A daemon prints its PID. Stop it with `kill <pid>`.
+The CLI prints the daemon PID once the server is listening and exits with a failure status if startup fails. Stop it with `kill <pid>`.
 
 The server binds to `127.0.0.1` and has no built-in authentication. Use Tailscale, an SSH tunnel or an appropriately secured reverse proxy for remote access.
 
