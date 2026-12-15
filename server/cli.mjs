@@ -347,7 +347,21 @@ function readBody(req, limit = MAX_BODY_BYTES) {
   });
 }
 
+// Match the public authority including any non-default port. Proxies
+// must pass the original Host through to the listener.
+const allowedHosts = new Set([
+  `localhost:${args.port}`, `127.0.0.1:${args.port}`,
+  ...(args.port === 80 ? ["localhost", "127.0.0.1"] : []),
+  ...(process.env.MEDIANT_ALLOWED_HOSTS ?? "").toLowerCase().split(",").map(host => host.trim()).filter(Boolean),
+]);
+
 const server = http.createServer(async (req, res) => {
+  const host = req.headers.host?.toLowerCase();
+  const origin = req.headers.origin?.toLowerCase();
+  if (!allowedHosts.has(host) || (origin !== undefined && origin !== `http://${host}` && origin !== `https://${host}`)) {
+    res.writeHead(403).end();
+    return;
+  }
   const url = (req.url ?? "/").split("?")[0];
 
   const pushTest = url === "/api/push/test" && req.method === "POST";
@@ -384,6 +398,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url === "/api/source" && req.method === "PUT") {
+    if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      res.writeHead(415).end("expected application/json");
+      return;
+    }
     try {
       const rawBody = await readBody(req);
       let payload;

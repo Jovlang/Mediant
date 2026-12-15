@@ -40,6 +40,30 @@ afterAll(async () => {
 });
 
 describe("server/cli.mjs", () => {
+  it("checks public hosts, origins and source media types before writing", async () => {
+    const server = await startServer("original");
+    const url = server.url("/api/source");
+    const { version } = await (await fetch(url)).json();
+    const request = (host, origin, type = "application/json") => new Promise((resolve, reject) => {
+      const req = http.request(url, {
+        method: origin ? "PUT" : "GET",
+        headers: { host, ...(origin && { origin }), "content-type": type },
+      }, response => {
+        response.resume();
+        resolve(response.statusCode);
+      });
+      req.on("error", reject);
+      req.end(origin ? JSON.stringify({ version, content: "updated" }) : undefined);
+    });
+    expect(await request("evil.example")).toBe(403);
+    expect(await request("other.example:8443")).toBe(200);
+    expect(await request("agenda.example", "https://evil.example")).toBe(403);
+    expect(await request("agenda.example", "null")).toBe(403);
+    expect(await request("agenda.example", "https://agenda.example", "text/plain")).toBe(415);
+    expect(await fs.readFile(server.orgPath, "utf8")).toBe("original");
+    expect(await request("agenda.example", "https://agenda.example")).toBe(200);
+  });
+
   it("serves the Org source as JSON with version info", async () => {
     const server = await startServer("** TODO First\n");
     const response = await fetch(server.url("/api/source"));
@@ -110,7 +134,7 @@ describe("server/cli.mjs", () => {
     };
     const put = async (content, version) => {
       const response = await fetch(server.url("/api/source"), {
-        method: "PUT",
+        method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content, version, ...(mode === "directory" && { path: "work.org" }) }),
       });
       return { status: response.status, ...await response.json() };
@@ -175,7 +199,7 @@ describe("server/cli.mjs", () => {
     const url = server.url("/api/source");
     const get = async () => (await (await fetch(url)).json()).files[0];
     const put = (version, content) => fetch(url, {
-      method: "PUT", body: JSON.stringify({ path: "work.org", version, content }),
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: "work.org", version, content }),
     });
     expect((await put((await get()).version, "first")).status).toBe(200);
     await fs.writeFile(path.join(server.dirPath, "replacement"), "other");
@@ -192,7 +216,7 @@ describe("server/cli.mjs", () => {
     await fs.symlink(target, server.orgPath);
     const url = server.url("/api/source");
     const { version } = await (await fetch(url)).json();
-    const saved = await fetch(url, { method: "PUT", body: JSON.stringify({ version, content: "edited" }) });
+    const saved = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, content: "edited" }) });
     expect(saved.status).toBe(200);
     expect(await fs.readlink(server.orgPath)).toBe(target);
     expect(await fs.readFile(target, "utf8")).toBe("edited");
@@ -233,7 +257,7 @@ describe("server/cli.mjs", () => {
     const main = source.files[0];
     const work = source.files[1];
     const put = async (path, content, version) => fetch(server.url("/api/source"), {
-      method: "PUT",
+      method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path, content, version }),
     });
     expect((await put("work.org", "** DONE Work task\n", work.version)).status).toBe(200);
@@ -257,7 +281,7 @@ describe("server/cli.mjs", () => {
     expect(existsSync(path.join(server.dirPath, "Mediant.org"))).toBe(false);
 
     const put = async (content, version) => fetch(server.url("/api/source"), {
-      method: "PUT",
+      method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: "Mediant.org", content, version }),
     });
     const first = await put("** TODO First capture\n", "");
@@ -294,7 +318,7 @@ describe("server/cli.mjs", () => {
       await fs.unlink(path.join(server.dirPath, "renamed.org"));
       expect((await nextChange()).map(file => file.path)).toEqual(["personal.org"]);
       const stale = await fetch(server.url("/api/source"), {
-        method: "PUT",
+        method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path: "work.org", content: "Stale edit", version: replaced.version }),
       });
       expect(stale.status).toBe(409);
@@ -327,6 +351,7 @@ async function startServer(initialSource: string): Promise<{
   const port = await getFreePort();
   const proc = spawn(process.execPath, ["server/cli.mjs", orgPath, "--port", String(port)], {
     cwd: repoRoot,
+    env: { ...process.env, MEDIANT_ALLOWED_HOSTS: "agenda.example, other.example:8443" },
     stdio: ["ignore", "pipe", "pipe"],
   });
 

@@ -66,3 +66,5 @@ Send same-origin requests to `/api/push` with `Content-Type: application/json`. 
 To test delivery, send the browser subscription JSON to `POST /api/push/test` with the same content type. The server matches the endpoint and auth key against a registered subscription and sends a fixed message immediately. A 204 means provider acceptance, 410 indicates a missing or expired subscription, and 502 indicates delivery failure. Tests leave the reminder schedule and delivery receipts unchanged.
 
 Treat endpoints and subscription keys as private. No subscription list is exposed.
+
+The CLI rejects unlisted Host headers and any supplied Origin outside HTTP or HTTPS on the same host and port (403). See [server setup](../README.md#server-mode) for MEDIANT_ALLOWED_HOSTS. Source PUT requires application/json (415 otherwise), optionally with charset parameters.

@@ -128,6 +128,8 @@ A daemon prints its PID. Stop it with `kill <pid>`.
 
 The server binds to `127.0.0.1` and has no built-in authentication. Use Tailscale, an SSH tunnel or an appropriately secured reverse proxy for remote access.
 
+By default the CLI accepts `localhost` and `127.0.0.1` on the listening port. For a proxy or tunnel, set `MEDIANT_ALLOWED_HOSTS=agenda.example,localhost:8888` to add exact public hosts including any non-default ports. Preserve the public Host header at the proxy.
+
 ### Web Push reminders
 
 To receive reminders with the agenda closed, run the server continuously. Replace the example address with your contact email and set the time zone used by your Org files.
