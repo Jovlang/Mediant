@@ -1,7 +1,7 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
 import { STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
 import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
-import { applyEdits, insertLines, mapOffset, removeLines, type Edit } from "./edits.ts";
+import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
@@ -424,7 +424,7 @@ export function deleteOrgBlockInSource(source: string, number: number, offset?: 
 
 function appendAt(doc: OrgDocument, at: number, text: string): string {
   const eol = doc.elements.find(el => el.line.start === at)?.line.eol || doc.eol;
-  const prefix = at && !/[\r\n]/.test(doc.source[at - 1]) ? eol : "";
+  const prefix = needsLineBreakBefore(doc, at) ? eol : "";
   const block = text.trimEnd().replace(/\r\n|[\r\n]/g, eol);
   return applyEdits(doc.source, [insert(at, prefix + block + eol)]);
 }

@@ -722,3 +722,13 @@ it("keeps quick captures beginning with the Org COMMENT keyword visible", () => 
   }
   expect(parseOrg(appendQuickCaptureToTasks("", "COMMENTARY"))[1].title).toBe("COMMENTARY");
 });
+
+it("inserts directly after a BOM at EOF or before the first heading", () => {
+  const bom = "\uFEFF";
+  expect(appendOrgTextToSource(bom, "* First")).toBe(bom + "* First\n");
+  expect(appendQuickCaptureToTasks(bom, "First")).toBe(bom + "* Tasks\n** TODO First\n");
+  const broken = "* Notes\r\n#+begin_src js";
+  expect(appendQuickCaptureToTasks(bom + broken, "First"))
+    .toBe(bom + "* Tasks\r\n** TODO First\r\n" + broken);
+  expect(appendOrgTextToSource(bom + "x", "* Next")).toBe(bom + "x\n* Next\n");
+});

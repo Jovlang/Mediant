@@ -24,8 +24,13 @@ export function mapOffset(offset: number, edits: readonly Edit[]): number | unde
   return result;
 }
 
+export function needsLineBreakBefore(doc: OrgDocument, at: number): boolean {
+  const contentStart = doc.source.startsWith("\uFEFF") ? 1 : 0;
+  return at > contentStart && !/[\r\n]/.test(doc.source[at - 1]);
+}
+
 export function insertLines(doc: OrgDocument, at: number, lines: readonly string[], eol = doc.eol): Edit {
-  const needsPrefix = at > 0 && !/[\r\n]/.test(doc.source[at - 1]);
+  const needsPrefix = needsLineBreakBefore(doc, at);
   const needsSuffix = at < doc.source.length || !needsPrefix;
   return { start: at, end: at, text: (needsPrefix ? eol : "") + lines.join(eol) + (needsSuffix ? eol : "") };
 }
