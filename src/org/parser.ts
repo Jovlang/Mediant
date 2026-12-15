@@ -108,6 +108,9 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
 }
 
 export function parseOrg(source: string, sourceFile = ""): OrgEntry[] {
-  const doc = parseDocument(source);
+  return projectEntries(parseDocument(source), sourceFile);
+}
+
+export function projectEntries(doc: OrgDocument, sourceFile = ""): OrgEntry[] {
   return doc.headings.filter(h => !h.commented).map(h => projectHeading(doc, interpretSection(doc, h), sourceFile));
 }

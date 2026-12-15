@@ -35,6 +35,17 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("warns about unclosed drawers and opaque blocks even when headings are hidden", async () => {
+    localStorage.setItem("mediant-org-source", "* One\n:PROPERTIES:\n* Two\n#+begin_src js\n* TODO Hidden");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLButtonElement>(".input-load-btn")!.click();
+    const warning = document.querySelector(".source-warning")!;
+    expect(warning.textContent).toContain("2 · :PROPERTIES:");
+    expect(warning.textContent).toContain("4 · #+begin_src js");
+    expect(document.querySelector("#agenda")!.textContent).not.toContain("Hidden");
+  });
+
   it("excludes DONE and CANCELLED tasks from reminders while keeping open scheduled tasks", async () => {
     localStorage.setItem("mediant-org-source", [
       "* CANCELLED Meeting",

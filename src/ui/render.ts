@@ -14,6 +14,7 @@ import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../da
 import { t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
+  readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
   readonly activeTagFilters?: readonly string[];
   readonly activePriorityFilter?: "A" | "B" | "C" | null;
@@ -102,6 +103,18 @@ function renderAgendaBase(
   const startDate = week[0].date;
   const endDate = week[week.length - 1].date;
   container.appendChild(renderHeader(startDate, endDate, options));
+
+  if (options.unclosedLocations?.length) {
+    const warning = el("aside", "source-warning");
+    warning.setAttribute("role", "status");
+    warning.textContent = t("unclosedSource");
+    for (const location of options.unclosedLocations) {
+      const line = el("div");
+      line.textContent = location;
+      warning.append(line);
+    }
+    container.append(warning);
+  }
 
   const hideSkipped = options.hideCompletedAndSkipped ?? false;
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);

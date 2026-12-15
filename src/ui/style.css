@@ -2152,3 +2152,16 @@ body:has(.add-panel[open]) {
   margin: .6rem 0;
   font: .9rem var(--font-mono);
 }
+
+.source-warning {
+  margin-block: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-card);
+  border-inline-start: 4px solid #d99525;
+  overflow-wrap: anywhere;
+}
+
+.source-warning div {
+  margin-top: 0.25rem;
+  font: 0.9rem var(--font-mono);
+}

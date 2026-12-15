@@ -1,4 +1,5 @@
-import { parseOrg } from "./org/parser.ts";
+import { parseDocument } from "./org/document.ts";
+import { projectEntries } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
 import { configurePush, pushConfigured } from "./ui/push.ts";
@@ -32,6 +33,7 @@ const MONTH_AHEAD_DAYS = 30;
 // ── State ────────────────────────────────────────────────────────────
 
 let entries: OrgEntry[] = [];
+let unclosedLocations: string[] = [];
 let currentStart = todayMidnight();
 // Static and single-file server mode both use the unnamed source.
 let sources = new Map<string, SourceData>([["", {
@@ -2633,7 +2635,14 @@ function refreshLocalReminders(): void {
 
 function refreshEntries(): void {
   const files = [...new Set([...sources.keys(), ...sourceSaves.keys()])].sort();
-  entries = files.flatMap(file => parseOrg(sourceContent(file), file));
+  unclosedLocations = [];
+  entries = files.flatMap(file => {
+    const doc = parseDocument(sourceContent(file));
+    for (const { open } of doc.unclosed) {
+      unclosedLocations.push(`${file ? file + ":" : ""}${open.number} · ${open.text.trim().slice(0, 80)}`);
+    }
+    return projectEntries(doc, file);
+  });
   refreshLocalReminders();
 }
 
@@ -2662,6 +2671,7 @@ function render(): void {
 
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
+    unclosedLocations,
     activeTaskState,
     activeTagFilters: [...activeTagFilters].sort(),
     activePriorityFilter,
