@@ -213,6 +213,7 @@ function scanPlanning(line: Line, h: HeadingBuilder, objects: OrgObject[]): bool
 function sourceLines(source: string): Line[] {
   const lines: Line[] = [];
   const pattern = /([^\r\n]*)(\r\n|\n|\r|$)/g;
+  if (source.startsWith("\uFEFF")) pattern.lastIndex = 1;
   for (const match of source.matchAll(pattern)) {
     if (!match[0]) break;
     const start = match.index!;
@@ -373,7 +374,8 @@ export function parseDocument(source: string): OrgDocument {
 }
 
 export function serializeDocument(doc: OrgDocument): string {
-  return doc.elements.map(({ line }) => slice(doc.source, line)).join("");
+  const prefix = doc.source.slice(0, doc.elements[0]?.line.start);
+  return prefix + doc.elements.map(({ line }) => slice(doc.source, line)).join("");
 }
 
 export function description(doc: OrgDocument, container?: Container): string {

@@ -211,3 +211,11 @@ describe("timestamp boundaries", () => {
     expect(toggleDoneInSource(mixed, 1)).toBe(mixed.replace("12-12", "12-19"));
   });
 });
+
+it("keeps a leading BOM outside first-line syntax and edit spans", () => {
+  const source = "\uFEFF* TODO First\r\n* Second\r\n";
+  expect(serializeDocument(parseDocument(source))).toBe(source);
+  expect(serializeDocument(parseDocument("\uFEFF"))).toBe("\uFEFF");
+  expect(parseOrg(source)[0]).toMatchObject({ title: "First", todo: "TODO", sourceLineNumber: 1 });
+  expect(deleteOrgBlockInSource(source, 1)).toBe("\uFEFF* Second\r\n");
+});

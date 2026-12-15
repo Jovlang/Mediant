@@ -57,7 +57,7 @@ Emacs Org is the reference for the document grammar. The parser indexes structur
 
 | Source | Structural and agenda behavior |
 | --- | --- |
-| Headings and sections | Stars at column zero establish outline ancestry. Each heading has its own section and a separate subtree extent. The preamble remains part of the document. A `COMMENT` heading and its descendants stay out of the agenda. |
+| Headings and sections | A leading UTF-8 BOM is preserved outside the first line’s syntax. Stars at column zero establish outline ancestry. Each heading has its own section and a separate subtree extent. The preamble remains part of the document. A `COMMENT` heading and its descendants stay out of the agenda. |
 | Heading fields | The agenda uses `NEXT`, `TODO`, `WAITING`, `SOMEDAY`, `DONE`, `CANCELLED`, priorities A–C and local and inherited tags. A declared custom TODO keyword is a separate source field. The task controls use the six built-in states. Progress cookies stay in the title. |
 | Planning | Immediate `SCHEDULED:`, `DEADLINE:` and `CLOSED:` fields can share a line. Consecutive planning lines are accepted for existing files. Each supported active scheduled or deadline timestamp generates its own appearances. Closing logs remain in the source. |
 | Paragraphs, lists and tables | Active dates can occur in heading titles, prose, list items and Org table cells. Indentation identifies nested items. Unordered and numeric ordered bullets can carry checkbox markers. |
