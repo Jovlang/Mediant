@@ -491,6 +491,7 @@ function sanitizeQuickCaptureHeading(rawText: string): string {
   return rawText
     .replace(/\s+/g, " ")
     .trim()
+    .replace(/^COMMENT(?=\s|$)/, ",COMMENT")
     .replace(/^(\[#([A-C])\]\s*)/, "#$2 ")
     .replace(/\[(\d+)\/(\d+)\]/g, "($1/$2)")
     .replace(/\[(\d+)%\]/g, "($1%)")

@@ -175,6 +175,8 @@ NEXT: Prepare rehearsal
 WAITING: !! Permit reply #work
 ```
 
+Quick capture prefixes a leading `COMMENT` keyword with a comma so Org keeps the task visible.
+
 Click a calendar day to create an event on that date. Click an existing item to edit it. Valid changes save automatically.
 
 Click tags or priority indicators to filter the agenda. Use the settings menu to filter by task status.

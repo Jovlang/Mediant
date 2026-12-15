@@ -714,3 +714,11 @@ describe("appendQuickCaptureToTasks", () => {
     expect(task.title).toBe("Ship it");
   });
 });
+
+it("keeps quick captures beginning with the Org COMMENT keyword visible", () => {
+  for (const text of ["COMMENT", "COMMENT on draft", "NEXT: !! COMMENT on draft #work"]) {
+    const source = appendQuickCaptureToTasks("", text);
+    expect(parseOrg(source)[1].title).toMatch(/^,COMMENT/);
+  }
+  expect(parseOrg(appendQuickCaptureToTasks("", "COMMENTARY"))[1].title).toBe("COMMENTARY");
+});
