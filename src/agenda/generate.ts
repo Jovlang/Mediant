@@ -131,7 +131,7 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
 }
 
 /**
- * Collect open tasks that are past their DEADLINE or SCHEDULED date.
+ * Collect past planning dates and open tasks whose plain dates have all passed.
  * Returns items sorted by most overdue first (highest daysOverdue).
  * Only includes open tasks where daysOverdue > 0.
  */
@@ -141,6 +141,17 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 
   for (const entry of entries) {
     if (entry.todo === null || isClosedTask(entry.todo)) continue;
+
+    if (!entry.planning.length && entry.timestamps.length && !entry.timestamps.some(ts => ts.repeater)) {
+      const latest = entry.timestamps.reduce((a, b) => (a.endDate ?? a.date) >= (b.endDate ?? b.date) ? a : b);
+      const dueDate = toDate(closingEndpoint(latest) ?? latest);
+      if (dueDate < today) {
+        results.push({
+          entry, dueDate, daysOverdue: diffCalendarDays(today, dueDate),
+          kind: "timestamp", sourceTimestamp: latest, baseDate: null, instanceNote: null,
+        });
+      }
+    }
 
     for (const plan of entry.planning) {
       const occurrence = findLatestPastPlanningOccurrence(entry, plan.timestamp, today);

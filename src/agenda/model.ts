@@ -70,14 +70,14 @@ export interface DeadlineItem {
 }
 
 /**
- * An open task that is past its deadline or scheduled date.
+ * An open task that is past a planning date or its last plain date.
  * Shown in the "Overdue" section at the top of the agenda.
  */
 export interface OverdueItem {
   readonly entry: OrgEntry;
   readonly dueDate: Date;
   readonly daysOverdue: number;
-  readonly kind: "deadline" | "scheduled";
+  readonly kind: "deadline" | "scheduled" | "timestamp";
   readonly sourceTimestamp: OrgTimestamp;
   readonly baseDate: string | null;
   readonly instanceNote: string | null;

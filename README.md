@@ -44,6 +44,8 @@ Deadlines have gravity.
 
 The overview brings overdue tasks and approaching deadlines to your attention, independently of the calendar. Upcoming deadlines are shown up to 30 days ahead by default.
 
+An open task with only non-repeating plain timestamps appears once in the overdue overview after its last date has passed. A range counts through its closing day.
+
 ### Calendar
 
 A rolling seven-day agenda shows scheduled tasks, events, recurring occurrences and multi-day periods. Expand it to 30 days whenever you need a broader perspective.

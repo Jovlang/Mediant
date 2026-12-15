@@ -767,6 +767,22 @@ describe("collectOverdueItems", () => {
   // Reference date: April 10, 2026
   const APRIL_10 = new Date(2026, 3, 10);
 
+  it("keeps open tasks overdue after their last plain date or range ends", () => {
+    const entries = parseOrg([
+      "* TODO Lost <2026-04-05>",
+      "* NEXT Range", "<2026-04-01>--<2026-04-09> <2026-04-03>",
+      "* DONE Closed <2026-04-01>",
+      "* Event <2026-04-01>",
+      "* TODO Today <2026-04-01> <2026-04-10>",
+      "* TODO Continuing <2026-04-01>--<2026-04-11>",
+      "* TODO Repeats <2026-04-01 +1w>",
+      "* TODO Planned <2026-04-01>", "DEADLINE: <2026-04-15>",
+    ].join("\n"));
+    const items = collectOverdueItems(entries, APRIL_10);
+    expect(items.map(item => [item.kind, item.daysOverdue])).toEqual([["timestamp", 5], ["timestamp", 1]]);
+    expect(items[1].sourceTimestamp).toBe(entries[1].timestamps[0]);
+  });
+
   it("returns TODO items past their deadline", () => {
     const entries = [
       entry({
