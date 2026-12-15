@@ -114,9 +114,14 @@ export interface EntryFields {
   readonly deadline: string;
 }
 
+// A literal COMMENT keyword would hide the heading and its entire subtree.
+function escapeTitle(title: string): string {
+  return title.replace(/^COMMENT(?=\s|$)/, ",COMMENT");
+}
+
 /** Choose a conventional layout only when creating new source. */
 export function formatCapture(fields: EntryFields, level: number): string {
-  const lines = [[ "*".repeat(level), fields.status, fields.priority, fields.title, fields.tags ].filter(Boolean).join(" ")];
+  const lines = [[ "*".repeat(level), fields.status, fields.priority, escapeTitle(fields.title), fields.tags ].filter(Boolean).join(" ")];
   const planning = [];
   if (fields.deadline) planning.push("DEADLINE: " + fields.deadline);
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
@@ -184,7 +189,7 @@ export function editEntryFields(source: string, number: number, next: EntryField
   const bodyEnd = doc.unclosed.find(c => c.open.start >= h.line.end && c.open.start < h.sectionEnd)?.open.start ?? h.sectionEnd;
   const value = (doc: OrgDocument, field?: Span) => field ? slice(doc.source, field) : "";
   for (const key of ["status", "priority", "title", "tags"] as const) {
-    const wanted = next[key];
+    const wanted = key === "title" ? escapeTitle(next.title) : next[key];
     const original = h[key];
     if (wanted === before[key] || wanted === value(doc, original)) continue;
     if (original) {
@@ -458,7 +463,7 @@ export function appendQuickCaptureToTasks(source: string, rawText: string): stri
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
   const { priority, body, tags } = parseQuickCapture(text.slice(statusPrefix?.[0].length ?? 0));
-  const headingText = sanitizeQuickCaptureHeading(body);
+  const headingText = escapeTitle(sanitizeQuickCaptureHeading(body));
   if (!headingText && priority === null && tags.length === 0) return source;
 
   const priorityStr = priority !== null ? `[#${priority}] ` : "";
@@ -491,7 +496,6 @@ function sanitizeQuickCaptureHeading(rawText: string): string {
   return rawText
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^COMMENT(?=\s|$)/, ",COMMENT")
     .replace(/^(\[#([A-C])\]\s*)/, "#$2 ")
     .replace(/\[(\d+)\/(\d+)\]/g, "($1/$2)")
     .replace(/\[(\d+)%\]/g, "($1%)")

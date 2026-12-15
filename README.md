@@ -177,7 +177,7 @@ NEXT: Prepare rehearsal
 WAITING: !! Permit reply #work
 ```
 
-Quick capture prefixes a leading `COMMENT` keyword with a comma so Org keeps the task visible.
+Quick capture and the editor prefix a leading `COMMENT` keyword with a visible comma so Org keeps the heading and its children visible.
 
 Click a calendar day to create an event on that date. Click an existing item to edit it. Valid changes save automatically.
 

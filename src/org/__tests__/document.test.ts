@@ -3,7 +3,7 @@ import { parseDocument, serializeDocument, slice } from "../document.ts";
 import type { RecurrenceException } from "../model.ts";
 import { parseOrg, parseOverride } from "../parser.ts";
 import { removeProperty, upsertProperty } from "../drawer.ts";
-import { appendAgendaItemToSource, deleteOrgBlockInSource, editEntryFields, toggleCheckboxInSource,
+import { appendAgendaItemToSource, deleteOrgBlockInSource, editEntryFields, formatCapture, toggleCheckboxInSource,
   toggleDoneInSource, type EntryFields } from "../sourceEdit.ts";
 import { expandOccurrences, parseTimestamps } from "../timestamp.ts";
 import { generateAgenda } from "../../agenda/generate.ts";
@@ -218,4 +218,16 @@ it("keeps a leading BOM outside first-line syntax and edit spans", () => {
   expect(serializeDocument(parseDocument("\uFEFF"))).toBe("\uFEFF");
   expect(parseOrg(source)[0]).toMatchObject({ title: "First", todo: "TODO", sourceLineNumber: 1 });
   expect(deleteOrgBlockInSource(source, 1)).toBe("\uFEFF* Second\r\n");
+});
+
+it("keeps panel captures and renamed subtrees visible with literal COMMENT titles", () => {
+  const draft = { ...fields, title: "COMMENT plan", priority: "[#A]" };
+  const captured = appendAgendaItemToSource("", formatCapture(draft, 1));
+  expect(captured).toContain("** TODO [#A] ,COMMENT plan");
+  expect(parseOrg(captured)[1].title).toBe(",COMMENT plan");
+  const source = "* TODO Real\n** TODO Child";
+  const renamed = editEntryFields(source, 1, draft, fields);
+  expect(parseOrg(renamed).map(entry => entry.title)).toEqual([",COMMENT plan", "Child"]);
+  expect(editEntryFields(renamed, 1, { ...draft, title: ",COMMENT plan" })).toBe(renamed);
+  expect(formatCapture({ ...fields, status: "", title: "COMMENT" }, 1)).toBe("* ,COMMENT");
 });
