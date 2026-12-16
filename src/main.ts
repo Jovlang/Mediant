@@ -2167,7 +2167,7 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
   const base = selectedTimestamp(entry) ?? null;
   refs.occurrenceMeta.textContent = formatOccurrenceHeader(editingBaseDate, base);
 
-  const ex: RecurrenceException | undefined = base?.taskRule ? undefined : (base?.exceptions ?? entry.exceptions).get(editingBaseDate);
+  const ex: RecurrenceException | undefined = (base?.exceptions ?? entry.exceptions).get(editingBaseDate);
   const override = ex?.override ?? null;
   const note = ex?.note ?? null;
   const isSkipped = override?.kind === "cancelled";
@@ -2196,13 +2196,6 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
   refs.occMoveSummonBtn.style.display = showMove ? "none" : "";
   refs.occNoteSummonBtn.style.display = showNote ? "none" : "";
   refs.occSummonRow.style.display = showCancel && showMove && showNote ? "none" : "";
-
-  if (base?.taskRule) {
-    refs.occSummonRow.style.display = refs.skipCheckboxRow.style.display = "none";
-    refs.occMoveFieldsWrapper.style.display = refs.occNoteFieldsWrapper.style.display = "none";
-    refs.clearOverrideBtn.style.display = "none";
-    refs.endSeriesCheckboxRow.style.display = "";
-  }
 
   // Autosave stores parsed notes trimmed, so avoid normalizing a focused
   // textarea while the user is typing a space before the next word.

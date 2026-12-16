@@ -24,6 +24,7 @@
 import { isClosedTask, type OrgEntry, type RecurrenceOverride } from "../org/model.ts";
 import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 import {
+  currentTaskOccurrence,
   closingEndpoint,
   expandOccurrences,
   isDateOnly,
@@ -266,6 +267,10 @@ function findNextPlanningOccurrence(
   ts: OrgTimestamp,
   today: Date,
 ): OccurrenceInstance | null {
+  if (ts.taskRule) {
+    const current = currentTaskOccurrence(ts);
+    return current && current.date >= today ? current : null;
+  }
   if (!ts.repeater) {
     const dueDate = toDate(ts);
     return diffCalendarDays(dueDate, today) >= 0
@@ -296,6 +301,10 @@ function findLatestPastPlanningOccurrence(
   ts: OrgTimestamp,
   today: Date,
 ): OccurrenceInstance | null {
+  if (ts.taskRule) {
+    const current = currentTaskOccurrence(ts);
+    return current && current.date < today ? current : null;
+  }
   const yesterdayEnd = new Date(today.getTime() - 1);
 
   if (!ts.repeater) {

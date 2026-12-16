@@ -824,14 +824,14 @@ Only called when `org-agenda-show-all-dates' is nil."
         ("WEEKLY" (+ day (* 7 jump) (- (mod (1- day) 7))))
         (_ (+ day jump))))))
 
-(defun mediant-org-agenda--next-task-day (rule stamp skip until)
-  "Find the next matching day after STAMP under RULE, respecting SKIP and UNTIL."
+(defun mediant-org-agenda--next-task-day (rule stamp skip until after exceptions)
+  "Find a RULE match for STAMP beyond AFTER, respecting SKIP, UNTIL and EXCEPTIONS."
   (let* ((start (mediant-org-agenda--iso-to-abs (substring (org-element-property :raw-value stamp) 1 11)))
          (hour (org-element-property :hour-start stamp))
          (minutes (and hour (+ (* hour 60) (org-element-property :minute-start stamp))))
          (today (calendar-absolute-from-gregorian (calendar-current-date)))
          (now (decode-time))
-         (day (max (1+ start)
+         (day (max (1+ after)
                    (if (not skip) start
                      (if (> (or minutes 0) (+ (* 60 (nth 2 now)) (nth 1 now))) today (1+ today)))))
          (limit (min (calendar-absolute-from-gregorian '(12 31 9999))
@@ -841,9 +841,131 @@ Only called when `org-agenda-show-all-dates' is nil."
                 (or (= 1 (plist-get rule :step))
                     (<= (setq day (mediant-org-agenda--align-period rule start day)) limit))
                 (not (and (mediant-org-agenda--rule-match rule start day)
-                          (mediant-org-agenda--local-slot-p day minutes))))
+                          (mediant-org-agenda--local-slot-p day minutes)
+                          (not (eq (plist-get (plist-get (cdr (assoc (mediant-org-agenda--abs-to-iso day)
+                                                                    exceptions)) :override) :kind)
+                                   'cancelled)))))
       (setq day (1+ day)))
     (and (<= day limit) day)))
+
+(defun mediant-org-agenda--task-plan ()
+  "Resolve a rule and its first outstanding slot in the narrowed heading."
+  (let* ((tree (org-element-parse-buffer))
+         (pairs (mediant-org-agenda--drawer-pairs tree))
+         (rule (and (= 1 (cl-count "RRULE" pairs :key #'car :test #'equal))
+                    (mediant-org-agenda--parse-rule (cdr (assoc "RRULE" pairs)))))
+         (planning (org-element-map tree 'planning #'identity nil t))
+         (scheduled (org-element-property :scheduled planning))
+         (deadline (org-element-property :deadline planning))
+         (stamp (or scheduled deadline))
+         (raw (org-element-property :raw-value stamp)))
+    (when (and rule raw (not (and scheduled deadline))
+               (string-prefix-p "<" raw) (not (string-match-p ">--<" raw))
+               (mediant-org-agenda--valid-date-p (substring raw 1 11))
+               (not (org-element-property :repeater-type stamp)))
+      (let* ((until (and mediant-org-agenda-enable-series-until
+                         (mediant-org-agenda-read-series-until nil pairs)))
+             (exceptions (and mediant-org-agenda-enable-exceptions
+                              (mediant-org-agenda-read-exceptions nil pairs)))
+             (base (mediant-org-agenda--iso-to-abs (substring raw 1 11)))
+             (ex (cdr (assoc (substring raw 1 11) exceptions))))
+        (when (eq (plist-get (plist-get ex :override) :kind) 'cancelled)
+          (setq base (mediant-org-agenda--next-task-day rule stamp nil until base exceptions)
+                ex (and base (cdr (assoc (mediant-org-agenda--abs-to-iso base) exceptions)))))
+        (list :stamp stamp :kind (if scheduled 'scheduled 'deadline)
+              :rule rule :until until :exceptions exceptions :base base :exception ex
+              :skip (equal (downcase (or (cdr (assoc "RRULE-MODE" pairs)) "")) "skip"))))))
+
+(defun mediant-org-agenda--task-display-stamp (plan)
+  "Render PLAN's effective timestamp, retaining duration and warning offsets."
+  (let* ((stamp (plist-get plan :stamp))
+         (raw (org-element-property :raw-value stamp))
+         (hour (org-element-property :hour-start stamp))
+         (minutes (and hour (+ (* hour 60) (org-element-property :minute-start stamp))))
+         (base (plist-get plan :base))
+         (target (mediant-org-agenda--target-for-override
+                  base minutes (plist-get (plist-get plan :exception) :override)))
+         (day (or (plist-get target :date-abs) base))
+         (start (plist-get target :start))
+         (duration (and minutes (string-match-p "[0-9]:[0-9][0-9]-[0-9]" raw)
+                        (mod (- (+ (* 60 (org-element-property :hour-end stamp))
+                                   (org-element-property :minute-end stamp)) minutes) 1440)))
+         (end (or (plist-get target :end)
+                  (and duration start
+                       (mediant-org-agenda--minutes-to-time
+                        (mod (+ (mediant-org-agenda--time-to-minutes start) duration) 1440)))))
+         (warning (and (string-match "[ \t]+--?[0-9]+[hdwmy]" raw) (match-string 0 raw))))
+    (concat "<" (mediant-org-agenda--abs-to-iso day)
+            (cond (start (concat " " start (and end (concat "-" end))))
+                  (minutes (substring raw (string-match "[ \t]+[0-9]+:" raw)
+                                      (or (string-match "[ \t]+-" raw) -1))))
+            warning ">")))
+
+(defun mediant-org-agenda--project-task (plan collect args)
+  "Run Org's planning COLLECT with ARGS on a copy of PLAN's heading.
+Keep native warning and overdue calculations and point back to the source."
+  (let* ((stamp (plist-get plan :stamp))
+         (pos (org-element-property :begin stamp))
+         (head (org-agenda-new-marker (point-min)))
+         (marker (org-agenda-new-marker pos))
+         (base (mediant-org-agenda--abs-to-iso (plist-get plan :base)))
+         (text (concat (buffer-substring-no-properties (point-min) pos)
+                       (mediant-org-agenda--task-display-stamp plan)
+                       (buffer-substring-no-properties
+                        (+ pos (length (org-element-property :raw-value stamp))) (point-max))))
+         (file buffer-file-name)
+         (category (org-get-category))
+         (tags (save-restriction (widen) (org-get-tags)))
+         (keywords (list (append '(sequence) org-not-done-keywords '("|") org-done-keywords))))
+    (with-temp-buffer
+      (insert text)
+      (let ((org-todo-keywords keywords)) (delay-mode-hooks (org-mode)))
+      (setq-local buffer-file-name file)
+      (setq-local org-category category)
+      (setq-local org-file-tags tags)
+      (goto-char (point-min))
+      (let ((items (apply collect args)))
+        (dolist (item items)
+          (org-add-props item nil 'org-marker marker 'org-hd-marker head
+                         'mediant-base base 'mediant-note (plist-get (plist-get plan :exception) :note)))
+        items))))
+
+(defun mediant-org-agenda--planning-items (kind collect &rest args)
+  "Replace only KIND items with active task exceptions from COLLECT and ARGS."
+  (let ((items (apply collect args)))
+    (when mediant-org-agenda-enable-exceptions
+      (save-excursion
+        (goto-char (point-min))
+        (let ((case-fold-search t))
+          (while (re-search-forward "^[ \t]*:EXCEPTION-\\(?:NOTE-\\)?[0-9-]+:" nil t)
+            (unless (org-before-first-heading-p)
+              (org-back-to-heading t)
+              (when (and (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]")
+                         (not (org-in-commented-heading-p)) (not (org-in-archived-heading-p))
+                         (not (org-get-repeat)))
+                (save-restriction
+                  (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+                  (when-let* ((plan (mediant-org-agenda--task-plan))
+                              ((eq kind (plist-get plan :kind)))
+                              (raw (org-element-property :raw-value (plist-get plan :stamp)))
+                              ((assoc (substring raw 1 11) (plist-get plan :exceptions))))
+                    (setq items
+                          (cl-remove-if
+                           (lambda (item)
+                             (let ((m (get-text-property 0 'org-hd-marker item)))
+                               (and m (= (marker-position m) (point-min))))) items))
+                    (when (plist-get plan :base)
+                      (setq items (nconc items (mediant-org-agenda--project-task plan collect args)))))))
+              (outline-next-heading))))))
+    items))
+
+(defun mediant-org-agenda--scheduled (fn &rest args)
+  "Collect scheduled items with task exceptions using FN and ARGS."
+  (apply #'mediant-org-agenda--planning-items 'scheduled fn args))
+
+(defun mediant-org-agenda--deadlines (fn &rest args)
+  "Collect deadlines with task exceptions using FN and ARGS."
+  (apply #'mediant-org-agenda--planning-items 'deadline fn args))
 
 (defun mediant-org-agenda--advance-task (done)
   "Advance a single planning date when Org changes an active task to DONE."
@@ -856,32 +978,21 @@ Only called when `org-agenda-show-all-dates' is nil."
       (org-back-to-heading t)
       (save-restriction
         (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
-        (let* ((tree (org-element-parse-buffer))
-               (pairs (mediant-org-agenda--drawer-pairs tree))
-               (rule (and (= 1 (cl-count "RRULE" pairs :key #'car :test #'equal))
-                          (mediant-org-agenda--parse-rule (cdr (assoc "RRULE" pairs)))))
-               (planning (org-element-map tree 'planning #'identity nil t))
-               (scheduled (org-element-property :scheduled planning))
-               (deadline (org-element-property :deadline planning))
-               (stamp (or scheduled deadline))
-               (raw (org-element-property :raw-value stamp))
-               (until (and mediant-org-agenda-enable-series-until pairs
-                           (mediant-org-agenda-read-series-until nil pairs))))
-          (when (and rule raw (not (and scheduled deadline))
-                     (string-prefix-p "<" raw) (not (string-match-p ">--<" raw))
-                     (mediant-org-agenda--valid-date-p (substring raw 1 11))
-                     (not (org-element-property :repeater-type stamp)))
-            (when-let* ((next (mediant-org-agenda--next-task-day
-                               rule stamp (equal (downcase (or (cdr (assoc "RRULE-MODE" pairs)) "")) "skip") until)))
-              (goto-char (1+ (org-element-property :begin stamp)))
-              (delete-char 10)
-              (insert (mediant-org-agenda--abs-to-iso next))
-              (when (looking-at "[ \t]+\\([[:alpha:].]+\\)")
-                (replace-match (calendar-day-name (calendar-gregorian-from-absolute next) t) t t nil 1))
-              (org-back-to-heading t)
-              (let ((org-log-done nil) (org-todo-log-states nil))
-                (org-todo org-last-state)
-                (org-add-planning-info nil nil 'closed)))))))))
+        (when-let* ((plan (mediant-org-agenda--task-plan))
+                    (stamp (plist-get plan :stamp))
+                    (base (plist-get plan :base))
+                    (next (mediant-org-agenda--next-task-day
+                           (plist-get plan :rule) stamp (plist-get plan :skip)
+                           (plist-get plan :until) base (plist-get plan :exceptions))))
+          (goto-char (1+ (org-element-property :begin stamp)))
+          (delete-char 10)
+          (insert (mediant-org-agenda--abs-to-iso next))
+          (when (looking-at "[ \t]+\\([[:alpha:].]+\\)")
+            (replace-match (calendar-day-name (calendar-gregorian-from-absolute next) t) t t nil 1))
+          (org-back-to-heading t)
+          (let ((org-log-done nil) (org-todo-log-states nil))
+            (org-todo org-last-state)
+            (org-add-planning-info nil nil 'closed)))))))
 
 ;;; Editing Mediant properties
 
@@ -912,9 +1023,6 @@ Only called when `org-agenda-show-all-dates' is nil."
             (car eligible)))
          (scope (nth 2 selected)))
     (cond
-     ((and value task (assoc "RRULE" pairs) (not eligible)
-           (string-prefix-p "EXCEPTION-" name))
-      (user-error "Task rules use the current planning date, without occurrence exceptions"))
      ((and value (equal name "RRULE-MODE")
            (not (and task (assoc "RRULE" pairs))))
       (user-error "Set a task recurrence rule first"))
@@ -1160,10 +1268,23 @@ edit the rule text directly.  Empty text removes the rule."
 
 (defun mediant-org-agenda--read-base ()
   "Read the original date, defaulting to the current agenda occurrence."
-  (let ((base (when (derived-mode-p 'org-agenda-mode)
-                (or (mediant-org-agenda--line-property 'mediant-base)
-                    (when-let* ((day (mediant-org-agenda--line-date)))
-                      (mediant-org-agenda--abs-to-iso day))))))
+  (let ((base
+         (cond
+          ((derived-mode-p 'org-agenda-mode)
+           (or (mediant-org-agenda--line-property 'mediant-base)
+               (when-let* ((day (or (and (equal (mediant-org-agenda--line-property 'type) "upcoming-deadline")
+                                         (mediant-org-agenda--line-property 'ts-date))
+                                    (mediant-org-agenda--line-date))))
+                 (mediant-org-agenda--abs-to-iso day))))
+          ((derived-mode-p 'org-mode)
+           (save-excursion
+             (org-back-to-heading t)
+             (save-restriction
+               (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+               (when-let* ((plan (mediant-org-agenda--task-plan)))
+                 (if (plist-get plan :base)
+                     (mediant-org-agenda--abs-to-iso (plist-get plan :base))
+                   (substring (org-element-property :raw-value (plist-get plan :stamp)) 1 11)))))))))
     (org-read-date nil nil nil "Original occurrence date" nil base)))
 
 (defun mediant-set-exception (date override)
@@ -1199,9 +1320,13 @@ edit the rule text directly.  Empty text removes the rule."
   :group 'mediant-org-agenda
   (if mediant-org-agenda-mode
       (progn
+        (advice-add 'org-agenda-get-scheduled :around #'mediant-org-agenda--scheduled)
+        (advice-add 'org-agenda-get-deadlines :around #'mediant-org-agenda--deadlines)
         (advice-add 'org-auto-repeat-maybe :after #'mediant-org-agenda--advance-task)
         (advice-add 'org-agenda-get-timestamps :filter-return #'mediant-org-agenda--add-rules)
         (add-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply))
+    (advice-remove 'org-agenda-get-scheduled #'mediant-org-agenda--scheduled)
+    (advice-remove 'org-agenda-get-deadlines #'mediant-org-agenda--deadlines)
     (advice-remove 'org-auto-repeat-maybe #'mediant-org-agenda--advance-task)
     (advice-remove 'org-agenda-get-timestamps #'mediant-org-agenda--add-rules)
     (remove-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply)))

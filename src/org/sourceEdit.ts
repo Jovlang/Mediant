@@ -8,7 +8,7 @@ import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
-import { nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
+import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):(?:\\s|$)`);
 function atLine(doc: OrgDocument, number: number) {
@@ -443,9 +443,11 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   const plan = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
   if (plan?.taskRule) {
     const stamp = h.stamps.find(s => s.start === plan.offset)!;
-    const date = nextTaskDate(plan.taskRule, plan.date, plan.startTime, {
+    const current = currentTaskOccurrence(plan);
+    const candidate = current && nextTaskDate(plan.taskRule, current.baseDate, plan.startTime, {
       skipThrough: plan.skipMissed ? new Date() : undefined, until: plan.seriesUntil,
     });
+    const date = candidate && currentTaskOccurrence({ ...plan, date: candidate })?.baseDate;
     return date ? commitHeading(doc, h, timestampEdits(stamp, { ...plan, date }))
       : changeTaskState(doc, h, "DONE", locale);
   }

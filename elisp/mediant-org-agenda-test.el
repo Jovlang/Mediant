@@ -550,6 +550,48 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
         (should (equal seen (list "FREQ=INVALID" original)))
         (should (equal "FREQ=DAILY" (mediant-property-get "RRULE")))))))
 
+(ert-deftest mediant-task-exceptions-interactive-skip-and-move ()
+  (unwind-protect
+      (with-temp-buffer
+        (mediant-org-agenda-mode 1)
+        (insert "* TODO Water\nSCHEDULED: <2027-01-04 Mon 09:00-10:00>\n"
+                ":PROPERTIES:\n:RRULE: FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH\n:END:\n")
+        (org-mode)
+        (goto-char 1)
+        (let ((actions '("Skip" "Reschedule")) defaults)
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (pop actions)))
+                    ((symbol-function 'org-read-date)
+                     (lambda (&rest args)
+                       (if (nth 5 args) (car (push (nth 5 args) defaults)) "2027-01-08")))
+                    ((symbol-function 'read-string) (lambda (&rest _) "17:00")))
+            (call-interactively #'mediant-set-exception)
+            (call-interactively #'mediant-set-exception))
+          (should (equal defaults '("2027-01-07" "2027-01-04"))))
+        (should (equal "cancelled" (mediant-property-get "EXCEPTION-2027-01-04")))
+        (should (equal "reschedule 2027-01-08 17:00" (mediant-property-get "EXCEPTION-2027-01-07")))
+        (mediant-set-occurrence-note "2027-01-07" "Bring keys")
+        (mediant-set-exception "2027-01-18" "cancelled")
+        (org-todo "DONE")
+        (should (equal (org-get-todo-state) "TODO"))
+        (should (string-match-p "<2027-01-21 Thu 09:00-10:00>" (buffer-string))))
+    (mediant-org-agenda-mode -1)))
+
+(ert-deftest mediant-task-exceptions-agenda ()
+  (let* ((source (concat "* TODO Water\nSCHEDULED: <2027-01-04 Mon 09:00-10:00>\n"
+                         ":PROPERTIES:\n:RRULE: FREQ=WEEKLY;BYDAY=MO,TH\n"
+                         ":EXCEPTION-2027-01-04: cancelled\n"
+                         ":EXCEPTION-2027-01-07: reschedule 2027-01-08 17:00\n"
+                         ":EXCEPTION-NOTE-2027-01-07: Bring keys\n:END:\n"
+                         "* TODO Report\nDEADLINE: <2027-01-04 Mon 09:00-10:00 -2d>\n"
+                         ":PROPERTIES:\n:RRULE: FREQ=WEEKLY;BYDAY=MO,TH\n"
+                         ":EXCEPTION-2027-01-04: shift +1d\n:END:\n"))
+         (text (mediant-org-agenda-test--agenda-text source "2027-01-04" 7)))
+    (should (= 1 (mediant-org-agenda-test--count-matches "Water" text)))
+    (should (= 1 (mediant-org-agenda-test--count-matches "Report" text)))
+    (should (string-match-p "17:00-18:00.*Water\n.*Bring keys" text))
+    (should (string-match-p "9:00-10:00.*Report" text))
+    (should-not (string-match-p "Water\\|Report" (mediant-org-agenda-test--agenda-text source "2027-01-04" 1)))))
+
 (provide 'mediant-org-agenda-test)
 
 ;;; mediant-org-agenda-test.el ends here

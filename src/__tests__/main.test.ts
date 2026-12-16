@@ -237,7 +237,7 @@ describe("main.ts integration", () => {
     expect(source()).toContain("A <2026-04-20 Mon 09:00 +1w>");
   });
 
-  it("edits a planned task pattern, completion mode and cutoff without event exceptions", async () => {
+  it("edits a planned task pattern, completion mode, exceptions and cutoff", async () => {
     const source = () => localStorage.getItem("mediant-org-source")!;
     localStorage.setItem("mediant-org-source", "* TODO Plants\nSCHEDULED: <2026-04-20 Mon 10:00 .+1w>\nBody");
     await import("../main.ts");
@@ -264,7 +264,12 @@ describe("main.ts integration", () => {
     expect(select.value).toBe("weekdays");
     expect(completion.value).toBe("++");
     const [skip, stop] = document.querySelectorAll<HTMLInputElement>(".occurrence-toggle-checkbox");
-    expect(skip.parentElement!.style.display).toBe("none");
+    skip.click();
+    await flush();
+    expect(source()).toContain(":EXCEPTION-2026-04-20: cancelled");
+    skip.click();
+    await flush();
+    expect(source()).not.toContain(":EXCEPTION-");
     stop.click();
     await flush();
     expect(source()).toContain(":SERIES-UNTIL: 2026-04-21");

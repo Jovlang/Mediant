@@ -284,9 +284,9 @@ Choose **How often** for each repeating task date. **On completion** appears onc
 
 For a task with one scheduled date or one deadline, **How often** also offers the same patterns as events. Select Monday and Thursday for watering plants, the last Friday of the month for sending a report, or the 1st and 15th for checking the accounts. The first matching day on or after the date you enter becomes the task date.
 
-With these patterns, only the current task date appears in the agenda and triggers reminders. A missed deadline stays overdue until you complete it. **Keep the rhythm** works through missed dates one at a time. **Skip missed dates** advances directly to the next future match. Both keep the original interval. **Count from completion** is available for simple intervals only.
+With these patterns, one occurrence is open at a time. Only that occurrence triggers reminders. A missed deadline stays overdue until you complete it. **Keep the rhythm** works through missed dates one at a time. **Skip missed dates** advances directly to the next future match. Both keep the original interval. **Count from completion** is available for simple intervals only.
 
-Use **This occurrence** to stop after the current date. Completing the final occurrence marks the task done. See [task rule storage](ORG-SYNTAX.md#advanced-task-recurrence) for Emacs behavior.
+Use **This occurrence** to skip a date, move it, add a note or end the series. Skipping makes the next date available without marking the task done. Moving a date changes its reminder and overdue age while the series keeps its rhythm. Completing the final occurrence marks the task done. See [task rule storage](ORG-SYNTAX.md#advanced-task-recurrence) for Emacs behavior.
 
 ### Repeating events
 
@@ -368,7 +368,7 @@ Run `M-x mediant-set-rrule` and press `TAB` to see the choices. Enter the interv
 
 The command shows the resulting rule in the echo area. Existing patterns supply defaults. For [rules outside the guided choices](ORG-SYNTAX.md#advanced-event-recurrence), the default is **Keep current rule**. Use `C-u M-x mediant-set-rrule` to edit rule text directly. Invalid text stays available for correction. Empty text removes the rule.
 
-For notes and exceptions, choose the **original** occurrence date. A moved agenda item supplies its original date as the default. These edits apply to event rules and ordinary repeaters. Task rules use the current planning date and support a cutoff.
+For notes and exceptions, choose the **original** occurrence date. A moved agenda item supplies its original date as the default. For a task rule, the prompt defaults to the outstanding occurrence. Choose **Skip** to expose the next date, **Shift** for a relative change or **Reschedule** for a new date and optional time. To undo a skip, run `mediant-set-exception` from the source heading, enter the skipped date and choose **Restore**. Save the buffer and refresh the agenda with `g`.
 
 Lisp callers can use the commands directly or call `mediant-property-get` and `mediant-property-set` with an optional final source marker. Use property names without colons or timestamp prefixes. Passing `nil` clears a setting. For example, on a repeating event:
 

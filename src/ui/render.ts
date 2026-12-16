@@ -657,6 +657,10 @@ function renderItem(
   const stateBadge = badges.find((el) => el.classList.contains("item-state"))
     ?? (item.entry.todo ? renderStateTextBadge(item.entry) : null);
 
+  if (item.skipped && item.sourceTimestamp.taskRule && stateBadge) {
+    stateBadge.classList.remove("is-toggleable");
+    for (const attr of ["data-action", "role", "tabindex", "aria-label"]) stateBadge.removeAttribute(attr);
+  }
   if (hasTime) row.classList.add("has-time");
   if (stateBadge) {
     row.classList.add("has-state");

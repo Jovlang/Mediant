@@ -137,7 +137,11 @@ SCHEDULED: <2026-04-20 Mon 09:00>
 
 A bare `RRULE` on a task applies to exactly one `SCHEDULED` or `DEADLINE` timestamp. It uses the [event rule grammar](#advanced-event-recurrence). Tasks with both planning dates, a two-endpoint planning range or another repeating timestamp are outside this feature. An inline repeater takes precedence. Plain task timestamps and scoped event rules never start task recurrence.
 
-The stored date is the outstanding task, even if edited by hand to a different weekday. It retains ordinary planning, overdue and reminder behavior. The rule finds successors only. Future matches have no agenda rows, reminders or event exceptions. The visual editor aligns new patterns to the first match on or after the entered date.
+The stored planning date is the first uncompleted base slot, even if edited by hand to a different weekday. The visual editor aligns new patterns to the first match on or after the entered date.
+
+Use the same [exception and note properties](#recurrence-exceptions) as for events. A cancellation reveals the next non-cancelled slot. The stored planning date stays in place so the skip can be undone. Only the outstanding slot contributes an active calendar row, deadline or reminder. Its effective date and time include any shift or reschedule. Later exceptions take effect when their slots become current. A move can cross the cutoff. If every remaining slot is skipped, there is no active occurrence.
+
+Completion advances from the outstanding **base date**, ignoring the moved date and stepping over cancelled successors. For example, skipping Monday and moving Thursday to Friday leaves the following Monday in place. Previously completed dates never reappear when an exception is cleared. Plain Org shows the stored planning date. The Emacs integration projects changes through Org's scheduling and deadline collectors.
 
 - By default, completion takes one step, from April 20 to April 23 in this example, even if overdue.
 - Optional `RRULE-MODE: skip` also requires a start strictly after completion. A later time today qualifies. An untimed date must be after today. Completing on April 28 therefore advances to May 4. Completion-relative intervals use ordinary `.+` repeaters.

@@ -355,6 +355,11 @@ export function expandOccurrences(
   rangeEnd: Date,
   seriesUntil: string | null = null,
 ): OccurrenceInstance[] {
+  if (ts.taskRule) {
+    const slots: OccurrenceInstance[] = [];
+    currentTaskOccurrence(ts, slots, exceptions);
+    return slots.filter(occ => occ.date >= rangeStart && occ.date <= rangeEnd);
+  }
   // Non-recurring: inert. Emit the single base occurrence (if any), no overrides.
   if (!ts.repeater && !ts.rule) {
     return expandRecurrences(ts, rangeStart, rangeEnd).map((date) =>
@@ -389,6 +394,22 @@ export function expandOccurrences(
   return results;
 }
 
+// A cancelled task slot exposes its successor without completing the task.
+// Each iteration consumes one distinct cancellation, so the exception map
+// bounds the search even for a series without a cutoff.
+export function currentTaskOccurrence(ts: OrgTimestamp, slots?: OccurrenceInstance[],
+  exceptions = ts.exceptions): OccurrenceInstance | null {
+  let base: string | null = ts.date;
+  while (base) {
+    const occ = applyException(ts, parseYMDWithTime(base, ts.startTime), base, exceptions?.get(base) ?? null);
+    slots?.push(occ);
+    if (occ.override?.kind !== "cancelled") return occ;
+    if (!ts.taskRule) return null;
+    base = nextTaskDate(ts.taskRule, base, ts.startTime, { until: ts.seriesUntil });
+  }
+  return null;
+}
+
 /** Resolve the displayed date and time of an already selected base slot. */
 export function occurrenceForSlot(ts: OrgTimestamp, baseKey: string): OccurrenceInstance {
   return applyException(ts, parseYMDWithTime(baseKey, ts.startTime), baseKey, ts.exceptions?.get(baseKey) ?? null);
@@ -414,7 +435,7 @@ function applyException(
 
   if (override?.kind === "shift") {
     const shiftedStart = new Date(baseDate);
-    if (ts.rule) shiftedStart.setMinutes(shiftedStart.getMinutes() + override.offsetMinutes);
+    if (ts.rule || ts.taskRule) shiftedStart.setMinutes(shiftedStart.getMinutes() + override.offsetMinutes);
     else shiftedStart.setTime(baseDate.getTime() + override.offsetMinutes * 60_000);
     const finalStartTime = ts.startTime !== null ? formatHHMM(shiftedStart) : null;
     let finalEndTime: string | null = null;
@@ -422,7 +443,7 @@ function applyException(
       let durationMin =
         hhmmToMinutes(ts.endTime) - hhmmToMinutes(ts.startTime);
       if (durationMin < 0) durationMin += 1440; // wrap: end was next-day
-      finalEndTime = ts.rule
+      finalEndTime = ts.rule || ts.taskRule
         ? minutesToHHMM((hhmmToMinutes(finalStartTime!) + durationMin) % 1440)
         : formatHHMM(new Date(shiftedStart.getTime() + durationMin * 60_000));
     }

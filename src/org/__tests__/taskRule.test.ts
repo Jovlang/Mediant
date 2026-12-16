@@ -73,3 +73,37 @@ it("leaves explicit status changes and closed task reminders independent of comp
   expect(closed).toContain("DEADLINE: <2026-04-20 Mon 09:00-10:00>");
   expect(reminders(parseOrg(closed), new Date(2026, 3, 20), 30)).toEqual([]);
 });
+
+it("skips consecutive slots, moves the outstanding deadline and completes by base date", () => {
+  const source = task(weekly, undefined, `:EXCEPTION-2026-04-20: cancelled
+:EXCEPTION-2026-04-23: cancelled
+:EXCEPTION-2026-05-04: reschedule 2026-05-06 13:00
+:EXCEPTION-NOTE-2026-05-04: Bring keys
+`);
+  const entries = parseOrg(source);
+  const today = new Date(2026, 3, 20);
+  const items = generateAgenda(entries, today, 30).flatMap(day => day.items);
+  expect(items).toMatchObject([
+    { baseDate: "2026-04-20", skipped: true },
+    { baseDate: "2026-04-23", skipped: true },
+    { baseDate: "2026-05-04", skipped: false, startTime: "13:00", endTime: "14:00", instanceNote: "Bring keys" },
+  ]);
+  expect(reminders(entries, today, 30)).toMatchObject([{ dateStr: "2026-05-06", startTime: "13:00" }]);
+  expect(collectDeadlines(entries, today)).toMatchObject([{ daysUntil: 16, baseDate: "2026-05-04" }]);
+  expect(collectOverdueItems(entries, new Date(2026, 4, 7))).toMatchObject([{ daysOverdue: 1, baseDate: "2026-05-04" }]);
+  expect(done(source)).toBe(source.replace("04-20 Mon", "05-07 Thu"));
+});
+
+it("respects future skips and the exclusive cutoff even after moving past it", () => {
+  const source = task(weekly, undefined, `:EXCEPTION-2026-04-20: shift +5d
+:EXCEPTION-2026-04-23: cancelled
+:SERIES-UNTIL: 2026-04-24
+`).replace("DEADLINE", "SCHEDULED");
+  const today = new Date(2026, 3, 20);
+  expect(reminders(parseOrg(source), today, 30)).toMatchObject([{ dateStr: "2026-04-25" }]);
+  expect(done(source)).toContain("* DONE Report");
+  expect(done(source.replace(":SERIES-UNTIL: 2026-04-24", ""))).toContain("SCHEDULED: <2026-05-04 Mon");
+  const allSkipped = parseOrg(source.replace("shift +5d", "cancelled"));
+  expect(reminders(allSkipped, today, 30)).toEqual([]);
+  expect(collectOverdueItems(allSkipped, new Date(2026, 4, 7))).toEqual([]);
+});
