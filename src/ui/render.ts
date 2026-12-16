@@ -468,8 +468,11 @@ function renderUndatedTaskSection(
       ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
       : null;
 
-    const metadata = kind === "tasks" ? extraTaskStateMetadata(item.entry) : [];
-    if (item.entry.todo === "CANCELLED") metadata.push(t("taskCancelledMeta"));
+    if (item.entry.todo === "NEXT") {
+      state.title = taskStateLabel(item.entry.todo);
+      state.setAttribute("aria-description", state.title);
+    }
+    const metadata = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
     row.append(state, renderTitleWithTags(title, item.entry.effectiveTags, null, checklist, metadata));
     section.appendChild(row);
   }

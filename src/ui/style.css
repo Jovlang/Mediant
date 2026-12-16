@@ -724,6 +724,11 @@ body {
   border-color: color-mix(in srgb, var(--text-dim) 80%, transparent);
 }
 
+.item-state.is-toggleable[data-state="NEXT"] .item-state-mark {
+  border-color: var(--border-today);
+  background: var(--bg-state);
+}
+
 .item-done .item-state {
   opacity: 1;
 }

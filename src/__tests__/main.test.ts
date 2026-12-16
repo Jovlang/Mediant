@@ -1331,9 +1331,10 @@ DEADLINE: <2027-01-03 sø.>
     expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Send the invoice\n");
     expect([...document.querySelectorAll(".tasks-section .item-title-text")].map(el => el.textContent))
       .toEqual(["Send the invoice", "Call"]);
-    expect(document.querySelector(".tasks-section [data-state='NEXT']")?.closest(".undated-item")
-      ?.querySelector(".item-meta-text")?.textContent).toBe("next");
-
+    const next = document.querySelector(".tasks-section [data-state='NEXT']")!;
+    expect(next.querySelector(".item-state-mark")).not.toBeNull();
+    expect(next.getAttribute("aria-description")).toBe("Next");
+    expect(next.closest(".undated-item")?.querySelector(".item-metadata")).toBeNull();
   });
 
 });
