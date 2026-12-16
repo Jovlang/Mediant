@@ -39,6 +39,18 @@ Preserve earlier occurrences, unrelated timestamps and surrounding source conten
 - [ ] Habit-style repeaters and habit history
 - [ ] Support a documented subset of diary expressions without arbitrary Elisp evaluation
 
+## Optional GTD metadata
+
+Inspired by Everdo's native GTD model and context-aware action filtering.
+
+- [ ] Support Org's standard `:EFFORT:` property for estimated task duration and filtering by available time.
+- [ ] Consider an optional `:ENERGY:` property (low, medium, high) for filtering actions by required energy.
+- [ ] Consider an optional `:CONTACT:` property for WAITING items, including filtering or grouping by whom the user is waiting for.
+
+Keep these properties independent of TODO state, tags, scheduling and deadlines. Do not require estimates or contact information during capture. Preserve unknown or unsupported property values and Org round-trip compatibility. Unestimated tasks should remain valid and visible by default.
+
+The goal is situational relevance, not productivity measurement: no points, streaks, mandatory estimation or additional review rituals.
+
 ## Emacs integration
 
 - [ ] Interactive commands for cancelling, rescheduling and annotating individual recurring occurrences directly from Org agenda
