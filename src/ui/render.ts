@@ -143,7 +143,7 @@ function renderAgendaBase(
     && (!hideCompleted || !isClosedTask(item.entry.todo)));
   for (const section of ["tasks", "waiting", "someday"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
-    if (items.length > 0) container.appendChild(renderUndatedTaskSection(container, section, items));
+    if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items));
   }
 }
 
@@ -438,7 +438,6 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
 // ── Undated tasks ─────────────────────────────────────────────────────────
 
 function renderUndatedTaskSection(
-  container: HTMLElement,
   kind: UndatedTaskItem["section"],
   items: UndatedTaskItem[],
 ): HTMLElement {
@@ -447,12 +446,11 @@ function renderUndatedTaskSection(
   const header = kind === "tasks" ? el("header", "day-header") : el("button", "day-header");
   if (header instanceof HTMLButtonElement) {
     header.type = "button";
-    const key = kind + "Collapsed";
-    header.setAttribute("aria-expanded", String(!container.dataset[key]));
+    const key = `mediant-collapse-${kind}`;
+    header.setAttribute("aria-expanded", String(localStorage.getItem(key) !== "true"));
     header.onclick = () => {
       const collapse = header.getAttribute("aria-expanded") === "true";
-      if (collapse) container.dataset[key] = "true";
-      else delete container.dataset[key];
+      localStorage.setItem(key, String(collapse));
       header.setAttribute("aria-expanded", String(!collapse));
     };
   }
