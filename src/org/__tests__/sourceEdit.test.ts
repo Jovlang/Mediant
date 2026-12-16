@@ -597,6 +597,20 @@ describe("appendAgendaItemToSource", () => {
 });
 
 describe("appendQuickCaptureToTasks", () => {
+  it.each([
+    ["! Send søknad :n :d 15.01", "NEXT [#A] Send søknad\nDEADLINE: <2027-01-15 Fri>"],
+    ["!! Kjøp skjorte :s mon #shopping", "TODO [#B] Kjøp skjorte  :shopping:\nSCHEDULED: <2026-04-27 Mon>"],
+    ["Øve sang :n #music", "NEXT Øve sang  :music:"],
+    ["Spania-solariebrillene :w Posten", "WAITING Spania-solariebrillene Posten"],
+    ["Elisp backend :m", "SOMEDAY Elisp backend"],
+    ["Tannlege :a tue 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
+    ["Tannlege :a tir 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
+    ["Tannlege :a 28 apr 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
+    ["Tannlege :a +6 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
+  ])("captures %s using editor date shorthand", (input, expected) => {
+    expect(appendQuickCaptureToTasks("", input)).toBe(`* Tasks\n** ${expected}\n`);
+  });
+
   it("combines inline states, priorities and tags while keeping contact text", () => {
     expect(appendQuickCaptureToTasks("", "Permit reply :w Posten #work"))
       .toContain("** WAITING Permit reply Posten  :work:");
