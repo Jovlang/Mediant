@@ -1,14 +1,16 @@
 # Mediant
 
-A calm, focused agenda backed by plain-text Org files.
+A calm, self-hostable, document-centric agenda backed by plain-text Org files.
+
+**Peace of mind, not productivity points.**
 
 > Not every future thing is the same kind of thing.
 
 ![Mediant agenda](Mediant.png)
 
-Mediant is not an enterprise productivity platform for collaborative stakeholder alignment workflows.
+Mediant is an orientation tool first. Open it to see what needs attention, what is happening today and what lies ahead. Then get on with your life.
 
-It's your agenda.
+It is not an enterprise productivity platform, a habit scoreboard or a system that rewards you for spending more time in it. It's your agenda.
 
 - **Deadlines** — things that exert pressure
 - **Calendar** — things that have a place in time
@@ -16,7 +18,20 @@ It's your agenda.
 - **Waiting** — things that depend on something else
 - **Someday** — possibilities you have set aside
 
-The interface stays quiet. Complexity is available when needed, not imposed by default.
+The interface stays quiet. A single, curated view brings these different kinds of information together, using placement, typography and colour to communicate relevance rather than requiring you to navigate between separate lists.
+
+## The philosophy
+
+- **Orientation, not engagement.** A successful session can last a few seconds. The goal is to know what matters, not to spend time managing it.
+- **Peace of mind, not productivity points.** No streaks, completion targets or pressure to turn every possibility into a commitment.
+- **GTD-native, not a workflow to configure.** Task states, scheduled dates and deadlines have distinct meanings. Getting Things Done is an underlying grammar, not an administrative procedure.
+- **Documents before task objects.** Tasks and events can arise naturally alongside project notes, reflections and plans. Not everything in an agenda needs to be checked off.
+- **Semantic richness, interaction simplicity.** The software should absorb complexity rather than make users maintain private conventions.
+- **Data independence.** Your documents are useful in their own right, whether or not you use Mediant.
+
+Once set up, Mediant should be usable by someone who has never heard of Org or Emacs. You can use the visual interface without knowing the storage syntax, while retaining the freedom to edit the same documents with other tools.
+
+See [PHILOSOPHY.md](PHILOSOPHY.md) for the design principles behind Mediant.
 
 ## Your documents, your data
 
@@ -76,11 +91,12 @@ Dates and task states are independent. Both `DONE` and `CANCELLED` close a task 
 - Rolling agenda with deadline and overdue overview
 - Multi-day events and recurring tasks
 - Per-occurrence cancellations, rescheduling, notes and series cutoffs
+- Birthdays and anniversaries with optional year counts
 - Quick capture and keyboard navigation
-- Autosaving field edits
+- Autosaving field edits and local draft recovery
 - Checklists, tags, priorities and descriptions
 - Combined task status, tag and priority filters
-- Optional browser reminders
+- Optional browser and Web Push reminders
 - English, Norwegian, Italian and German interfaces
 - Live updates from external file changes
 - Single-file and directory-based agendas
@@ -147,7 +163,7 @@ MEDIANT_VAPID_SUBJECT=mailto:you@example.org TZ=Europe/Oslo npm start -- ~/org/
 3. Choose **Enable notifications** in settings and grant permission. Choose **Disable notifications** on that device to unsubscribe.
 4. Reopen settings and choose **Send test notification**. This sends a Web Push to just this device, even with an empty agenda. **Test sent** confirms that the push provider accepted the message. Check the device for the Mediant notification to confirm delivery.
 
-The server checks Org files on changes and every 15 seconds while subscriptions exist. It sends the title and start time one hour before each timed occurrence, including events shortly after midnight. Times follow the server’s local clock. Filters and navigation have no effect. Skipped occurrences and closed tasks are excluded. Titles may appear on the lock screen.
+The server checks Org files on changes and every 15 seconds while subscriptions exist. It sends reminders one hour before timed occurrences, including events shortly after midnight. All-day anniversaries with year counts have reminders at 09:00 local time. Times follow the server’s local clock. Filters and navigation have no effect. Skipped occurrences and closed tasks are excluded. Titles may appear on the lock screen.
 
 The server needs outbound HTTPS to the browser’s push provider. The device needs network access to receive a push. After a restart, the server sends missed reminders less than two minutes old and discards older ones. Test messages expire after one minute.
 
@@ -252,7 +268,7 @@ New captures use conventional Org syntax, keeping simple documents simple.
 
 Edits preserve unrelated prose, whitespace, line endings and document structure. Unsupported syntax remains in the source rather than being discarded.
 
-Mediant implements a growing subset of Org's semantics. See [Org syntax and compatibility](ORG-SYNTAX.md) for supported constructs, limitations and deliberate differences from Emacs.
+Org is the foundation, not the ceiling. Mediant implements a useful subset of Org's semantics and extends its calendar model where a small, declarative addition provides practical value. It is not intended to reproduce every feature of Emacs or evaluate arbitrary Elisp. See [Org syntax and compatibility](ORG-SYNTAX.md) for supported constructs, limitations and deliberate differences from Emacs.
 
 ### Recurrence exceptions
 
@@ -273,6 +289,22 @@ These are ordinary Org properties. The original repeating timestamp remains inta
 
 Use the **This occurrence** controls to skip, move or annotate an individual occurrence, or stop the series.
 
+### Annual events
+
+The same approach works for birthdays and anniversaries:
+
+```org
+* National day :holiday:
+  :PROPERTIES:
+  :SHOW-YEARS: t
+  :END:
+  <1814-05-17 Tue +1y>
+```
+
+On May 17, 2027, the agenda shows **National day (213 years)**. This is still an ordinary yearly event, so individual occurrences can be moved, cancelled or annotated through the same controls as other recurring events.
+
+These extensions use the existing Org property mechanism rather than a separate database or a new document format. Plain Org retains the underlying event and recurrence; the optional Emacs integration interprets the additional semantics. The properties themselves do not require any new syntax in the document grammar.
+
 See the [extension specification](ORG-SYNTAX.md#mediant-specific-extensions) for the property grammar.
 
 ## Emacs integration
@@ -281,7 +313,7 @@ Mediant can coexist with Emacs without additional configuration.
 
 Two optional Elisp packages provide closer integration.
 
-### Recurrence exceptions in Org agenda
+### Extended calendar semantics in Org agenda
 
 ```elisp
 (add-to-list 'load-path "/path/to/Mediant/elisp")
@@ -289,7 +321,7 @@ Two optional Elisp packages provide closer integration.
 (mediant-org-agenda-mode 1)
 ```
 
-This display-only integration makes Org agenda interpret Mediant's recurrence exceptions, occurrence notes and series cutoffs.
+This display-only integration makes Org agenda interpret Mediant's recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
 
 ### Capture templates
 
@@ -353,10 +385,11 @@ emacs -Q --batch -L elisp \
 
 Mediant is a personal agenda, not a collaborative workspace or a complete replacement for Emacs.
 
-It deliberately avoids proprietary storage, accounts, database backends and application-specific cloud synchronization.
+It deliberately avoids proprietary document storage, accounts, database backends and application-specific cloud synchronization. Additional expressiveness should solve a concrete problem or offer a meaningful compatibility benefit, rather than pursue theoretical completeness. Unsupported Org constructs are preserved where possible and documented.
 
 ## Further documentation
 
+- [PHILOSOPHY.md](PHILOSOPHY.md) — product philosophy and design principles
 - [ORG-SYNTAX.md](ORG-SYNTAX.md) — syntax, compatibility and extensions
 - [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) — architecture and implementation decisions
 - [AGENTS.md](AGENTS.md) — development conventions and project structure
