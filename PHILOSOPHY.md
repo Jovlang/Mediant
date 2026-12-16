@@ -98,6 +98,18 @@ Extensions should remain readable, portable and source-preserving. Their behavio
 
 The goal is not to implement Org for its own sake, but to make a useful agenda on an open, extensible foundation.
 
+## 10. Calendar semantics, not calendar programs
+
+Mediant models calendar semantics rather than evaluating calendar programs. A recurrence is more than a set of matching dates: it is a series whose occurrences can be identified, moved, cancelled, annotated and edited. Being able to evaluate an expression does not imply being able to understand or safely modify the intent behind it.
+
+Ordinary Org timestamps and repeaters remain the preferred representation for simple recurrence. For advanced recurrence patterns, the chosen direction is a declarative `RRULE` property using a documented subset of iCalendar semantics. The original timestamp supplies the start date and time; one recurrence rule is authoritative. The supported subset should grow in response to concrete needs, not to achieve theoretical completeness.
+
+Recurrence rules should compose with occurrence exceptions, occurrence-specific notes, series boundaries and the visual editing model. A user should not need to know which source representation is used. The optional Emacs integration should interpret the same supported calendar semantics.
+
+Diary sexp evaluation, including individual diary functions, is deliberately outside Mediant's scope. Even delegating evaluation to Emacs would not solve the problem of semantically editing arbitrary calendar programs. Preserve diary expressions in the source without evaluating or silently converting them. They remain available to Emacs and other tools that support them.
+
+A full calendar may emerge incrementally from this model, but the agenda remains an orientation tool first. Calendar interoperability is a legitimate reason to extend the model; implementing an entire calendar standard is not a goal in itself.
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
@@ -107,6 +119,7 @@ Before adding or changing something, ask:
 - Does it introduce new decisions, obligations or distractions?
 - Could someone use it without knowing Org syntax or the internal data model?
 - Does it compose with existing functionality and preserve the user's source?
+- Can its semantics be understood and edited safely, rather than merely evaluated?
 - Could the same benefit be achieved with less complexity, including long-term maintenance?
 - Is leaving things as they are a reasonable outcome?
 
