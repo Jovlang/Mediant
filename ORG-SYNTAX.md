@@ -30,9 +30,7 @@ them. It models declarative calendar data that can participate in semantic
 editing, rather than arbitrary executable calendar expressions.
 
 Ordinary Org repeaters remain the preferred representation for simple
-recurrence. Advanced recurrence is planned through a documented subset of
-iCalendar RRULE semantics, stored as an ordinary Org property. RRULE support
-is not implemented as of this documentation update.
+recurrence. Events can also use a documented [RRULE subset](#advanced-event-recurrence).
 
 See [PHILOSOPHY.md](PHILOSOPHY.md#10-calendar-semantics-not-calendar-programs)
 for the rationale.
@@ -125,6 +123,50 @@ Mediant stores recurrence exceptions and series end dates as ordinary Org proper
 
 When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compatible property position: immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser still reads Mediant extension keys from any `:PROPERTIES:` drawer inside an entry so older files continue to work, but new writes should preserve compatibility with Org's property APIs.
 
+### Advanced event recurrence
+
+```org
+* Monthly review
+:PROPERTIES:
+:RRULE: FREQ=MONTHLY;BYDAY=-1FR
+:END:
+<2027-01-29 Fri 15:00-16:00>
+```
+
+The timestamp supplies the local start and optional time range. This event occurs on the last Friday of each month. Plain Org displays the original timestamp. Enable `mediant-org-agenda-mode` to see the series in Emacs.
+
+**Ownership.** A bare `RRULE` requires exactly one supported active timestamp outside planning on the heading. With multiple timestamps, use the [same per-timestamp prefix as exceptions](#recurrence-exceptions). The final repeater component is empty. A scoped rule takes precedence over the bare key, including when invalid. For example, two identical timestamps can have different schedules.
+
+```org
+* Lessons
+:PROPERTIES:
+:M1-TEXT_2027-01-01_0900___-RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR
+:M2-TEXT_2027-01-01_0900___-RRULE: FREQ=MONTHLY;BYDAY=2TU
+:END:
+Studio <2027-01-01 Fri 09:00> and library <2027-01-01 Fri 09:00>
+```
+
+An inline Org repeater remains authoritative if both are present. Rules on tasks, planning dates and two-endpoint date ranges are inert. Duplicate definitions of the selected rule key, unsupported components, invalid values and repeated components invalidate the entire rule. The underlying Org timestamp retains its ordinary behavior. The editor preserves the property and disables repeat changes on a timestamp with an invalid or conflicting rule. Opening a document never converts its recurrence syntax.
+
+**Supported subset of [RFC 5545 §3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10).** Components are case insensitive and semicolon separated, in any order. Every rule requires one `FREQ`. Optional `INTERVAL` is a decimal integer from 1 to 2147483647, default 1. Each BY component accepts a nonempty comma-separated list. Values within a list are alternatives. Different lists must all match.
+
+| FREQ | BYMONTH | BYMONTHDAY | BYDAY | Defaults |
+| --- | --- | --- | --- | --- |
+| DAILY | Yes | Yes | Plain weekdays | Every eligible day |
+| WEEKLY | Yes | No | Plain weekdays | Start weekday, weeks begin Monday |
+| MONTHLY | Yes | Yes | Plain or ordinal, within the month | Start day of month if both day lists are absent |
+| YEARLY | Yes | Yes | Plain or ordinal, within each selected month when BYMONTH is present, otherwise within the year | With neither day list, use start day of month and the selected months or start month. With a day list and no BYMONTH, consider the entire year. |
+
+- `BYMONTH` accepts 1–12. `BYMONTHDAY` accepts ±1–31. Negative values count back from month end. Use `FREQ=MONTHLY;BYMONTHDAY=1,15` or `FREQ=MONTHLY;BYMONTHDAY=-1`.
+- `BYDAY` takes MO, TU, WE, TH, FR, SA, SU. Ordinals are ±1–53, with an optional plus sign for positive numbers. For example, `FREQ=MONTHLY;INTERVAL=3;BYDAY=1MO` selects the first Monday every three months starting in the timestamp's month.
+- All other components, including COUNT, UNTIL, WKST and BYSETPOS, are unsupported. Use the separate exclusive `SERIES-UNTIL` property to end a series.
+
+Intervals count calendar periods from the original timestamp. RFC 5545 leaves a mismatched start undefined. Mediant treats it as the inclusive lower bound and interval anchor, and includes it only if it matches. Invalid dates and missing local start times are skipped. A monthly series starting January 31 skips February and returns March 31. A yearly February 29 series skips common years.
+
+The usual cancellation, move, note and cutoff properties use the matching **base date**. A move can cross the displayed range or cutoff. Shifts use local clock minutes, retaining the time range's duration. Stopping after a selected occurrence writes the following civil day as the exclusive cutoff. `SHOW-YEARS` applies to YEARLY with interval 1. Reminder selection uses the same projected occurrences as the calendar.
+
+**Implementation.** Both runtimes test real calendar dates in the requested window and validate individual moved slots separately. This bounds work independently of the age of a series. We considered [rrule.js](https://github.com/jkbrzt/rrule). Its wider grammar and floating/UTC date conventions would still require strict validation, local clock conversion and a separate Emacs implementation. The small date predicate avoids a browser and server dependency. The cost is maintaining two implementations, checked against shared vectors in `test/rrule.json`.
+
 ### Annual events
 
 ```org
@@ -178,7 +220,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- All other property keys inside the drawer are still gracefully ignored — only `EXCEPTION-…`, `EXCEPTION-NOTE-…`, and `SERIES-UNTIL` keys are read. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
+- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `SHOW-YEARS` and `RRULE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.
 - Use real base dates from the repeater when writing keys. Shifts and reschedules can bring a real base slot into view from outside the visible range. An exception for a date the repeater never visits stays inert.

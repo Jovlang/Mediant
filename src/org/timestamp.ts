@@ -1,3 +1,4 @@
+import { matchesRule, type Rule } from "./rrule.ts";
 import type { StampContext } from "./document.ts";
 import type { RecurrenceException, RecurrenceOverride } from "./model.ts";
 
@@ -60,6 +61,8 @@ export interface OrgTimestamp {
     readonly context: StampContext;
   };
   readonly hasScopedProperties?: boolean;
+  readonly rule?: Rule;
+  readonly ruleKey?: string;
   readonly seriesKey?: string;
   readonly exceptions?: ReadonlyMap<string, RecurrenceException>;
   readonly seriesUntil?: string | null;
@@ -204,6 +207,24 @@ export function expandRecurrences(
 ): Date[] {
   const baseDate = toDate(ts);
 
+  if (ts.rule) {
+    const results: Date[] = [];
+    const cursor = new Date(Math.max(rangeStart.getTime(), parseYMDWithTime(ts.date, null).getTime()));
+    cursor.setHours(12, 0, 0, 0);
+    const last = formatYMD(rangeEnd);
+    const start = parseYMDWithTime(ts.date, null);
+    for (; cursor.getFullYear() <= 9999; cursor.setDate(cursor.getDate() + 1)) {
+      const key = formatYMD(cursor);
+      if (key > last || (seriesUntil && key >= seriesUntil)) break;
+      if (!matchesRule(ts.rule, start, cursor)) continue;
+      const candidate = parseYMDWithTime(key, ts.startTime);
+      // The spring-forward gap has no such local occurrence.
+      if (ts.startTime && formatHHMM(candidate) !== ts.startTime) continue;
+      if (candidate >= rangeStart && candidate <= rangeEnd) results.push(candidate);
+    }
+    return results;
+  }
+
   if (!ts.repeater) {
     if (baseDate >= rangeStart && baseDate <= rangeEnd) {
       return [baseDate];
@@ -332,7 +353,7 @@ export function expandOccurrences(
   seriesUntil: string | null = null,
 ): OccurrenceInstance[] {
   // Non-recurring: inert. Emit the single base occurrence (if any), no overrides.
-  if (!ts.repeater) {
+  if (!ts.repeater && !ts.rule) {
     return expandRecurrences(ts, rangeStart, rangeEnd).map((date) =>
       buildOccurrence(ts, date, null, null),
     );
@@ -384,15 +405,18 @@ function applyException(
   }
 
   if (override?.kind === "shift") {
-    const shiftedStart = new Date(baseDate.getTime() + override.offsetMinutes * 60_000);
+    const shiftedStart = new Date(baseDate);
+    if (ts.rule) shiftedStart.setMinutes(shiftedStart.getMinutes() + override.offsetMinutes);
+    else shiftedStart.setTime(baseDate.getTime() + override.offsetMinutes * 60_000);
     const finalStartTime = ts.startTime !== null ? formatHHMM(shiftedStart) : null;
     let finalEndTime: string | null = null;
     if (ts.startTime !== null && ts.endTime !== null) {
       let durationMin =
         hhmmToMinutes(ts.endTime) - hhmmToMinutes(ts.startTime);
       if (durationMin < 0) durationMin += 1440; // wrap: end was next-day
-      const shiftedEnd = new Date(shiftedStart.getTime() + durationMin * 60_000);
-      finalEndTime = formatHHMM(shiftedEnd);
+      finalEndTime = ts.rule
+        ? minutesToHHMM((hhmmToMinutes(finalStartTime!) + durationMin) % 1440)
+        : formatHHMM(new Date(shiftedStart.getTime() + durationMin * 60_000));
     }
     return {
       date: shiftedStart,

@@ -105,6 +105,7 @@ function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: Pane
 }
 
 export interface EntryFields {
+  readonly rule?: string | null;
   readonly showYears?: boolean;
   readonly status: string;
   readonly priority: string;
@@ -129,7 +130,12 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.deadline) planning.push("DEADLINE: " + fields.deadline);
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
-  if (fields.showYears) lines.push(":PROPERTIES:", ":SHOW-YEARS: t", ":END:");
+  if (fields.showYears || fields.rule) {
+    lines.push(":PROPERTIES:");
+    if (fields.showYears) lines.push(":SHOW-YEARS: t");
+    if (fields.rule) lines.push(":RRULE: " + fields.rule);
+    lines.push(":END:");
+  }
   if (fields.when) lines.push(fields.when);
   if (fields.body) {
     lines.push("#+begin_src description");
@@ -147,7 +153,7 @@ export interface PanelTarget {
   readonly deadline?: number;
   /** Index of each retained checkbox in the current source snapshot. */
   readonly boxes?: readonly (number | undefined)[];
-  readonly dates?: readonly { offset: number; start?: string; end?: string }[];
+  readonly dates?: readonly { offset: number; start?: string; end?: string; rule?: string | null }[];
   readonly onMap?: (map: (offset: number) => number | undefined) => void;
 }
 
@@ -347,7 +353,40 @@ export function editEntryFields(source: string, number: number, next: EntryField
     }
     h.boxes.forEach((box, i) => { if (!used.has(i)) edits.push(removeLines(doc, box.line)); });
   }
-  return commitHeading(doc, h, edits, target.onMap);
+  // Resolve property ownership *after* moving timestamps and migrating keys.
+  // Apply drawer changes sequentially so two new keys share a single drawer.
+  const rules = (target.dates ?? []).filter(d => d.rule !== undefined);
+  if (next.rule !== undefined && (next.rule !== before.rule || (before.rule && !next.when))) {
+    rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.when ? next.rule : null });
+  }
+  if (!rules.length || h.status) return commitHeading(doc, h, edits, target.onMap);
+  let translate: (pos: number) => number | undefined = pos => pos;
+  let updated = commitHeading(doc, h, edits, map => { translate = map; });
+  const old = projectHeading(doc, h).timestamps;
+  for (const change of rules) {
+    const prior = old.find(ts => ts.offset === change.offset);
+    if (prior?.ruleKey && !prior.rule) continue;
+    const snapshot = parseDocument(updated);
+    const section = atLine(snapshot, number);
+    if (!section) break;
+    const stamps = projectHeading(snapshot, section).timestamps;
+    const current = stamps.find(ts => ts.offset === translate(change.offset)) ??
+      (!prior && stamps.length === 1 ? stamps[0] : undefined);
+    // commitHeading already drops scoped keys when their owner disappears.
+    if (!current && prior?.ruleKey !== "RRULE") continue;
+    if (!prior?.rule && !change.rule) continue;
+    const scoped = prior?.ruleKey ? prior.ruleKey !== "RRULE" : stamps.length > 1;
+    const key = scoped ? current!.seriesKey + "RRULE" : "RRULE";
+    const props = propertyEdits(snapshot, section, key, current ? change.rule ?? null : null);
+    updated = applyEdits(updated, props);
+    const previousMap = translate;
+    translate = pos => {
+      const mapped = previousMap(pos);
+      return mapped === undefined ? undefined : mapOffset(mapped, props);
+    };
+  }
+  target.onMap?.(translate);
+  return updated;
 }
 
 function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale: keyof typeof STATE_LOG_DAYS): string {

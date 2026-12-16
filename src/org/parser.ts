@@ -1,3 +1,4 @@
+import { parseRule } from "./rrule.ts";
 // Semantic projection of a structural snapshot. The agenda consumes only these views.
 import { description, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
 import { TASK_STATES } from "./model.ts";
@@ -50,7 +51,7 @@ export function interpretSection(doc: OrgDocument, h: Heading): Section {
 }
 
 export function scopedProperty(key: string) {
-  const match = /^(M\d+-.+?-)(EXCEPTION-(?:NOTE-)?\d{4}-\d{2}-\d{2}|SERIES-UNTIL)$/.exec(key);
+  const match = /^(M\d+-.+?-)(EXCEPTION-(?:NOTE-)?\d{4}-\d{2}-\d{2}|SERIES-UNTIL|RRULE)$/.exec(key);
   return match && { prefix: match[1], name: match[2] };
 }
 
@@ -65,8 +66,12 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
   for (const tag of doc.fileTags) effectiveTags.add(tag);
 
   const pairs = new Map<string, string>();
+  const duplicates = new Set<string>();
   for (const drawer of h.drawers) {
-    if (drawer.close) for (const prop of drawer.properties) pairs.set(prop.key, text(prop.value));
+    if (drawer.close) for (const prop of drawer.properties) {
+      if (pairs.has(prop.key)) duplicates.add(prop.key);
+      pairs.set(prop.key, text(prop.value));
+    }
   }
   const planning: OrgPlanning[] = [];
   const timestamps = [];
@@ -79,6 +84,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     properties.set(scope.name, value);
     scopedPairs.set(scope.prefix, properties);
   }
+  const events = h.stamps.filter(s => s.context !== "scheduled" && s.context !== "deadline");
   const counts = new Map<string, number>();
   for (const stamp of h.stamps) {
     const ts = stamp.value;
@@ -93,7 +99,14 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     const scoped = scopedPairs.get(prefix);
     const origin = { sourceFile, start: stamp.start, end: stamp.end, line: stamp.line.number, context: stamp.context };
     const settings = scoped ? recurrenceProperties(new Map([...pairs, ...scoped])) : common;
-    const value = { ...ts, origin, seriesKey: prefix, hasScopedProperties: !!scoped, ...settings };
+    // A bare key cannot be shared or chosen by source order. A scoped key
+    // takes precedence even when malformed, so there is no partial fallback.
+    const eligible = !h.status && !ts.endDate && stamp.context !== "scheduled" && stamp.context !== "deadline";
+    const key = scoped?.has("RRULE") ? prefix + "RRULE" : events.length === 1 ? "RRULE" : undefined;
+    const ruleKey = eligible && key && pairs.has(key) ? key : undefined;
+    const rule = ruleKey && !duplicates.has(ruleKey) && !repeat ? parseRule(pairs.get(ruleKey)!) : null;
+    const value = { ...ts, ...(ruleKey && { ruleKey }), ...(rule && { rule }),
+      origin, seriesKey: prefix, hasScopedProperties: !!scoped, ...settings };
     if (stamp.context === "scheduled" || stamp.context === "deadline") planning.push({ kind: stamp.context, timestamp: value });
     else timestamps.push(value);
   }

@@ -18,9 +18,7 @@
 
 ## Recurring items
 
-- [ ] Add a documented RRULE subset for advanced recurrence, integrated with the existing occurrence model, visual editor and optional Emacs agenda package. Keep ordinary Org repeaters for simple recurrence; define task completion semantics before enabling RRULE on tasks.
-
-- [x] Stop a series from the selected occurrence onward
+- [ ] Define completion semantics before enabling RRULE on tasks
 - [ ] Edit this and future occurrences by splitting the series
 - [ ] Define how future exceptions are handled when splitting a series
 

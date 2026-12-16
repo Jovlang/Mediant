@@ -199,3 +199,25 @@ it("reports unavailable durable storage and keeps an in-memory draft", async () 
   expect(el<HTMLInputElement>("#add-sched").value).toBe("11/");
   expect(writes).toEqual([]);
 });
+
+it("restores selected event weekdays and waits for explicit submission", async () => {
+  await boot();
+  el(".date-label").click();
+  type("#add-title", "Studio");
+  type("#add-when", "04/01/2027 15:00");
+  const select = el<HTMLSelectElement>("#add-repeat");
+  select.value = "weekdays";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  el('button[aria-label="Wednesday"]').click();
+  el('button[aria-label="Friday"]').click();
+  window.dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(async () => expect((await stored())[0]?.form.title).toBe("Studio"));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(document.querySelectorAll('.repeat-days [aria-pressed="true"]')).toHaveLength(3);
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toContain(":RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR"));
+  expect(source).toContain("<2027-01-04 Mon 15:00>");
+});

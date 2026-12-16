@@ -2199,3 +2199,29 @@ body:has(.add-panel[open]) {
   font-size: 0.875rem;
   cursor: pointer;
 }
+
+.repeat-pattern:not([hidden]) {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.repeat-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+
+.repeat-days button {
+  min-height: 2rem;
+  padding: 0;
+  border-radius: 0.4rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.repeat-days button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg-card);
+}

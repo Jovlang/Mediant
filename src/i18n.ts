@@ -9,6 +9,12 @@ const LOCALE_STORAGE_KEY = "mediant-locale";
 
 const messages = {
   en: {
+    weeklyOn: "Weekly on selected days",
+    monthlyOn: "Monthly by weekday",
+    monthlyDates: "Monthly on selected dates",
+    customRepeat: "Custom schedule",
+    positions: "First|Second|Third|Fourth|Fifth|Second to last|Last",
+    lastDay: "Last day",
     rangeEnd: "Range end",
     // Header / navigation
     today: "Today",
@@ -186,6 +192,12 @@ const messages = {
     notificationStartsIn1Hour: "Starts in 1 hour · {time}",
   },
   nb: {
+    weeklyOn: "Ukentlig på valgte dager",
+    monthlyOn: "Månedlig etter ukedag",
+    monthlyDates: "Månedlig på valgte datoer",
+    customRepeat: "Egendefinert mønster",
+    positions: "Første|Andre|Tredje|Fjerde|Femte|Nest siste|Siste",
+    lastDay: "Siste dag",
     rangeEnd: "Sluttdato",
     today: "I dag",
     todayAria: "I dag",
@@ -351,6 +363,12 @@ const messages = {
     notificationStartsIn1Hour: "Starter om 1 time · {time}",
   },
   it: {
+    weeklyOn: "Ogni settimana nei giorni scelti",
+    monthlyOn: "Mensile per giorno della settimana",
+    monthlyDates: "Mensile nelle date scelte",
+    customRepeat: "Ripetizione personalizzata",
+    positions: "Primo|Secondo|Terzo|Quarto|Quinto|Penultimo|Ultimo",
+    lastDay: "Ultimo giorno",
     rangeEnd: "Fine intervallo",
     today: "Oggi",
     todayAria: "Oggi",
@@ -516,6 +534,12 @@ const messages = {
     notificationStartsIn1Hour: "Inizia tra 1 ora · {time}",
   },
   de: {
+    weeklyOn: "Wöchentlich an ausgewählten Tagen",
+    monthlyOn: "Monatlich nach Wochentag",
+    monthlyDates: "Monatlich an ausgewählten Tagen",
+    customRepeat: "Eigener Rhythmus",
+    positions: "Erster|Zweiter|Dritter|Vierter|Fünfter|Vorletzter|Letzter",
+    lastDay: "Letzter Tag",
     rangeEnd: "Enddatum",
     today: "Heute",
     todayAria: "Heute",

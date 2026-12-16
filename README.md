@@ -272,6 +272,16 @@ Edits preserve unrelated prose, whitespace, line endings and document structure.
 
 Org is the foundation, not the ceiling. Mediant implements a useful subset of Org's semantics and extends its calendar model where a small, declarative addition provides practical value. It is not intended to reproduce every feature of Emacs or evaluate arbitrary Elisp. See [Org syntax and compatibility](ORG-SYNTAX.md) for supported constructs, limitations and deliberate differences from Emacs.
 
+### Repeating events
+
+Open **Repeat** on an event. Choose a simple interval or pick a pattern.
+
+- **Weekly on selected days** lets you select Monday, Wednesday and Friday together.
+- **Monthly by weekday** lets you choose the last Friday or the first Monday every three months.
+- **Monthly on selected dates** lets you choose the 1st and 15th together, or the last day of the month.
+
+The start date anchors the interval. Only matching dates appear. Use **This occurrence** to make an exception. The editor keeps ordinary repeaters for simple schedules and stores advanced patterns in an [RRULE property](ORG-SYNTAX.md#advanced-event-recurrence). The pattern controls offer intervals from 1 to 12. Other supported patterns appear as **Custom schedule** and stay intact until you select a replacement.
+
 ### Recurrence exceptions
 
 Mediant extends Org's repeaters with optional properties for individual occurrences:
@@ -305,7 +315,7 @@ The same approach works for birthdays and anniversaries:
 
 On May 17, 2027, the agenda shows **National day (213 years)**. This is still an ordinary yearly event, so individual occurrences can be moved, cancelled or annotated through the same controls as other recurring events.
 
-These extensions use the existing Org property mechanism rather than a separate database or a new document format. Plain Org retains the underlying event and recurrence; the optional Emacs integration interprets the additional semantics. The properties themselves do not require any new syntax in the document grammar.
+These extensions use the existing Org property mechanism rather than a separate database or a new document format. Plain Org displays the original timestamp and any ordinary Org repeater; the optional Emacs integration interprets the additional semantics. The properties themselves do not require any new syntax in the document grammar.
 
 See the [extension specification](ORG-SYNTAX.md#mediant-specific-extensions) for the property grammar.
 
@@ -323,7 +333,7 @@ Two optional Elisp packages provide closer integration.
 (mediant-org-agenda-mode 1)
 ```
 
-This display-only integration makes Org agenda interpret Mediant's recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
+This display-only integration makes Org agenda interpret Mediant's advanced event schedules, recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
 
 ### Capture templates
 

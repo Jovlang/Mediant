@@ -1,3 +1,5 @@
+import { attachPatterns, repeatValue, restoreRepeat } from "./ui/repeat.ts";
+import { parseRule } from "./org/rrule.ts";
 import { DraftStore, type DraftRecord } from "./ui/drafts.ts";
 import { parseDateTime } from "./dateInput.ts";
 import { visibleTitle } from "./org/title.ts";
@@ -424,6 +426,7 @@ function buildAddPanel(): void {
 
   // Keep each repeat control beside its date.
   const repeatSelect = makeSelect(t("repeat"), "add-repeat", repeatOptions(false));
+  attachPatterns(repeatSelect.select, whenInput.input, scheduleEditAutosave);
   const repeatSummonRow = makeRepeatSummonRow(t("summonRepeat"), () => { revealedRepeat = true; syncVisibility(); repeatSelect.select.focus(); });
   const yearsLabel = document.createElement("label");
   yearsLabel.className = "show-years";
@@ -518,6 +521,11 @@ function buildAddPanel(): void {
     const isTodo = checkedRadioValue(typeGroup.container, "add-type", "event") === "todo";
     const hasSchedDate = hasParsedDate(schedInput.input);
     const hasDeadDate = hasParsedDate(deadInput.input);
+    for (const option of repeatSelect.select.querySelectorAll<HTMLOptionElement>("option[data-pattern]")) {
+      option.hidden = isTodo || repeatSelect.select.dataset.simple === "true" ||
+        (option.value === "custom" && !option.selected);
+      option.disabled = option.hidden;
+    }
     const hasRepeat = repeatSelect.select.value !== "";
     const hasSchedRepeat = schedRepeatSelect.select.value !== "";
     const hasDeadRepeat = deadRepeatSelect.select.value !== "";
@@ -530,7 +538,7 @@ function buildAddPanel(): void {
     syncDetailsSection(detailsSection, isTodo);
     taskState.container.style.display = isTodo ? "" : "none";
     whenInput.container.style.display = showWhen ? "" : "none";
-    yearsLabel.style.display = !isTodo && isAnnual(repeatSelect.select.value) ? "" : "none";
+    yearsLabel.style.display = !isTodo && isAnnual(repeatValue(repeatSelect.select)) ? "" : "none";
     repeatSelect.container.style.display = showRepeat ? "" : "none";
     repeatSummonRow.style.display = showWhen && !showRepeat ? "" : "none";
     schedInput.container.style.display = showSched ? "" : "none";
@@ -1317,6 +1325,8 @@ function parseOccurrenceOverrideInput(raw: string, baseDate: string | null): str
 }
 
 function isAnnual(repeat: string): boolean {
+  const rule = parseRule(repeat);
+  if (rule) return rule.frequency === "YEARLY" && rule.interval === 1;
   return ["+1y", "++1y", ".+1y"].includes(repeat);
 }
 
@@ -1329,6 +1339,7 @@ interface BuildOrgOpts {
   todoState?: TaskState;
   priority?: "A" | "B" | "C" | null;
   // event
+  rule?: string | null;
   date?: string;
   time?: string;
   repeater?: string | null;
@@ -1341,6 +1352,18 @@ interface BuildOrgOpts {
   deadRepeater?: string | null;
   checkboxItems?: { text: string; checked: boolean }[];
   body?: string;
+}
+
+// Keep explicitly authored rules intact. A new weekly choice matching
+// the start weekday needs only an ordinary Org repeater.
+function eventRepeat(value: string, date: string, original?: string) {
+  const rule = parseRule(value);
+  if (!rule) return { repeater: value, rule: null };
+  if (value !== original && rule.frequency === "WEEKLY" && !rule.months.length &&
+    rule.days.length === 1 && rule.days[0].weekday === new Date(date + "T12:00").getDay()) {
+    return { repeater: "+" + rule.interval + "w", rule: null };
+  }
+  return { repeater: null, rule: value };
 }
 
 function makeTs(date: string, time: string | undefined, repeater: string | null | undefined): string {
@@ -1356,6 +1379,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
   return { status: opts.type === "todo" ? opts.todoState ?? "TODO" : "",
     title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
+    rule: opts.type === "event" ? (opts.date ? opts.rule : null) : undefined,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
     scheduled: opts.schedDate ? makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater) : "",
@@ -1401,8 +1425,8 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
       priority: editingPriority,
       date: dt.date,
       time: dt.time,
-      repeater: refs.repeatSelect.value || null,
-      showYears: isAnnual(refs.repeatSelect.value) ? refs.showYears.checked : entry?.showYears,
+      ...eventRepeat(repeatValue(refs.repeatSelect), dt.date, entry ? dateForSlot(entry, "when")?.rule?.raw : undefined),
+      showYears: isAnnual(repeatValue(refs.repeatSelect)) ? refs.showYears.checked : entry?.showYears,
       body,
     };
   }
@@ -1446,11 +1470,14 @@ function readPanelFields() {
     const end = row.end && start ? parseDateTime(row.end.input.value.trim()) : null;
     if (row.end && parsed && (!end || end.date < parsed.date)) return null;
     let opening: string | undefined;
-    if (row.repeat && (start !== row.initial || row.repeat.value !== row.initialRepeat)) {
-      opening = parsed ? makeTs(parsed.date, parsed.time, row.repeat.value) : "";
+    let rule: string | null | undefined;
+    if (row.repeat && (start !== row.initial || repeatValue(row.repeat) !== row.initialRepeat)) {
+      const repeat = eventRepeat(repeatValue(row.repeat), parsed?.date ?? "", row.initialRepeat);
+      opening = parsed ? makeTs(parsed.date, parsed.time, repeat.repeater) : "";
+      rule = parsed ? repeat.rule : null;
     }
     const closing = end && row.end!.input.value !== row.initialEnd ? makeTs(end.date, end.time, null) : undefined;
-    if (opening !== undefined || closing !== undefined) dates.push({ key: row.key, start: opening, end: closing });
+    if (opening !== undefined || closing !== undefined) dates.push({ key: row.key, start: opening, end: closing, rule });
   }
   return { ...fields, dates };
 }
@@ -1593,10 +1620,10 @@ function applyPanelEdits(): void {
   const selected = selectedTimestamp(entry);
   const oldChoices = entryDates(entry);
   const dates = [];
-  for (const { key, start, end } of fields.dates) {
+  for (const { key, start, end, rule } of fields.dates) {
     const offset = oldChoices.find(c => c.ts.seriesKey === key)?.ts.offset;
     if (offset === undefined) return;
-    dates.push({ offset, start, end });
+    dates.push({ offset, start, end, rule });
   }
   const boxes = editingCheckboxItems.filter(ci => ci.sourceIndex !== undefined || ci.text.trim() !== "");
   let mapOffset: (offset: number) => number | undefined = offset => offset;
@@ -1635,11 +1662,11 @@ function applyPanelEdits(): void {
       refreshDateTimeInput(row.field);
     }
     row.initial = row.field.input.value;
-    row.initialRepeat = row.repeat?.value;
+    row.initialRepeat = row.repeat ? repeatValue(row.repeat) : undefined;
     row.initialEnd = row.end?.input.value;
     return true;
   });
-  if (editingBaseDate && selected?.seriesKey !== current?.seriesKey) {
+  if (editingBaseDate && (selected?.seriesKey !== current?.seriesKey || selected?.rule?.raw !== current?.rule?.raw)) {
     editingBaseDate = null;
     addPanelEl.classList.remove("has-occurrence");
   }
@@ -1724,7 +1751,9 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
   refs.tagPicker.setTags([]);
-  refs.repeatSelect.value = "";
+  refs.repeatSelect.disabled = false;
+  refs.repeatSelect.dataset.simple = "false";
+  restoreRepeat(refs.repeatSelect, "");
   refs.schedRepeatSelect.value = "";
   refs.deadRepeatSelect.value = "";
   rebuildCheckboxUI(refs.checkboxSection);
@@ -1792,7 +1821,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   editingLevel = entry.level;
   editingPriority = entry.priority;
   addPanelEl.classList.add("is-editing");
-  addPanelEl.classList.toggle("has-occurrence", baseDate !== null && !!clicked?.ts.repeater);
+  addPanelEl.classList.toggle("has-occurrence", baseDate !== null && !!(clicked?.ts.repeater || clicked?.ts.rule));
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 
   const refs = addPanelRefs;
@@ -1811,7 +1840,9 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   refs.when.input.value = "";
   refs.sched.input.value = "";
   refs.dead.input.value = "";
-  refs.repeatSelect.value = "";
+  refs.repeatSelect.disabled = false;
+  refs.repeatSelect.dataset.simple = "false";
+  restoreRepeat(refs.repeatSelect, "");
   refs.schedRepeatSelect.value = "";
   refs.deadRepeatSelect.value = "";
   clearExtraDates();
@@ -1819,6 +1850,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   const when = dateForSlot(entry, "when");
   if (when) {
     refs.when.input.value = tsToDateTimeDisplay(when);
+    refs.repeatSelect.dataset.simple = String(!!when.endDate || !entry.timestamps.includes(when));
     setRepeatValue(refs.repeatSelect, when);
   }
   if (type === "todo") {
@@ -1936,6 +1968,7 @@ function buildExtraDates(entry: OrgEntry) {
       if (index) {
         const control = makeSelect(t("repeat"), id + "-repeat", repeatOptions(slot !== "when"));
         repeat = control.select;
+        if (!entry.todo && !closing && entry.timestamps.includes(ts)) attachPatterns(repeat, field.input, scheduleEditAutosave);
         setRepeatValue(repeat, ts);
         repeat.addEventListener("change", scheduleEditAutosave);
         const summon = makeRepeatSummonRow(t("summonRepeat"), () => {
@@ -1943,19 +1976,21 @@ function buildExtraDates(entry: OrgEntry) {
           summon.style.display = "none";
           control.select.focus();
         });
-        control.container.style.display = ts.repeater ? "" : "none";
-        summon.style.display = ts.repeater ? "none" : "";
+        control.container.style.display = ts.repeater || ts.rule ? "" : "none";
+        summon.style.display = ts.repeater || ts.rule ? "none" : "";
         elements.push(control.container, summon);
       }
       anchor.after(...elements);
       anchor = elements.at(-1)!;
       extraDates.push({ key: ts.seriesKey!, field, repeat, end, elements,
-        initial: field.input.value, initialRepeat: repeat?.value, initialEnd: end?.input.value });
+        initial: field.input.value, initialRepeat: repeat ? repeatValue(repeat) : undefined, initialEnd: end?.input.value });
     }
   }
 }
 
 function setRepeatValue(select: HTMLSelectElement, ts: OrgEntry["timestamps"][number]) {
+  // An unsupported or conflicting rule must survive unrelated edits.
+  select.disabled = !!ts.ruleKey && !ts.rule;
   select.querySelector("option[data-source]")?.remove();
   const value = formatRepeaterValue(ts.repeater);
   if (ts.repeater && !Array.from(select.options).some(o => o.value === value)) {
@@ -1965,13 +2000,17 @@ function setRepeatValue(select: HTMLSelectElement, ts: OrgEntry["timestamps"][nu
     option.textContent = repeatLabel(ts.repeater);
     select.append(option);
   }
-  select.value = value;
+  restoreRepeat(select, ts.rule?.raw ?? value);
 }
 
 function nextOccurrenceBoundary(
   ts: OrgEntry["timestamps"][number] | OrgEntry["planning"][number]["timestamp"] | null,
   baseDate: string,
 ): string | null {
+  if (ts?.rule) {
+    // The first excluded civil day suffices even for sparse patterns.
+    return formatDateKey(stepDate(new Date(baseDate + "T12:00"), 1, "d"));
+  }
   if (!ts?.repeater) return null;
   const [year, month, day] = baseDate.split("-").map(Number);
   const next = stepDate(new Date(year, month - 1, day, 0, 0, 0, 0), ts.repeater.value, ts.repeater.unit);
@@ -2078,8 +2117,8 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
 
 function writeOccurrenceProperty(source: string, entry: OrgEntry, key: string, value: string | null) {
   const ts = selectedTimestamp(entry);
-  if (!ts?.repeater) return source;
-  const scoped = entryDates(entry).filter(c => c.ts.repeater).length > 1 || ts.hasScopedProperties;
+  if (!ts?.repeater && !ts?.rule) return source;
+  const scoped = entryDates(entry).filter(c => c.ts.repeater || c.ts.rule).length > 1 || ts.hasScopedProperties;
   const property = (scoped ? ts.seriesKey : "") + key;
   if (value !== null) return upsertProperty(source, entry, property, value);
   // A scoped empty value masks a legacy heading-wide setting for this series.
@@ -2153,9 +2192,9 @@ function panelSnapshot() {
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
-      end: row.end?.input.value, repeat: row.repeat?.value })),
+      end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
     showYears: r.showYears.checked,
-    repeat: [r.repeatSelect.value, r.schedRepeatSelect.value, r.deadRepeatSelect.value],
+    repeat: [repeatValue(r.repeatSelect), r.schedRepeatSelect.value, r.deadRepeatSelect.value],
     priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
     checklist: editingCheckboxItems.map(item => ({ ...item })),
     ...(editingBaseDate && {
@@ -2267,13 +2306,14 @@ function restoreForm(form: PanelSnapshot) {
   r.when.input.value = form.when;
   r.sched.input.value = form.scheduled;
   r.dead.input.value = form.deadline;
-  [r.repeatSelect.value, r.schedRepeatSelect.value, r.deadRepeatSelect.value] = form.repeat;
+  restoreRepeat(r.repeatSelect, form.repeat[0]);
+  [, r.schedRepeatSelect.value, r.deadRepeatSelect.value] = form.repeat;
   for (const row of extraDates) {
     const saved = form.dates.find(date => date.key === row.key);
     if (!saved) continue;
     row.field.input.value = saved.start;
     refreshDateTimeInput(row.field);
-    if (row.repeat) row.repeat.value = saved.repeat ?? "";
+    if (row.repeat) restoreRepeat(row.repeat, saved.repeat ?? "");
     if (row.end) {
       row.end.input.value = saved.end ?? "";
       refreshDateTimeInput(row.end);

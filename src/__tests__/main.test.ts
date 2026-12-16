@@ -35,6 +35,107 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("edits an individual advanced series, its exceptions and its source representation", async () => {
+    const original = "* Studio\n:PROPERTIES:\n:KEEP: x\n:RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR\n:END:\nProse <2026-04-20 Mon 15:00> stays.";
+    const source = () => localStorage.getItem("mediant-org-source")!;
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const rows = document.querySelectorAll<HTMLElement>(".item-title-text");
+    expect(rows).toHaveLength(3);
+    rows[1].click();
+    const note = document.querySelector<HTMLTextAreaElement>(".occurrence-note")!;
+    note.value = "Bring keys";
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(source()).toContain(":EXCEPTION-NOTE-2026-04-22: Bring keys");
+    const move = document.querySelector<HTMLInputElement>(".occurrence-input")!;
+    move.value = "23/04/2026 16:00";
+    move.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(source()).toContain(":EXCEPTION-2026-04-22: reschedule 2026-04-23 16:00");
+    document.querySelector<HTMLButtonElement>(".occurrence-btn-secondary")!.click();
+    await flush();
+    expect(source()).not.toContain("reschedule");
+    expect(source()).toContain(":EXCEPTION-NOTE-2026-04-22: Bring keys");
+    const [skip, stop] = document.querySelectorAll<HTMLInputElement>(".occurrence-toggle-checkbox");
+    skip.click();
+    await flush();
+    expect(source()).toContain(":EXCEPTION-2026-04-22: cancelled");
+    skip.click();
+    stop.click();
+    await flush();
+    expect(source()).not.toContain("cancelled");
+    expect(source()).toContain(":SERIES-UNTIL: 2026-04-23");
+    const select = document.querySelector<HTMLSelectElement>("#add-repeat")!;
+    select.value = "dates";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    const days = document.querySelectorAll<HTMLButtonElement>(".repeat-days button");
+    days[0].click();
+    days[14].click();
+    days[19].click();
+    await flush();
+    expect(source()).toContain(":RRULE: FREQ=MONTHLY;BYMONTHDAY=1,15\n");
+    select.value = "+1w";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(source()).not.toContain("RRULE");
+    expect(source()).toContain("Prose <2026-04-20 Mon 15:00 +1w> stays.");
+    expect(source()).toContain(":KEEP: x");
+  });
+
+  it("keeps identical inline series independent across repeated edits and a signature change", async () => {
+    const source = () => localStorage.getItem("mediant-org-source")!;
+    const stamp = "<2026-04-20 Mon 09:00>";
+    const first = ":M1-TEXT_2026-04-20_0900___-RRULE: FREQ=WEEKLY;BYDAY=MO";
+    const second = ":M2-TEXT_2026-04-20_0900___-RRULE: FREQ=WEEKLY;BYDAY=WE";
+    const original = ["* Lesson", ":PROPERTIES:", first, second, ":END:", "A " + stamp + " and B " + stamp].join("\r\n");
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const rows = document.querySelectorAll<HTMLElement>(".item-title-text");
+    expect(rows).toHaveLength(2);
+    rows[1].click();
+    const field = document.querySelector<HTMLInputElement>("#add-when")!;
+    field.value = "20/04/2026 11:00";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    document.querySelector<HTMLButtonElement>('#add-repeat + .repeat-pattern [aria-label="Friday"]')!.click();
+    await flush();
+    expect(source()).toBe(original.replace(second, second.replace("M2", "M1").replace("0900", "1100") + ",FR")
+      .replace("B " + stamp, "B <2026-04-20 Mon 11:00>"));
+    const extra = document.querySelector<HTMLSelectElement>("#edit-when-2-repeat")!;
+    extra.value = "+1w";
+    extra.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(source()).not.toContain("0900");
+    expect(source()).toContain("BYDAY=WE,FR");
+    expect(source()).toContain("A <2026-04-20 Mon 09:00 +1w>");
+  });
+
+  it("captures the last Friday with its time range from monthly weekday choices", async () => {
+    localStorage.setItem("mediant-org-source", "* Events");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".date-label")!.click();
+    document.querySelector<HTMLInputElement>("#add-title")!.value = "Review";
+    document.querySelector<HTMLInputElement>("#add-when")!.value = "29/01/2027 15:00-16:00";
+    const select = document.querySelector<HTMLSelectElement>("#add-repeat")!;
+    select.value = "position";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    const [, ordinal, day] = document.querySelectorAll<HTMLSelectElement>(".repeat-pattern select");
+    expect(day.value).toBe("5");
+    ordinal.value = "-1";
+    ordinal.dispatchEvent(new Event("change", { bubbles: true }));
+    document.querySelector<HTMLElement>(".add-panel")!.click();
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toContain(
+      "** Review\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:END:\n<2027-01-29 Fri 15:00-16:00>");
+  });
+
   it("shows years only for yearly events and edits the drawer without advancing the date", async () => {
     vi.setSystemTime(new Date(2027, 2, 29, 8));
     localStorage.setItem("mediant-locale", "nb");

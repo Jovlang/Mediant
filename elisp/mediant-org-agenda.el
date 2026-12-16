@@ -14,6 +14,7 @@
 ;;   :EXCEPTION-YYYY-MM-DD: shift +45m
 ;;   :EXCEPTION-YYYY-MM-DD: reschedule YYYY-MM-DD 18:00
 ;;   :EXCEPTION-NOTE-YYYY-MM-DD: Bring water
+;;   :RRULE: FREQ=MONTHLY;BYDAY=-1FR
 ;;   :SERIES-UNTIL: YYYY-MM-DD
 ;;   :SHOW-YEARS: t
 ;;
@@ -22,7 +23,7 @@
 ;;   (require 'mediant-org-agenda)
 ;;   (mediant-org-agenda-mode 1)
 ;;
-;; The integration is intentionally an agenda finalization pass.  It reads
+;; RRULE events join Org during timestamp collection.  Finalization reads
 ;; Org agenda line metadata, maps each generated recurrence occurrence back
 ;; to its unshifted base date, and then filters or moves the displayed line.
 
@@ -167,12 +168,12 @@ Return a plist describing the override, or nil for invalid values."
     (setcdr cell (plist-put (cdr cell) key value))
     exceptions))
 
-(defun mediant-org-agenda-read-exceptions (&optional marker)
+(defun mediant-org-agenda-read-exceptions (&optional marker pairs)
   "Read Mediant exception properties at MARKER.
 Return an alist keyed by base ISO date.  Each cdr is a plist with
 `:override' and/or `:note'."
   (let ((exceptions nil))
-    (dolist (prop (mediant-org-agenda--entry-property-pairs marker))
+    (dolist (prop (or pairs (mediant-org-agenda--entry-property-pairs marker)))
       (let ((name (car prop))
             (value (cdr prop)))
         (cond
@@ -192,14 +193,14 @@ Return an alist keyed by base ISO date.  Each cdr is a plist with
                     (mediant-org-agenda--merge-exception exceptions date :note note))))))))
     exceptions))
 
-(defun mediant-org-agenda-read-series-until (&optional marker)
+(defun mediant-org-agenda-read-series-until (&optional marker pairs)
   "Read SERIES-UNTIL at MARKER.
 Return an ISO date string or nil."
   (cdr (cl-find-if
         (lambda (prop)
           (and (string= (car prop) "SERIES-UNTIL")
                (mediant-org-agenda--valid-date-p (string-trim (cdr prop)))))
-        (mediant-org-agenda--entry-property-pairs marker))))
+        (or pairs (mediant-org-agenda--entry-property-pairs marker)))))
 
 (defun mediant-org-agenda--stamp-signature (stamp kind)
   "Return the property's series signature for STAMP in KIND context."
@@ -211,7 +212,7 @@ Return an ISO date string or nil."
                        (min (org-element-property (intern (concat ":minute-" key)) stamp)))
                    (and hour (format "%02d%02d" hour min)))))
          (range (and raw (string-match ">--<" raw))))
-    (when (and repeat raw)
+    (when (and raw (string-prefix-p "<" raw))
       (upcase
        (mapconcat
         #'identity
@@ -219,9 +220,9 @@ Return an ISO date string or nil."
               (or (and (string-match-p "[0-9]:[0-9][0-9]-[0-9]" (if range (substring raw 0 range) raw))
                        (funcall time "end")) "")
               (if range (substring raw (+ range 4) (+ range 14)) "")
-              (format "%s%s%s" (pcase repeat ('catch-up "++") ('restart ".+") (_ "+"))
+              (if (not repeat) "" (format "%s%s%s" (pcase repeat ('catch-up "++") ('restart ".+") (_ "+"))
                       (org-element-property :repeater-value stamp)
-                      (substring (symbol-name unit) 0 1)))
+                      (substring (symbol-name unit) 0 1))))
         "_")))))
 
 (defun mediant-org-agenda--scope-at (tree pos)
@@ -252,8 +253,35 @@ Return an ISO date string or nil."
               (setq scope (format "M%d-%s-" n sig)))))))
     scope))
 
+(defun mediant-org-agenda--drawer-pairs (tree)
+  "Collect direct section properties from TREE, including late drawers."
+  (save-excursion
+    (let (pairs)
+      (org-element-map tree '(property-drawer drawer)
+        (lambda (el)
+          (when (and (eq 'section (org-element-type (org-element-property :parent el)))
+                     (or (eq 'property-drawer (org-element-type el))
+                         (equal "PROPERTIES" (upcase (org-element-property :drawer-name el)))))
+            (goto-char (org-element-property :post-affiliated el))
+            (forward-line)
+            (while (< (point) (or (org-element-property :contents-end el) (point)))
+              (when (looking-at "^[ \t]*:\\([^:\n]+\\):[ \t]*\\(.*?\\)[ \t]*$")
+                (push (cons (upcase (match-string 1)) (match-string 2)) pairs))
+              (forward-line)))))
+      (nreverse pairs))))
+
+(defun mediant-org-agenda--scoped-pairs (pairs scope)
+  "Overlay SCOPE on heading-wide PAIRS without modifying the original."
+  (let ((result (copy-sequence pairs)))
+    (when scope
+      (dolist (p pairs)
+        (when (string-prefix-p scope (car p))
+          (let ((key (substring (car p) (length scope))))
+            (setq result (cons (cons key (cdr p)) (assoc-delete-all key result)))))))
+    result))
+
 (defun mediant-org-agenda--entry-property-pairs (&optional marker)
-  "Read direct section drawers, including legacy late drawers, at MARKER."
+  "Read direct section properties at MARKER."
   (when (and marker (marker-buffer marker))
     (with-current-buffer (marker-buffer marker)
       (save-excursion
@@ -261,26 +289,11 @@ Return an ISO date string or nil."
           (goto-char marker)
           (org-back-to-heading t)
           (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
-          (let ((tree (org-element-parse-buffer)) pairs)
-            (org-element-map tree '(property-drawer drawer)
-              (lambda (el)
-                (when (and (eq 'section (org-element-type (org-element-property :parent el)))
-                           (or (eq 'property-drawer (org-element-type el))
-                               (equal "PROPERTIES" (upcase (org-element-property :drawer-name el)))))
-                  (goto-char (org-element-property :post-affiliated el))
-                  (forward-line)
-                  (while (< (point) (or (org-element-property :contents-end el) (point)))
-                    (when (looking-at "^[ \t]*:\\([^:\n]+\\):[ \t]*\\(.*?\\)[ \t]*$")
-                      (push (cons (upcase (match-string 1)) (match-string 2)) pairs))
-                    (forward-line)))))
-            (setq pairs (nreverse pairs))
-            (when (cl-some (lambda (p) (string-match-p "\\`M[0-9]+-" (car p))) pairs)
-              (when-let* ((scope (mediant-org-agenda--scope-at tree (marker-position marker))))
-                (dolist (p (copy-sequence pairs))
-                  (when (string-prefix-p scope (car p))
-                    (let ((key (substring (car p) (length scope))))
-                      (setq pairs (cons (cons key (cdr p)) (assoc-delete-all key pairs))))))))
-            pairs))))))
+          (let* ((tree (org-element-parse-buffer))
+                 (pairs (mediant-org-agenda--drawer-pairs tree)))
+            (if (cl-some (lambda (p) (string-match-p "\\`M[0-9]+-" (car p))) pairs)
+                (mediant-org-agenda--scoped-pairs pairs (mediant-org-agenda--scope-at tree (marker-position marker)))
+              pairs)))))))
 
 (defun mediant-org-agenda--line-property (prop)
   "Return text property PROP from anywhere on the current agenda line."
@@ -446,12 +459,185 @@ If LINE has no visible time, prefix a compact START marker."
           (skip-chars-backward " \t")
           (insert (propertize (format " (%d år)" years) 'mediant-years t)))))))
 
+;; A rule tests a single absolute day. Interval arithmetic never traverses
+;; earlier periods, including when checking a distant exception key.
+(defun mediant-org-agenda--parse-rule (text)
+  "Parse the supported RRULE subset in TEXT, rejecting the whole on error."
+  (catch 'invalid
+    (let (fields days)
+      (dolist (part (split-string (upcase text) ";" nil))
+        (unless (string-match "\\`\\(FREQ\\|INTERVAL\\|BYDAY\\|BYMONTHDAY\\|BYMONTH\\)=\\([^=]+\\)\\'" part)
+          (throw 'invalid nil))
+        (let ((key (match-string 1 part)))
+          (when (assoc key fields) (throw 'invalid nil))
+          (push (cons key (match-string 2 part)) fields)))
+      (let* ((freq (cdr (assoc "FREQ" fields)))
+             (step (or (cdr (assoc "INTERVAL" fields)) "1"))
+             (numbers (lambda (key max signed)
+                        (when-let* ((value (cdr (assoc key fields))))
+                          (mapcar
+                           (lambda (s)
+                             (unless (and (string-match-p (if signed "\\`[+-]?[0-9][0-9]?\\'" "\\`[0-9][0-9]?\\'") s)
+                                          (<= 1 (abs (string-to-number s)) max))
+                               (throw 'invalid nil))
+                             (string-to-number s))
+                           (split-string value "," nil)))))
+             (months (funcall numbers "BYMONTH" 12 nil))
+             (dates (funcall numbers "BYMONTHDAY" 31 t)))
+        (unless (and (member freq '("DAILY" "WEEKLY" "MONTHLY" "YEARLY"))
+                     (string-match-p "\\`[0-9]+\\'" step)
+                     (<= 1 (string-to-number step) 2147483647)
+                     (not (and dates (equal freq "WEEKLY"))))
+          (throw 'invalid nil))
+        (when-let* ((value (cdr (assoc "BYDAY" fields))))
+          (dolist (s (split-string value "," nil))
+            (unless (string-match "\\`\\([+-]?[0-9][0-9]?\\)?\\(SU\\|MO\\|TU\\|WE\\|TH\\|FR\\|SA\\)\\'" s)
+              (throw 'invalid nil))
+            (let ((n (and (match-string 1 s) (string-to-number (match-string 1 s))))
+                  (day (cl-position (match-string 2 s) '("SU" "MO" "TU" "WE" "TH" "FR" "SA") :test #'equal)))
+              (when (and n (or (not (<= 1 (abs n) 53)) (member freq '("DAILY" "WEEKLY"))))
+                (throw 'invalid nil))
+              (push (cons day n) days))))
+        (list :freq freq :step (string-to-number step) :months months :dates dates :days days)))))
+
+(defun mediant-org-agenda--rule-match (rule start day)
+  "Test RULE anchored at START against DAY, both absolute calendar days."
+  (pcase-let* ((`(,m ,d ,y) (calendar-gregorian-from-absolute day))
+               (`(,sm ,sd ,sy) (calendar-gregorian-from-absolute start))
+               (freq (plist-get rule :freq))
+               (months (plist-get rule :months))
+               (dates (plist-get rule :dates))
+               (days (plist-get rule :days))
+               (periods (pcase freq
+                          ("YEARLY" (- y sy))
+                          ("MONTHLY" (+ (* 12 (- y sy)) (- m sm)))
+                          ("WEEKLY" (- (floor (1- day) 7) (floor (1- start) 7)))
+                          (_ (- day start))))
+               (remaining (- (calendar-last-day-of-month m y) d))
+               (annual (and (equal freq "YEARLY") (not months)))
+               (before (if annual (- day (calendar-absolute-from-gregorian (list 1 1 y))) (1- d)))
+               (after (if annual (- (calendar-absolute-from-gregorian (list 12 31 y)) day) remaining)))
+    (and (>= day start) (zerop (mod periods (plist-get rule :step)))
+         (or (not months) (memq m months))
+         (or (not dates) (memq d dates) (memq (- -1 remaining) dates))
+         (or dates days
+             (pcase freq
+               ("YEARLY" (and (= d sd) (or months (= m sm))))
+               ("MONTHLY" (= d sd))
+               ("WEEKLY" (= (mod day 7) (mod start 7)))
+               (_ t)))
+         (or (not days)
+             (cl-some (lambda (pair)
+                        (and (= (car pair) (mod day 7))
+                             (memq (cdr pair) (list nil (1+ (/ before 7)) (- -1 (/ after 7))))))
+                      days)))))
+
+(defun mediant-org-agenda--local-slot-p (day minutes)
+  "Return non-nil if DAY at MINUTES exists in local time."
+  (or (not minutes)
+      (pcase-let* ((`(,m ,d ,y) (calendar-gregorian-from-absolute day))
+                   (time (encode-time 0 (mod minutes 60) (/ minutes 60) d m y)))
+        (equal (format-time-string "%H:%M" time)
+               (mediant-org-agenda--minutes-to-time minutes)))))
+
+(defun mediant-org-agenda--rule-items (stamp rule marker pairs current)
+  "Produce Org items for STAMP and RULE falling on CURRENT, including moves.
+MARKER and PAIRS supply the original timestamp and its scoped properties."
+  (let* ((start (mediant-org-agenda--iso-to-abs (substring (org-element-property :raw-value stamp) 1 11)))
+         (hour (org-element-property :hour-start stamp))
+         (minutes (and hour (+ (* 60 hour) (org-element-property :minute-start stamp))))
+         (duration (and minutes (string-match-p "[0-9]:[0-9][0-9]-[0-9]" (org-element-property :raw-value stamp))
+                        (mod (- (+ (* 60 (org-element-property :hour-end stamp))
+                                   (org-element-property :minute-end stamp)) minutes) 1440)))
+         (exceptions (and mediant-org-agenda-enable-exceptions (mediant-org-agenda-read-exceptions marker pairs)))
+         (until (and mediant-org-agenda-enable-series-until (mediant-org-agenda-read-series-until marker pairs)))
+         (annual (and (equal (plist-get rule :freq) "YEARLY") (= (plist-get rule :step) 1)
+                      (equal "t" (downcase (or (cdr (assoc "SHOW-YEARS" pairs)) "")))))
+         (bases (list current)) items)
+    (dolist (ex exceptions)
+      (when (plist-get (cdr ex) :override)
+        (cl-pushnew (mediant-org-agenda--iso-to-abs (car ex)) bases)))
+    (dolist (base bases)
+      (let* ((key (mediant-org-agenda--abs-to-iso base))
+             (ex (cdr (assoc key exceptions)))
+             (override (plist-get ex :override))
+             (target (mediant-org-agenda--target-for-override base minutes override)))
+        (when (and (= current (or (plist-get target :date-abs) base))
+                   (not (eq (plist-get override :kind) 'cancelled))
+                   (or (not until) (string< key until))
+                   (mediant-org-agenda--rule-match rule start base)
+                   (mediant-org-agenda--local-slot-p base minutes))
+          (let* ((time (or (plist-get target :start)
+                           (and minutes (mediant-org-agenda--minutes-to-time minutes))))
+                 (end (or (plist-get target :end)
+                          (and duration (mediant-org-agenda--minutes-to-time
+                                         (mod (+ (mediant-org-agenda--time-to-minutes time) duration) 1440)))))
+                 (iso (mediant-org-agenda--abs-to-iso current))
+                 (ts (concat "<" iso (and time (concat " " time)) (and end (concat "-" end)) ">"))
+                 (years (and annual (- (string-to-number key) (org-element-property :year-start stamp))))
+                 (head (concat (org-get-heading t t nil nil) (and years (> years 0) (format " (%d år)" years))))
+                 (level (make-string (org-reduced-level (org-outline-level)) ?\s))
+                 (item (org-agenda-format-item nil head level (org-get-category) (org-get-tags) ts org-ts-regexp)))
+            (org-add-props item nil 'org-marker marker 'org-hd-marker (org-agenda-new-marker)
+                           'date (calendar-gregorian-from-absolute current) 'ts-date current
+                           'level level 'priority (org-get-priority item) 'type "timestamp"
+                           'mediant-base key 'mediant-note (plist-get ex :note))
+            (push item items)))))
+    items))
+
+(defun mediant-org-agenda--add-rules (items)
+  "Replace native one-off ITEMS owned by RRULEs with this day's slots."
+  ;; Org binds the agenda day dynamically during timestamp collection.
+  (with-no-warnings (defvar date))
+  (save-excursion
+    (save-match-data
+      (goto-char (point-min))
+      (let ((current (calendar-absolute-from-gregorian date)) (case-fold-search t) added)
+        (while (re-search-forward "^[ \t]*:\\(?:M[0-9]+-[^:\n]+-\\)?RRULE:" nil t)
+          (unless (org-before-first-heading-p)
+            (org-back-to-heading t)
+            (unless (or (org-get-todo-state) (org-in-commented-heading-p) (org-in-archived-heading-p)
+                        (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]"))
+              (save-restriction
+                (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+                (let* ((tree (org-element-parse-buffer))
+                       (pairs (mediant-org-agenda--drawer-pairs tree))
+                       (stamps (org-element-map tree 'timestamp
+                                 (lambda (s)
+                                   (and (memq (org-element-property :type s) '(active active-range))
+                                        (not (org-element-lineage s '(drawer property-drawer planning))) s)))))
+                  (dolist (stamp stamps)
+                    (let* ((raw (org-element-property :raw-value stamp))
+                           (pos (org-element-property :begin stamp))
+                           (scope (mediant-org-agenda--scope-at tree pos))
+                           (key (concat scope "RRULE"))
+                           (name (cond ((assoc key pairs) key) ((= 1 (length stamps)) "RRULE")))
+                           (value (cdr (assoc name pairs)))
+                           (rule (and value (mediant-org-agenda--parse-rule value))))
+                      (when (and rule (= 1 (cl-count name pairs :key #'car :test #'equal))
+                                 (not (org-element-property :repeater-type stamp))
+                                 (not (string-match-p ">--<" raw))
+                                 (mediant-org-agenda--valid-date-p (substring raw 1 11)))
+                        (setq items (cl-remove-if
+                                     (lambda (item)
+                                       (let ((marker (get-text-property 0 'org-marker item)))
+                                         (and marker (= pos (marker-position marker))))) items))
+                        (setq added (nconc (mediant-org-agenda--rule-items
+                                            stamp rule (org-agenda-new-marker pos)
+                                            (mediant-org-agenda--scoped-pairs pairs scope) current) added))))))))
+            (outline-next-heading)))
+        (append items added)))))
+
 (defun mediant-org-agenda--process-line (insertions)
   "Process current agenda line and add moved lines to INSERTIONS."
   (unless (get-text-property (point) 'mediant-org-agenda-synthetic)
     (let* ((marker (mediant-org-agenda--line-marker))
            (base-abs (mediant-org-agenda--line-date))
            (recurring (mediant-org-agenda--recurring-stamp)))
+      (when-let* ((note (and mediant-org-agenda-show-notes (mediant-org-agenda--line-property 'mediant-note))))
+        (end-of-line)
+        (insert "\n" (mediant-org-agenda--note-line note))
+        (forward-line 1))
       (when (and marker base-abs recurring)
         (let* ((base-key (mediant-org-agenda--abs-to-iso base-abs))
                (exceptions (and mediant-org-agenda-enable-exceptions
@@ -596,7 +782,10 @@ Only called when `org-agenda-show-all-dates' is nil."
   :global t
   :group 'mediant-org-agenda
   (if mediant-org-agenda-mode
-      (add-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply)
+      (progn
+        (advice-add 'org-agenda-get-timestamps :filter-return #'mediant-org-agenda--add-rules)
+        (add-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply))
+    (advice-remove 'org-agenda-get-timestamps #'mediant-org-agenda--add-rules)
     (remove-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply)))
 
 (provide 'mediant-org-agenda)

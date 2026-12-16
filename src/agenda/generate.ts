@@ -345,10 +345,12 @@ function buildAgendaItem(
   category: RenderCategory,
   occ: OccurrenceInstance,
 ): AgendaItem {
-  const hasRepeater = ts.repeater !== null;
+  const hasRepeater = !!(ts.repeater || ts.rule);
   // Moving an occurrence across New Year does not change its anniversary.
   const years = Number(occ.baseDate.slice(0, 4)) - Number(ts.date.slice(0, 4));
-  const showYears = entry.showYears && !entry.todo && ts.repeater?.unit === "y" && ts.repeater.value === 1;
+  const annual = ts.rule ? ts.rule.frequency === "YEARLY" && ts.rule.interval === 1
+    : ts.repeater?.unit === "y" && ts.repeater.value === 1;
+  const showYears = entry.showYears && !entry.todo && annual;
   return {
     ...(showYears && years > 0 && { elapsedYears: years }),
     entry,

@@ -264,6 +264,58 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
       (should (string-match-p "KEPT-GRID" (buffer-string)))
       (should (string-match-p "17:00[.]+ Yoga" (buffer-string))))))
 
+
+(defconst mediant-org-agenda-test--rules
+  (expand-file-name "../test/rrule.json" (file-name-directory load-file-name)))
+
+(ert-deftest mediant-org-agenda-test-shared-rules ()
+  (with-temp-buffer
+    (insert-file-contents mediant-org-agenda-test--rules)
+    (goto-char (point-min))
+    (dolist (row (json-parse-buffer :array-type 'list :null-object nil))
+      (pcase-let* ((`(,raw ,start ,from ,to ,expected) row)
+                   (rule (mediant-org-agenda--parse-rule raw)))
+        (if (not start) (should-not rule)
+          (should rule)
+          (should (equal expected
+                         (cl-loop for day from (mediant-org-agenda--iso-to-abs from)
+                                  to (mediant-org-agenda--iso-to-abs to)
+                                  when (mediant-org-agenda--rule-match rule (mediant-org-agenda--iso-to-abs start) day)
+                                  collect (mediant-org-agenda--abs-to-iso day)))))))))
+
+(ert-deftest mediant-org-agenda-test-rrule-moves ()
+  (let ((source (mediant-org-agenda-test--active-event
+                 "Review" ":RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:EXCEPTION-2027-01-29: reschedule 2027-04-01 13:00\n:EXCEPTION-NOTE-2027-01-29: Notes\n:EXCEPTION-2027-02-26: cancelled\n:EXCEPTION-2027-02-27: reschedule 2027-04-01\n:SERIES-UNTIL: 2027-03-26\n" "<2027-01-29 Fri 15:00-16:00>")))
+    (dolist (day '("2027-01-29" "2027-02-26" "2027-03-26"))
+      (should-not (string-match-p "Review" (mediant-org-agenda-test--agenda-text source day 1))))
+    (let ((text (mediant-org-agenda-test--agenda-text source "2027-04-01" 1)))
+      (should (= 1 (mediant-org-agenda-test--count-matches "Review" text)))
+      (should (string-match-p "13:00-14:00.*Review.*\n.*Notes" text)))))
+
+(ert-deftest mediant-org-agenda-test-scoped-rrule ()
+  (let* ((source (mediant-org-agenda-test--active-event
+                  "Visit" ":M1-TEXT_2027-01-01_0900___-RRULE: FREQ=WEEKLY;BYDAY=MO\n:M2-TEXT_2027-01-01_0900___-RRULE: FREQ=WEEKLY;BYDAY=TU\n:M2-TEXT_2027-01-01_0900___-EXCEPTION-NOTE-2027-01-05: Later\n"
+                  "<2027-01-01 09:00> and <2027-01-01 09:00>"))
+         (text (mediant-org-agenda-test--agenda-text source "2027-01-01" 6)))
+    (should (= 2 (mediant-org-agenda-test--count-matches "Visit" text)))
+    (should (string-match-p "Later" text))))
+
+(ert-deftest mediant-org-agenda-test-rrule-annual ()
+  (let ((source (mediant-org-agenda-test--active-event
+                 "Year" ":RRULE: FREQ=YEARLY;BYDAY=-1FR\n:SHOW-YEARS: t\n" "<2020-12-25>")))
+    (should (string-match-p "Year (7 år)" (mediant-org-agenda-test--agenda-text source "2027-12-31" 1)))))
+
+(ert-deftest mediant-org-agenda-test-rrule-scope-guards ()
+  (let* ((source (concat
+                  (mediant-org-agenda-test--active-event "TODO Task" ":RRULE: FREQ=DAILY\n" "<2027-01-01>")
+                  (mediant-org-agenda-test--active-event "Conflict" ":RRULE: FREQ=DAILY\n" "<2027-01-01 +1w>")
+                  (mediant-org-agenda-test--active-event "Invalid" ":RRULE: FREQ=DAILY;COUNT=2\n" "<2027-01-01>")
+                  (mediant-org-agenda-test--active-event "Duplicate" ":RRULE: FREQ=DAILY\n:RRULE: FREQ=DAILY\n" "<2027-01-01>")
+                  (mediant-org-agenda-test--active-event "Ambiguous" ":RRULE: FREQ=DAILY\n" "<2027-01-01> and <2027-01-03>")))
+         (text (mediant-org-agenda-test--agenda-text source "2027-01-02" 1)))
+    (dolist (title '("Task" "Conflict" "Invalid" "Duplicate" "Ambiguous"))
+      (should-not (string-match-p title text)))))
+
 (provide 'mediant-org-agenda-test)
 
 ;;; mediant-org-agenda-test.el ends here

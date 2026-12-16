@@ -24,6 +24,8 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 
 | File | Responsibility |
 |---|---|
+| `src/org/rrule.ts` | Strict event rule parsing and local calendar matching. Keep the subset aligned with Emacs and the shared cases in `test/rrule.json`. |
+| `src/ui/repeat.ts` | Event pattern controls and restoration inside the existing repeat field. |
 | `src/org/timestamp.ts` | Timestamp parsing, Date conversion, recurrence expansion, per-occurrence exception application. Owns Org timestamp conversion and recurrence stepping. Exports `expandRecurrences()` for base slots and `expandOccurrences()` for occurrences with exceptions applied. |
 | `src/org/document.ts` | Source snapshot, heading and list ancestry, containers, inline objects and field spans. Owns structural boundaries. |
 | `src/org/parser.ts` | Interprets structural nodes, validates supported dates, projects source-aware entries and resolves per-series properties. |
@@ -45,7 +47,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | `src/ui/style.css` | Styles for the agenda, settings, quick capture, and side panel. |
 | `src/main.ts` | Entry point. Probes `/api/source` on boot; if present, enters server mode (loads the served sources, tracks versions per file, subscribes to `/api/events`, and queues saves by filename). Otherwise shows the textarea input screen backed by localStorage. Owns keyboard shortcuts, filters, quick capture, checkbox actions, add/edit panels, and the "This occurrence" section that writes exception properties via the drawer helpers. |
 | `server/cli.mjs` | Node CLI + HTTP server. `mediant [file.org \| dir] [--port N] [--daemon]`. With no target it uses `./Mediant.org`. Directory mode serves top-level regular `.org` files and captures to `Mediant.org`. Directory reads return `{ files, inbox }` and directory writes include the target filename. Version mismatch returns 409. `GET /api/events` SSE backed by `fs.watch` (debounced). Loads the optional Web Push scheduler when configured. |
-| `elisp/mediant-org-agenda.el` | Optional Emacs Org agenda integration. Global minor mode that runs on `org-agenda-finalize-hook`, reads Mediant exception properties from source headings, filters cancelled/cutoff occurrences, inserts moved synthetic agenda lines, and renders exception notes. |
+| `elisp/mediant-org-agenda.el` | Optional Emacs Org agenda integration. Global minor mode that collects RRULE events during Org timestamp collection, runs on `org-agenda-finalize-hook`, reads Mediant exception properties from source headings, filters cancelled/cutoff occurrences, inserts moved synthetic agenda lines, and renders exception notes. |
 | `elisp/mediant-org-agenda-test.el` | ERT tests for the optional Org agenda integration. Uses temporary Org files and real `org-agenda-list` generation to verify exception display behavior. |
 | `elisp/mediant-capture-templates.el` | Optional Org capture templates for Mediant.org. Defines `mediant--read-timestamp` (wraps `org-read-date`, formats an active timestamp string with optional repeater) and registers eight `org-capture` templates under `with-eval-after-load 'org-capture`. Task templates prompt for status with `t` (undated), `d` (deadline), `s` (scheduled), or `b` (both). Planned templates prompt for dates after status. Event keys are `e` (one-off event) and `w`/`m`/`y` (weekly/monthly/yearly recurring event). Templates append under `* Tasks` or `* Events` in `(expand-file-name "Mediant.org" org-directory)`, evaluated lazily at `org-capture` load time. |
 | `elisp/mediant-capture-templates-test.el` | ERT tests for the capture templates. Covers `mediant--read-timestamp` output format (date-only, with time, repeater, end time, custom prompt) and template registration (all keys present, correct order, correct target headings, correct file path), plus all six task statuses in undated and planned templates. |
@@ -111,7 +113,7 @@ emacs -Q --batch -L elisp \
 
 See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and unsupported syntax.
 
-**Calendar semantics, not calendar programs.** Diary sexp evaluation (including individual diary functions) is outside scope. Preserve diary expressions without evaluating or silently converting them; do not introduce an Elisp runtime or diary evaluator. Keep standard Org repeaters for simple recurrence. The chosen direction for advanced recurrence is a documented RRULE subset in an ordinary Org property, with the timestamp as the start and one authoritative recurrence rule. Integrate supported patterns with the existing occurrence model and visual editing; keep Emacs integration consistent. RRULE is a planned capability, not a description of current implementation. See `PHILOSOPHY.md`.
+**Calendar semantics, not calendar programs.** Diary sexp evaluation (including individual diary functions) is outside scope. Preserve diary expressions without evaluating or silently converting them; do not introduce an Elisp runtime or diary evaluator. Keep standard Org repeaters for simple recurrence. Use the documented RRULE subset for advanced events. A scoped rule belongs to its timestamp. A bare key requires a single non-planning timestamp. An inline repeater takes precedence. Keep tasks outside RRULE expansion until completion semantics are defined. See `PHILOSOPHY.md`.
 
 The capture form writes conventional new headings. Existing entries are edited at their original syntax locations. Active dates may appear in titles, planning, prose, tables and list items. Closed opaque blocks protect all their contents. Agenda and editor titles use the same visible text. Keep embedded dates in place when renaming an entry. The editor shows one field per date and a closing endpoint for each range. Legacy properties retain their heading-wide meaning. Scoped properties isolate edits to individual repeating timestamps.
 
@@ -169,7 +171,7 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 ## Non-goals (v1)
 
 - Heading hierarchy in the agenda
-- Arbitrary property drawers beyond `:SHOW-YEARS:` / `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
+- Arbitrary property drawers beyond `:RRULE:` / `:SHOW-YEARS:` / `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
 - "This and future" split operations (tracked in SOMEDAY.md)
 - Timezone handling
 - Advanced state workflows / custom TODO sequences
