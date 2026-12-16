@@ -18,6 +18,8 @@
 
 ## Recurring items
 
+- [ ] Add a documented RRULE subset for advanced recurrence, integrated with the existing occurrence model, visual editor and optional Emacs agenda package. Keep ordinary Org repeaters for simple recurrence; define task completion semantics before enabling RRULE on tasks.
+
 - [x] Stop a series from the selected occurrence onward
 - [ ] Edit this and future occurrences by splitting the series
 - [ ] Define how future exceptions are handled when splitting a series
@@ -37,7 +39,7 @@ Preserve earlier occurrences, unrelated timestamps and surrounding source conten
 - [ ] Deadline warning cookies
 - [ ] Scheduled delay cookies
 - [ ] Habit-style repeaters and habit history
-- [ ] Support a documented subset of diary expressions without arbitrary Elisp evaluation
+Diary sexp evaluation is deliberately outside scope, not a deferred compatibility task. See [Calendar semantics, not calendar programs](PHILOSOPHY.md#10-calendar-semantics-not-calendar-programs).
 
 ## Optional GTD metadata
 
