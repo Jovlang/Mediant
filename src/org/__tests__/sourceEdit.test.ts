@@ -611,6 +611,16 @@ describe("appendQuickCaptureToTasks", () => {
     expect(appendQuickCaptureToTasks("", input)).toBe(`* Tasks\n** ${expected}\n`);
   });
 
+  it.each([
+    "!! Kjøp skjorte :s mon",
+    "Kjøp skjorte !! :s mon",
+    "Kjøp skjorte :s mon !!",
+  ])("keeps priority independent of marker position in %s", input => {
+    expect(appendQuickCaptureToTasks("", input)).toBe(
+      "* Tasks\n** TODO [#B] Kjøp skjorte\nSCHEDULED: <2026-04-27 Mon>\n",
+    );
+  });
+
   it("combines inline states, priorities and tags while keeping contact text", () => {
     expect(appendQuickCaptureToTasks("", "Permit reply :w Posten #work"))
       .toContain("** WAITING Permit reply Posten  :work:");
