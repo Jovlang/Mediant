@@ -10,11 +10,9 @@ A calm, self-hostable, document-centric agenda backed by plain-text Org files.
 
 Mediant is an orientation tool first. Open it to see what needs attention, what is happening today and what lies ahead. Then get on with your life.
 
-It is not an enterprise productivity platform, a habit scoreboard or a system that rewards you for spending more time in it.
+Mediant is not an enterprise productivity platform for collaborative stakeholder alignment workflows. Nor is it a system that rewards you for spending more time in it. You will never be greeted with *“You've completed 2 of your 5 daily tasks! Keep your Karma streak going! 🥰”*. A good day is not measured by how many boxes you tick.
 
-You will never be greeted with *“You've completed 2 of your 5 daily tasks! Keep your Karma streak going! 🥰”* A good day is not measured by how many boxes you tick.
-
-It's your agenda, not your scoreboard.
+It's your agenda.
 
 - **Deadlines** — things that exert pressure
 - **Calendar** — things that have a place in time
