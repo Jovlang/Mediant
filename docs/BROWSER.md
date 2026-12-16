@@ -10,16 +10,17 @@ Drafts stay in memory only. Reloading or closing the tab removes them. The brows
 
 ## Date input shorthand
 
-Add and edit fields accept a few shorthand forms:
+Quick capture and the add and edit fields accept a few shorthand forms:
 
 | Input        | Meaning                          |
 | ------------ | -------------------------------- |
 | `D` / `DD`   | Day of current or next month     |
-| `D/M`        | Day and month                    |
+| `D/M` or `D.M` | Day and month                    |
 | `D/M/YY`     | Day, month, two-digit year       |
 | `D/M/YYYY`   | Full date                        |
 | `D mon`      | Day and month name, e.g. `8 jun` |
 | `D mon YY` / `D mon YYYY` | Day, month name, and year |
+| `tomorrow` | Next calendar day |
 | `+N`         | N days from today                |
 | Weekday | Next matching day, using the abbreviations below |
 

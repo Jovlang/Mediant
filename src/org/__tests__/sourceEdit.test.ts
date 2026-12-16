@@ -597,6 +597,35 @@ describe("appendAgendaItemToSource", () => {
 });
 
 describe("appendQuickCaptureToTasks", () => {
+  it("combines inline states, priorities and tags while keeping contact text", () => {
+    expect(appendQuickCaptureToTasks("", "Permit reply :w Posten #work"))
+      .toContain("** WAITING Permit reply Posten  :work:");
+    expect(appendQuickCaptureToTasks("", "Prepare rehearsal :n #music !"))
+      .toContain("** NEXT [#A] Prepare rehearsal  :music:");
+    expect(appendQuickCaptureToTasks("", "Implement Elisp backend :m !!"))
+      .toContain("** SOMEDAY [#B] Implement Elisp backend");
+  });
+
+  it("writes planning before active timestamps across the year boundary", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 31, 18));
+      const source = appendQuickCaptureToTasks("* Tasks\r\n",
+        "Piano rehearsal :a tomorrow 14:00 :n :d 15.01 :s mon #music");
+      expect(source).toBe("* Tasks\r\n** NEXT Piano rehearsal  :music:\r\n" +
+        "SCHEDULED: <2027-01-04 Mon> DEADLINE: <2027-01-15 Fri>\r\n<2027-01-01 Fri 14:00>\r\n");
+      expect(parseOrg(source)[1].planning).toHaveLength(2);
+      expect(parseOrg(source)[1].timestamps).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["Task :d 31.02", "Task :s", "Task :a tomorrow 25:00", "Task :d mon :d tue"])(
+    "leaves source intact for invalid capture %s", text => {
+      expect(appendQuickCaptureToTasks("* Tasks", text)).toBe("* Tasks");
+    });
+
   it("creates a Tasks heading at the end of an empty source", () => {
     expect(appendQuickCaptureToTasks("", "Buy milk")).toBe(
       "* Tasks\n" +
@@ -664,11 +693,11 @@ describe("appendQuickCaptureToTasks", () => {
     expect(appendQuickCaptureToTasks(source, " \n\t ")).toBe(source);
   });
 
-  it("parses leading ! as [#C] priority", () => {
+  it("parses leading ! as [#A] priority", () => {
     const updated = appendQuickCaptureToTasks("", "! Buy milk");
-    expect(updated).toBe("* Tasks\n** TODO [#C] Buy milk\n");
+    expect(updated).toBe("* Tasks\n** TODO [#A] Buy milk\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
-    expect(task.priority).toBe("C");
+    expect(task.priority).toBe("A");
     expect(task.title).toBe("Buy milk");
   });
 

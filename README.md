@@ -167,17 +167,23 @@ The bundled [Mediant.org](Mediant.org) contains examples of supported syntax.
 
 ## Daily workflow
 
-Press `q` to capture an undated task. Press `a` to create a task or event using the editor.
+Press `q` to capture a task. Press `a` to create a task or event using the editor.
 
-Quick capture supports task states, priorities and tags:
+Quick capture defaults to TODO. Use standalone markers anywhere in the task for NEXT (`:n`), WAITING (`:w`), SOMEDAY (`:m`), priority A (`!`), priority B (`!!`) and tags (`#work`). Full status prefixes like `NEXT:` and the older `!!!` for A still work.
+
+After the title, use `:s` for scheduled dates, `:d` for deadlines and `:a` for active timestamps. Each accepts [date shorthand](docs/BROWSER.md#date-input-shorthand) and an optional time. Use each date marker once. Invalid dates leave the input open for correction.
 
 ```text
 Buy groceries #home
-NEXT: Prepare rehearsal
-WAITING: !! Permit reply #work
+Prepare rehearsal :n #music
+Permit reply :w Posten #work
+Implement Elisp backend :m
+Submit application :n :d 15.01
+Piano rehearsal :a tomorrow 14:00
+Send report ! :s mon :d fri #work
 ```
 
-Quick capture and the editor prefix a leading `COMMENT` keyword with a visible comma so Org keeps the heading and its children visible.
+In the WAITING example, `Posten` remains part of the title. Quick capture and the editor prefix a leading `COMMENT` keyword with a visible comma so Org keeps the heading and its children visible.
 
 Click a calendar day to create an event on that date. Click an existing item to edit it. Valid changes save automatically.
 

@@ -1,5 +1,6 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
-import { STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
+import { parseDateTime } from "../dateInput.ts";
+import { DAY_ABBREVS_EN, STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
 import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
 import { formatDescriptionLine } from "./description.ts";
@@ -462,34 +463,48 @@ function appendChildUnderTopLevelHeading(source: string, heading: string, child:
 export function appendQuickCaptureToTasks(source: string, rawText: string): string {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
-  const { priority, body, tags } = parseQuickCapture(text.slice(statusPrefix?.[0].length ?? 0));
-  const headingText = escapeTitle(sanitizeQuickCaptureHeading(body));
-  if (!headingText && priority === null && tags.length === 0) return source;
-
-  const priorityStr = priority !== null ? `[#${priority}] ` : "";
-  const tagsStr = tags.length > 0 ? `  :${tags.join(":")}:` : "";
-  const taskLine = `** ${statusPrefix?.[1] ?? "TODO"} ${priorityStr}${headingText}${tagsStr}`;
-  return appendChildUnderTopLevelHeading(source, "Tasks", taskLine);
-}
-
-function parseQuickCapture(rawText: string): { priority: string | null; body: string; tags: string[] } {
-  let text = rawText.replace(/\s+/g, " ").trim();
-
-  let priority: string | null = null;
-  const priorityMatch = text.match(/^(!{1,3})(?:\s|$)/);
-  if (priorityMatch) {
-    priority = ["C", "B", "A"][priorityMatch[1].length - 1];
-    text = text.slice(priorityMatch[0].length).trim();
-  }
-
+  let status = statusPrefix?.[1] ?? "TODO";
+  let priority = "";
   const tags: string[] = [];
-  const words = text.split(" ");
-  while (words.length > 0 && /^#[\p{L}a-zA-Z0-9_@]+$/u.test(words[words.length - 1])) {
-    tags.unshift(words.pop()!.slice(1));
-  }
-  text = words.join(" ");
+  const title: string[] = [];
+  const dates = new Map<string, string>();
+  const words = text.slice(statusPrefix?.[0].length ?? 0).split(/\s+/);
+  const states = new Map([[":n", "NEXT"], [":w", "WAITING"], [":m", "SOMEDAY"]]);
 
-  return { priority, body: text, tags };
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const state = states.get(word);
+    if (state) {
+      status = state;
+    } else if (/^!{1,3}$/.test(word)) {
+      priority = word === "!!" ? "B" : "A";
+    } else if (/^#[\p{L}0-9_@]+$/u.test(word)) {
+      tags.push(word.slice(1));
+    } else if (/^:[sda]$/.test(word)) {
+      if (dates.has(word)) return source;
+      // Consume the date and optional time up to the next capture marker.
+      const start = i + 1;
+      while (i + 1 < words.length && !/^([:#!])/.test(words[i + 1])) i++;
+      const parsed = parseDateTime(words.slice(start, i + 1).join(" "));
+      if (!parsed?.date) return source;
+      const day = DAY_ABBREVS_EN[new Date(parsed.date + "T00:00:00").getDay()];
+      dates.set(word, `<${parsed.date} ${day}${parsed.time ? " " + parsed.time : ""}>`);
+    } else {
+      title.push(word);
+    }
+  }
+
+  const heading = escapeTitle(sanitizeQuickCaptureHeading(title.join(" ")));
+  if (!heading) return source;
+  const priorityStr = priority ? `[#${priority}] ` : "";
+  const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
+  const lines = [`** ${status} ${priorityStr}${heading}${tagsStr}`];
+  const planning = [];
+  if (dates.has(":s")) planning.push(`SCHEDULED: ${dates.get(":s")}`);
+  if (dates.has(":d")) planning.push(`DEADLINE: ${dates.get(":d")}`);
+  if (planning.length) lines.push(planning.join(" "));
+  if (dates.has(":a")) lines.push(dates.get(":a")!);
+  return appendChildUnderTopLevelHeading(source, "Tasks", lines.join("\n"));
 }
 
 function sanitizeQuickCaptureHeading(rawText: string): string {

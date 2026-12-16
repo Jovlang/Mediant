@@ -157,6 +157,7 @@ const messages = {
 
     // Quick capture
     quickTaskCapture: "Quick task capture",
+    invalidCapture: "Check the task title and dates.",
     couldNotSaveTask: "Could not save task.",
 
     // Input screen
@@ -319,6 +320,7 @@ const messages = {
     summonNote: "+ Notat",
 
     quickTaskCapture: "Legg til oppgave",
+    invalidCapture: "Sjekk oppgavetittelen og datoene.",
     couldNotSaveTask: "Kunne ikke lagre oppgaven.",
 
     someday: "Når jeg har lyst",
@@ -479,6 +481,7 @@ const messages = {
     summonNote: "+ Nota",
 
     quickTaskCapture: "Acquisizione rapida attività",
+    invalidCapture: "Controlla il titolo e le date.",
     couldNotSaveTask: "Impossibile salvare l'attività.",
 
     someday: "Un giorno",
@@ -639,6 +642,7 @@ const messages = {
     summonNote: "+ Notiz",
 
     quickTaskCapture: "Schnelle Aufgabenerfassung",
+    invalidCapture: "Titel und Datumsangaben prüfen.",
     couldNotSaveTask: "Aufgabe konnte nicht gespeichert werden.",
 
     someday: "Irgendwann",

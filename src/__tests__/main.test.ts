@@ -908,6 +908,12 @@ describe("main.ts integration", () => {
     expect(visibleTitles()).toEqual(["Permit", "Appointment", "Call", "Feedback"]);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
     const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    capture.value = "Submit application :n :d 31.02";
+    capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+    expect(capture.value).toBe("Submit application :n :d 31.02");
+    expect(document.querySelector(".quick-capture-error")?.textContent).toBeTruthy();
+    expect(localStorage.getItem("mediant-org-source")).not.toContain("Submit application");
     capture.value = "SOMEDAY: !! Read Shakespeare #books";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
