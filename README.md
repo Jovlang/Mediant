@@ -54,7 +54,7 @@ A task can have both a scheduled date and a deadline. These represent different 
 
 ### Tasks, Waiting and Someday
 
-Click the Waiting or Someday heading to collapse or expand its list. Your browser remembers each choice across page reloads.
+Click the Tasks, Waiting or Someday heading to collapse or expand its list. Your browser remembers each choice across page reloads.
 
 Task status describes your relationship to the work.
 

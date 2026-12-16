@@ -656,10 +656,6 @@ body {
   display: none;
 }
 
-.undated-section header.day-header .date-label {
-  cursor: default;
-}
-
 .undated-section .day-header .date-label:hover {
   text-decoration: none;
 }

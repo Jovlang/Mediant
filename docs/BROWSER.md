@@ -66,6 +66,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | --- | --- |
 | `mediant-hide-tags` | Hide tag labels while retaining active filters. |
 | `mediant-hide-empty-days` | Hide days with no visible items after filtering. |
+| `mediant-collapse-tasks` | Keep the Tasks list collapsed. |
 | `mediant-collapse-waiting` | Keep the Waiting list collapsed. |
 | `mediant-collapse-someday` | Keep the Someday list collapsed. |
 | `mediant-hide-completed` | Hide completed and cancelled tasks, skipped occurrences and checked checklist rows. The Done and Cancelled filters reveal their respective tasks. |

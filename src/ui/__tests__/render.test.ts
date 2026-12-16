@@ -426,7 +426,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });
 
-  it("remembers waiting and someday folds independently in a fresh agenda", () => {
+  it("remembers all undated section folds independently in a fresh agenda", () => {
     let container = document.createElement("div");
     const items: UndatedTaskItem[] = [
       { section: "tasks", entry: makeEntry({ todo: "TODO", title: "TODO" }) },
@@ -436,16 +436,19 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     const draw = () => renderAgenda(container, makeWeek([]), [], [], items, new Date());
     const heading = (kind: string) => container.querySelector<HTMLButtonElement>(`.${kind}-section button.day-header`)!;
     draw();
-    expect(heading("tasks")).toBeNull();
+    expect(heading("tasks").getAttribute("aria-expanded")).toBe("true");
+    heading("tasks").click();
     heading("waiting").click();
     container = document.createElement("div");
     draw();
+    expect(heading("tasks").getAttribute("aria-expanded")).toBe("false");
     expect(heading("waiting").getAttribute("aria-expanded")).toBe("false");
     expect(heading("someday").getAttribute("aria-expanded")).toBe("true");
     heading("someday").click();
     heading("waiting").click();
     container = document.createElement("div");
     draw();
+    expect(heading("tasks").getAttribute("aria-expanded")).toBe("false");
     expect(heading("waiting").getAttribute("aria-expanded")).toBe("true");
     expect(heading("someday").getAttribute("aria-expanded")).toBe("false");
   });

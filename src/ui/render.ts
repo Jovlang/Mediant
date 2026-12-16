@@ -443,17 +443,15 @@ function renderUndatedTaskSection(
 ): HTMLElement {
   const section = el("section", `undated-section ${kind}-section`);
 
-  const header = kind === "tasks" ? el("header", "day-header") : el("button", "day-header");
-  if (header instanceof HTMLButtonElement) {
-    header.type = "button";
-    const key = `mediant-collapse-${kind}`;
-    header.setAttribute("aria-expanded", String(localStorage.getItem(key) !== "true"));
-    header.onclick = () => {
-      const collapse = header.getAttribute("aria-expanded") === "true";
-      localStorage.setItem(key, String(collapse));
-      header.setAttribute("aria-expanded", String(!collapse));
-    };
-  }
+  const header = el("button", "day-header");
+  header.type = "button";
+  const key = `mediant-collapse-${kind}`;
+  header.setAttribute("aria-expanded", String(localStorage.getItem(key) !== "true"));
+  header.onclick = () => {
+    const collapse = header.getAttribute("aria-expanded") === "true";
+    localStorage.setItem(key, String(collapse));
+    header.setAttribute("aria-expanded", String(!collapse));
+  };
   const label = el("span", "date-label");
   const labels = { tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday" } as const;
   label.textContent = t(labels[kind]);
