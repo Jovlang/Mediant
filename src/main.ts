@@ -1,3 +1,4 @@
+import { attachCalendar, closeCalendar } from "./ui/datePicker.ts";
 import { attachPatterns, repeatValue, restoreRepeat, syncCompletion } from "./ui/repeat.ts";
 import { parseRule } from "./org/rrule.ts";
 import { DraftStore, type DraftRecord } from "./ui/drafts.ts";
@@ -1290,50 +1291,40 @@ function withDatePicker(input: HTMLInputElement, label: string, fallback?: () =>
     <path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2M8 17h2"/>
   </svg>`;
 
-  // The text field remains authoritative after shorthand input or draft recovery.
-  const picker = document.createElement("input");
-  picker.type = "date";
-  picker.className = "date-picker";
-  picker.tabIndex = -1;
-  picker.setAttribute("aria-label", label);
-  picker.min = "0100-01-01";
-  picker.max = "9999-12-31";
-  function syncPickerDate() {
+  wrap.append(input, button);
+  function readDate() {
     const base = fallback?.();
-    picker.value = parseDateTime(input.value, base?.date)?.date || base?.date || "";
+    return parseDateTime(input.value, base?.date)?.date || base?.date || "";
   }
-
-  // iOS can silently ignore showPicker(). Let the actual date input receive
-  // the tap over the icon, syncing before native activation opens the picker.
-  const direct = window.matchMedia("(pointer: coarse)").matches;
-  if (direct) {
-    picker.classList.add("date-picker-direct");
-    picker.addEventListener("pointerdown", syncPickerDate);
-  }
-  button.addEventListener("click", () => {
-    syncPickerDate();
-    if (direct) {
-      picker.focus();
-      return;
-    }
-    try {
-      picker.showPicker();
-    } catch {
-      // Some browsers only open date controls through direct activation.
-      picker.focus();
-      picker.click();
-    }
-  });
-  picker.addEventListener("change", () => {
-    const date = isoToDisplayDate(picker.value);
+  function chooseDate(iso: string) {
+    const date = isoToDisplayDate(iso);
     if (!date) return;
     // Keep a valid trailing time even if the date being replaced is incomplete.
     const last = input.value.trim().split(/\s+/).at(-1) ?? "";
     const time = last ? parseDateTime(last)?.time : fallback?.().time;
     input.value = time ? date + " " + time : date;
     input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  wrap.append(input, button, picker);
+  }
+
+  if (window.matchMedia("(pointer: coarse)").matches) {
+    // Let iOS receive the actual tap over the icon.
+    const picker = document.createElement("input");
+    picker.type = "date";
+    picker.className = "date-picker-direct";
+    picker.tabIndex = -1;
+    picker.setAttribute("aria-label", label);
+    picker.min = "0100-01-01";
+    picker.max = "9999-12-31";
+    picker.addEventListener("pointerdown", () => { picker.value = readDate(); });
+    picker.addEventListener("change", () => chooseDate(picker.value));
+    button.addEventListener("click", () => {
+      picker.value = readDate();
+      picker.focus();
+    });
+    wrap.append(picker);
+  } else {
+    attachCalendar(button, readDate, chooseDate);
+  }
   return wrap;
 }
 
@@ -2568,6 +2559,7 @@ function closeAddPanel(): void {
 }
 
 function closeInvalidatedEditPanel(): void {
+  closeCalendar();
   if (!addPanelEl) return;
   disarmDeleteBtn();
   editingLine = null;
@@ -3088,6 +3080,7 @@ function setupNavigation(): void {
 
   document.addEventListener("click", () => {
     const active = document.activeElement;
+    if (active?.closest(".date-calendar, .date-picker-button")) return;
     if (active instanceof HTMLElement && !(active instanceof HTMLInputElement) && !(active instanceof HTMLTextAreaElement) && !(active instanceof HTMLSelectElement)) {
       active.blur();
     }

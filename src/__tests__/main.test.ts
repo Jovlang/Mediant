@@ -45,22 +45,53 @@ describe("main.ts integration", () => {
     document.querySelector<HTMLElement>(".input-load-btn")!.click();
     document.querySelector<HTMLElement>(".item-title-text")!.click();
     const field = document.querySelector<HTMLInputElement>("#add-sched")!;
-    const picker = field.parentElement!.querySelector<HTMLInputElement>("input[type=date]")!;
     const button = field.parentElement!.querySelector<HTMLButtonElement>("button")!;
-    picker.showPicker = vi.fn();
     expect(button.getAttribute("aria-label")).toContain("Velg dato");
     field.value = "+2 15:00-16:00";
     button.click();
-    expect(picker.showPicker).toHaveBeenCalledOnce();
-    expect(picker.value).toBe("2026-04-22");
+    const calendar = document.querySelector<HTMLElement>(".date-calendar")!;
+    expect([...calendar.querySelectorAll(".date-calendar-week span")].map(day => day.textContent))
+      .toEqual(["man", "tir", "ons", "tor", "fre", "lør", "søn"]);
+    expect(calendar.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.date).toBe("2026-04-22");
+    expect(calendar.querySelector<HTMLElement>('[aria-current="date"]')?.dataset.date).toBe("2026-04-20");
+    calendar.querySelector<HTMLButtonElement>('[aria-label="Neste måned"]')!.click();
+    expect(calendar.querySelector<HTMLSelectElement>("select")?.selectedOptions[0].textContent).toBe("mai");
     expect(source()).toBe(original);
-    picker.value = "2026-05-01";
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    calendar.querySelector<HTMLButtonElement>('[data-date="2026-05-01"]')!.click();
+    expect(document.querySelector(".date-calendar")).toBeNull();
     await flush();
     expect(field.value).toBe("01/05/2026 15:00-16:00");
     expect(field.closest(".add-field")!.querySelector(".datetime-preview")!.textContent).toContain("15:00-16:00");
     expect(source()).toBe(original.replace("2026-04-20 Mon", "2026-05-01 Fri"));
     expect(document.querySelector("#add-dead + .date-picker-button")).not.toBeNull();
+  });
+
+  it("navigates leap days without saving and closes just the calendar on Escape", async () => {
+    const original = "* Review\n<2026-04-20 Mon 15:00-16:00>";
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".item-title-text")!.click();
+    const trigger = document.querySelector<HTMLButtonElement>("#add-when + button")!;
+    trigger.click();
+    const year = document.querySelector<HTMLInputElement>(".date-calendar input")!;
+    year.value = "2028";
+    year.dispatchEvent(new Event("change", { bubbles: true }));
+    const month = document.querySelector<HTMLSelectElement>(".date-calendar select")!;
+    month.selectedIndex = 1;
+    month.dispatchEvent(new Event("change", { bubbles: true }));
+    const leap = document.querySelector<HTMLButtonElement>('.date-calendar [data-date="2028-02-29"]')!;
+    expect(leap.getAttribute("aria-label")).toBe("Tuesday 29 February 2028");
+    leap.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger);
+    expect(document.querySelector("dialog")!.open).toBe(true);
+    expect(localStorage.getItem("mediant-org-source")).toBe(original);
+    trigger.click();
+    document.querySelector<HTMLElement>(".date-calendar > button")!.click();
+    expect(document.querySelector(".date-calendar")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>("#add-when")!.value).toBe("20/04/2026 15:00-16:00");
   });
 
   it("lets a touch activate the native date input even when showPicker silently does nothing", async () => {
@@ -141,12 +172,9 @@ describe("main.ts integration", () => {
     expect(source()).toContain(":EXCEPTION-NOTE-2026-04-22: Bring keys");
     const move = document.querySelector<HTMLInputElement>(".occurrence-input")!;
     move.value = "16:00";
-    const picker = move.parentElement!.querySelector<HTMLInputElement>("input[type=date]")!;
-    picker.showPicker = vi.fn();
     move.parentElement!.querySelector("button")!.click();
-    expect(picker.value).toBe("2026-04-22");
-    picker.value = "2026-04-23";
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.activeElement?.getAttribute("data-date")).toBe("2026-04-22");
+    document.querySelector<HTMLButtonElement>('.date-calendar [data-date="2026-04-23"]')!.click();
     await flush();
     expect(source()).toContain(":EXCEPTION-2026-04-22: reschedule 2026-04-23 16:00");
     document.querySelector<HTMLButtonElement>(".occurrence-btn-secondary")!.click();

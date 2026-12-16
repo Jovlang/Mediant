@@ -14,6 +14,8 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 In the add and edit panels, use the calendar button at the right of a date field to pick a day. The picker opens on the date in the field and keeps the time or time range when you choose another day.
 
+On desktop the calendar starts on Monday and follows the agenda language. Select a month or type a year to jump directly. The arrow keys move by day or week, Page Up and Page Down move by month, Enter selects the focused date, and Escape closes the calendar without changing the field. Touch devices use their native date picker.
+
 Quick capture and the add and edit fields accept a few shorthand forms:
 
 | Input        | Meaning                          |

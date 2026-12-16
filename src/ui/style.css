@@ -1516,19 +1516,14 @@ body:has(.add-panel[open]) {
   background: var(--bg-state);
 }
 
-/* The browser positions its calendar from the native input's bounds. */
-.date-picker {
+/* Keep the full anchor, but leave the text editable outside the icon. */
+.date-picker-direct {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   min-width: 0;
   opacity: 0;
-  pointer-events: none;
-}
-
-/* Keep the full anchor, but leave the text editable outside the icon. */
-.date-picker-direct {
   clip-path: inset(0 0 0 max(0px, 100% - 2.5rem));
   pointer-events: auto;
   font-size: 1rem;
@@ -1536,6 +1531,102 @@ body:has(.add-panel[open]) {
 
 .datetime-input-wrap:has(.date-picker-direct:focus-visible) .date-picker-button {
   outline: 2px solid var(--border-today);
+}
+
+.date-calendar {
+  margin-block: 0.25rem;
+  padding: 0.55rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+  font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-calendar button,
+.date-calendar select,
+.date-calendar input {
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  border-radius: 0.45rem;
+  min-width: 0;
+  height: 2rem;
+}
+
+.date-calendar button,
+.date-calendar select {
+  cursor: pointer;
+}
+
+.date-calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.date-calendar-header button {
+  width: 2rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.date-calendar-header input {
+  width: 4.25rem;
+  text-align: center;
+}
+
+.date-calendar-week,
+.date-calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+
+.date-calendar-week {
+  margin: 0.55rem 0 0.3rem;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.date-calendar .outside-month {
+  color: color-mix(in srgb, var(--text-dim) 72%, transparent);
+}
+
+.date-calendar button[aria-current="date"] {
+  box-shadow: inset 0 0 0 1px var(--border-today);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.date-calendar > button {
+  display: block;
+  margin: 0.4rem auto 0;
+  padding-inline: 1rem;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.date-calendar :is(button, select, input):hover {
+  background: var(--bg-state);
+}
+
+.date-calendar button[aria-pressed="true"] {
+  background: #3465c9;
+  color: white;
+  font-weight: 600;
+}
+
+.date-calendar :focus-visible {
+  outline: 2px solid var(--border-today);
+  outline-offset: 1px;
 }
 
 /* ── Tag picker ──────────────────────────────────────────────────── */
