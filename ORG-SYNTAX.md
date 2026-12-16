@@ -20,8 +20,22 @@ Tags are inherited from parent headings and then from `#+FILETAGS: :work:project
 
 - Custom TODO workflows
 - Habit-style and hourly repeaters
-- Diary sexp evaluation
 - Emacs-specific agenda configuration
+
+## Deliberately outside scope
+
+Diary sexp evaluation, including individual diary functions, is not a planned
+compatibility feature. Mediant preserves these expressions without evaluating
+them. It models declarative calendar data that can participate in semantic
+editing, rather than arbitrary executable calendar expressions.
+
+Ordinary Org repeaters remain the preferred representation for simple
+recurrence. Advanced recurrence is planned through a documented subset of
+iCalendar RRULE semantics, stored as an ordinary Org property. RRULE support
+is not implemented as of this documentation update.
+
+See [PHILOSOPHY.md](PHILOSOPHY.md#10-calendar-semantics-not-calendar-programs)
+for the rationale.
 
 ## Mediant extensions
 
