@@ -54,6 +54,8 @@ A task can have both a scheduled date and a deadline. These represent different 
 
 ### Tasks, Waiting and Someday
 
+Click the Waiting or Someday heading to collapse or expand its list. Both lists start expanded when you reload the page.
+
 Task status describes your relationship to the work.
 
 | Status | Meaning |

@@ -143,7 +143,7 @@ function renderAgendaBase(
     && (!hideCompleted || !isClosedTask(item.entry.todo)));
   for (const section of ["tasks", "waiting", "someday"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
-    if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items));
+    if (items.length > 0) container.appendChild(renderUndatedTaskSection(container, section, items));
   }
 }
 
@@ -437,10 +437,25 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
 
 // ── Undated tasks ─────────────────────────────────────────────────────────
 
-function renderUndatedTaskSection(kind: UndatedTaskItem["section"], items: UndatedTaskItem[]): HTMLElement {
+function renderUndatedTaskSection(
+  container: HTMLElement,
+  kind: UndatedTaskItem["section"],
+  items: UndatedTaskItem[],
+): HTMLElement {
   const section = el("section", `undated-section ${kind}-section`);
 
-  const header = el("header", "day-header");
+  const header = kind === "tasks" ? el("header", "day-header") : el("button", "day-header");
+  if (header instanceof HTMLButtonElement) {
+    header.type = "button";
+    const key = kind + "Collapsed";
+    header.setAttribute("aria-expanded", String(!container.dataset[key]));
+    header.onclick = () => {
+      const collapse = header.getAttribute("aria-expanded") === "true";
+      if (collapse) container.dataset[key] = "true";
+      else delete container.dataset[key];
+      header.setAttribute("aria-expanded", String(!collapse));
+    };
+  }
   const label = el("span", "date-label");
   const labels = { tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday" } as const;
   label.textContent = t(labels[kind]);

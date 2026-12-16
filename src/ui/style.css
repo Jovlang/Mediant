@@ -635,7 +635,28 @@ body {
   margin-bottom: 0.2rem;
 }
 
-.undated-section .day-header .date-label {
+.undated-section button.day-header {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.undated-section button.day-header::after {
+  content: "▾";
+}
+
+.undated-section button[aria-expanded="false"]::after {
+  content: "▸";
+}
+
+.undated-section [aria-expanded="false"] ~ .undated-item {
+  display: none;
+}
+
+.undated-section header.day-header .date-label {
   cursor: default;
 }
 

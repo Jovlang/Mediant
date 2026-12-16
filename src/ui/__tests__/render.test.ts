@@ -426,6 +426,27 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });
 
+  it("folds waiting and someday independently across agenda refreshes", () => {
+    const container = document.createElement("div");
+    const items: UndatedTaskItem[] = [
+      { section: "tasks", entry: makeEntry({ todo: "TODO", title: "TODO" }) },
+      { section: "waiting", entry: makeEntry({ todo: "WAITING", title: "WAITING" }) },
+      { section: "someday", entry: makeEntry({ todo: "SOMEDAY", title: "SOMEDAY" }) },
+    ];
+    const draw = () => renderAgenda(container, makeWeek([]), [], [], items, new Date());
+    const heading = (kind: string) => container.querySelector<HTMLButtonElement>(`.${kind}-section button.day-header`)!;
+    draw();
+    expect(heading("tasks")).toBeNull();
+    heading("waiting").click();
+    draw();
+    expect(heading("waiting").getAttribute("aria-expanded")).toBe("false");
+    expect(heading("someday").getAttribute("aria-expanded")).toBe("true");
+    heading("someday").click();
+    heading("waiting").click();
+    expect(heading("waiting").getAttribute("aria-expanded")).toBe("true");
+    expect(heading("someday").getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("hides completed and skipped items when requested", () => {
     const container = document.createElement("div");
     const week = makeWeek([
