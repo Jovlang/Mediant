@@ -1290,8 +1290,7 @@ function withDatePicker(input: HTMLInputElement, label: string, fallback?: () =>
     <path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2M8 17h2"/>
   </svg>`;
 
-  // Keep the native picker anchored to the button. Only the text field is
-  // authoritative, including after typing shorthand or restoring a draft.
+  // The text field remains authoritative after shorthand input or draft recovery.
   const picker = document.createElement("input");
   picker.type = "date";
   picker.className = "date-picker";

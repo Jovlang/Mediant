@@ -1495,8 +1495,7 @@ body:has(.add-panel[open]) {
   padding-right: 2.5rem;
 }
 
-.date-picker-button,
-.date-picker {
+.date-picker-button {
   position: absolute;
   right: 1px;
   top: 1px;
@@ -1504,9 +1503,6 @@ body:has(.add-panel[open]) {
   width: 2.25rem;
   border: 0;
   border-radius: 0.45rem;
-}
-
-.date-picker-button {
   display: grid;
   place-items: center;
   background: transparent;
@@ -1520,7 +1516,13 @@ body:has(.add-panel[open]) {
   background: var(--bg-state);
 }
 
+/* The browser positions its calendar from the native input's bounds. */
 .date-picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   opacity: 0;
   pointer-events: none;
 }
