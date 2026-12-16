@@ -3,20 +3,27 @@ import { isClosedTask, type OrgEntry } from "./org/model.ts";
 import { formatYMD } from "./org/timestamp.ts";
 import { parseOrg } from "./org/parser.ts";
 
+// Only anniversaries have reminders without a start time.
+export function reminderTime(date: Date, startTime: string | null): number {
+  const [hour, minute] = (startTime ?? "09:00").split(":").map(Number);
+  return new Date(date).setHours(hour, minute, 0, 0) - (startTime ? 3600000 : 0);
+}
+
 export function reminders(entries: OrgEntry[], today: Date, days: number) {
   const counts = new Map<string, number>();
   return generateAgenda(entries, today, days).flatMap(day => day.items.flatMap(item => {
     const { entry, startTime, date, skipped, baseDate } = item;
-    if (!startTime || skipped || isClosedTask(entry.todo)) return [];
-    const [hour, minute] = startTime.split(":").map(Number);
-    const due = new Date(date).setHours(hour, minute, 0, 0) - 3600000;
+    if (skipped || isClosedTask(entry.todo)) return [];
     const dateStr = formatYMD(date);
-    // Keep identity stable across title changes and unrelated line insertions. Count equal slots
-    // so even two identical timestamps on one heading get separate reminders.
-    const slot = JSON.stringify([entry.sourceFile, item.sourceTimestamp.seriesKey, baseDate, dateStr, startTime]);
+    if (!startTime && !item.anniversaryTitle) return [];
+    const due = reminderTime(date, startTime);
+    // Keep identity stable across title changes and unrelated line insertions.
+    const source = item.sourceTimestamp;
+    const key = "textSpan" in source ? "anniversary-" + source.date : source.seriesKey;
+    const slot = JSON.stringify([entry.sourceFile, key, baseDate, dateStr, startTime]);
     const index = counts.get(slot) ?? 0;
     counts.set(slot, index + 1);
-    return [{ title: entry.title, dateStr, startTime, due, id: JSON.stringify([slot, index]) }];
+    return [{ title: item.anniversaryTitle ?? entry.title, dateStr, startTime, due, id: JSON.stringify([slot, index]) }];
   }));
 }
 

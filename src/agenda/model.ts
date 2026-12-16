@@ -1,4 +1,4 @@
-import type { OrgEntry } from "../org/model.ts";
+import type { OrgAnniversary, OrgEntry } from "../org/model.ts";
 import type { OrgTimestamp } from "../org/timestamp.ts";
 
 /**
@@ -39,7 +39,8 @@ export interface AgendaItem {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly category: RenderCategory;
-  readonly sourceTimestamp: OrgTimestamp;
+  readonly sourceTimestamp: OrgTimestamp | OrgAnniversary;
+  readonly anniversaryTitle?: string;
   readonly baseDate: string | null;
   readonly baseStartMinutes: number | null;
   readonly instanceNote: string | null;

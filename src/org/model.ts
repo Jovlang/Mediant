@@ -1,3 +1,4 @@
+import type { Span } from "./document.ts";
 import type { OrgTimestamp } from "./timestamp.ts";
 
 export const TASK_STATES = ["NEXT", "TODO", "WAITING", "SOMEDAY", "DONE", "CANCELLED"] as const;
@@ -56,6 +57,22 @@ export interface RecurrenceException {
   readonly note: string | null;
 }
 
+export interface AnniversaryFields {
+  readonly date: string;
+  readonly text: string;
+}
+
+export interface OrgAnniversary extends AnniversaryFields {
+  readonly origin: Span & { readonly sourceFile: string; readonly line: number; readonly context: "diary" };
+  readonly endDate: null;
+  readonly raw: string;
+  readonly offset: number;
+  readonly yearSpan: Span;
+  readonly monthSpan: Span;
+  readonly daySpan: Span;
+  readonly textSpan: Span;
+}
+
 /**
  * A single parsed Org heading with all its associated data.
  *
@@ -78,6 +95,7 @@ export interface RecurrenceException {
  *   provides enough context to trace parser output back to source.
  */
 export interface OrgEntry {
+  readonly anniversaries?: readonly OrgAnniversary[];
   readonly level: number;
   readonly todo: TodoState;
   readonly priority: Priority;

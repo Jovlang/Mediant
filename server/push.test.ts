@@ -66,6 +66,20 @@ it("signs and encrypts a midnight reminder, retaining keys and receipts across r
   }
 });
 
+it("sends the computed anniversary title once without a fictional event time", async () => {
+  content = "* Birthday\n%%(org-anniversary 2000 4 21) Turns %d";
+  const send = vi.fn();
+  const push = start(send);
+  push.update("PUT", device);
+  await push.tick();
+  expect(send).not.toHaveBeenCalled();
+  vi.setSystemTime(new Date(2026, 3, 21, 9));
+  await push.tick();
+  await push.tick();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(send.mock.calls[0][1])).toMatchObject({ title: "Turns 26", body: "" });
+});
+
 it("rechecks files and respects moves, skips, series limits, closure and identical slots", async () => {
   const send = vi.fn();
   const push = start(send);

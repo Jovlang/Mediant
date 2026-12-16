@@ -2191,3 +2191,17 @@ body:has(.add-panel[open]) {
   margin-top: 0.25rem;
   font: 0.9rem var(--font-mono);
 }
+
+.anniversary-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.anniversary-fields {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}

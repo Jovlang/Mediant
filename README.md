@@ -193,6 +193,16 @@ Mediant keeps [local drafts](docs/BROWSER.md#unsaved-changes) while you type. Ch
 
 Click tags or priority indicators to filter the agenda. Use the settings menu to filter by task status.
 
+### Birthdays and anniversaries
+
+Choose **Write → Event**, give the event a title and select **Anniversary**. Enter the original date, including the year. In **Agenda text**, type the message you want to see each year. Place the cursor where the age belongs and choose **Insert number of years**. Check the preview before closing the panel.
+
+For example, with March 29, 1935 as the original date, “Grandma turns «years» 🎂” appears as **Grandma turns 92 🎂** on March 29, 2027. Click the entry to change its date or message. The first anniversary is one year after the original date. February 29 birthdays appear on March 1 in common years.
+
+With notifications enabled, anniversaries use the same message at 09:00 local time on the day. Web Push uses the server clock and browser timers use the device clock. Existing yearly events and tasks keep their usual titles and reminders.
+
+See [Anniversaries in Org files](ORG-SYNTAX.md#anniversaries) for the source syntax.
+
 ### Date input
 
 Date fields accept convenient shorthand:

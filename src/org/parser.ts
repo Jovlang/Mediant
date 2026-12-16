@@ -1,7 +1,7 @@
 // Semantic projection of a structural snapshot. The agenda consumes only these views.
-import { description, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
+import { description, parseDocument, slice, type Heading, type Line, type OrgDocument, type StampSyntax } from "./document.ts";
 import { TASK_STATES } from "./model.ts";
-import type { OrgEntry, OrgPlanning, Priority, RecurrenceException, RecurrenceOverride } from "./model.ts";
+import type { OrgAnniversary, OrgEntry, OrgPlanning, Priority, RecurrenceException, RecurrenceOverride } from "./model.ts";
 import { readTimestamp, validDate, validTime, type OrgTimestamp } from "./timestamp.ts";
 
 export function parseOverride(raw: string): RecurrenceOverride | null {
@@ -36,9 +36,12 @@ function recurrenceProperties(pairs: ReadonlyMap<string, string>) {
 }
 
 export interface Stamp extends StampSyntax { readonly value: OrgTimestamp }
-export interface Section extends Omit<Heading, "stamps"> { readonly stamps: readonly Stamp[] }
+export interface Section extends Omit<Heading, "stamps"> {
+  readonly stamps: readonly Stamp[];
+  readonly anniversaries: readonly OrgAnniversary[];
+}
 
-/** Only complete, supported active timestamps have editable temporal fields.
+/** Only supported timestamps and anniversary lines have editable temporal fields.
  * The document retains the original syntax even when validation fails. */
 export function interpretSection(doc: OrgDocument, h: Heading): Section {
   const stamps: Stamp[] = [];
@@ -46,12 +49,27 @@ export function interpretSection(doc: OrgDocument, h: Heading): Section {
     const ts = readTimestamp(slice(doc.source, node));
     if (ts) stamps.push({ ...node, value: { ...ts, offset: node.start } });
   }
-  return { ...h, stamps };
+  const anniversaries = h.diaryLines.map(readAnniversary).filter(a => a !== null);
+  return { ...h, stamps, anniversaries };
 }
 
 export function scopedProperty(key: string) {
   const match = /^(M\d+-.+?-)(EXCEPTION-(?:NOTE-)?\d{4}-\d{2}-\d{2}|SERIES-UNTIL)$/.exec(key);
   return match && { prefix: match[1], name: match[2] };
+}
+
+function readAnniversary(line: Line): OrgAnniversary | null {
+  const match = /^%%\(org-anniversary[ \t]+(\d{4})[ \t]+(\d{1,2})[ \t]+(\d{1,2})[ \t]*\)[ \t]+(\S.*?)[ \t]*$/d.exec(line.text);
+  if (!match) return null;
+  const date = [match[1], match[2].padStart(2, "0"), match[3].padStart(2, "0")].join("-");
+  if (!validDate(date)) return null;
+  const field = (index: number) => {
+    const [start, end] = match.indices![index];
+    return { start: line.start + start, end: line.start + end };
+  };
+  return { date, text: match[4], raw: line.text, offset: line.start, endDate: null,
+    origin: { sourceFile: "", line: line.number, start: line.start, end: line.contentEnd, context: "diary" },
+    yearSpan: field(1), monthSpan: field(2), daySpan: field(3), textSpan: field(4) };
 }
 
 export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): OrgEntry {
@@ -101,6 +119,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     level: h.level, title: text(h.title), titleStart: h.title.start,
     todo: TASK_STATES.find(state => h.status && state === text(h.status)) ?? null,
     priority: h.priority ? text(h.priority)[2] as Priority : null,
+    anniversaries: h.anniversaries.map(a => ({ ...a, origin: { ...a.origin, sourceFile } })),
     localTags, effectiveTags: [...effectiveTags], planning, timestamps,
     checkboxItems: h.boxes.map(box => ({ text: text(box.label), checked: text(box.marker).toUpperCase() === "X" })),
     body: description(doc, h.descriptions[0]), sourceFile, sourceLineNumber: h.line.number, ...common,

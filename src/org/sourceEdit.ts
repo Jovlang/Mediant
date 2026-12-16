@@ -5,7 +5,7 @@ import { description, parseDocument, slice, type OrgDocument, type Span } from "
 import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
 import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
-import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
+import { isClosedTask, TASK_STATES, type AnniversaryFields, type CheckboxItem, type TaskState } from "./model.ts";
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
 import { closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
@@ -110,6 +110,7 @@ export interface EntryFields {
   readonly tags: string;
   readonly body: string;
   readonly boxes: readonly CheckboxItem[];
+  readonly anniversaries?: readonly AnniversaryFields[];
   readonly when: string;
   readonly scheduled: string;
   readonly deadline: string;
@@ -128,6 +129,10 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
   if (fields.when) lines.push(fields.when);
+  for (const { date, text } of fields.anniversaries ?? []) {
+    const [year, month, day] = date.split("-");
+    lines.push("%%(org-anniversary " + year + " " + Number(month) + " " + Number(day) + ") " + text);
+  }
   if (fields.body) {
     lines.push("#+begin_src description");
     for (const line of fields.body.split("\n")) lines.push(formatDescriptionLine(line));
@@ -156,6 +161,7 @@ function firstSlot(heading: Section, key: "when" | "scheduled" | "deadline") {
 function sourceFields(doc: OrgDocument, h: Section): EntryFields {
   const field = (s?: Span) => s ? slice(doc.source, s) : "";
   return {
+    anniversaries: h.anniversaries,
     title: field(h.title), status: field(h.status), priority: field(h.priority), tags: field(h.tags),
     when: firstSlot(h, "when")?.value.raw ?? "", scheduled: firstSlot(h, "scheduled")?.value.raw ?? "",
     deadline: firstSlot(h, "deadline")?.value.raw ?? "", body: description(doc, h.descriptions[0]),
@@ -219,6 +225,18 @@ export function editEntryFields(source: string, number: number, next: EntryField
   if (!h) return source;
   const before = previous ?? sourceFields(doc, h);
   const edits: Edit[] = [];
+  // Diary lines keep their order even when a heading or timestamp edit shifts their offsets.
+  next.anniversaries?.forEach(({ date, text }, index) => {
+    const original = h.anniversaries[index];
+    if (!original) return;
+    if (text !== original.text) edits.push(replace(original.textSpan, text));
+    if (date === original.date) return;
+    const parts = date.split("-");
+    [original.yearSpan, original.monthSpan, original.daySpan].forEach((span, i) => {
+      const old = slice(source, span);
+      if (Number(old) !== Number(parts[i])) edits.push(replace(span, String(Number(parts[i])).padStart(old.length, "0")));
+    });
+  });
   const eol = h.line.eol || doc.eol;
   const bodyEnd = doc.unclosed.find(c => c.open.start >= h.line.end && c.open.start < h.sectionEnd)?.open.start ?? h.sectionEnd;
   const value = (doc: OrgDocument, field?: Span) => field ? slice(doc.source, field) : "";

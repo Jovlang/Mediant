@@ -106,7 +106,7 @@ export function createPush({ directory, target, subject, readSources, plan, send
           const tag = hash(id);
           if (sent[tag] || !state.devices.includes(device)) continue;
           const status = await deliver(device, {
-            title: title.slice(0, 350), tag, body: device.body.replaceAll("{time}", startTime),
+            title: title.slice(0, 350), tag, body: startTime ? device.body.replaceAll("{time}", startTime) : "",
           }, Math.ceil(remaining / 1000));
           if (status === 410) break;
           if (status !== 204) continue;

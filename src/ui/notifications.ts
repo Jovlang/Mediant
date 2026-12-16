@@ -1,13 +1,7 @@
-/**
- * Browser notifications for upcoming timed events.
- * Fires 1 hour before each event's start time (today only).
- */
-
+import { reminderTime } from "../reminders.ts";
 import { t } from "../i18n.ts";
 
 const STORAGE_KEY = "mediant-notifications";
-const LEAD_MS = 60 * 60 * 1000; // 1 hour
-
 let activeTimers: ReturnType<typeof setTimeout>[] = [];
 
 function formatLocalDateKey(date: Date): string {
@@ -43,13 +37,13 @@ export function clearScheduled(): void {
 }
 
 /**
- * Schedule notifications for timed events happening today.
+ * Schedule today’s timed events and morning anniversary reminders.
  * Refresh when sources, the local calendar day or notification settings change.
  *
- * @param items - Array of { title, date (ISO string), startTime (HH:MM) }
+ * A null start time identifies an all-day anniversary.
  */
 export function scheduleNotifications(
-  items: readonly { title: string; dateStr: string; startTime: string }[],
+  items: readonly { title: string; dateStr: string; startTime: string | null }[],
 ): void {
   clearScheduled();
 
@@ -62,11 +56,7 @@ export function scheduleNotifications(
   for (const item of items) {
     if (item.dateStr !== todayStr) continue;
 
-    const [h, m] = item.startTime.split(":").map(Number);
-    const eventTime = new Date();
-    eventTime.setHours(h, m, 0, 0);
-
-    const fireAt = eventTime.getTime() - LEAD_MS;
+    const fireAt = reminderTime(new Date(now), item.startTime);
     const delay = fireAt - now;
 
     // Only schedule if the notification time is in the future
@@ -74,7 +64,7 @@ export function scheduleNotifications(
       const timer = setTimeout(() => {
         new Notification(item.title, {
           icon: "/icon.svg",
-          body: t("notificationStartsIn1Hour", { time: item.startTime }),
+          body: item.startTime ? t("notificationStartsIn1Hour", { time: item.startTime }) : "",
           tag: `mediant-${item.dateStr}-${item.startTime}-${item.title}`,
         });
       }, delay);

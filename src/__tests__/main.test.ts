@@ -35,6 +35,45 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("captures and edits a Norwegian anniversary with a preview and no calculated age in source", async () => {
+    vi.setSystemTime(new Date(2027, 2, 29, 8));
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-org-source", "* Events :familie:");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".date-label")!.click();
+    const field = (id: string) => document.querySelector<HTMLInputElement>("#" + id)!;
+    const edit = (id: string, value: string) => {
+      field(id).value = value;
+      field(id).dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    field("add-anniversary").click();
+    edit("add-title", "Mormors bursdag");
+    edit("anniversary-0-date", "1935-03-29");
+    edit("anniversary-0-text", "Mormor fyller  år 🎂");
+    field("anniversary-0-text").setSelectionRange(14, 14);
+    document.querySelector<HTMLElement>(".anniversary-fields button")!.click();
+    expect(document.querySelector(".anniversary-fields output")?.textContent).toContain("Mormor fyller 92 år 🎂");
+    document.querySelector<HTMLElement>(".add-panel")!.click();
+    await flush();
+    const source = localStorage.getItem("mediant-org-source")!;
+    expect(source).toContain("** Mormors bursdag\n%%(org-anniversary 1935 3 29) Mormor fyller %d år 🎂");
+    expect(source).not.toContain("<2027");
+    expect(document.querySelector(".item-title-text")?.textContent).toBe("Mormor fyller 92 år 🎂");
+    expect(document.querySelector(".tag[data-tag='familie']")).not.toBeNull();
+    document.querySelector<HTMLElement>(".item-title")!.click();
+    expect(field("anniversary-0-text").value).toBe("Mormor fyller «antall år» år 🎂");
+    edit("add-title", "Bursdag");
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("Mormors bursdag", "Bursdag"));
+    edit("anniversary-0-text", "Mormor blir «antall år» år");
+    edit("anniversary-0-date", "1936-03-29");
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("Mormors bursdag", "Bursdag").replace("1935", "1936").replace("fyller %d år 🎂", "blir %d år"));
+    expect(document.querySelector(".item-title-text")?.textContent).toBe("Mormor blir 91 år");
+  });
+
   it("deletes a dated parent independently of its timestamp and promotes all descendants", async () => {
     vi.setSystemTime(new Date(2026, 11, 16, 10));
     localStorage.setItem("mediant-locale", "nb");

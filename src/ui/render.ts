@@ -564,7 +564,7 @@ function renderItem(
     row.classList.add("has-state");
   }
 
-  const title = renderTitle(item.entry);
+  const title = renderTitle(item.entry, item.anniversaryTitle);
   if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
   if (item.override) {
@@ -696,7 +696,7 @@ function renderStateTextBadge(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function renderTitle(entry: OrgEntry): HTMLElement {
+function renderTitle(entry: OrgEntry, text?: string): HTMLElement {
   const title = el("span", "item-title");
   title.dataset.action = "edit";
   title.dataset.line = String(entry.sourceLineNumber);
@@ -710,7 +710,7 @@ function renderTitle(entry: OrgEntry): HTMLElement {
     title.appendChild(document.createTextNode(" "));
   }
   const titleText = el("span", "item-title-text");
-  titleText.textContent = visibleTitle(entry);
+  titleText.textContent = text ?? visibleTitle(entry);
   if (!titleText.textContent) title.setAttribute("aria-label", t(entry.todo ? "editTask" : "editEvent"));
   title.appendChild(titleText);
   return title;
