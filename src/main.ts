@@ -22,7 +22,7 @@ import {
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "./org/sourceEdit.ts";
-import { type OrgRepeater, closingEndpoint, stepDate } from "./org/timestamp.ts";
+import { type OrgRepeater, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
@@ -649,8 +649,6 @@ function buildAddPanel(): void {
   const occMoveFieldsWrapper = document.createElement("div");
   occMoveFieldsWrapper.className = "occ-optional-fields";
 
-  const overrideRow = document.createElement("div");
-  overrideRow.className = "occurrence-row";
   const occurrenceInputLabel = document.createElement("label");
   occurrenceInputLabel.className = "add-label";
   occurrenceInputLabel.htmlFor = "occurrence-move-input";
@@ -666,7 +664,17 @@ function buildAddPanel(): void {
     const value = parseOccurrenceOverrideInput(occurrenceInput.value, editingBaseDate);
     if (value) void applyOverride(value, { resetInput: false });
   });
-  overrideRow.append(occurrenceInput);
+  const overrideRow = withDatePicker(occurrenceInput, t("moveToDateTime"), () => {
+    const entry = findEditingEntry();
+    const ts = entry && selectedTimestamp(entry);
+    if (!ts || !editingBaseDate) return { date: "", time: "" };
+    const slot = occurrenceForSlot(ts, editingBaseDate);
+    // A date-only move inherits the series time. Keep an explicit time
+    // only when the occurrence had already been moved to another time.
+    const time = slot.override?.kind === "shift" ? tsToTimeDisplay(slot)
+      : slot.override?.kind === "reschedule" ? tsToTimeDisplay(slot.override) : "";
+    return { date: formatYMD(slot.date), time };
+  });
 
   const clearOverrideBtn = document.createElement("button");
   clearOverrideBtn.type = "button";
@@ -1268,6 +1276,53 @@ function makeTextInput(label: string, id: string): { container: HTMLElement; inp
   return { container, input };
 }
 
+function withDatePicker(input: HTMLInputElement, label: string, fallback?: () => { date: string; time: string }) {
+  const wrap = document.createElement("div");
+  wrap.className = "datetime-input-wrap";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "date-picker-button";
+  button.title = t("chooseDate");
+  button.setAttribute("aria-label", t("chooseDate") + " – " + label);
+  button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17"
+    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+    <rect x="3" y="5" width="18" height="16" rx="3"/>
+    <path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2M8 17h2"/>
+  </svg>`;
+
+  // Keep the native picker anchored to the button. Only the text field is
+  // authoritative, including after typing shorthand or restoring a draft.
+  const picker = document.createElement("input");
+  picker.type = "date";
+  picker.className = "date-picker";
+  picker.tabIndex = -1;
+  picker.setAttribute("aria-label", label);
+  picker.min = "0100-01-01";
+  picker.max = "9999-12-31";
+  button.addEventListener("click", () => {
+    const base = fallback?.();
+    picker.value = parseDateTime(input.value, base?.date)?.date || base?.date || "";
+    try {
+      picker.showPicker();
+    } catch {
+      // Some browsers only open date controls through direct activation.
+      picker.focus();
+      picker.click();
+    }
+  });
+  picker.addEventListener("change", () => {
+    const date = isoToDisplayDate(picker.value);
+    if (!date) return;
+    // Keep a valid trailing time even if the date being replaced is incomplete.
+    const last = input.value.trim().split(/\s+/).at(-1) ?? "";
+    const time = last ? parseDateTime(last)?.time : fallback?.().time;
+    input.value = time ? date + " " + time : date;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  wrap.append(input, button, picker);
+  return wrap;
+}
+
 function makeDateTimeInput(
   label: string,
   id: string,
@@ -1286,9 +1341,6 @@ function makeDateTimeInput(
   input.id = id;
   input.className = "add-input datetime-text-input";
 
-  const inputWrap = document.createElement("div");
-  inputWrap.className = "datetime-input-wrap";
-
   const preview = document.createElement("div");
   preview.className = "datetime-preview";
 
@@ -1297,8 +1349,7 @@ function makeDateTimeInput(
     options.onChange?.();
   });
 
-  inputWrap.append(input);
-  container.append(lbl, inputWrap, preview);
+  container.append(lbl, withDatePicker(input, label), preview);
   return { container, input, preview };
 }
 

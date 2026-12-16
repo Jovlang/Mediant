@@ -1490,9 +1490,39 @@ body:has(.add-panel[open]) {
   width: 100%;
 }
 
-.datetime-text-input {
+.datetime-input-wrap > .add-input {
   display: block;
-  width: 100%;
+  padding-right: 2.5rem;
+}
+
+.date-picker-button,
+.date-picker {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 2.25rem;
+  border: 0;
+  border-radius: 0.45rem;
+}
+
+.date-picker-button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.date-picker-button:hover,
+.date-picker-button:focus-visible {
+  color: var(--text);
+  background: var(--bg-state);
+}
+
+.date-picker {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* ── Tag picker ──────────────────────────────────────────────────── */
@@ -1971,11 +2001,6 @@ body:has(.add-panel[open]) {
   gap: 0.34rem;
 }
 
-.occurrence-row {
-  display: flex;
-  gap: 0.375rem;
-}
-
 .occurrence-toggle-row {
   display: flex;
   align-items: center;
@@ -1998,11 +2023,6 @@ body:has(.add-panel[open]) {
 
 .occurrence-toggle-label {
   user-select: none;
-}
-
-.occurrence-input {
-  flex: 1;
-  min-width: 0;
 }
 
 .occurrence-preview {

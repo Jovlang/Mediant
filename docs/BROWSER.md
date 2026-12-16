@@ -12,6 +12,8 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 ## Date input shorthand
 
+In the add and edit panels, use the calendar button at the right of a date field to pick a day. The picker opens on the date in the field and keeps the time or time range when you choose another day.
+
 Quick capture and the add and edit fields accept a few shorthand forms:
 
 | Input        | Meaning                          |

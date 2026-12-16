@@ -386,6 +386,11 @@ export function expandOccurrences(
   return results;
 }
 
+/** Resolve the displayed date and time of an already selected base slot. */
+export function occurrenceForSlot(ts: OrgTimestamp, baseKey: string): OccurrenceInstance {
+  return applyException(ts, parseYMDWithTime(baseKey, ts.startTime), baseKey, ts.exceptions?.get(baseKey) ?? null);
+}
+
 function applyException(
   ts: OrgTimestamp,
   baseDate: Date,

@@ -35,6 +35,34 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("opens the calendar on the typed date and keeps the time range, preview and existing repetition", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = () => localStorage.getItem("mediant-org-source")!;
+    const original = "* TODO Les\nSCHEDULED: <2026-04-20 Mon 15:00-16:00 ++1w>";
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".item-title-text")!.click();
+    const field = document.querySelector<HTMLInputElement>("#add-sched")!;
+    const picker = field.parentElement!.querySelector<HTMLInputElement>("input[type=date]")!;
+    const button = field.parentElement!.querySelector<HTMLButtonElement>("button")!;
+    picker.showPicker = vi.fn();
+    expect(button.getAttribute("aria-label")).toContain("Velg dato");
+    field.value = "+2 15:00-16:00";
+    button.click();
+    expect(picker.showPicker).toHaveBeenCalledOnce();
+    expect(picker.value).toBe("2026-04-22");
+    expect(source()).toBe(original);
+    picker.value = "2026-05-01";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(field.value).toBe("01/05/2026 15:00-16:00");
+    expect(field.closest(".add-field")!.querySelector(".datetime-preview")!.textContent).toContain("15:00-16:00");
+    expect(source()).toBe(original.replace("2026-04-20 Mon", "2026-05-01 Fri"));
+    expect(document.querySelector("#add-dead + .date-picker-button")).not.toBeNull();
+  });
+
   it("keeps frequency and completion independent for each inline task date", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = () => localStorage.getItem("mediant-org-source")!;
@@ -91,8 +119,13 @@ describe("main.ts integration", () => {
     await flush();
     expect(source()).toContain(":EXCEPTION-NOTE-2026-04-22: Bring keys");
     const move = document.querySelector<HTMLInputElement>(".occurrence-input")!;
-    move.value = "23/04/2026 16:00";
-    move.dispatchEvent(new Event("input", { bubbles: true }));
+    move.value = "16:00";
+    const picker = move.parentElement!.querySelector<HTMLInputElement>("input[type=date]")!;
+    picker.showPicker = vi.fn();
+    move.parentElement!.querySelector("button")!.click();
+    expect(picker.value).toBe("2026-04-22");
+    picker.value = "2026-04-23";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
     expect(source()).toContain(":EXCEPTION-2026-04-22: reschedule 2026-04-23 16:00");
     document.querySelector<HTMLButtonElement>(".occurrence-btn-secondary")!.click();

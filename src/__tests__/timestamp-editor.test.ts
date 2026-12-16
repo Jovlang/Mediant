@@ -54,6 +54,13 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     expect(document.querySelector("#edit-timestamp")).toBeNull();
     expect(el<HTMLSelectElement>("#add-repeat").selectedOptions[0].textContent).toBe("Every 3 weeks");
     expect(el<HTMLInputElement>("#edit-range-end").value).toBe("24/04/2026 14:00");
+    const endPicker = el<HTMLInputElement>("#edit-range-end ~ .date-picker");
+    endPicker.showPicker = vi.fn();
+    el("#edit-range-end + .date-picker-button").click();
+    expect(endPicker.value).toBe("2026-04-24");
+    endPicker.value = "2026-04-25";
+    endPicker.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(localStorage.getItem(storage)).toContain("<2026-04-25 Sat 14:00>"));
     input("#edit-range-end", "25/04/2026 16:00");
     await vi.waitFor(() => expect(localStorage.getItem(storage)).toContain("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>\r\n"));
     expect(el<HTMLInputElement>("#edit-when-3").value).toBe("20/04/2026 10:00");
