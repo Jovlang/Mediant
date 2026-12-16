@@ -426,6 +426,23 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });
 
+  it("shows the filtered task count only while the section is collapsed", () => {
+    setLocale("nb");
+    const container = document.createElement("div");
+    const items: UndatedTaskItem[] = [
+      { section: "tasks", entry: makeEntry({ todo: "TODO", title: "Ring" }) },
+      { section: "tasks", entry: makeEntry({ todo: "DONE", title: "Skriv" }) },
+    ];
+    const heading = () => container.querySelector<HTMLButtonElement>(".tasks-section .day-header")!;
+    renderAgenda(container, makeWeek([]), [], [], items, new Date());
+    heading().click();
+    expect(heading().textContent).toBe("Når jeg har tid (2)");
+    renderAgenda(container, makeWeek([]), [], [], items, new Date(), { hideCompletedAndSkipped: true });
+    expect(heading().textContent).toBe("Når jeg har tid (1)");
+    heading().click();
+    expect(heading().textContent).toBe("Når jeg har tid");
+  });
+
   it("remembers all undated section folds independently in a fresh agenda", () => {
     let container = document.createElement("div");
     const items: UndatedTaskItem[] = [

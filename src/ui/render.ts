@@ -446,15 +446,19 @@ function renderUndatedTaskSection(
   const header = el("button", "day-header");
   header.type = "button";
   const key = `mediant-collapse-${kind}`;
-  header.setAttribute("aria-expanded", String(localStorage.getItem(key) !== "true"));
+  const label = el("span", "date-label");
+  const labels = { tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday" } as const;
+  const title = t(labels[kind]);
+  const setCollapsed = (collapsed: boolean) => {
+    header.setAttribute("aria-expanded", String(!collapsed));
+    label.textContent = collapsed ? `${title} (${items.length})` : title;
+  };
+  setCollapsed(localStorage.getItem(key) === "true");
   header.onclick = () => {
     const collapse = header.getAttribute("aria-expanded") === "true";
     localStorage.setItem(key, String(collapse));
-    header.setAttribute("aria-expanded", String(!collapse));
+    setCollapsed(collapse);
   };
-  const label = el("span", "date-label");
-  const labels = { tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday" } as const;
-  label.textContent = t(labels[kind]);
   header.appendChild(label);
   section.appendChild(header);
 
