@@ -87,7 +87,7 @@ export function createNotificationToggle(options: ToggleButtonOptions = {}): HTM
 
 // ── Public API ───────────────────────────────────────────────────────
 
-function renderAgendaBase(
+export function renderAgenda(
   container: HTMLElement,
   week: readonly AgendaDay[],
   deadlines: DeadlineItem[],
@@ -96,14 +96,18 @@ function renderAgendaBase(
   today: Date,
   options: RenderAgendaOptions = {},
 ): void {
-  container.innerHTML = "";
+  if (!week.length) {
+    container.replaceChildren();
+    return;
+  }
 
-  if (week.length === 0) return;
-
-  // Header
-  const startDate = week[0].date;
-  const endDate = week[week.length - 1].date;
-  container.appendChild(renderHeader(startDate, endDate, options));
+  // Keep the input connected across clock ticks and source updates.
+  const header = container.querySelector<HTMLElement>(".agenda-header") ?? el("header", "agenda-header");
+  for (const child of Array.from(container.children)) {
+    if (child !== header) child.remove();
+  }
+  if (!header.parentElement) container.append(header);
+  renderHeader(header, week[0].date, week[week.length - 1].date, options, updateResults);
 
   if (options.unclosedLocations?.length) {
     const warning = el("aside", "source-warning");
@@ -117,12 +121,43 @@ function renderAgendaBase(
     container.append(warning);
   }
 
+  function updateResults() {
+    container.querySelectorAll(":scope > section").forEach(section => section.remove());
+    const query = header.querySelector<HTMLInputElement>("#agenda-search")?.value ?? "";
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const results = document.createDocumentFragment();
+    currentRenderOptions = options;
+    renderSections(results, week, deadlines, overdue, undated, today, options, words);
+    currentRenderOptions = {};
+    const status = header.querySelector<HTMLElement>(".search-status");
+    const message = words.length && !results.childElementCount ? t("noMatches") : "";
+    if (status && status.textContent !== message) status.textContent = message;
+    container.append(results);
+  }
+
+  updateResults();
+}
+
+function renderSections(
+  container: DocumentFragment,
+  week: readonly AgendaDay[],
+  deadlines: DeadlineItem[],
+  overdue: OverdueItem[],
+  undated: UndatedTaskItem[],
+  today: Date,
+  options: RenderAgendaOptions,
+  words: string[],
+): void {
   const hideSkipped = options.hideCompletedAndSkipped ?? false;
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);
-  const matchesStatus = ({ entry }: { entry: OrgEntry }) =>
-    !options.activeTaskState || entry.todo === options.activeTaskState;
-  const visibleDeadlines = options.hideDeadlines ? [] : deadlines.filter(matchesStatus);
-  const visibleOverdue = overdue.filter(matchesStatus);
+  function matches({ entry, elapsedYears }: { entry: OrgEntry; elapsedYears?: number }) {
+    if (options.activeTaskState && entry.todo !== options.activeTaskState) return false;
+    if (!words.length) return true;
+    const title = displayTitle(entry, elapsedYears).toLowerCase();
+    return words.every(word => title.includes(word));
+  }
+  const visibleDeadlines = options.hideDeadlines ? [] : deadlines.filter(matches);
+  const visibleOverdue = overdue.filter(matches);
   if (visibleOverdue.length > 0 || visibleDeadlines.length > 0) {
     container.appendChild(renderTemporalGravity(visibleOverdue, visibleDeadlines));
   }
@@ -131,20 +166,20 @@ function renderAgendaBase(
   const calendarWeek = removeCalendarDeadlineDuplicates(week, visibleDeadlines);
   const visibleDays = calendarWeek.map(day => ({
     date: day.date,
-    items: day.items.filter(item => matchesStatus(item)
+    items: day.items.filter(item => matches(item)
       && (!hideCompleted || !isClosedTask(item.entry.todo))
       && (!hideSkipped || !item.skipped)),
-  })).filter(day => !options.hideEmptyDays || day.items.length > 0);
+  })).filter(day => day.items.length > 0 || (!words.length && !options.hideEmptyDays));
   if (visibleDays.length > 0) {
     for (const day of visibleDays) daysCard.appendChild(renderDay(day, today));
     container.appendChild(daysCard);
   }
 
-  const visibleUndated = undated.filter(item => matchesStatus(item)
+  const visibleUndated = undated.filter(item => matches(item)
     && (!hideCompleted || !isClosedTask(item.entry.todo)));
   for (const section of ["tasks", "waiting", "someday"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
-    if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items));
+    if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items, words.length > 0));
   }
 }
 
@@ -177,8 +212,14 @@ function isDeadlineShownInOverview(
 
 // ── Header ───────────────────────────────────────────────────────────
 
-function renderHeader(startDate: Date, endDate: Date, options: RenderAgendaOptions): HTMLElement {
-  const header = el("header", "agenda-header");
+function renderHeader(
+  header: HTMLElement,
+  startDate: Date,
+  endDate: Date,
+  options: RenderAgendaOptions,
+  updateResults: () => void,
+): void {
+  header.querySelectorAll(".agenda-nav, .agenda-nav-today, .agenda-actions").forEach(control => control.remove());
 
   const nav = el("nav", "agenda-nav");
 
@@ -206,8 +247,8 @@ function renderHeader(startDate: Date, endDate: Date, options: RenderAgendaOptio
 
   const actions = el("div", "agenda-actions");
 
-  actions.append(renderSettingsMenu(options));
-  header.append(nav, todayBtn, actions);
+  actions.append(createSearchToggle(header, updateResults), renderSettingsMenu(options));
+  header.prepend(nav, todayBtn, actions);
 
   if (!document.querySelector(".add-item-fab")) {
     const addBtn = el("button", "add-item-fab add-item-btn");
@@ -216,8 +257,61 @@ function renderHeader(startDate: Date, endDate: Date, options: RenderAgendaOptio
     addBtn.setAttribute("aria-label", t("addAria"));
     document.body.appendChild(addBtn);
   }
+}
 
-  return header;
+function createSearchToggle(header: HTMLElement, updateResults: () => void): HTMLButtonElement {
+  const toggle = el("button", "search-toggle");
+  toggle.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>`;
+
+  const row = header.querySelector<HTMLElement>(".agenda-search") ?? el("div", "agenda-search");
+  const input = row.querySelector("input") ?? el("input");
+  const clear = row.querySelector("button") ?? el("button", "search-clear");
+  if (!row.parentElement) {
+    input.id = "agenda-search";
+    input.type = "search";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    clear.textContent = "×";
+    const status = el("div", "search-status");
+    status.setAttribute("role", "status");
+    row.append(input, clear, status);
+  }
+  input.placeholder = t("searchTitles");
+  input.setAttribute("aria-label", input.placeholder);
+  clear.setAttribute("aria-label", t("clearSearch"));
+
+  function syncControls() {
+    const open = !!row.parentElement;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.title = open ? t("closeSearch") : t("searchTitles");
+    toggle.setAttribute("aria-label", toggle.title);
+    clear.hidden = !input.value;
+  }
+
+  input.oninput = () => {
+    clear.hidden = !input.value;
+    updateResults();
+  };
+  clear.onclick = () => {
+    input.value = "";
+    input.focus();
+    syncControls();
+    updateResults();
+  };
+  toggle.onclick = () => {
+    if (row.parentElement) {
+      input.value = "";
+      row.remove();
+      toggle.focus();
+    } else {
+      header.append(row);
+      input.focus();
+    }
+    syncControls();
+    updateResults();
+  };
+  syncControls();
+  return toggle;
 }
 
 function createHideEmptyDaysToggle(options: RenderAgendaOptions): HTMLButtonElement {
@@ -441,16 +535,17 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
 function renderUndatedTaskSection(
   kind: UndatedTaskItem["section"],
   items: UndatedTaskItem[],
+  searching: boolean,
 ): HTMLElement {
   const section = el("section", `undated-section ${kind}-section`);
 
   const header = el("button", "day-header");
   header.type = "button";
   const key = `mediant-collapse-${kind}`;
-  header.setAttribute("aria-expanded", String(localStorage.getItem(key) !== "true"));
+  header.setAttribute("aria-expanded", String(searching || localStorage.getItem(key) !== "true"));
   header.onclick = () => {
     const collapse = header.getAttribute("aria-expanded") === "true";
-    localStorage.setItem(key, String(collapse));
+    if (!searching) localStorage.setItem(key, String(collapse));
     header.setAttribute("aria-expanded", String(!collapse));
   };
   const label = el("span", "date-label");
@@ -699,6 +794,10 @@ function renderStateTextBadge(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
+function displayTitle(entry: OrgEntry, years?: number): string {
+  return withYears(visibleTitle(entry), years);
+}
+
 function renderTitle(entry: OrgEntry, years?: number): HTMLElement {
   const title = el("span", "item-title");
   title.dataset.action = "edit";
@@ -713,7 +812,7 @@ function renderTitle(entry: OrgEntry, years?: number): HTMLElement {
     title.appendChild(document.createTextNode(" "));
   }
   const titleText = el("span", "item-title-text");
-  titleText.textContent = withYears(visibleTitle(entry), years);
+  titleText.textContent = displayTitle(entry, years);
   if (!titleText.textContent) title.setAttribute("aria-label", t(entry.todo ? "editTask" : "editEvent"));
   title.appendChild(titleText);
   return title;
@@ -861,25 +960,6 @@ function renderPriorityBadge(
   );
   if (options.selected) badge.classList.add("is-selected");
   return badge;
-}
-
-export function renderAgenda(
-  container: HTMLElement,
-  week: readonly AgendaDay[],
-  deadlines: DeadlineItem[],
-  overdue: OverdueItem[],
-  undated: UndatedTaskItem[],
-  today: Date,
-  options: RenderAgendaOptions = {},
-): void {
-  currentRenderOptions = {
-    activeTagFilters: options.activeTagFilters ?? [],
-    activePriorityFilter: options.activePriorityFilter ?? null,
-    hideTags: options.hideTags ?? false,
-    hideCompletedAndSkipped: options.hideCompletedAndSkipped ?? false,
-  };
-  renderAgendaBase(container, week, deadlines, overdue, undated, today, options);
-  currentRenderOptions = {};
 }
 
 function formatTimeRange(start: string | null, end: string | null): string {

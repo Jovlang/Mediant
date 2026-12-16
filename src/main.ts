@@ -2635,7 +2635,12 @@ function toggleTagFilter(tag: string): void {
   render();
 }
 
+function closeSearch(): void {
+  document.querySelector<HTMLButtonElement>('.search-toggle[aria-expanded="true"]')?.click();
+}
+
 function clearFilters(): void {
+  closeSearch();
   if (activeTagFilters.size === 0 && activePriorityFilter === null && activeTaskState === null) return;
   activeTaskState = null;
   activeTagFilters.clear();
@@ -2714,7 +2719,12 @@ async function init(): Promise<void> {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (e.defaultPrevented || e.isComposing || addPanelEl?.open) return;
       if (isQuickCaptureOpen()) closeQuickCapture();
+      else if (document.getElementById("agenda-search")) {
+        e.preventDefault();
+        closeSearch();
+      }
       return;
     }
     const actionEl = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>("[data-action]") : null;
@@ -3080,7 +3090,7 @@ function setupNavigation(): void {
 
   document.addEventListener("click", () => {
     const active = document.activeElement;
-    if (active?.closest(".date-calendar, .date-picker-button")) return;
+    if (active?.closest(".date-calendar, .date-picker-button, .search-toggle")) return;
     if (active instanceof HTMLElement && !(active instanceof HTMLInputElement) && !(active instanceof HTMLTextAreaElement) && !(active instanceof HTMLSelectElement)) {
       active.blur();
     }

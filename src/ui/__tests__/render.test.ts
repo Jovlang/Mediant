@@ -39,6 +39,34 @@ describe("renderAgenda", () => {
     setLocale("en");
   });
 
+  it("keeps search focus and selection on refresh and matches only visible occurrences", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const date = new Date(2026, 3, 20);
+    const anniversary = { ...makeItem({ date, title: "Opening" }), elapsedYears: 12 };
+    const closed = makeItem({ date, entry: makeEntry({ title: "12 years ago", todo: "DONE" }) });
+    const draw = (items: AgendaItem[]) => renderAgenda(container, makeWeek([items]), [], [], [], date, {
+      hideCompletedAndSkipped: true,
+    });
+    draw([anniversary, closed]);
+    container.querySelector<HTMLButtonElement>(".search-toggle")!.click();
+    const input = container.querySelector<HTMLInputElement>("#agenda-search")!;
+    input.value = "years 12";
+    input.dispatchEvent(new Event("input"));
+    expect(container.querySelector(".item-title-text")?.textContent).toBe("Opening (12 years)");
+    expect(container.querySelectorAll(".item-title")).toHaveLength(1);
+    input.setSelectionRange(1, 4);
+    draw([closed]);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4]);
+    expect(container.querySelector(".search-status")?.textContent).toBe("No matches");
+    draw([anniversary]);
+    expect(container.querySelector(".search-status")?.textContent).toBe("");
+    input.value = "   ";
+    input.dispatchEvent(new Event("input"));
+    expect(container.querySelectorAll(".day-block")).toHaveLength(7);
+  });
+
   it("shows explicit deadline times below titles and applies occurrence shifts", () => {
     const date = new Date(2026, 3, 20);
     const entries = parseOrg(`* TODO Today

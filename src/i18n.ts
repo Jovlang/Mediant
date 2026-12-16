@@ -31,6 +31,10 @@ const messages = {
     addLabel: "Write",
     addAria: "Write a note",
     settings: "Settings",
+    searchTitles: "Search titles",
+    clearSearch: "Clear search",
+    closeSearch: "Close search",
+    noMatches: "No matches",
     viewOnGitHub: "View on GitHub",
 
     // Settings toggles
@@ -221,6 +225,10 @@ const messages = {
     addLabel: "Skriv",
     addAria: "Skriv en notis",
     settings: "Innstillinger",
+    searchTitles: "Søk i overskrifter",
+    clearSearch: "Tøm søk",
+    closeSearch: "Lukk søk",
+    noMatches: "Ingen treff",
     viewOnGitHub: "Se på GitHub",
 
     toggleNotifications: "Slå av/på varsler",
@@ -400,6 +408,10 @@ const messages = {
     addLabel: "Scrivi",
     addAria: "Scrivi una nota",
     settings: "Impostazioni",
+    searchTitles: "Cerca nei titoli",
+    clearSearch: "Cancella ricerca",
+    closeSearch: "Chiudi ricerca",
+    noMatches: "Nessun risultato",
     viewOnGitHub: "Vedi su GitHub",
 
     toggleNotifications: "Attiva/disattiva notifiche",
@@ -579,6 +591,10 @@ const messages = {
     addLabel: "Schreiben",
     addAria: "Notiz schreiben",
     settings: "Einstellungen",
+    searchTitles: "Titel durchsuchen",
+    clearSearch: "Suche leeren",
+    closeSearch: "Suche schließen",
+    noMatches: "Keine Treffer",
     viewOnGitHub: "Auf GitHub ansehen",
 
     toggleNotifications: "Benachrichtigungen umschalten",

@@ -1239,6 +1239,64 @@ DEADLINE: <2027-01-03 sø.>
     expect(titles.some(text => text.includes("Yoga two"))).toBe(false);
   });
 
+  it("filters the current agenda by visible title and keeps tag filters on Escape", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-collapse-waiting", "true");
+    const source = `* TODO Blå rapport  :jobb:
+DEADLINE: <2026-04-19 Sun>
+* TODO Blå frist
+DEADLINE: <2026-04-21 Tue>
+* Blå (<2026-04-20 Mon>) rapport  :jobb:
+* Blå rapport utenfor
+<2026-05-20 Wed>
+* NEXT Blå plan  :jobb:
+* TODO Rapport blåbær
+* WAITING Blå svar
+* SOMEDAY Blå tur
+* TODO Rød rapport  :jobb:`;
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const toggle = () => document.querySelector<HTMLButtonElement>(".search-toggle")!;
+    toggle().click();
+    const input = document.querySelector<HTMLInputElement>("#agenda-search")!;
+    const search = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const titles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
+    expect(document.activeElement).toBe(input);
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    search("BLÅ");
+    expect(titles()).toEqual(["Blå rapport", "Blå frist", "Blå rapport", "Blå plan", "Rapport blåbær", "Blå svar", "Blå tur"]);
+    expect(document.querySelectorAll(".day-block")).toHaveLength(1);
+    expect(document.querySelector(".waiting-section button")?.getAttribute("aria-expanded")).toBe("true");
+    search("  rapp   BLÅ  ");
+    expect(titles()).toEqual(["Blå rapport", "Blå rapport", "Rapport blåbær"]);
+    expect(document.querySelector(".waiting-section")).toBeNull();
+    document.querySelector<HTMLElement>(".tag[data-tag=jobb]")!.click();
+    expect(titles()).toEqual(["Blå rapport", "Blå rapport"]);
+    expect(document.querySelector("#agenda-search")).toBe(input);
+    for (const query of ["2026", "jobb", "TODO", ".*"]) {
+      search(query);
+      expect(document.querySelector("#agenda > section")).toBeNull();
+      expect(document.querySelector(".search-status")?.textContent).toBe("Ingen treff");
+    }
+    document.querySelector<HTMLButtonElement>(".search-clear")!.click();
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+    expect(document.querySelectorAll(".day-block")).toHaveLength(7);
+    search("plan");
+    expect(titles()).toEqual(["Blå plan"]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.querySelector("#agenda-search")).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+    expect(titles()).toEqual(["Blå rapport", "Blå rapport", "Blå plan", "Rød rapport"]);
+    expect(localStorage.getItem("mediant-collapse-waiting")).toBe("true");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("filters by inherited tags and only edits local tags", async () => {
     const original = "#+FILETAGS: :team:\n* Project :work:\n** TODO Call :urgent:\n* TODO Other\n";
     localStorage.setItem("mediant-org-source", original);

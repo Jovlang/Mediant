@@ -97,7 +97,7 @@ Dates and task states are independent. Both `DONE` and `CANCELLED` close a task 
 - Quick capture and keyboard navigation
 - Autosaving field edits and local draft recovery
 - Checklists, tags, priorities and descriptions
-- Combined task status, tag and priority filters
+- Combined title, task status, tag and priority filters
 - Optional browser and Web Push reminders
 - English, Norwegian, Italian and German interfaces
 - Live updates from external file changes
@@ -208,6 +208,8 @@ In the WAITING example, `Posten` remains part of the title. Quick capture and th
 Click a calendar day to create an event on that date. Click an existing item to edit it. Valid changes save automatically.
 
 Mediant keeps [local drafts](docs/BROWSER.md#unsaved-changes) while you type. Choose **Unsaved draft** above the agenda to resume an interrupted edit or capture. Recovered drafts wait for you to save them.
+
+Use the magnifying glass to filter the current agenda by visible title. Every word must appear somewhere in the title, in any order and regardless of case. Matching sections expand temporarily. Clear the field with × or press Escape to close it and keep your other filters.
 
 Click tags or priority indicators to filter the agenda. Use the settings menu to filter by task status.
 
