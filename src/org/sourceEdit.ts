@@ -8,7 +8,7 @@ import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
-import { closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
+import { nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):(?:\\s|$)`);
 function atLine(doc: OrgDocument, number: number) {
@@ -106,6 +106,7 @@ function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: Pane
 
 export interface EntryFields {
   readonly rule?: string | null;
+  readonly skipMissed?: boolean;
   readonly showYears?: boolean;
   readonly status: string;
   readonly priority: string;
@@ -134,6 +135,7 @@ export function formatCapture(fields: EntryFields, level: number): string {
     lines.push(":PROPERTIES:");
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
     if (fields.rule) lines.push(":RRULE: " + fields.rule);
+    if (fields.rule && fields.skipMissed) lines.push(":RRULE-MODE: skip");
     lines.push(":END:");
   }
   if (fields.when) lines.push(fields.when);
@@ -355,14 +357,22 @@ export function editEntryFields(source: string, number: number, next: EntryField
   }
   // Resolve property ownership *after* moving timestamps and migrating keys.
   // Apply drawer changes sequentially so two new keys share a single drawer.
-  const rules = (target.dates ?? []).filter(d => d.rule !== undefined);
-  if (next.rule !== undefined && (next.rule !== before.rule || (before.rule && !next.when))) {
+  const rules = h.status ? [] : (target.dates ?? []).filter(d => d.rule !== undefined);
+  if (!h.status && next.rule !== undefined && (next.rule !== before.rule || (before.rule && !next.when))) {
     rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.when ? next.rule : null });
   }
-  if (!rules.length || h.status) return commitHeading(doc, h, edits, target.onMap);
+  const properties = new Map<string, string | null>();
+  if (h.status && next.rule !== undefined) {
+    const prior = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
+    if ((prior || next.rule) && prior?.taskRule?.raw !== next.rule)
+      properties.set("RRULE", next.rule);
+    if (!!prior?.skipMissed !== !!next.skipMissed)
+      properties.set("RRULE-MODE", next.skipMissed ? "skip" : null);
+  }
+  if (!rules.length && !properties.size) return commitHeading(doc, h, edits, target.onMap);
   let translate: (pos: number) => number | undefined = pos => pos;
   let updated = commitHeading(doc, h, edits, map => { translate = map; });
-  const old = projectHeading(doc, h).timestamps;
+  const old = rules.length ? projectHeading(doc, h).timestamps : [];
   for (const change of rules) {
     const prior = old.find(ts => ts.offset === change.offset);
     if (prior?.ruleKey && !prior.rule) continue;
@@ -377,7 +387,13 @@ export function editEntryFields(source: string, number: number, next: EntryField
     if (!prior?.rule && !change.rule) continue;
     const scoped = prior?.ruleKey ? prior.ruleKey !== "RRULE" : stamps.length > 1;
     const key = scoped ? current!.seriesKey + "RRULE" : "RRULE";
-    const props = propertyEdits(snapshot, section, key, current ? change.rule ?? null : null);
+    properties.set(key, current ? change.rule ?? null : null);
+  }
+  for (const [key, value] of properties) {
+    const snapshot = parseDocument(updated);
+    const section = atLine(snapshot, number);
+    if (!section) break;
+    const props = propertyEdits(snapshot, section, key, value);
     updated = applyEdits(updated, props);
     const previousMap = translate;
     translate = pos => {
@@ -424,6 +440,15 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   const selected = offset === undefined ? undefined : h.stamps.find(s => s.start === offset);
   if (offset !== undefined && !selected) return source;
   if (isClosedTask(slice(source, h.status))) return applyEdits(source, [replace(h.status, "TODO")]);
+  const plan = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
+  if (plan?.taskRule) {
+    const stamp = h.stamps.find(s => s.start === plan.offset)!;
+    const date = nextTaskDate(plan.taskRule, plan.date, plan.startTime, {
+      skipThrough: plan.skipMissed ? new Date() : undefined, until: plan.seriesUntil,
+    });
+    return date ? commitHeading(doc, h, timestampEdits(stamp, { ...plan, date }))
+      : changeTaskState(doc, h, "DONE", locale);
+  }
   const repeaters = (selected ? [selected] : h.stamps).filter(s => s.value.repeater);
   if (!repeaters.length) return changeTaskState(doc, h, "DONE", locale);
   const edits = [];

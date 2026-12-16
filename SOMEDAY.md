@@ -19,7 +19,7 @@
 
 ## Recurring items
 
-- [ ] Define completion semantics before enabling RRULE on tasks
+- [x] Support RRULE completion for tasks with a single planning date
 - [ ] Edit this and future occurrences by splitting the series
 - [ ] Define how future exceptions are handled when splitting a series
 

@@ -47,15 +47,31 @@ function monday(d: Date) {
   return serial(d) - (d.getDay() + 6) % 7;
 }
 
+function periodsSince(frequency: Rule["frequency"], start: Date, date: Date) {
+  const years = date.getFullYear() - start.getFullYear();
+  return frequency === "YEARLY" ? years
+    : frequency === "MONTHLY" ? years * 12 + date.getMonth() - start.getMonth()
+    : frequency === "WEEKLY" ? (monday(date) - monday(start)) / 7
+    : serial(date) - serial(start);
+}
+
+// Jump over inactive periods when looking for a successor in a sparse rule.
+export function alignRulePeriod(rule: Rule, start: Date, cursor: Date) {
+  const remainder = periodsSince(rule.frequency, start, cursor) % rule.interval;
+  if (!remainder) return;
+  const jump = rule.interval - remainder;
+  switch (rule.frequency) {
+    case "YEARLY": cursor.setFullYear(cursor.getFullYear() + jump, 0, 1); break;
+    case "MONTHLY": cursor.setMonth(cursor.getMonth() + jump, 1); break;
+    case "WEEKLY": cursor.setDate(cursor.getDate() + jump * 7 - (cursor.getDay() + 6) % 7); break;
+    case "DAILY": cursor.setDate(cursor.getDate() + jump); break;
+  }
+}
+
 export function matchesRule(rule: Rule, start: Date, date: Date): boolean {
   const { frequency, interval, months, monthDays, days } = rule;
   const year = date.getFullYear(), month = date.getMonth(), day = date.getDate();
-  const years = year - start.getFullYear();
-  const periods = frequency === "YEARLY" ? years
-    : frequency === "MONTHLY" ? years * 12 + month - start.getMonth()
-    : frequency === "WEEKLY" ? (monday(date) - monday(start)) / 7
-    : serial(date) - serial(start);
-  if (serial(date) < serial(start) || periods % interval) return false;
+  if (serial(date) < serial(start) || periodsSince(frequency, start, date) % interval) return false;
   if (months.length && !months.includes(month + 1)) return false;
   if (frequency === "WEEKLY" && !days.length && date.getDay() !== start.getDay()) return false;
   if (!monthDays.length && !days.length) {

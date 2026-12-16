@@ -1,4 +1,4 @@
-import { matchesRule, type Rule } from "./rrule.ts";
+import { alignRulePeriod, matchesRule, type Rule } from "./rrule.ts";
 import type { StampContext } from "./document.ts";
 import type { RecurrenceException, RecurrenceOverride } from "./model.ts";
 
@@ -62,6 +62,9 @@ export interface OrgTimestamp {
   };
   readonly hasScopedProperties?: boolean;
   readonly rule?: Rule;
+  /** Planning dates advance on completion, never during agenda expansion. */
+  readonly taskRule?: Rule;
+  readonly skipMissed?: boolean;
   readonly ruleKey?: string;
   readonly seriesKey?: string;
   readonly exceptions?: ReadonlyMap<string, RecurrenceException>;
@@ -529,4 +532,36 @@ function parseYMDWithTime(ymd: string, time: string | null): Date {
   if (time === null) return new Date(y, mo - 1, d, 0, 0, 0, 0);
   const [h, mi] = time.split(":").map(Number);
   return new Date(y, mo - 1, d, h, mi, 0, 0);
+}
+
+// Every match belongs to a period congruent to the original period and
+// preserves any implicit weekday/month/day. It is therefore a safe new anchor.
+// Never anchor on the completion date, even when skipping missed slots.
+export function nextTaskDate(rule: Rule, date: string, time: string | null, options: {
+  inclusive?: boolean;
+  skipThrough?: Date;
+  until?: string | null;
+}): string | null {
+  const { inclusive, skipThrough, until } = options;
+  const start = parseYMDWithTime(date, null);
+  const cursor = new Date(start);
+  cursor.setHours(12);
+  if (!inclusive) cursor.setDate(cursor.getDate() + 1);
+  if (skipThrough && cursor < skipThrough) {
+    cursor.setTime(skipThrough.getTime());
+    cursor.setHours(12, 0, 0, 0);
+  }
+  // Gregorian weekdays and month lengths repeat after 400 years. Multiplying
+  // by the interval restores the phase too, even for impossible filters.
+  const endYear = Math.min(9999, cursor.getFullYear() + 400 * rule.interval);
+  for (; cursor.getFullYear() <= endYear; cursor.setDate(cursor.getDate() + 1)) {
+    if (rule.interval > 1) alignRulePeriod(rule, start, cursor);
+    if (!Number.isFinite(cursor.getTime()) || cursor.getFullYear() > endYear || (until && formatYMD(cursor) >= until)) break;
+    if (!matchesRule(rule, start, cursor)) continue;
+    const key = formatYMD(cursor);
+    const slot = parseYMDWithTime(key, time);
+    if (time && formatHHMM(slot) !== time) continue;
+    if (!skipThrough || slot > skipThrough) return key;
+  }
+  return null;
 }

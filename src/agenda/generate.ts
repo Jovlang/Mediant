@@ -122,7 +122,7 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
         startTime: occurrence.startTime,
         endTime: occurrence.endTime,
         sourceTimestamp: plan.timestamp,
-        baseDate: plan.timestamp.repeater ? occurrence.baseDate : null,
+        baseDate: plan.timestamp.repeater || plan.timestamp.taskRule ? occurrence.baseDate : null,
         instanceNote: occurrence.note,
       });
     }
@@ -165,7 +165,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
         daysOverdue,
         kind: plan.kind,
         sourceTimestamp: plan.timestamp,
-        baseDate: plan.timestamp.repeater ? occurrence.baseDate : null,
+        baseDate: plan.timestamp.repeater || plan.timestamp.taskRule ? occurrence.baseDate : null,
         instanceNote: occurrence.note,
       });
     }
@@ -345,7 +345,7 @@ function buildAgendaItem(
   category: RenderCategory,
   occ: OccurrenceInstance,
 ): AgendaItem {
-  const hasRepeater = !!(ts.repeater || ts.rule);
+  const hasRepeater = !!(ts.repeater || ts.rule || ts.taskRule);
   // Moving an occurrence across New Year does not change its anniversary.
   const years = Number(occ.baseDate.slice(0, 4)) - Number(ts.date.slice(0, 4));
   const annual = ts.rule ? ts.rule.frequency === "YEARLY" && ts.rule.interval === 1

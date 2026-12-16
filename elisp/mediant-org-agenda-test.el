@@ -316,6 +316,57 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (dolist (title '("Task" "Conflict" "Invalid" "Duplicate" "Ambiguous"))
       (should-not (string-match-p title text)))))
 
+(ert-deftest mediant-org-agenda-task-rules ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (with-temp-buffer
+          (insert "#+TODO: NEXT TODO | DONE CANCELLED\n* NEXT Report\n"
+                  "DEADLINE: <2027-01-29 Fri 09:00-10:00>\n:PROPERTIES:\n"
+                  ":RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:SERIES-UNTIL: 2027-03-26\n:END:\n")
+          (org-mode)
+          (goto-char (point-min))
+          (forward-line)
+          (org-todo "DONE")
+          (should (equal "NEXT" (org-get-todo-state)))
+          (should (string-match-p "<2027-02-26 Fri 09:00-10:00>" (buffer-string)))
+          (org-todo "DONE")
+          (should (equal "DONE" (org-get-todo-state)))
+          (should-not (string-match-p "<2027-03" (buffer-string))))
+        (with-temp-buffer
+          (insert "* TODO Plants\nSCHEDULED: <2026-04-20 Mon>\n:PROPERTIES:\n"
+                  ":RRULE: FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH\n:RRULE-MODE: skip\n:END:\n")
+          (org-mode)
+          (goto-char 1)
+          (cl-letf (((symbol-function 'calendar-current-date) (lambda (&rest _) '(5 12 2026))))
+            (org-todo "DONE"))
+          (should (equal "TODO" (org-get-todo-state)))
+          (should (string-match-p "<2026-05-18 Mon>" (buffer-string)))))
+    (mediant-org-agenda-mode -1)))
+
+(ert-deftest mediant-org-agenda-task-rule-guards ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (dolist (dates '("SCHEDULED: <2027-01-01> DEADLINE: <2027-01-08>"
+                         "<2027-01-01>" ""))
+          (with-temp-buffer
+            (insert "* TODO Review\n" dates "\n:PROPERTIES:\n:RRULE: FREQ=DAILY\n:END:\n")
+            (org-mode)
+            (goto-char 1)
+            (org-todo "DONE")
+            (should (equal "DONE" (org-get-todo-state)))
+            (should (string-match-p (regexp-quote dates) (buffer-string)))))
+        (with-temp-buffer
+          (insert "* TODO Review\nDEADLINE: <2027-01-01 Fri +1w>\n"
+                  ":PROPERTIES:\n:RRULE: FREQ=DAILY\n:END:\n")
+          (org-mode)
+          (goto-char 1)
+          (org-todo "DONE")
+          (should (equal "TODO" (org-get-todo-state)))
+          (should (string-match-p "<2027-01-08" (buffer-string)))))
+    (mediant-org-agenda-mode -1)))
+
 (provide 'mediant-org-agenda-test)
 
 ;;; mediant-org-agenda-test.el ends here

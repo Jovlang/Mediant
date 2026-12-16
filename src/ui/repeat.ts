@@ -28,24 +28,28 @@ export function syncCompletion(select: HTMLSelectElement) {
   const completion = completionFor(select);
   if (!completion) return;
   completion.parentElement!.style.display = select.value ? "" : "none";
-  if (!select.value) completion.value = "+";
+  const advanced = !!select.selectedOptions[0]?.hasAttribute("data-pattern");
+  const relative = completion.querySelector<HTMLOptionElement>('option[value=".+"]')!;
+  relative.disabled = relative.hidden = advanced;
+  if (!select.value || (advanced && completion.value === ".+")) completion.value = "+";
 }
 
 // Drafts and source editing continue to use the single combined repeater.
 export function repeatValue(select: HTMLSelectElement) {
   const completion = completionFor(select);
+  if (select.dataset.rule) return (completion?.value === "++" ? "++" : "") + select.dataset.rule;
   if (completion && select.value) return completion.value + select.value.slice(1);
-  return select.dataset.rule ?? select.value;
+  return select.value;
 }
 
 export function restoreRepeat(select: HTMLSelectElement, value: string) {
-  const rule = parseRule(value);
+  const rule = parseRule(value.replace(/^\+\+/, ""));
   const completion = completionFor(select);
   const parts = /^(\.\+|\+\+?)(\d+)([dwmy])$/.exec(value);
   let frequency = rule ? pattern(rule) : value;
   if (completion) {
-    completion.value = parts?.[1] ?? "+";
-    frequency = parts ? "+" + parts[2] + parts[3] : "";
+    completion.value = parts?.[1] ?? (value.startsWith("++") ? "++" : "+");
+    if (!rule) frequency = parts ? "+" + parts[2] + parts[3] : "";
   }
   select.querySelector("option[data-source]")?.remove();
   if (parts && !Array.from(select.options).some(o => o.value === frequency)) {
@@ -61,7 +65,7 @@ export function restoreRepeat(select: HTMLSelectElement, value: string) {
   select.value = frequency;
   syncCompletion(select);
   delete select.dataset.rule;
-  if (rule) select.dataset.rule = value;
+  if (rule) select.dataset.rule = rule.raw;
   select.dispatchEvent(new Event("restore-repeat"));
 }
 

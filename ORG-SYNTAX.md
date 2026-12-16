@@ -30,7 +30,7 @@ them. It models declarative calendar data that can participate in semantic
 editing, rather than arbitrary executable calendar expressions.
 
 Ordinary Org repeaters remain the preferred representation for simple
-recurrence. Events can also use a documented [RRULE subset](#advanced-event-recurrence).
+recurrence. Events and [planned tasks](#advanced-task-recurrence) can also use a documented [RRULE subset](#advanced-event-recurrence).
 
 See [PHILOSOPHY.md](PHILOSOPHY.md#10-calendar-semantics-not-calendar-programs)
 for the rationale.
@@ -123,6 +123,29 @@ Mediant stores recurrence exceptions and series end dates as ordinary Org proper
 
 When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compatible property position: immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser still reads Mediant extension keys from any `:PROPERTIES:` drawer inside an entry so older files continue to work, but new writes should preserve compatibility with Org's property APIs.
 
+### Advanced task recurrence
+
+```org
+* NEXT Water the plants
+SCHEDULED: <2026-04-20 Mon 09:00>
+:PROPERTIES:
+:RRULE: FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH
+:RRULE-MODE: skip
+:SERIES-UNTIL: 2026-05-18
+:END:
+```
+
+A bare `RRULE` on a task applies to exactly one `SCHEDULED` or `DEADLINE` timestamp. It uses the [event rule grammar](#advanced-event-recurrence). Tasks with both planning dates, a two-endpoint planning range or another repeating timestamp are outside this feature. An inline repeater takes precedence. Plain task timestamps and scoped event rules never start task recurrence.
+
+The stored date is the outstanding task, even if edited by hand to a different weekday. It retains ordinary planning, overdue and reminder behavior. The rule finds successors only. Future matches have no agenda rows, reminders or event exceptions. The visual editor aligns new patterns to the first match on or after the entered date.
+
+- By default, completion takes one step, from April 20 to April 23 in this example, even if overdue.
+- Optional `RRULE-MODE: skip` also requires a start strictly after completion. A later time today qualifies. An untimed date must be after today. Completing on April 28 therefore advances to May 4. Completion-relative intervals use ordinary `.+` repeaters.
+- Each matching date is in the same interval phase and preserves any implicit weekday, month or day. Replacing the date with that match preserves the schedule without storing a separate anchor. Times and warning offsets stay in place.
+- `SERIES-UNTIL` excludes successors on or after its date. If no successor exists, completion leaves the last date in place and marks the task `DONE`. Otherwise the active keyword stays unchanged. The editor's status field changes the keyword directly.
+
+Plain Org displays the current planning date and completes the task normally. Enable `mediant-org-agenda-mode` to advance it on `DONE` in Emacs. Configure the task keywords you use in Org.
+
 ### Advanced event recurrence
 
 ```org
@@ -135,7 +158,7 @@ When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compat
 
 The timestamp supplies the local start and optional time range. This event occurs on the last Friday of each month. Plain Org displays the original timestamp. Enable `mediant-org-agenda-mode` to see the series in Emacs.
 
-**Ownership.** A bare `RRULE` requires exactly one supported active timestamp outside planning on the heading. With multiple timestamps, use the [same per-timestamp prefix as exceptions](#recurrence-exceptions). The final repeater component is empty. A scoped rule takes precedence over the bare key, including when invalid. For example, two identical timestamps can have different schedules.
+**Event ownership.** A bare `RRULE` requires exactly one supported active timestamp outside planning on the heading. With multiple timestamps, use the [same per-timestamp prefix as exceptions](#recurrence-exceptions). The final repeater component is empty. A scoped rule takes precedence over the bare key, including when invalid. For example, two identical timestamps can have different schedules.
 
 ```org
 * Lessons
@@ -146,7 +169,7 @@ The timestamp supplies the local start and optional time range. This event occur
 Studio <2027-01-01 Fri 09:00> and library <2027-01-01 Fri 09:00>
 ```
 
-An inline Org repeater remains authoritative if both are present. Rules on tasks, planning dates and two-endpoint date ranges are inert. Duplicate definitions of the selected rule key, unsupported components, invalid values and repeated components invalidate the entire rule. The underlying Org timestamp retains its ordinary behavior. The editor preserves the property and disables repeat changes on a timestamp with an invalid or conflicting rule. Opening a document never converts its recurrence syntax.
+An inline Org repeater remains authoritative if both are present. Event rules do not expand planning dates, tasks or two-endpoint ranges. See [task completion](#advanced-task-recurrence) for planning dates. Duplicate definitions of the selected rule key, unsupported components, invalid values and repeated components invalidate the entire rule. The underlying Org timestamp retains its ordinary behavior. The editor preserves the property and disables repeat changes on a timestamp with an invalid or conflicting rule. Opening a document never converts its recurrence syntax.
 
 **Supported subset of [RFC 5545 §3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10).** Components are case insensitive and semicolon separated, in any order. Every rule requires one `FREQ`. Optional `INTERVAL` is a decimal integer from 1 to 2147483647, default 1. Each BY component accepts a nonempty comma-separated list. Values within a list are alternatives. Different lists must all match.
 
@@ -220,7 +243,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `SHOW-YEARS` and `RRULE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
+- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.
 - Use real base dates from the repeater when writing keys. Shifts and reschedules can bring a real base slot into view from outside the visible range. An exception for a date the repeater never visits stays inert.
@@ -241,7 +264,7 @@ Second room <2026-04-21 Tue 09:00 +1w>
 
 A scoped value takes precedence over the corresponding heading-wide value. An empty scoped value clears an inherited setting for that series. Mediant updates these keys when its editor moves or changes the referenced timestamp. When editing the raw file, keep the key in step with deliberate changes to the series signature. Reordering exactly identical timestamps changes their ordinal.
 
-**Interop with Emacs:** the file remains valid Org. Plain Emacs treats `:EXCEPTION-2026-05-04:` as just another property and gives the entry its normal repeating-timestamp agenda behaviour. That means Mediant can skip, shift, or reschedule an occurrence that plain Emacs Org agenda still shows at its base slot. To make Org agenda interpret these properties, load `elisp/mediant-org-agenda.el` and enable `mediant-org-agenda-mode`. The integration is display-only: it hides cancelled occurrences, moves shifted/rescheduled occurrences, and renders notes (and applies `SERIES-UNTIL` - see below), but does not provide Emacs commands for editing exception properties.
+**Interop with Emacs:** the file remains valid Org. Plain Emacs treats `:EXCEPTION-2026-05-04:` as just another property and gives the entry its normal repeating-timestamp agenda behaviour. That means Mediant can skip, shift, or reschedule an occurrence that plain Emacs Org agenda still shows at its base slot. To make Org agenda interpret these properties, load `elisp/mediant-org-agenda.el` and enable `mediant-org-agenda-mode`. Exception handling changes only the display. It hides cancelled occurrences, moves shifted/rescheduled occurrences, and renders notes (and applies `SERIES-UNTIL` - see below), but does not provide Emacs commands for editing exception properties.
 
 ### Series end date
 

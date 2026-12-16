@@ -237,6 +237,43 @@ describe("main.ts integration", () => {
     expect(source()).toContain("A <2026-04-20 Mon 09:00 +1w>");
   });
 
+  it("edits a planned task pattern, completion mode and cutoff without event exceptions", async () => {
+    const source = () => localStorage.getItem("mediant-org-source")!;
+    localStorage.setItem("mediant-org-source", "* TODO Plants\nSCHEDULED: <2026-04-20 Mon 10:00 .+1w>\nBody");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const open = () => document.querySelector<HTMLElement>(".item-title-text")!.click();
+    open();
+    const select = document.querySelector<HTMLSelectElement>("#add-sched-repeat")!;
+    const completion = document.querySelector<HTMLSelectElement>("#add-sched-repeat-completion")!;
+    const change = (field: HTMLSelectElement, value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    change(select, "weekdays");
+    expect(completion.value).toBe("+");
+    expect(completion.options[2].disabled).toBe(true);
+    select.parentElement!.querySelector<HTMLButtonElement>('button[aria-label="Thursday"]')!.click();
+    change(completion, "++");
+    await flush();
+    expect(source()).toContain("SCHEDULED: <2026-04-20 Mon 10:00>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY;BYDAY=MO,TH\n:RRULE-MODE: skip\n:END:\nBody");
+    document.querySelector<HTMLElement>(".add-panel")!.click();
+    await flush();
+    open();
+    expect(select.value).toBe("weekdays");
+    expect(completion.value).toBe("++");
+    const [skip, stop] = document.querySelectorAll<HTMLInputElement>(".occurrence-toggle-checkbox");
+    expect(skip.parentElement!.style.display).toBe("none");
+    stop.click();
+    await flush();
+    expect(source()).toContain(":SERIES-UNTIL: 2026-04-21");
+    stop.click();
+    change(select, "+1w");
+    await flush();
+    expect(source()).toBe("* TODO Plants\nSCHEDULED: <2026-04-20 Mon 10:00 ++1w>\nBody");
+  });
+
   it("captures the last Friday with its time range from monthly weekday choices", async () => {
     localStorage.setItem("mediant-org-source", "* Events");
     await import("../main.ts");
@@ -750,7 +787,7 @@ DEADLINE: <2027-01-03 sø.>
     const deadCompletion = document.querySelector<HTMLSelectElement>("#add-dead-repeat-completion")!;
     expect(schedRepeatSelect?.value).toBe("+1w");
     expect(schedCompletion.value).toBe(".+");
-    expect(schedRepeatSelect?.options).toHaveLength(6);
+    expect(Array.from(schedRepeatSelect!.options, o => o.value)).toEqual(["", "+1d", "+1w", "+2w", "+1m", "+1y", "weekdays", "position", "dates", "custom"]);
     expect(deadCompletion.parentElement!.style.display).toBe("none");
     expect(deadRepeatSelect?.value).toBe("");
     expect((schedRepeatSelect?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("");

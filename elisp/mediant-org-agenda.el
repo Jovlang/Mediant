@@ -23,6 +23,7 @@
 ;;   (require 'mediant-org-agenda)
 ;;   (mediant-org-agenda-mode 1)
 ;;
+;; Task rules advance the current planning date when Org marks it DONE.
 ;; RRULE events join Org during timestamp collection.  Finalization reads
 ;; Org agenda line metadata, maps each generated recurrence occurrence back
 ;; to its unshifted base date, and then filters or moves the displayed line.
@@ -500,6 +501,14 @@ If LINE has no visible time, prefix a compact START marker."
               (push (cons day n) days))))
         (list :freq freq :step (string-to-number step) :months months :dates dates :days days)))))
 
+(defun mediant-org-agenda--periods (freq start day sm sy m y)
+  "Count FREQ periods from START to DAY given their months SM, M and years SY, Y."
+  (pcase freq
+    ("YEARLY" (- y sy))
+    ("MONTHLY" (+ (* 12 (- y sy)) (- m sm)))
+    ("WEEKLY" (- (floor (1- day) 7) (floor (1- start) 7)))
+    (_ (- day start))))
+
 (defun mediant-org-agenda--rule-match (rule start day)
   "Test RULE anchored at START against DAY, both absolute calendar days."
   (pcase-let* ((`(,m ,d ,y) (calendar-gregorian-from-absolute day))
@@ -508,11 +517,7 @@ If LINE has no visible time, prefix a compact START marker."
                (months (plist-get rule :months))
                (dates (plist-get rule :dates))
                (days (plist-get rule :days))
-               (periods (pcase freq
-                          ("YEARLY" (- y sy))
-                          ("MONTHLY" (+ (* 12 (- y sy)) (- m sm)))
-                          ("WEEKLY" (- (floor (1- day) 7) (floor (1- start) 7)))
-                          (_ (- day start))))
+               (periods (mediant-org-agenda--periods freq start day sm sy m y))
                (remaining (- (calendar-last-day-of-month m y) d))
                (annual (and (equal freq "YEARLY") (not months)))
                (before (if annual (- day (calendar-absolute-from-gregorian (list 1 1 y))) (1- d)))
@@ -776,15 +781,94 @@ Only called when `org-agenda-show-all-dates' is nil."
       (unless org-agenda-show-all-dates
         (mediant-org-agenda--remove-empty-day-headers)))))
 
+(defvar org-last-state)
+
+(defun mediant-org-agenda--align-period (rule start day)
+  "Skip inactive periods of RULE from DAY using START as the anchor."
+  (pcase-let* ((`(,m ,_ ,y) (calendar-gregorian-from-absolute day))
+               (`(,sm ,_ ,sy) (calendar-gregorian-from-absolute start))
+               (freq (plist-get rule :freq))
+               (jump (mod (- (mediant-org-agenda--periods freq start day sm sy m y))
+                          (plist-get rule :step))))
+    (if (zerop jump) day
+      (pcase freq
+        ("YEARLY" (calendar-absolute-from-gregorian (list 1 1 (+ y jump))))
+        ("MONTHLY" (let ((month (+ (1- m) jump)))
+                     (calendar-absolute-from-gregorian
+                      (list (1+ (mod month 12)) 1 (+ y (/ month 12))))))
+        ("WEEKLY" (+ day (* 7 jump) (- (mod (1- day) 7))))
+        (_ (+ day jump))))))
+
+(defun mediant-org-agenda--next-task-day (rule stamp skip until)
+  "Find the next matching day after STAMP under RULE, respecting SKIP and UNTIL."
+  (let* ((start (mediant-org-agenda--iso-to-abs (substring (org-element-property :raw-value stamp) 1 11)))
+         (hour (org-element-property :hour-start stamp))
+         (minutes (and hour (+ (* hour 60) (org-element-property :minute-start stamp))))
+         (today (calendar-absolute-from-gregorian (calendar-current-date)))
+         (now (decode-time))
+         (day (max (1+ start)
+                   (if (not skip) start
+                     (if (> (or minutes 0) (+ (* 60 (nth 2 now)) (nth 1 now))) today (1+ today)))))
+         (limit (min (calendar-absolute-from-gregorian '(12 31 9999))
+                     (+ day (* 146097 (plist-get rule :step)))
+                     (if until (1- (mediant-org-agenda--iso-to-abs until)) most-positive-fixnum))))
+    (while (and (<= day limit)
+                (or (= 1 (plist-get rule :step))
+                    (<= (setq day (mediant-org-agenda--align-period rule start day)) limit))
+                (not (and (mediant-org-agenda--rule-match rule start day)
+                          (mediant-org-agenda--local-slot-p day minutes))))
+      (setq day (1+ day)))
+    (and (<= day limit) day)))
+
+(defun mediant-org-agenda--advance-task (done)
+  "Advance a single planning date when Org changes an active task to DONE."
+  (when (and (equal done "DONE") (member org-last-state '("TODO" "NEXT" "WAITING" "SOMEDAY"))
+             (not (org-get-repeat))
+             (save-excursion
+               (org-back-to-heading t)
+               (re-search-forward "^[ \t]*:RRULE:" (save-excursion (outline-next-heading) (point)) t)))
+    (save-excursion
+      (org-back-to-heading t)
+      (save-restriction
+        (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+        (let* ((tree (org-element-parse-buffer))
+               (pairs (mediant-org-agenda--drawer-pairs tree))
+               (rule (and (= 1 (cl-count "RRULE" pairs :key #'car :test #'equal))
+                          (mediant-org-agenda--parse-rule (cdr (assoc "RRULE" pairs)))))
+               (planning (org-element-map tree 'planning #'identity nil t))
+               (scheduled (org-element-property :scheduled planning))
+               (deadline (org-element-property :deadline planning))
+               (stamp (or scheduled deadline))
+               (raw (org-element-property :raw-value stamp))
+               (until (and mediant-org-agenda-enable-series-until pairs
+                           (mediant-org-agenda-read-series-until nil pairs))))
+          (when (and rule raw (not (and scheduled deadline))
+                     (string-prefix-p "<" raw) (not (string-match-p ">--<" raw))
+                     (mediant-org-agenda--valid-date-p (substring raw 1 11))
+                     (not (org-element-property :repeater-type stamp)))
+            (when-let* ((next (mediant-org-agenda--next-task-day
+                               rule stamp (equal (downcase (or (cdr (assoc "RRULE-MODE" pairs)) "")) "skip") until)))
+              (goto-char (1+ (org-element-property :begin stamp)))
+              (delete-char 10)
+              (insert (mediant-org-agenda--abs-to-iso next))
+              (when (looking-at "[ \t]+\\([[:alpha:].]+\\)")
+                (replace-match (calendar-day-name (calendar-gregorian-from-absolute next) t) t t nil 1))
+              (org-back-to-heading t)
+              (let ((org-log-done nil) (org-todo-log-states nil))
+                (org-todo org-last-state)
+                (org-add-planning-info nil nil 'closed)))))))))
+
 ;;;###autoload
 (define-minor-mode mediant-org-agenda-mode
-  "Toggle Mediant recurrence exceptions and annual counts in Org agenda."
+  "Toggle Mediant agenda extensions and recurring task completion."
   :global t
   :group 'mediant-org-agenda
   (if mediant-org-agenda-mode
       (progn
+        (advice-add 'org-auto-repeat-maybe :after #'mediant-org-agenda--advance-task)
         (advice-add 'org-agenda-get-timestamps :filter-return #'mediant-org-agenda--add-rules)
         (add-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply))
+    (advice-remove 'org-auto-repeat-maybe #'mediant-org-agenda--advance-task)
     (advice-remove 'org-agenda-get-timestamps #'mediant-org-agenda--add-rules)
     (remove-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply)))
 

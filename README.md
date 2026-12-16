@@ -282,6 +282,12 @@ Choose **How often** for each repeating task date. **On completion** appears onc
 - **Skip missed dates** follows the same rhythm until the next date in the future.
 - **Count from completion** starts the interval when you complete the task.
 
+For a task with one scheduled date or one deadline, **How often** also offers the same patterns as events. Select Monday and Thursday for watering plants, the last Friday of the month for sending a report, or the 1st and 15th for checking the accounts. The first matching day on or after the date you enter becomes the task date.
+
+With these patterns, only the current task date appears in the agenda and triggers reminders. A missed deadline stays overdue until you complete it. **Keep the rhythm** works through missed dates one at a time. **Skip missed dates** advances directly to the next future match. Both keep the original interval. **Count from completion** is available for simple intervals only.
+
+Use **This occurrence** to stop after the current date. Completing the final occurrence marks the task done. See [task rule storage](ORG-SYNTAX.md#advanced-task-recurrence) for Emacs behavior.
+
 ### Repeating events
 
 Open **Repeat** on an event. Choose a simple interval or pick a pattern.
@@ -343,7 +349,7 @@ Two optional Elisp packages provide closer integration.
 (mediant-org-agenda-mode 1)
 ```
 
-This display-only integration makes Org agenda interpret Mediant's advanced event schedules, recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
+With the mode enabled, marking a task with a supported planning rule `DONE` in Org or its agenda advances the date in the source buffer and restores the active state if another occurrence exists. Save the buffer as usual. Press `g` to refresh the agenda after the date changes. The mode also makes Org agenda interpret Mediant's advanced event schedules, recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
 
 ### Capture templates
 

@@ -85,6 +85,8 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     scopedPairs.set(scope.prefix, properties);
   }
   const events = h.stamps.filter(s => s.context !== "scheduled" && s.context !== "deadline");
+  const todo = TASK_STATES.find(state => h.status && state === text(h.status)) ?? null;
+  const singlePlan = !!todo && h.stamps.length - events.length === 1 && !events.some(s => s.value.repeater);
   const counts = new Map<string, number>();
   for (const stamp of h.stamps) {
     const ts = stamp.value;
@@ -101,19 +103,21 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     const settings = scoped ? recurrenceProperties(new Map([...pairs, ...scoped])) : common;
     // A bare key cannot be shared or chosen by source order. A scoped key
     // takes precedence even when malformed, so there is no partial fallback.
-    const eligible = !h.status && !ts.endDate && stamp.context !== "scheduled" && stamp.context !== "deadline";
-    const key = scoped?.has("RRULE") ? prefix + "RRULE" : events.length === 1 ? "RRULE" : undefined;
+    const planned = stamp.context === "scheduled" || stamp.context === "deadline";
+    const eligible = !ts.endDate && (planned ? singlePlan : !h.status);
+    const key = planned ? "RRULE" : scoped?.has("RRULE") ? prefix + "RRULE" : events.length === 1 ? "RRULE" : undefined;
     const ruleKey = eligible && key && pairs.has(key) ? key : undefined;
     const rule = ruleKey && !duplicates.has(ruleKey) && !repeat ? parseRule(pairs.get(ruleKey)!) : null;
-    const value = { ...ts, ...(ruleKey && { ruleKey }), ...(rule && { rule }),
-      origin, seriesKey: prefix, hasScopedProperties: !!scoped, ...settings };
-    if (stamp.context === "scheduled" || stamp.context === "deadline") planning.push({ kind: stamp.context, timestamp: value });
+    const value = { ...ts, ...(ruleKey && { ruleKey }),
+      ...(rule && (planned ? { taskRule: rule, skipMissed: pairs.get("RRULE-MODE")?.toLowerCase() === "skip" } : { rule })),
+      origin, seriesKey: prefix, hasScopedProperties: !!scoped, ...(planned && rule ? common : settings) };
+    if (planned) planning.push({ kind: stamp.context, timestamp: value });
     else timestamps.push(value);
   }
   return {
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",
     level: h.level, title: text(h.title), titleStart: h.title.start,
-    todo: TASK_STATES.find(state => h.status && state === text(h.status)) ?? null,
+    todo,
     priority: h.priority ? text(h.priority)[2] as Priority : null,
     localTags, effectiveTags: [...effectiveTags], planning, timestamps,
     checkboxItems: h.boxes.map(box => ({ text: text(box.label), checked: text(box.marker).toUpperCase() === "X" })),

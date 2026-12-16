@@ -243,3 +243,25 @@ it("restores both repeat choices from a task draft without changing its storage 
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(source).toContain("DEADLINE: <2027-04-20 Tue ++2w>"));
 });
+
+it("restores a monthly deadline pattern and writes its first matching day", async () => {
+  await boot();
+  el(".add-item-btn").click();
+  type("#add-title", "Send report");
+  type("#add-dead", "03/01/2027 15:00");
+  for (const [id, value] of [["#add-dead-repeat", "position"], ['.repeat-pattern select[aria-label="Monthly by weekday"]', "-1"],
+    ['.repeat-pattern select[aria-label="Weekly on selected days"]', "5"], ["#add-dead-repeat-completion", "++"]]) {
+    const field = el<HTMLSelectElement>(id);
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  window.dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(async () => expect((await stored())[0]?.form.title).toBe("Send report"));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLSelectElement>("#add-dead-repeat").value).toBe("position");
+  expect(el<HTMLSelectElement>("#add-dead-repeat-completion").value).toBe("++");
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toContain("DEADLINE: <2027-01-29 Fri 15:00>\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:RRULE-MODE: skip"));
+});
