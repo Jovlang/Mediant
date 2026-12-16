@@ -35,6 +35,82 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("deletes a dated parent independently of its timestamp and promotes all descendants", async () => {
+    vi.setSystemTime(new Date(2026, 11, 16, 10));
+    localStorage.setItem("mediant-locale", "nb");
+    const original = `* TODO Send inn skjemaet. :work:
+DEADLINE: <2027-01-15 fr.>
+:PROPERTIES:
+:ID: parent
+:END:
+Bare forelderens tekst.
+** TODO Lær en barokksang.
+DEADLINE: <2027-01-03 sø.>
+*** TODO Finn en innspilling.
+** TODO Velg romantisk repertoar.
+* TODO Kjøp vinterdyne.`;
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const open = (title: string) =>
+      Array.from(document.querySelectorAll<HTMLElement>(".deadline-item .item-title"))
+        .find(el => el.textContent?.includes(title))!.click();
+    open("Send inn skjemaet");
+    const remove = document.querySelector<HTMLButtonElement>(".add-delete-btn")!;
+    expect(remove.textContent).toBe("Slett");
+    remove.click();
+    expect(localStorage.getItem("mediant-org-source")).toBe(original);
+    remove.click();
+    const promoted = `* TODO Lær en barokksang.
+DEADLINE: <2027-01-03 sø.>
+** TODO Finn en innspilling.
+* TODO Velg romantisk repertoar.
+* TODO Kjøp vinterdyne.`;
+    expect(localStorage.getItem("mediant-org-source")).toBe(promoted);
+
+    open("Lær en barokksang");
+    expect(remove.textContent).toBe("Slett");
+    const deadline = document.querySelector<HTMLInputElement>("#add-dead")!;
+    deadline.value = "";
+    deadline.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(promoted.replace("DEADLINE: <2027-01-03 sø.>\n", ""));
+  });
+
+  it("clears planning fields independently and keeps the undated task", async () => {
+    const task = "* TODO Send form";
+    const scheduled = "SCHEDULED: <2026-04-20 Mon>";
+    localStorage.setItem("mediant-org-source", task + "\n" + scheduled + " DEADLINE: <2026-04-22 Wed>\n");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
+    const clear = async (selector: string) => {
+      const input = document.querySelector<HTMLInputElement>(selector)!;
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    await clear("#add-dead");
+    expect(localStorage.getItem("mediant-org-source")).toBe(task + "\n" + scheduled + "\n");
+    await clear("#add-sched");
+    expect(localStorage.getItem("mediant-org-source")).toBe(task + "\n");
+    expect(document.querySelector(".add-delete-btn")?.textContent).toBe("Delete");
+  });
+
+  it("clears an embedded event date without deleting the surrounding text", async () => {
+    localStorage.setItem("mediant-org-source", "* Concert\nMeet <2026-04-20 Mon> outside.\n");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".item-title")!.click();
+    const when = document.querySelector<HTMLInputElement>("#add-when")!;
+    when.value = "";
+    when.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(localStorage.getItem("mediant-org-source")).toBe("* Concert\nMeet  outside.\n");
+  });
+
   it("warns about unclosed drawers and opaque blocks even when headings are hidden", async () => {
     localStorage.setItem("mediant-org-source", "* One\n:PROPERTIES:\n* Two\n#+begin_src js\n* TODO Hidden");
     await import("../main.ts");

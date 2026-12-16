@@ -126,7 +126,7 @@ describe("source documents", () => {
   it("keeps an unsupported sibling date when deleting a supported date", () => {
     const src = "* TODO Real\n<2026-04-21>\n<2026-04-22 09:00 +1h>";
     const [date] = parseOrg(src)[0].timestamps;
-    expect(deleteOrgBlockInSource(src, 1, date.offset)).toBe("* TODO Real\n<2026-04-22 09:00 +1h>");
+    expect(editEntryFields(src, 1, fields, { ...fields, when: date.raw }, { when: date.offset })).toBe("* TODO Real\n<2026-04-22 09:00 +1h>");
   });
 
   it("retains first and last line formatting when editing a description in place", () => {
@@ -178,7 +178,7 @@ describe("source documents", () => {
     expect(b.exceptions?.size).toBe(1);
     const advanced = toggleDoneInSource(noted, 1, a.offset);
     expect(parseOrg(advanced)[0].timestamps.map(t => [t.date, t.exceptions!.size])).toEqual([["2026-04-28", 0], ["2026-04-21", 1]]);
-    const removed = deleteOrgBlockInSource(noted, 1, a.offset);
+    const removed = editEntryFields(noted, 1, fields, { ...fields, when: a.raw }, { when: a.offset });
     expect(parseOrg(removed)[0].timestamps[0].exceptions?.get("2026-04-28")?.note).toBe("second");
   });
 });

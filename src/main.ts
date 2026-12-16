@@ -10,7 +10,6 @@ import {
   appendAgendaItemToSource,
   appendQuickCaptureToTasks,
   deleteOrgBlockInSource,
-  deletionEditsTimestamp,
   editEntryFields,
   formatCapture,
   type EntryFields,
@@ -713,13 +712,9 @@ function buildAddPanel(): void {
       return;
     }
     disarmDeleteBtn();
-    const entry = findEditingEntry();
-    if (!entry) return;
-    const selected = selectedTimestamp(entry);
-    if (editingSlot && !selected && entryDates(entry).length) return;
-    if (!canLeavePanel()) return;
+    if (!findEditingEntry() || !canLeavePanel()) return;
     const source = sourceContent(editingSourceFile);
-    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine, selected?.offset));
+    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine));
     closeInvalidatedEditPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
@@ -1380,7 +1375,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   if (type === "event") {
     const dt = readDateTime(refs.when.input);
     if (dt === null) return null;
-    if (!dt.date) {
+    if (!dt.date && editingLine === null) {
       if (opts.focusInvalid) refs.when.input.focus();
       return null;
     }
@@ -1527,6 +1522,7 @@ function scheduleEditAutosave(): void {
     bindings[slot] = retainedChoice?.ts.seriesKey ?? added?.ts.seriesKey;
   }
   const current = selectedTimestamp(after);
+  if (selected && !current) addPanelRefs!.rangeEnd.container.style.display = "none";
   if (editingBaseDate && selected?.seriesKey !== current?.seriesKey) {
     editingBaseDate = null;
     addPanelEl.classList.remove("has-occurrence");
@@ -2074,11 +2070,7 @@ function disarmDeleteBtn(): void {
   }
   if (!addPanelDeleteBtnEl) return;
   addPanelDeleteBtnEl.classList.remove("is-armed");
-  const entry = findEditingEntry();
-  const selected = entry && selectedTimestamp(entry);
-  addPanelDeleteBtnEl.disabled = !!(entry && editingSlot && !selected && entryDates(entry).length);
-  const onlyDate = entry && deletionEditsTimestamp(sourceContent(entry.sourceFile), entry.sourceLineNumber, selected?.offset);
-  addPanelDeleteBtnEl.textContent = t(onlyDate ? "deleteTimestamp" : "delete");
+  addPanelDeleteBtnEl.textContent = t("delete");
 }
 
 function navigateWeek(direction: "prev" | "next" | "today"): void {

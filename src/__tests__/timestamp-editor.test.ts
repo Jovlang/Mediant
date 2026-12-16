@@ -58,8 +58,8 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     input("#edit-range-end", "25/04/2026 16:00");
     expect(localStorage.getItem(storage)).toContain("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>\r\n");
     expect(el<HTMLInputElement>("#add-when").value).toBe("20/04/2026 10:00");
-    el(".add-delete-btn").click();
-    el(".add-delete-btn").click();
+    expect(el(".add-delete-btn").textContent).toBe("Delete");
+    input("#add-when", "");
     await vi.waitFor(() => expect(parseOrg(localStorage.getItem(storage)!)[0].timestamps).toHaveLength(2));
     expect(localStorage.getItem(storage)).toBe(changed.replace("TODO 🐟", "TODO Revised 🐟").replace(range, ""));
   } finally {

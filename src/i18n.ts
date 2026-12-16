@@ -8,7 +8,6 @@ const LOCALE_STORAGE_KEY = "mediant-locale";
 
 const messages = {
   en: {
-    deleteTimestamp: "Delete timestamp",
     rangeEnd: "Range end",
     sourceTimestamp: "Timestamp",
     // Header / navigation
@@ -181,7 +180,6 @@ const messages = {
     notificationStartsIn1Hour: "Starts in 1 hour · {time}",
   },
   nb: {
-    deleteTimestamp: "Slett tidsstempel",
     rangeEnd: "Sluttdato",
     sourceTimestamp: "Tidsstempel",
     today: "I dag",
@@ -342,7 +340,6 @@ const messages = {
     notificationStartsIn1Hour: "Starter om 1 time · {time}",
   },
   it: {
-    deleteTimestamp: "Elimina data",
     rangeEnd: "Fine intervallo",
     sourceTimestamp: "Data e ora",
     today: "Oggi",
@@ -503,7 +500,6 @@ const messages = {
     notificationStartsIn1Hour: "Inizia tra 1 ora · {time}",
   },
   de: {
-    deleteTimestamp: "Zeitstempel löschen",
     rangeEnd: "Enddatum",
     sourceTimestamp: "Zeitstempel",
     today: "Heute",

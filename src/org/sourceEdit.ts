@@ -390,29 +390,10 @@ function shiftEndTime(start: Date, baseStartTime: string, baseEndTime: string): 
   return formatHHMM(shiftedEnd);
 }
 
-function deleteOnlyDate(doc: OrgDocument, h: Section, stamp: Stamp): boolean {
-  const syntax = doc.headings.find(heading => heading.line === h.line)!;
-  return syntax.stamps.length > 1 || h.sectionEnd !== h.subtreeEnd ||
-    (stamp.context !== "scheduled" && stamp.context !== "deadline" && stamp.line.text.trim() !== stamp.value.raw);
-}
-
-export function deletionEditsTimestamp(source: string, number: number, offset?: number): boolean {
-  if (offset === undefined) return false;
-  const doc = parseDocument(source);
-  const h = atLine(doc, number);
-  const stamp = h?.stamps.find(s => s.start === offset);
-  return !!(h && stamp && deleteOnlyDate(doc, h, stamp));
-}
-
-export function deleteOrgBlockInSource(source: string, number: number, offset?: number): string {
+export function deleteOrgBlockInSource(source: string, number: number): string {
   const doc = parseDocument(source);
   const h = atLine(doc, number);
   if (!h) return source;
-  if (offset !== undefined) {
-    const stamp = h.stamps.find(s => s.start === offset);
-    if (!stamp) return source;
-    if (deleteOnlyDate(doc, h, stamp)) return commitHeading(doc, h, [removeStamp(doc, stamp)]);
-  }
   const edits: Edit[] = [{ start: h.line.start, end: h.sectionEnd, text: "" }];
   for (const { line } of doc.headings) {
     if (line.start >= h.subtreeEnd) break;
