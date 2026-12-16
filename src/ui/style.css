@@ -1527,6 +1527,17 @@ body:has(.add-panel[open]) {
   pointer-events: none;
 }
 
+/* Keep the full anchor, but leave the text editable outside the icon. */
+.date-picker-direct {
+  clip-path: inset(0 0 0 max(0px, 100% - 2.5rem));
+  pointer-events: auto;
+  font-size: 1rem;
+}
+
+.datetime-input-wrap:has(.date-picker-direct:focus-visible) .date-picker-button {
+  outline: 2px solid var(--border-today);
+}
+
 /* ── Tag picker ──────────────────────────────────────────────────── */
 
 .tag-picker {

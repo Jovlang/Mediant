@@ -1298,9 +1298,24 @@ function withDatePicker(input: HTMLInputElement, label: string, fallback?: () =>
   picker.setAttribute("aria-label", label);
   picker.min = "0100-01-01";
   picker.max = "9999-12-31";
-  button.addEventListener("click", () => {
+  function syncPickerDate() {
     const base = fallback?.();
     picker.value = parseDateTime(input.value, base?.date)?.date || base?.date || "";
+  }
+
+  // iOS can silently ignore showPicker(). Let the actual date input receive
+  // the tap over the icon, syncing before native activation opens the picker.
+  const direct = window.matchMedia("(pointer: coarse)").matches;
+  if (direct) {
+    picker.classList.add("date-picker-direct");
+    picker.addEventListener("pointerdown", syncPickerDate);
+  }
+  button.addEventListener("click", () => {
+    syncPickerDate();
+    if (direct) {
+      picker.focus();
+      return;
+    }
     try {
       picker.showPicker();
     } catch {

@@ -63,6 +63,27 @@ describe("main.ts integration", () => {
     expect(document.querySelector("#add-dead + .date-picker-button")).not.toBeNull();
   });
 
+  it("lets a touch activate the native date input even when showPicker silently does nothing", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)" }));
+    const original = "* Review\n<2026-04-20 Mon 15:00-16:00>";
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".item-title-text")!.click();
+    const picker = document.querySelector<HTMLInputElement>("#add-when ~ .date-picker-direct")!;
+    picker.showPicker = vi.fn();
+    const tap = new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true, cancelable: true });
+    expect(picker.dispatchEvent(tap)).toBe(true);
+    expect(picker.value).toBe("2026-04-20");
+    expect(picker.showPicker).not.toHaveBeenCalled();
+    expect(localStorage.getItem("mediant-org-source")).toBe(original);
+    picker.value = "2026-04-22";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(original.replace("20 Mon", "22 Wed"));
+  });
+
   it("keeps frequency and completion independent for each inline task date", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = () => localStorage.getItem("mediant-org-source")!;
