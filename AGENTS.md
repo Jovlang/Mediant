@@ -111,6 +111,8 @@ emacs -Q --batch -L elisp \
 
 See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and unsupported syntax.
 
+**Calendar semantics, not calendar programs.** Diary sexp evaluation (including individual diary functions) is outside scope. Preserve diary expressions without evaluating or silently converting them; do not introduce an Elisp runtime or diary evaluator. Keep standard Org repeaters for simple recurrence. The chosen direction for advanced recurrence is a documented RRULE subset in an ordinary Org property, with the timestamp as the start and one authoritative recurrence rule. Integrate supported patterns with the existing occurrence model and visual editing; keep Emacs integration consistent. RRULE is a planned capability, not a description of current implementation. See `PHILOSOPHY.md`.
+
 The capture form writes conventional new headings. Existing entries are edited at their original syntax locations. Active dates may appear in titles, planning, prose, tables and list items. Closed opaque blocks protect all their contents. Agenda and editor titles use the same visible text. Keep embedded dates in place when renaming an entry. The editor shows one field per date and a closing endpoint for each range. Legacy properties retain their heading-wide meaning. Scoped properties isolate edits to individual repeating timestamps.
 
 ## UI structure
