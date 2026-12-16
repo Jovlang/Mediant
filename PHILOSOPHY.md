@@ -22,9 +22,15 @@ In particular, SOMEDAY is a collection of possibilities, not a backlog. An inter
 
 Even accurate information has an attentional cost. Show counts, indicators and other metadata when they help the user make a decision, not merely because they are available.
 
-## 3. GTD as grammar, not procedure
+## 3. GTD-native, not merely GTD-compatible
 
-Mediant draws on Getting Things Done (GTD). Its distinctions between tasks, next actions, waiting items, possibilities, scheduled dates and deadlines are built into the model rather than assembled from tags, filters and private conventions.
+A GTD-compatible application provides general-purpose tools with which the user can construct a GTD workflow. A GTD-native application understands the relevant distinctions as part of its own model.
+
+For example, a GTD-compatible task manager may represent WAITING and SOMEDAY through tags, require custom filtered lists to separate them from active commitments, and rely on the user to keep those tags mutually exclusive. A deadline may have to be recorded as unstructured text if the model provides only one date field. These conventions can work, but their meaning is maintained by the user rather than understood by the software.
+
+Mediant draws on Getting Things Done (GTD). Its distinctions between tasks, next actions, waiting items, possibilities, scheduled dates and deadlines are built into the model rather than assembled from tags, filters and private conventions. Task state and tags serve different purposes: a task has one state, while tags can describe multiple contexts. The agenda uses these semantics directly, without requiring the user to construct a separate workflow.
+
+Being GTD-native does not mean enforcing every GTD practice. It means making the relevant distinctions available without making their configuration the user's responsibility.
 
 A scheduled date expresses when something is intended to happen; a deadline expresses when it must be done. These are independent of task state. An event need not be a task at all.
 
