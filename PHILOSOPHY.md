@@ -68,11 +68,35 @@ The goal is not minimal functionality. It is minimal unnecessary effort.
 
 Mediant is a useful application based on Org, not an attempt to exhaust the entire Org specification.
 
-Support for additional syntax, metadata or calendar semantics should be motivated by actual use cases or a demonstrable reduction in maintenance. Theoretical completeness is not, by itself, sufficient justification. Unsupported constructs should be preserved where possible, and limitations should be documented.
+Support for additional syntax, metadata or calendar semantics should be motivated by actual use cases, meaningful interoperability benefits or a demonstrable reduction in maintenance. Theoretical completeness is not, by itself, sufficient justification. Unsupported constructs should be preserved where possible, and limitations should be documented.
+
+Every feature must earn its keep. Its cost includes not only implementation, but also testing, maintenance, security and the cognitive burden it may introduce. Compatibility and future flexibility can be valuable, but they do not exempt a feature from this assessment.
 
 Apply the same principle to architecture. Replacing a working subsystem is justified by a concrete improvement, not by technological uniformity. Assess the total complexity removed and introduced, including compatibility, testing and deployment.
 
 Interesting experiments and possible features belong in [SOMEDAY.md](SOMEDAY.md) until there is a reason to pursue them. An idea can be worth preserving without being worth implementing.
+
+## 8. Org is the storage format, not the user interface
+
+Once configured, Mediant should be usable by someone who has never heard of Org, Emacs or plain text. Knowledge of the underlying format may enrich the experience, but must never be a prerequisite for ordinary use. This is the Bjørnar test.
+
+Expose user intent rather than implementation mechanics. A person should be able to remove a deadline, move a recurring appointment or recover an interrupted edit without understanding timestamps, property drawers, document hierarchy or serialisation. The software should handle the structural consequences while preserving the source and unrelated information.
+
+Advanced capabilities may remain available without becoming part of the ordinary user's experience. A documented shortcut or configuration mechanism need not become another control in the interface.
+
+The visual interface and direct editing in Emacs are complementary ways of working with the same information. Freedom to handle complexity should not imply an obligation to do so.
+
+## 9. Org is a foundation, not a ceiling
+
+Mediant builds upon Org without treating its existing semantics as the limit of what an agenda can express. Compatibility is valuable, but semantic purity and feature parity with Emacs are not ends in themselves.
+
+Where the standard model lacks a useful distinction, prefer a small, declarative extension over an elaborate combination of mechanisms that obscures the user's intent. Use existing Org semantics when they fit the problem; extend them when doing so produces a better model.
+
+Mediant's recurrence exceptions, occurrence-specific notes, series cutoffs and optional anniversary year counts illustrate this approach. They use ordinary Org properties, travel with the document, and compose with the existing recurrence model. Plain Org retains the underlying entries and repeaters, while the optional Emacs integration interprets the additional semantics.
+
+Extensions should remain readable, portable and source-preserving. Their behaviour and limitations should be documented, including how the document behaves in tools that do not interpret the extensions. Prefer capabilities that compose with existing functionality over parallel models that duplicate it.
+
+The goal is not to implement Org for its own sake, but to make a useful agenda on an open, extensible foundation.
 
 ## A test for design decisions
 
@@ -81,7 +105,9 @@ Before adding or changing something, ask:
 - What concrete problem does this solve?
 - Does it improve orientation, reduce friction or protect the user's information?
 - Does it introduce new decisions, obligations or distractions?
-- Could the same benefit be achieved with less complexity?
+- Could someone use it without knowing Org syntax or the internal data model?
+- Does it compose with existing functionality and preserve the user's source?
+- Could the same benefit be achieved with less complexity, including long-term maintenance?
 - Is leaving things as they are a reasonable outcome?
 
 These questions also apply to the development of Mediant itself. The project should not create unnecessary commitments in the name of managing commitments.
