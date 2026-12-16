@@ -9,6 +9,12 @@ Two questions determine whether that would simplify Mediant overall.
 1. Can we trace each occurrence in a real Org agenda back to the exact timestamp that Mediant would edit?
 2. Which parts of Mediant’s TypeScript implementation could we actually delete, given the needs of static mode, editing and reminders?
 
+## When to start
+
+Leave this on Someday until a specific user need is blocked by Mediant’s interpretation of Org or the same semantic issue repeatedly costs maintenance time. For example, a recurring event might keep appearing on the wrong day despite earlier fixes.
+
+Before starting, link to a concrete example or the relevant fix history. Explain who is affected, what the problem costs and why investigating Org now deserves priority over a targeted TypeScript fix or other work. If a local fix is sufficient, make it and leave the experiment on Someday.
+
 ## Start with the hardest case
 
 Consider a heading with two identical active timestamps in different places.
