@@ -426,7 +426,9 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
     const checklist = dl.entry.checkboxItems.length > 0
       ? renderCheckboxItems(dl.entry.checkboxItems, dl.entry.sourceLineNumber, dl.entry.sourceFile)
       : null;
-    row.append(time, renderTitleWithTags(title, dl.entry.effectiveTags, dl.instanceNote, checklist, extraTaskStateMetadata(dl.entry)));
+    const metadata = extraTaskStateMetadata(dl.entry);
+    if (dl.startTime) metadata.unshift(formatTimeRange(dl.startTime, dl.endTime));
+    row.append(time, renderTitleWithTags(title, dl.entry.effectiveTags, dl.instanceNote, checklist, metadata));
     section.appendChild(row);
   }
 

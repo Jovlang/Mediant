@@ -119,6 +119,8 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
         entry,
         dueDate: occurrence.date,
         daysUntil,
+        startTime: occurrence.startTime,
+        endTime: occurrence.endTime,
         sourceTimestamp: plan.timestamp,
         baseDate: plan.timestamp.repeater ? occurrence.baseDate : null,
         instanceNote: occurrence.note,

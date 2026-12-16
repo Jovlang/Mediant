@@ -24,6 +24,7 @@ vi.mock("../notifications.ts", () => ({
 }));
 
 import { createNotificationToggle, renderAgenda } from "../render.ts";
+import { collectDeadlines } from "../../agenda/generate.ts";
 import { parseOrg } from "../../org/parser.ts";
 import { setLocale } from "../../i18n.ts";
 
@@ -36,6 +37,24 @@ describe("renderAgenda", () => {
     notificationFns.requestPermission.mockClear();
     notificationFns.setNotificationsEnabled.mockClear();
     setLocale("en");
+  });
+
+  it("shows explicit deadline times below titles and applies occurrence shifts", () => {
+    const date = new Date(2026, 3, 20);
+    const entries = parseOrg(`* TODO Today
+DEADLINE: <2026-04-20 Mon 19:00>
+* TODO Untimed
+DEADLINE: <2026-04-21 Tue>
+* TODO Shifted
+DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
+:PROPERTIES:
+:EXCEPTION-2026-04-22: shift +1h
+:END:`);
+    const container = document.createElement("div");
+    renderAgenda(container, makeWeek([]), collectDeadlines(entries, date), [], [], date);
+    const rows = [...container.querySelectorAll(".deadline-item")];
+    expect(rows.map(row => row.querySelector(".item-metadata")?.textContent))
+      .toEqual(["19:00", undefined, "09:00–10:00"]);
   });
 
   it("omits only structural title timestamps and keeps their source addresses", () => {
@@ -132,6 +151,8 @@ describe("renderAgenda", () => {
       }),
       dueDate: new Date(2026, 3, 21),
       daysUntil: 1,
+      startTime: null,
+      endTime: null,
       sourceTimestamp: makeTimestamp("2026-04-21"),
       baseDate: "2026-04-21",
       instanceNote: "Bring receipt",
@@ -139,6 +160,8 @@ describe("renderAgenda", () => {
       entry: makeEntry({ title: "Upcoming no priority", todo: "TODO", sourceLineNumber: 9 }),
       dueDate: new Date(2026, 3, 22),
       daysUntil: 2,
+      startTime: null,
+      endTime: null,
       sourceTimestamp: makeTimestamp("2026-04-22"),
       baseDate: "2026-04-22",
       instanceNote: null,
@@ -812,6 +835,8 @@ describe("renderAgenda", () => {
       entry: makeEntry({ title: "Upcoming", todo: "TODO", sourceLineNumber: 44 }),
       dueDate: new Date(2026, 3, 21),
       daysUntil: 1,
+      startTime: null,
+      endTime: null,
       sourceTimestamp: makeTimestamp("2026-04-21"),
       baseDate: null,
       instanceNote: null,
@@ -1008,6 +1033,8 @@ function makeDeadlineItem(overrides: Partial<DeadlineItem> & {
     entry: overrides.entry,
     dueDate: overrides.dueDate,
     daysUntil: overrides.daysUntil ?? 0,
+    startTime: overrides.startTime ?? overrides.sourceTimestamp.startTime,
+    endTime: overrides.endTime ?? overrides.sourceTimestamp.endTime,
     sourceTimestamp: overrides.sourceTimestamp,
     baseDate: overrides.baseDate ?? null,
     instanceNote: overrides.instanceNote ?? null,

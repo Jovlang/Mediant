@@ -64,6 +64,8 @@ export interface DeadlineItem {
   readonly entry: OrgEntry;
   readonly dueDate: Date;
   readonly daysUntil: number;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
   readonly sourceTimestamp: OrgTimestamp;
   readonly baseDate: string | null;
   readonly instanceNote: string | null;
