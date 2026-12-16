@@ -24,19 +24,15 @@ Even accurate information has an attentional cost. Show counts, indicators and o
 
 ## 3. GTD-native, not merely GTD-compatible
 
-A GTD-compatible application provides general-purpose tools with which the user can construct a GTD workflow. A GTD-native application understands the relevant distinctions as part of its own model.
+There is a difference between an application that can accommodate a GTD workflow and one that understands its underlying semantics.
 
-For example, a GTD-compatible task manager may represent WAITING and SOMEDAY through tags, require custom filtered lists to separate them from active commitments, and rely on the user to keep those tags mutually exclusive. If the model provides only one date field, the user must choose whether it represents a scheduled date or a deadline; both cannot be represented independently as structured data. These conventions can work, but their meaning is maintained by the user rather than understood by the software.
+A GTD-compatible task manager may use tags to represent WAITING and SOMEDAY, require custom filtered lists to separate them from active commitments, and leave the user responsible for keeping those tags mutually exclusive. If the model provides only one date field, the user must choose whether it represents a scheduled date or a deadline; both cannot be represented independently as structured data. Such conventions can work, but their meaning is maintained by the user rather than understood by the software.
 
-Mediant draws on Getting Things Done (GTD). Its distinctions between tasks, next actions, waiting items, possibilities, scheduled dates and deadlines are built into the model rather than assembled from tags, filters and private conventions. Task state and tags serve different purposes: a task has one state, while tags can describe multiple contexts. The agenda uses these semantics directly, without requiring the user to construct a separate workflow.
+Mediant makes these distinctions part of its data model. Task states express different kinds of commitment, while tags describe contexts. A scheduled date indicates when something is intended to happen; a deadline indicates when it must be done. Both are independent of task state, and an event need not be a task at all. The agenda draws on these semantics to organise information without requiring the user to construct and maintain a separate workflow.
 
-Being GTD-native does not mean enforcing every GTD practice. It means making the relevant distinctions available without making their configuration the user's responsibility.
+Being GTD-native, however, does not mean enforcing GTD as a methodology. A thought can begin as ordinary prose and acquire a task state, date or other metadata when useful. There is no need to turn every act of capture into a formal clarification process.
 
-A scheduled date expresses when something is intended to happen; a deadline expresses when it must be done. These are independent of task state. An event need not be a task at all.
-
-The user should not have to perform a formal clarification ritual every time a thought occurs. Capture may begin with ordinary prose. A heading can acquire a task state or timestamp when it becomes useful. Additional metadata should be optional and serve a concrete purpose.
-
-GTD should be an underlying grammar for expressing commitments, not an administrative procedure imposed on the user.
+GTD is an underlying grammar for expressing commitments, not an administrative procedure imposed on the user. Its complexity belongs in the model, not in the daily routine.
 
 ## 4. Documents before task objects
 
