@@ -9,7 +9,7 @@ your documents or adopt a Mediant-specific file structure.
 - Scheduled tasks and deadlines
 - Active timestamps in headings, paragraphs, lists and tables
 - Multiple independently editable timestamps per heading
-- Recurring events, multi-day events and `org-anniversary` lines
+- Recurring events and multi-day events
 - Local and inherited heading tags, priorities and checklists
 - Comments, drawers and block boundaries
 - Source-preserving editing
@@ -20,13 +20,14 @@ Tags are inherited from parent headings and then from `#+FILETAGS: :work:project
 
 - Custom TODO workflows
 - Habit-style and hourly repeaters
-- General diary sexp evaluation
+- Diary sexp evaluation
 - Emacs-specific agenda configuration
 
 ## Mediant extensions
 
 Mediant extends Org's recurrence model with:
 
+- Elapsed years on annual events
 - Individual occurrence cancellations
 - Individual occurrence rescheduling
 - Occurrence-specific notes
@@ -79,19 +80,6 @@ The numeric date is authoritative. Weekday names are optional. Times may use a o
 
 The supported recurrence units are days, weeks, months and years. Agenda display steps forward from the base for all three marks. On completion, `+` advances one interval, `++` advances to the next future slot, and `.+` starts from the current local date or time. Monthly stepping clamps to the target month's last day and continues from that day. A yearly step from February 29 into a common year lands on March 1.
 
-### Anniversaries
-
-Mediant recognizes `%%(org-anniversary YEAR MONTH DAY) TEXT` at column zero on a single line in a heading’s body. Use a valid four-digit year and numeric month and day. The line must be outside drawers, blocks, comments and protected inline objects.
-
-```org
-** Mormors bursdag :bursdag:
-%%(org-anniversary 1935 3 29) Mormor fyller %d år 🎂
-```
-
-Each line produces an all-day entry starting the year after the original date. February 29 falls on March 1 in common years and returns to February 29 in leap years. In the agenda and reminders, `%d` gives the difference in years and `%%` gives a literal percent sign. Text without a placeholder stays the same each year. The heading supplies the tags and priority. Its title and any active timestamps remain independent.
-
-The editor preserves the template when changing dates and writes the placeholder when inserting the year count. Ordinary `+1y` repeaters keep their existing behavior. Mediant never evaluates Lisp. Other functions, computed arguments and additional format directives are outside this subset.
-
 ### Timestamp ranges spanning days
 
 `<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows every day through the closing date, with a position such as (2/4) even when the opening falls outside the view. Only the opening time triggers a reminder. The last row shows the closing time when present. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating range advances both dates together.
@@ -113,7 +101,7 @@ Clear a date field in an existing entry to remove that date alone. A task withou
 ## Compatibility limits
 
 - The document model is source preserving and extensible. It does not implement every Org object grammar, exporter, Babel language, external setup file, Emacs variable or agenda customization. Link interiors, rich emphasis, citations, table formulas and inline tasks have limited structural detail. Unknown text remains in the source.
-- Preamble dates, inactive dates, drawer timestamps, custom TODO workflows, hourly and habit-style repeaters, unsupported diary expressions and closing-endpoint repeaters have no independent calendar behavior. Unsupported timestamp forms stay intact. Mediant skips balanced diary expressions without evaluating Lisp. It ignores dates inside quoted strings even after a `>` comparison, where Org 9.7.11 can expose them as active timestamps.
+- Preamble dates, inactive dates, drawer timestamps, custom TODO workflows, hourly and habit-style repeaters, diary expressions and closing-endpoint repeaters have no independent calendar behavior. Unsupported timestamp forms stay intact. Mediant skips balanced diary expressions without evaluating Lisp. It ignores dates inside quoted strings even after a `>` comparison, where Org 9.7.11 can expose them as active timestamps.
 - Mediant treats heading-like text inside a closed opaque block as literal, even at column zero. Emacs can split the outline at an unescaped heading there. Comma escaping is portable. An unterminated opaque block conservatively absorbs the remaining text. The agenda lists the opening lines of unclosed blocks and drawers, including filenames in directory mode. Repair their closing delimiters in the Org source to restore parsing and reminders.
 - The file carries no timezone. Date projection uses local civil time. An externally changed file invalidates the active editor for that file. Source offsets are meaningful within a single snapshot.
 
@@ -122,6 +110,18 @@ Clear a date field in an existing entry to remove that date alone. A task withou
 Mediant stores recurrence exceptions and series end dates as ordinary Org properties. Emacs preserves those properties and shows the base series by default. The optional `elisp/mediant-org-agenda.el` integration applies them to Org agenda display.
 
 When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compatible property position: immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser still reads Mediant extension keys from any `:PROPERTIES:` drawer inside an entry so older files continue to work, but new writes should preserve compatibility with Org's property APIs.
+
+### Annual events
+
+```org
+** Mormor har bursdag 🎂 :bursdag:
+:PROPERTIES:
+:SHOW-YEARS: t
+:END:
+<1935-03-29 to. +1y>
+```
+
+`SHOW-YEARS` is local to the heading. With value `t`, each yearly event timestamp uses its own starting year. The first occurrence keeps the plain title. Later occurrences append the difference between the unshifted slot year and the starting year, localized for the agenda. Regular Org recurrence and leap-day rules still apply. Tasks and other intervals ignore the property. Switching the checkbox off removes the property. No computed number is saved to Org. Diary expressions remain unsupported and are never evaluated.
 
 ### Recurrence exceptions
 

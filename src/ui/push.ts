@@ -1,4 +1,4 @@
-import { t } from "../i18n.ts";
+import { getLocale, t } from "../i18n.ts";
 
 let publicKey = "";
 const preference = "mediant-push-key";
@@ -33,7 +33,7 @@ async function save(subscription: PushSubscription, method: "PUT" | "DELETE") {
   const response = await pushStep("/api/push", () => fetch("/api/push", {
     signal: AbortSignal.timeout(29000),
     method, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...subscription.toJSON(), body: t("notificationStartsIn1Hour") }),
+    body: JSON.stringify({ ...subscription.toJSON(), locale: getLocale(), body: t("notificationStartsIn1Hour") }),
   }));
   if (response.status !== 204) throw new PushError(`/api/push (HTTP ${response.status})`);
 }

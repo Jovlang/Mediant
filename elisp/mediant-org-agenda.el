@@ -15,6 +15,7 @@
 ;;   :EXCEPTION-YYYY-MM-DD: reschedule YYYY-MM-DD 18:00
 ;;   :EXCEPTION-NOTE-YYYY-MM-DD: Bring water
 ;;   :SERIES-UNTIL: YYYY-MM-DD
+;;   :SHOW-YEARS: t
 ;;
 ;; Enable with:
 ;;
@@ -310,15 +311,15 @@ Return an ISO date string or nil."
     (when (integerp tod)
       (+ (* 60 (/ tod 100)) (% tod 100)))))
 
-(defun mediant-org-agenda--recurring-line-p ()
-  "Return non-nil if the current agenda line came from a repeating timestamp."
+(defun mediant-org-agenda--recurring-stamp ()
+  "Return the repeating timestamp of the current line, if any."
   (let ((marker (mediant-org-agenda--line-property 'org-marker)))
     (when (and marker (marker-buffer marker))
       (with-current-buffer (marker-buffer marker)
         (save-excursion
           (goto-char marker)
           (when-let* ((stamp (org-element-timestamp-parser)))
-            (org-element-property :repeater-type stamp)))))))
+            (and (org-element-property :repeater-type stamp) stamp)))))))
 
 (defun mediant-org-agenda--shift-target (base-abs base-min override)
   "Return target plist for shift OVERRIDE from BASE-ABS and BASE-MIN."
@@ -423,12 +424,34 @@ If LINE has no visible time, prefix a compact START marker."
              (insert "\n" line))))))
    table))
 
+(defun mediant-org-agenda--show-years (marker stamp base-key)
+  "Annotate an annual event at MARKER using STAMP and its BASE-KEY."
+  (when (and (eq (org-element-property :repeater-unit stamp) 'year)
+             (equal (org-element-property :repeater-value stamp) 1)
+             (not (mediant-org-agenda--line-property 'mediant-years))
+             (with-current-buffer (marker-buffer marker)
+               (save-excursion
+                 (goto-char marker)
+                 (org-back-to-heading t)
+                 (and (not (org-get-todo-state))
+                      (not (looking-at-p "^\\*+ +\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\) "))
+                      (equal "t" (downcase (or (org-entry-get nil "SHOW-YEARS") "")))))))
+    (let ((years (- (string-to-number (substring base-key 0 4))
+                    (org-element-property :year-start stamp))))
+      (when (> years 0)
+        (save-excursion
+          (end-of-line)
+          (when (re-search-backward "[ \t]+:[^ \t\n]+:[ \t]*$" (line-beginning-position) t)
+            (goto-char (match-beginning 0)))
+          (skip-chars-backward " \t")
+          (insert (propertize (format " (%d år)" years) 'mediant-years t)))))))
+
 (defun mediant-org-agenda--process-line (insertions)
   "Process current agenda line and add moved lines to INSERTIONS."
   (unless (get-text-property (point) 'mediant-org-agenda-synthetic)
     (let* ((marker (mediant-org-agenda--line-marker))
            (base-abs (mediant-org-agenda--line-date))
-           (recurring (mediant-org-agenda--recurring-line-p)))
+           (recurring (mediant-org-agenda--recurring-stamp)))
       (when (and marker base-abs recurring)
         (let* ((base-key (mediant-org-agenda--abs-to-iso base-abs))
                (exceptions (and mediant-org-agenda-enable-exceptions
@@ -439,6 +462,7 @@ If LINE has no visible time, prefix a compact START marker."
                (override (plist-get exception :override))
                (note (plist-get exception :note))
                (delete-line nil))
+          (mediant-org-agenda--show-years marker recurring base-key)
           (when (and series-until
                      (>= base-abs (mediant-org-agenda--iso-to-abs series-until)))
             (setq delete-line t)
@@ -568,7 +592,7 @@ Only called when `org-agenda-show-all-dates' is nil."
 
 ;;;###autoload
 (define-minor-mode mediant-org-agenda-mode
-  "Toggle Mediant recurrence exception support in Org agenda."
+  "Toggle Mediant recurrence exceptions and annual counts in Org agenda."
   :global t
   :group 'mediant-org-agenda
   (if mediant-org-agenda-mode

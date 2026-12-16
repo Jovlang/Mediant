@@ -1,12 +1,17 @@
-import { parseDocument } from "./document.ts";
-import { applyEdits, insertLines, removeLines } from "./edits.ts";
+import { parseDocument, type OrgDocument, type Heading } from "./document.ts";
+import { type Edit, applyEdits, insertLines, removeLines } from "./edits.ts";
 import type { OrgEntry } from "./model.ts";
 
 function editProperty(source: string, entry: OrgEntry, key: string, value: string | null): string {
-  if (!/^[^:\s]+$/.test(key) || (value !== null && /[\r\n]/.test(value))) return source;
   const doc = parseDocument(source);
   const h = doc.headings.find(h => h.line.number === entry.sourceLineNumber);
-  if (!h || h.drawers.some(d => !d.close)) return source;
+  return h ? applyEdits(source, propertyEdits(doc, h, key, value)) : source;
+}
+
+export function propertyEdits(doc: OrgDocument, h: Heading, key: string, value: string | null): Edit[] {
+  const source = doc.source;
+  if (!/^[^:\s]+$/.test(key) || (value !== null && /[\r\n]/.test(value))) return [];
+  if (h.drawers.some(d => !d.close)) return [];
   const matches = h.drawers.flatMap(drawer => drawer.properties.filter(p => p.key === key.toUpperCase()).map(prop => ({ prop, drawer })));
   const existing = matches.at(-1);
   if (existing) {
@@ -20,20 +25,20 @@ function editProperty(source: string, entry: OrgEntry, key: string, value: strin
         return props.map(({ prop }) => removeLines(doc, prop.line));
       });
       const distinct = edits.map((edit, i) => ({ ...edit, start: Math.max(edit.start, edits[i - 1]?.end ?? 0) }));
-      return applyEdits(source, distinct);
+      return distinct;
     }
     const { prop } = existing;
     const needsSpace = source[prop.value.start - 1] === ":" && prop.value.start === prop.value.end;
-    return applyEdits(source, [{ ...prop.value, text: (needsSpace ? " " : "") + value }]);
+    return [{ ...prop.value, text: (needsSpace ? " " : "") + value }];
   }
-  if (value === null) return source;
+  if (value === null) return [];
   const drawer = h.drawers[0];
   const indent = drawer?.open.text.match(/^\s*/)?.[0] ?? "";
   const line = indent + ':' + key + ': ' + value;
   const edit = drawer
     ? insertLines(doc, drawer.close!.start, [line], drawer.open.eol)
     : insertLines(doc, h.planningEnd, [":PROPERTIES:", line, ":END:"], h.line.eol || doc.eol);
-  return applyEdits(source, [edit]);
+  return [edit];
 }
 
 export function upsertProperty(source: string, entry: OrgEntry, key: string, value: string): string {

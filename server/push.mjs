@@ -42,7 +42,8 @@ export function createPush({ directory, target, subject, readSources, plan, send
       try { ECDH.convertKey(Buffer.from(keys.p256dh, "base64url"), "prime256v1"); }
       catch { return false; }
       const subscription = { endpoint, keys: { auth: keys.auth, p256dh: keys.p256dh } };
-      next.push({ subscription, body, since: existing?.since ?? Date.now(), sent: existing?.sent ?? {} });
+      const locale = ["en", "nb", "it", "de"].includes(data.locale) ? data.locale : "en";
+      next.push({ subscription, body, locale, since: existing?.since ?? Date.now(), sent: existing?.sent ?? {} });
     } else if (method !== "DELETE") return false;
     const previous = state.devices;
     state.devices = next;
@@ -99,14 +100,17 @@ export function createPush({ directory, target, subject, readSources, plan, send
       for (const device of state.devices) {
         const { sent } = device;
         for (const [key, time] of Object.entries(sent)) if (time < now - grace) delete sent[key];
-        for (const { due, id, title, startTime } of cache.items) {
+        for (const { due, id, title, startTime, elapsedYears } of cache.items) {
           if (refreshPending) return;
           const remaining = due + grace - Date.now();
           if (due < device.since || due > now || remaining <= 0) continue;
           const tag = hash(id);
           if (sent[tag] || !state.devices.includes(device)) continue;
+          const years = elapsedYears && new Intl.NumberFormat(device.locale ?? "en", {
+            style: "unit", unit: "year", unitDisplay: "long",
+          }).format(elapsedYears);
           const status = await deliver(device, {
-            title: title.slice(0, 350), tag, body: startTime ? device.body.replaceAll("{time}", startTime) : "",
+            title: title.slice(0, 350) + (years ? " (" + years + ")" : ""), tag, body: startTime ? device.body.replaceAll("{time}", startTime) : "",
           }, Math.ceil(remaining / 1000));
           if (status === 410) break;
           if (status !== 204) continue;

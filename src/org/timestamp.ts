@@ -501,10 +501,3 @@ function parseYMDWithTime(ymd: string, time: string | null): Date {
   const [h, mi] = time.split(":").map(Number);
   return new Date(y, mo - 1, d, h, mi, 0, 0);
 }
-
-// Emacs diary-anniversary excludes the original year. Constructing each year
-// from the original date rolls Feb 29 to Mar 1 without drifting in leap years.
-export function anniversaryInYear(origin: string, year: number): Date | null {
-  const [first, month, day] = origin.split("-").map(Number);
-  return year > first ? new Date(year, month - 1, day) : null;
-}

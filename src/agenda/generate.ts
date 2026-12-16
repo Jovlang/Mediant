@@ -21,21 +21,15 @@
  * at 23:59:59, local time.
  */
 
-import { type AnniversaryFields, isClosedTask, type OrgEntry, type RecurrenceOverride } from "../org/model.ts";
+import { isClosedTask, type OrgEntry, type RecurrenceOverride } from "../org/model.ts";
 import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 import {
-  anniversaryInYear,
   closingEndpoint,
   expandOccurrences,
   isDateOnly,
   toDate,
 } from "../org/timestamp.ts";
 import type { AgendaItem, AgendaItemOverride, AgendaDay, AgendaWeek, DeadlineItem, OverdueItem, UndatedTaskItem, RenderCategory } from "./model.ts";
-
-export function anniversaryText({ date, text }: AnniversaryFields, year: number): string {
-  const years = year - Number(date.slice(0, 4));
-  return text.replace(/%%|%d/g, token => token === "%%" ? "%" : String(years));
-}
 
 // ── Public API ───────────────────────────────────────────────────────
 
@@ -72,17 +66,6 @@ export function generateAgenda(
   const rangeEnd = end;
 
   for (const entry of entries) {
-    for (const sourceTimestamp of entry.anniversaries ?? []) {
-      for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
-        const date = anniversaryInYear(sourceTimestamp.date, year);
-        if (!date || date < start || date > end) continue;
-        const items = days[diffCalendarDays(date, start)].items as AgendaItem[];
-        items.push({ entry, sourceTimestamp, date, category: "all-day",
-          anniversaryTitle: anniversaryText(sourceTimestamp, year),
-          startTime: null, endTime: null, baseDate: null, baseStartMinutes: null,
-          instanceNote: null, override: null, skipped: false });
-      }
-    }
     // Active timestamps → "all-day" or "timed"
     for (const ts of entry.timestamps) {
       const category: RenderCategory = isDateOnly(ts) ? "all-day" : "timed";
@@ -161,7 +144,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
   for (const entry of entries) {
     if (entry.todo === null || isClosedTask(entry.todo)) continue;
 
-    if (!entry.anniversaries?.length && !entry.planning.length && entry.timestamps.length && !entry.timestamps.some(ts => ts.repeater)) {
+    if (!entry.planning.length && entry.timestamps.length && !entry.timestamps.some(ts => ts.repeater)) {
       const latest = entry.timestamps.reduce((a, b) => (a.endDate ?? a.date) >= (b.endDate ?? b.date) ? a : b);
       const dueDate = toDate(closingEndpoint(latest) ?? latest);
       if (dueDate < today) {
@@ -206,7 +189,7 @@ export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
   const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
-    if (entry.todo === null || entry.anniversaries?.length || entry.timestamps.length > 0 || entry.planning.length > 0) continue;
+    if (entry.todo === null || entry.timestamps.length > 0 || entry.planning.length > 0) continue;
     results.push({ entry, section: sections[entry.todo] });
   }
 
@@ -363,7 +346,11 @@ function buildAgendaItem(
   occ: OccurrenceInstance,
 ): AgendaItem {
   const hasRepeater = ts.repeater !== null;
+  // Moving an occurrence across New Year does not change its anniversary.
+  const years = Number(occ.baseDate.slice(0, 4)) - Number(ts.date.slice(0, 4));
+  const showYears = entry.showYears && !entry.todo && ts.repeater?.unit === "y" && ts.repeater.value === 1;
   return {
+    ...(showYears && years > 0 && { elapsedYears: years }),
     entry,
     date: occ.date,
     startTime: occ.startTime,
@@ -469,5 +456,5 @@ function compareItems(a: AgendaItem, b: AgendaItem): number {
     return 1;
   }
 
-  return (a.anniversaryTitle ?? a.entry.title).localeCompare(b.anniversaryTitle ?? b.entry.title);
+  return a.entry.title.localeCompare(b.entry.title);
 }

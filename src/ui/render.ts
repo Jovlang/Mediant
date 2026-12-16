@@ -12,7 +12,7 @@ import type { OrgEntry, TaskState } from "../org/model.ts";
 import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
 import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
-import { t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
+import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
   readonly unclosedLocations?: readonly string[];
@@ -564,7 +564,7 @@ function renderItem(
     row.classList.add("has-state");
   }
 
-  const title = renderTitle(item.entry, item.anniversaryTitle);
+  const title = renderTitle(item.entry, item.elapsedYears);
   if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
   if (item.override) {
@@ -696,7 +696,7 @@ function renderStateTextBadge(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function renderTitle(entry: OrgEntry, text?: string): HTMLElement {
+function renderTitle(entry: OrgEntry, years?: number): HTMLElement {
   const title = el("span", "item-title");
   title.dataset.action = "edit";
   title.dataset.line = String(entry.sourceLineNumber);
@@ -710,7 +710,7 @@ function renderTitle(entry: OrgEntry, text?: string): HTMLElement {
     title.appendChild(document.createTextNode(" "));
   }
   const titleText = el("span", "item-title-text");
-  titleText.textContent = text ?? visibleTitle(entry);
+  titleText.textContent = withYears(visibleTitle(entry), years);
   if (!titleText.textContent) title.setAttribute("aria-label", t(entry.todo ? "editTask" : "editEvent"));
   title.appendChild(titleText);
   return title;

@@ -1,4 +1,4 @@
-import type { OrgAnniversary, OrgEntry } from "../org/model.ts";
+import type { OrgEntry } from "../org/model.ts";
 import type { OrgTimestamp } from "../org/timestamp.ts";
 
 /**
@@ -28,6 +28,7 @@ export interface AgendaItemOverride {
  * are `null` for one-off timestamps.
  */
 export interface AgendaItem {
+  readonly elapsedYears?: number;
   readonly range?: {
     readonly opening: Date;
     readonly day: number;
@@ -39,8 +40,7 @@ export interface AgendaItem {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly category: RenderCategory;
-  readonly sourceTimestamp: OrgTimestamp | OrgAnniversary;
-  readonly anniversaryTitle?: string;
+  readonly sourceTimestamp: OrgTimestamp;
   readonly baseDate: string | null;
   readonly baseStartMinutes: number | null;
   readonly instanceNote: string | null;

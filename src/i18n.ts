@@ -108,11 +108,6 @@ const messages = {
     sectionChecklist: "Checklist",
     type: "Type",
     typeEvent: "Event",
-    anniversary: "Anniversary",
-    anniversaryDate: "Original date",
-    anniversaryText: "Agenda text",
-    anniversaryYears: "years",
-    insertYears: "Insert number of years",
     typeTodo: "Task",
     priority: "Priority",
     priorityNone: "None",
@@ -137,6 +132,7 @@ const messages = {
     repeatEvery2Weeks: "Every 2 weeks",
     repeatEveryMonth: "Every month",
     repeatEveryYear: "Every year",
+    showYears: "Show number of years",
 
     // Tag picker
     addTagOption: "Add \"{tag}\"",
@@ -283,11 +279,6 @@ const messages = {
     sectionMetadata: "Metadata",
     sectionChecklist: "Sjekkliste",
     typeEvent: "Hendelse",
-    anniversary: "Merkedag",
-    anniversaryDate: "Opprinnelig dato",
-    anniversaryText: "Tekst i agendaen",
-    anniversaryYears: "antall år",
-    insertYears: "Sett inn antall år",
     typeTodo: "Oppgave",
     priority: "Prioritet",
     priorityNone: "Ingen",
@@ -311,6 +302,7 @@ const messages = {
     repeatEvery2Weeks: "Annenhver uke",
     repeatEveryMonth: "Hver måned",
     repeatEveryYear: "Hvert år",
+    showYears: "Vis antall år",
 
     addTagOption: "Legg til «{tag}»",
 
@@ -452,11 +444,6 @@ const messages = {
     sectionMetadata: "Metadati",
     sectionChecklist: "Lista di controllo",
     typeEvent: "Evento",
-    anniversary: "Ricorrenza",
-    anniversaryDate: "Data originale",
-    anniversaryText: "Testo in agenda",
-    anniversaryYears: "anni",
-    insertYears: "Inserisci numero di anni",
     typeTodo: "Attività",
     priority: "Priorità",
     priorityNone: "Nessuna",
@@ -480,6 +467,7 @@ const messages = {
     repeatEvery2Weeks: "Ogni 2 settimane",
     repeatEveryMonth: "Ogni mese",
     repeatEveryYear: "Ogni anno",
+    showYears: "Mostra il numero di anni",
 
     addTagOption: "Aggiungi \"{tag}\"",
 
@@ -621,11 +609,6 @@ const messages = {
     sectionMetadata: "Metadaten",
     sectionChecklist: "Checkliste",
     typeEvent: "Ereignis",
-    anniversary: "Jahrestag",
-    anniversaryDate: "Ursprüngliches Datum",
-    anniversaryText: "Text in der Agenda",
-    anniversaryYears: "Jahre",
-    insertYears: "Anzahl der Jahre einfügen",
     typeTodo: "Aufgabe",
     priority: "Priorität",
     priorityNone: "Keine",
@@ -649,6 +632,7 @@ const messages = {
     repeatEvery2Weeks: "Alle 2 Wochen",
     repeatEveryMonth: "Jeden Monat",
     repeatEveryYear: "Jedes Jahr",
+    showYears: "Anzahl der Jahre anzeigen",
 
     addTagOption: "\"{tag}\" hinzufügen",
 
@@ -746,6 +730,12 @@ export function t(key: MessageKey, params?: Readonly<Record<string, string | num
   return str;
 }
 
+
+export function withYears(title: string, years?: number): string {
+  if (!years) return title;
+  const label = new Intl.NumberFormat(getLocale(), { style: "unit", unit: "year", unitDisplay: "long" }).format(years);
+  return title + " (" + label + ")";
+}
 
 export function repeatLabel({ mark, value, unit }: OrgRepeater): string {
   const units = { d: "day", w: "week", m: "month", y: "year" };

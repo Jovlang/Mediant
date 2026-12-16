@@ -56,6 +56,15 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (insert line "\n")
     start))
 
+(ert-deftest mediant-org-agenda-test-show-years ()
+  (let* ((source (concat
+                  (mediant-org-agenda-test--active-event "Mormor :family:" ":SHOW-YEARS: t\n" "<1935-03-29 Fri +1y>")
+                  (mediant-org-agenda-test--active-event "Other" "" "<1935-03-29 Fri +1y>")
+                  (mediant-org-agenda-test--active-event "TODO Task" ":SHOW-YEARS: t\n" "<1935-03-29 Fri +1y>")))
+         (text (mediant-org-agenda-test--agenda-text source "2027-03-29" 1)))
+    (should (string-match-p "Mormor (92 år)" text))
+    (should (= 1 (mediant-org-agenda-test--count-matches "92 år" text)))))
+
 (ert-deftest mediant-org-agenda-test-scoped-planning-exceptions ()
   (let ((text (mediant-org-agenda-test--agenda-text
                (concat "* TODO Duo\n"

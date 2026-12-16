@@ -15,15 +15,14 @@ export function reminders(entries: OrgEntry[], today: Date, days: number) {
     const { entry, startTime, date, skipped, baseDate } = item;
     if (skipped || isClosedTask(entry.todo)) return [];
     const dateStr = formatYMD(date);
-    if (!startTime && !item.anniversaryTitle) return [];
+    if (!startTime && (!item.elapsedYears || (item.range && item.range.day > 1))) return [];
     const due = reminderTime(date, startTime);
     // Keep identity stable across title changes and unrelated line insertions.
-    const source = item.sourceTimestamp;
-    const key = "textSpan" in source ? "anniversary-" + source.date : source.seriesKey;
+    const key = item.sourceTimestamp.seriesKey;
     const slot = JSON.stringify([entry.sourceFile, key, baseDate, dateStr, startTime]);
     const index = counts.get(slot) ?? 0;
     counts.set(slot, index + 1);
-    return [{ title: item.anniversaryTitle ?? entry.title, dateStr, startTime, due, id: JSON.stringify([slot, index]) }];
+    return [{ title: entry.title, elapsedYears: item.elapsedYears, dateStr, startTime, due, id: JSON.stringify([slot, index]) }];
   }));
 }
 

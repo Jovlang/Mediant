@@ -7,7 +7,7 @@ import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
 import { configurePush, pushConfigured } from "./ui/push.ts";
 import { TASK_STATES } from "./org/model.ts";
-import type { AnniversaryFields, OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
+import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
   appendQuickCaptureToTasks,
@@ -20,13 +20,13 @@ import {
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "./org/sourceEdit.ts";
-import { anniversaryInYear, validDate, type OrgRepeater, closingEndpoint, stepDate } from "./org/timestamp.ts";
-import { anniversaryText, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
+import { type OrgRepeater, closingEndpoint, stepDate } from "./org/timestamp.ts";
+import { generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
-import { formatDayMonth, DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
-import { getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
+import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
+import { withYears, getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
 
 // ── Constants ───────────────────────────────────────────────────────
 
@@ -104,13 +104,13 @@ interface DateTimeInput {
 interface AddPanelRefs {
   typeGroup: HTMLElement;
   priorityGroup: HTMLElement;
-  anniversary: ReturnType<typeof makeAnniversaryEditor>;
   titleInput: HTMLInputElement;
   taskState: HTMLSelectElement;
   when: DateTimeInput;
   sched: DateTimeInput;
   dead: DateTimeInput;
   tagPicker: TagPicker;
+  showYears: HTMLInputElement;
   repeatSelect: HTMLSelectElement;
   schedRepeatSelect: HTMLSelectElement;
   deadRepeatSelect: HTMLSelectElement;
@@ -383,9 +383,7 @@ function buildAddPanel(): void {
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
     onChange: () => scheduleEditAutosave(),
   });
-  const anniversary = makeAnniversaryEditor();
-  anniversary.checkbox.addEventListener("change", () => syncVisibility());
-  datesSection.append(anniversary.toggle, anniversary.container, whenInput.container);
+  datesSection.appendChild(whenInput.container);
 
   // TODO: scheduled / deadline (combined date+time)
   const schedInput = makeDateTimeInput(t("scheduled"), "add-sched", {
@@ -427,7 +425,14 @@ function buildAddPanel(): void {
   // Keep each repeat control beside its date.
   const repeatSelect = makeSelect(t("repeat"), "add-repeat", repeatOptions(false));
   const repeatSummonRow = makeRepeatSummonRow(t("summonRepeat"), () => { revealedRepeat = true; syncVisibility(); repeatSelect.select.focus(); });
-  whenInput.container.after(repeatSelect.container, repeatSummonRow);
+  const yearsLabel = document.createElement("label");
+  yearsLabel.className = "show-years";
+  const showYears = document.createElement("input");
+  showYears.type = "checkbox";
+  showYears.id = "add-show-years";
+  yearsLabel.append(showYears, t("showYears"));
+  showYears.addEventListener("change", scheduleEditAutosave);
+  whenInput.container.after(repeatSelect.container, repeatSummonRow, yearsLabel);
 
   const schedRepeatSelect = makeSelect(t("scheduledRepeat"), "add-sched-repeat", repeatOptions(true));
   schedInput.container.after(schedRepeatSelect.container);
@@ -518,16 +523,14 @@ function buildAddPanel(): void {
     const hasDeadRepeat = deadRepeatSelect.select.value !== "";
     const showSched = isTodo && (hasSchedDate || revealedSched);
     const showDead = isTodo && (hasDeadDate || revealedDead);
-    anniversary.toggle.style.display = !isTodo && editingLine === null ? "" : "none";
-    const showAnniversary = anniversary.checkbox.checked && (!isTodo || editingLine !== null);
-    anniversary.container.style.display = showAnniversary ? "" : "none";
-    const showWhen = (!isTodo && !showAnniversary) || (editingLine !== null && !!bindings.when);
+    const showWhen = !isTodo || (editingLine !== null && !!bindings.when);
     const showRepeat = showWhen && (hasRepeat || revealedRepeat);
     const showSchedRepeat = isTodo && (hasSchedDate || revealedSched) && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = isTodo && (hasDeadDate || revealedDead) && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
     taskState.container.style.display = isTodo ? "" : "none";
     whenInput.container.style.display = showWhen ? "" : "none";
+    yearsLabel.style.display = !isTodo && isAnnual(repeatSelect.select.value) ? "" : "none";
     repeatSelect.container.style.display = showRepeat ? "" : "none";
     repeatSummonRow.style.display = showWhen && !showRepeat ? "" : "none";
     schedInput.container.style.display = showSched ? "" : "none";
@@ -737,14 +740,13 @@ function buildAddPanel(): void {
   addPanelRefs = {
     typeGroup: typeGroup.container,
     priorityGroup: priorityGroup.container,
-    anniversary,
     titleInput: titleInput.input,
     taskState: taskState.select,
     when: whenInput,
     sched: schedInput,
     dead: deadInput,
     tagPicker,
-    repeatSelect: repeatSelect.select,
+    showYears, repeatSelect: repeatSelect.select,
     schedRepeatSelect: schedRepeatSelect.select,
     deadRepeatSelect: deadRepeatSelect.select,
     checkboxSection,
@@ -1223,64 +1225,6 @@ function checkedRadioValue(container: HTMLElement, name: string, fallback: strin
   return radios.find(radio => radio.checked)?.value ?? fallback;
 }
 
-function makeAnniversaryEditor() {
-  const toggle = document.createElement("label");
-  toggle.className = "anniversary-toggle";
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.id = "add-anniversary";
-  toggle.append(checkbox, t("anniversary"));
-  const container = document.createElement("div");
-  container.className = "anniversary-fields";
-  const token = "«" + t("anniversaryYears") + "»";
-  const rows: (() => AnniversaryFields)[] = [];
-
-  function reset(values: readonly AnniversaryFields[], enabled = values.length > 0) {
-    checkbox.checked = enabled;
-    container.replaceChildren();
-    rows.length = 0;
-    for (const value of values.length ? values : [{ date: "", text: "" }]) {
-      const id = "anniversary-" + rows.length;
-      const date = makeTextInput(t("anniversaryDate"), id + "-date");
-      date.input.type = "date";
-      date.input.value = value.date;
-      const text = makeTextInput(t("anniversaryText"), id + "-text");
-      const initial = value.text.replace(/%%|%d/g, part => part === "%d" ? token : "%");
-      text.input.value = initial;
-      const read = () => ({
-        date: date.input.value,
-        text: text.input.value === initial ? value.text : text.input.value.replaceAll("%", "%%").replaceAll(token, "%d"),
-      });
-      rows.push(read);
-      const preview = document.createElement("output");
-      preview.className = "datetime-preview is-visible";
-      const insert = makeRepeatSummonRow(t("insertYears"), () => {
-        text.input.setRangeText(token, text.input.selectionStart!, text.input.selectionEnd!, "end");
-        text.input.focus();
-        text.input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      const refresh = () => {
-        const fields = read();
-        preview.textContent = "";
-        insert.style.display = text.input.value.includes(token) ? "none" : "";
-        if (!validDate(fields.date) || !fields.text.trim()) return;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const year = Math.max(today.getFullYear(), Number(fields.date.slice(0, 4)) + 1);
-        let next = anniversaryInYear(fields.date, year)!;
-        if (next < today) next = anniversaryInYear(fields.date, year + 1)!;
-        preview.textContent = formatDayMonth(next) + " " + next.getFullYear() + " · " + anniversaryText(fields, next.getFullYear());
-      };
-      for (const input of [date.input, text.input]) {
-        input.addEventListener("input", () => { refresh(); scheduleEditAutosave(); });
-      }
-      container.append(date.container, text.container, insert, preview);
-      refresh();
-    }
-  }
-  return { toggle, checkbox, container, reset, values: () => rows.map(read => read()) };
-}
-
 function makeTextInput(label: string, id: string): { container: HTMLElement; input: HTMLInputElement } {
   const container = document.createElement("div");
   container.className = "add-field";
@@ -1372,7 +1316,12 @@ function parseOccurrenceOverrideInput(raw: string, baseDate: string | null): str
   return `reschedule ${parsed.date}${timePart}`;
 }
 
+function isAnnual(repeat: string): boolean {
+  return ["+1y", "++1y", ".+1y"].includes(repeat);
+}
+
 interface BuildOrgOpts {
+  showYears?: boolean;
   type: "todo" | "event";
   level: number;
   heading: string;
@@ -1380,7 +1329,6 @@ interface BuildOrgOpts {
   todoState?: TaskState;
   priority?: "A" | "B" | "C" | null;
   // event
-  anniversaries?: readonly AnniversaryFields[];
   date?: string;
   time?: string;
   repeater?: string | null;
@@ -1408,7 +1356,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
   return { status: opts.type === "todo" ? opts.todoState ?? "TODO" : "",
     title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
-    anniversaries: opts.anniversaries,
+    showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
     scheduled: opts.schedDate ? makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater) : "",
     deadline: opts.deadDate ? makeTs(opts.deadDate, opts.deadTime, opts.deadRepeater) : "" };
@@ -1424,9 +1372,6 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     if (opts.focusInvalid) refs.titleInput.focus();
     return null;
   }
-  const anniversaries = refs.anniversary.checkbox.checked && (type === "event" || entry)
-    ? refs.anniversary.values().map(a => ({ ...a, text: a.text.trim() })) : [];
-  if (anniversaries.some(a => !validDate(a.date) || !a.text)) return null;
   const tagsVal = refs.tagPicker.getTags().join(", ");
   const body = (editingLine === null ? refs.bodyTextarea.value.trim() : refs.bodyTextarea.value) || undefined;
 
@@ -1442,14 +1387,14 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   };
 
   if (type === "event") {
-    const dt = anniversaries.length && !entry ? { date: "", time: "" } : readDateTime(refs.when.input);
+    const dt = readDateTime(refs.when.input);
     if (dt === null) return null;
-    if (!dt.date && !anniversaries.length && editingLine === null) {
+    if (!dt.date && editingLine === null) {
       if (opts.focusInvalid) refs.when.input.focus();
       return null;
     }
     return {
-      type: "event", anniversaries,
+      type: "event",
       level: editingLevel,
       heading,
       tags: tagsVal,
@@ -1457,6 +1402,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
       date: dt.date,
       time: dt.time,
       repeater: refs.repeatSelect.value || null,
+      showYears: isAnnual(refs.repeatSelect.value) ? refs.showYears.checked : entry?.showYears,
       body,
     };
   }
@@ -1470,7 +1416,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   const deadline = readDateTime(refs.dead.input);
   if (deadline === null) return null;
   return {
-    type: "todo", anniversaries,
+    type: "todo",
     level: editingLevel,
     heading,
     tags: tagsVal,
@@ -1767,7 +1713,7 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   addPanelEl.classList.remove("has-occurrence");
 
   const refs = addPanelRefs;
-  refs.anniversary.reset([]);
+  refs.showYears.checked = false;
   refs.titleInput.value = prefillTitle ?? "";
   refs.taskState.value = "TODO";
   refs.bodyTextarea.value = "";
@@ -1837,8 +1783,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   editingSourceFile = sourceFile;
   previousDraft = null;
   const choices = entryDates(entry);
-  const anniversaryIndex = entry.anniversaries?.findIndex(a => a.offset === offset) ?? -1;
-  const clicked = anniversaryIndex >= 0 ? undefined : choices.find(c => c.ts.offset === offset) ?? choices[0];
+  const clicked = choices.find(c => c.ts.offset === offset) ?? choices[0];
   editingSlot = clicked?.slot ?? null;
   bindings = {};
   for (const choice of choices) bindings[choice.slot] ??= choice.ts.seriesKey;
@@ -1856,7 +1801,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   selectRadioValue(refs.typeGroup, type);
   refs.typeGroup.style.display = "none";
 
-  refs.anniversary.reset(entry.anniversaries ?? []);
+  refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
   refs.taskState.value = entry.todo ?? "TODO";
   refs.tagPicker.setTags([...entry.localTags]);
@@ -1912,9 +1857,6 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
 
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
-  if (anniversaryIndex >= 0 && (entry.anniversaries?.length ?? 0) > 1) {
-    document.getElementById("anniversary-" + anniversaryIndex + "-text")?.focus();
-  }
 }
 
 function isoToDisplayDate(iso: string): string {
@@ -2208,11 +2150,11 @@ function panelSnapshot() {
   const r = addPanelRefs!;
   return {
     type: checkedRadioValue(r.typeGroup, "add-type", "todo") as "event" | "todo",
-    anniversaries: r.anniversary.values(), anniversaryEnabled: r.anniversary.checkbox.checked,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
       end: row.end?.input.value, repeat: row.repeat?.value })),
+    showYears: r.showYears.checked,
     repeat: [r.repeatSelect.value, r.schedRepeatSelect.value, r.deadRepeatSelect.value],
     priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
     checklist: editingCheckboxItems.map(item => ({ ...item })),
@@ -2318,7 +2260,7 @@ function canLeavePanel(): boolean {
 
 function restoreForm(form: PanelSnapshot) {
   const r = addPanelRefs!;
-  if (form.anniversaries) r.anniversary.reset(form.anniversaries, form.anniversaryEnabled);
+  r.showYears.checked = form.showYears ?? false;
   r.titleInput.value = form.title;
   r.taskState.value = form.status;
   r.bodyTextarea.value = form.description;
@@ -2949,8 +2891,8 @@ function refreshLocalReminders(): void {
   const today = new Date();
   reminderDay = today.toDateString();
   if (pushConfigured()) return;
-  scheduleNotifications(reminders(entries, today, 1).map(({ title, dateStr, startTime }) =>
-    ({ title, dateStr, startTime })));
+  scheduleNotifications(reminders(entries, today, 1).map(({ title, dateStr, startTime, elapsedYears }) =>
+    ({ title: withYears(title, elapsedYears), dateStr, startTime })));
 }
 
 function refreshEntries(): void {

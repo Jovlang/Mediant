@@ -195,13 +195,11 @@ Click tags or priority indicators to filter the agenda. Use the settings menu to
 
 ### Birthdays and anniversaries
 
-Choose **Write → Event**, give the event a title and select **Anniversary**. Enter the original date, including the year. In **Agenda text**, type the message you want to see each year. Place the cursor where the age belongs and choose **Insert number of years**. Check the preview before closing the panel.
+Choose **Event**, enter one title and the original date (for example, **29/03/1935**), then choose **Repeat → Every year** and tick **Show number of years**. On March 29, 2027, “Grandma’s birthday 🎂” appears as **Grandma’s birthday 🎂 (92 years)**. You can enable this on an existing annual event. Its title and date stay intact.
 
-For example, with March 29, 1935 as the original date, “Grandma turns «years» 🎂” appears as **Grandma turns 92 🎂** on March 29, 2027. Click the entry to change its date or message. The first anniversary is one year after the original date. February 29 birthdays appear on March 1 in common years.
+With reminders enabled, all-day anniversaries send a reminder at 09:00 local time. Timed events keep their usual one-hour lead. The count uses the year of the original calendar slot even when you move one occurrence into another year.
 
-With notifications enabled, anniversaries use the same message at 09:00 local time on the day. Web Push uses the server clock and browser timers use the device clock. Existing yearly events and tasks keep their usual titles and reminders.
-
-See [Anniversaries in Org files](ORG-SYNTAX.md#anniversaries) for the source syntax.
+The setting uses [an ordinary Org property](ORG-SYNTAX.md#annual-events). Emacs shows the yearly event on its own. The optional Mediant agenda package adds the count.
 
 ### Date input
 

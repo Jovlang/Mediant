@@ -53,7 +53,6 @@ export interface Heading {
   readonly status?: Span;
   readonly priority?: Span;
   readonly tags?: Span;
-  readonly diaryLines: readonly Line[];
   readonly stamps: readonly StampSyntax[];
   readonly boxes: readonly Box[];
   readonly drawers: readonly Container[];
@@ -68,7 +67,7 @@ type HeadingBuilder = Builder<Heading>;
 type Frame = Builder<Container>;
 
 export interface OrgObject extends Span {
-  readonly kind: "active" | "inactive" | "link" | "code" | "verbatim" | "inline-src" | "export" | "macro" | "latex" | "target" | "diary" | "diary-line";
+  readonly kind: "active" | "inactive" | "link" | "code" | "verbatim" | "inline-src" | "export" | "macro" | "latex" | "target" | "diary";
   readonly line: Line;
 }
 
@@ -102,7 +101,7 @@ function headline(line: Line, match: RegExpExecArray, parent: Heading | undefine
   return { line, level: match[1].length, parent, commented: !!parent?.commented || /^COMMENT(?:\s|$)/.test(title),
     status, priority, title: span(start, title.length),
     tags: tags && tags.indices ? span(start + tags.indices[1][0], tags[1].length) : undefined,
-    diaryLines: [], stamps: [], boxes: [], drawers: [], descriptions: [], planningEnd: line.end, sectionEnd: eof, subtreeEnd: eof };
+    stamps: [], boxes: [], drawers: [], descriptions: [], planningEnd: line.end, sectionEnd: eof, subtreeEnd: eof };
 }
 
 // Find openers first. Each successful delimiter search skips its body.
@@ -121,7 +120,6 @@ const delimited = [
   { kind: "latex", open: /(?<!\w)\$(?=[^\s$])/, close: /(?<!\s)\$(?=$|[\s.,:;!?')-])/g },
   { kind: "target", open: /<<</, close: />>>/g },
   { kind: "target", open: /<</, close: />>/g },
-  { kind: "diary-line", open: /(?<![^\r\n])%%\(/, close: /[()"\\]/g },
   { kind: "diary", open: /<%%\(/, close: /[()"\\]/g },
 ] as const;
 const objectOpen = new RegExp([...delimited.map(rule => "(" + rule.open.source + ")"), timestampCandidate.source].join("|"), "g");
@@ -133,18 +131,13 @@ function objectEnd(rule: typeof delimited[number], text: string, start: number):
   let quoted = false;
   let match;
   while ((match = closer.exec(text))) {
-    if (rule.kind === "diary" || rule.kind === "diary-line") {
+    if (rule.kind === "diary") {
       const token = match[0];
       if (token === "\\") closer.lastIndex++;
       else if (token === '"') quoted = !quoted;
       else if (!quoted) {
         depth += token === "(" ? 1 : -1;
         if (!depth) {
-          if (rule.kind === "diary-line") {
-            const newline = /[\r\n]/g;
-            newline.lastIndex = closer.lastIndex;
-            return newline.exec(text)?.index ?? text.length;
-          }
           const suffix = /^[ \t]*(?:\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)?>/.exec(text.slice(closer.lastIndex));
           return suffix ? closer.lastIndex + suffix[0].length : undefined;
         }
@@ -182,7 +175,6 @@ function scanRegion(source: string, lines: readonly Line[], region: ObjectRegion
     const start = match.index;
     const rule = match.slice(1).findIndex(group => group !== undefined);
     if (rule >= 0) {
-      if (delimited[rule].kind === "diary-line" && region.context !== "text") continue;
       if (missing.has(rule)) continue;
       const end = objectEnd(delimited[rule], text, objectOpen.lastIndex);
       if (end === undefined) {
@@ -197,9 +189,6 @@ function scanRegion(source: string, lines: readonly Line[], region: ObjectRegion
     while (line.end <= field.start) line = lines[line.number];
     const kind = rule >= 0 ? delimited[rule].kind : match[0][0] === "<" ? "active" : "inactive";
     objects.push({ ...field, line, kind });
-    if (kind === "diary-line" && field.start === line.start && field.end === line.contentEnd
-      && !region.frame && !region.item)
-      region.owner?.diaryLines.push(line);
     if (kind === "active" && region.owner)
       region.owner.stamps.push({ ...field, field, line, context: region.context });
   }

@@ -29,11 +29,11 @@ describe("scheduleNotifications", () => {
   it("shows the anniversary text at 09:00 local time without a start-time message", async () => {
     vi.setSystemTime(new Date(2027, 2, 29, 8, 59));
     const { scheduleNotifications } = await import("../notifications.ts");
-    scheduleNotifications([{ title: "Mormor fyller 92 år", dateStr: "2027-03-29", startTime: null }]);
+    scheduleNotifications([{ title: "Mormor har bursdag (92 år)", dateStr: "2027-03-29", startTime: null }]);
     vi.advanceTimersByTime(59999);
     expect(notificationMock).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(notificationMock).toHaveBeenCalledWith("Mormor fyller 92 år", expect.objectContaining({ body: "" }));
+    expect(notificationMock).toHaveBeenCalledWith("Mormor har bursdag (92 år)", expect.objectContaining({ body: "" }));
   });
 
   it("treats today as the local calendar day, not the UTC date", async () => {
