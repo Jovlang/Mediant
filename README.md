@@ -351,6 +351,30 @@ Two optional Elisp packages provide closer integration.
 
 With the mode enabled, marking a task with a supported planning rule `DONE` in Org or its agenda advances the date in the source buffer and restores the active state if another occurrence exists. Save the buffer as usual. Press `g` to refresh the agenda after the date changes. The mode also makes Org agenda interpret Mediant's advanced event schedules, recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
 
+### Editing Mediant properties in Emacs
+
+Load `mediant-org-agenda` as above. Run these commands with `M-x` from an Org entry or an agenda item. If a heading contains several series, put point on the timestamp you want to edit. The commands edit the source buffer. Save it as usual and press `g` in the agenda to refresh.
+
+| Command | Action |
+| --- | --- |
+| `mediant-set-rrule` | Enter a [recurrence rule](ORG-SYNTAX.md#advanced-event-recurrence) for an event or a singly planned task. Empty input removes the rule and its skip setting. |
+| `mediant-toggle-skip-missed` | Switch an RRULE task between advancing one occurrence and skipping missed dates. |
+| `mediant-set-series-until` | Select the first date to exclude. Use `C-u` before the command to remove the cutoff. |
+| `mediant-toggle-show-years` | Toggle elapsed years for annual events on the heading. |
+| `mediant-set-exception` | Skip, shift, reschedule or restore an occurrence. |
+| `mediant-set-occurrence-note` | Edit a one-line note. Empty input removes only the note. |
+
+For notes and exceptions, choose the **original** occurrence date. A moved agenda item supplies its original date as the default. These edits apply to event rules and ordinary repeaters. Task rules use the current planning date and support a cutoff.
+
+Lisp callers can use the commands directly or call `mediant-property-get` and `mediant-property-set` with an optional final source marker. Use property names without colons or timestamp prefixes. Passing `nil` clears a setting. For example, on a repeating event:
+
+```elisp
+(mediant-set-exception "2027-01-29" "shift +45m")
+(mediant-set-occurrence-note "2027-01-29" "Bring keys")
+(mediant-property-get "EXCEPTION-NOTE-2027-01-29")
+(mediant-property-set "EXCEPTION-2027-01-29" nil) ; Keep the note.
+```
+
 ### Capture templates
 
 ```elisp

@@ -23,6 +23,11 @@
 ;;   (require 'mediant-org-agenda)
 ;;   (mediant-org-agenda-mode 1)
 ;;
+;; Use M-x mediant-set-rrule, mediant-set-series-until,
+;; mediant-set-exception, mediant-set-occurrence-note,
+;; mediant-toggle-show-years or mediant-toggle-skip-missed from an Org
+;; entry or agenda line.  Save the source buffer after editing.
+;;
 ;; Task rules advance the current planning date when Org marks it DONE.
 ;; RRULE events join Org during timestamp collection.  Finalization reads
 ;; Org agenda line metadata, maps each generated recurrence occurrence back
@@ -149,14 +154,14 @@ Return a plist describing the override, or nil for invalid values."
                     ("m" 'minute)
                     ("h" 'hour)
                     ("d" 'day))))
-        (list :kind 'shift :amount amount :unit unit)))
+        (unless (zerop amount) (list :kind 'shift :amount amount :unit unit))))
      ((string-match "\\`reschedule \\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\)\\(?: \\([0-2][0-9]:[0-5][0-9]\\)\\(?:-\\([0-2][0-9]:[0-5][0-9]\\)\\)?\\)?\\'" trimmed)
       (let ((date (match-string 1 trimmed))
             (start (match-string 2 trimmed))
             (end (match-string 3 trimmed)))
         (when (and (mediant-org-agenda--valid-date-p date)
-                   (or (not start) (mediant-org-agenda--time-to-minutes start))
-                   (or (not end) (mediant-org-agenda--time-to-minutes end)))
+                   (or (not start) (string< start "24:00"))
+                   (or (not end) (and (string< start end) (string< end "24:00"))))
           (list :kind 'reschedule :date date :start start :end end))))
      (t nil))))
 
@@ -226,9 +231,9 @@ Return an ISO date string or nil."
                       (substring (symbol-name unit) 0 1))))
         "_")))))
 
-(defun mediant-org-agenda--scope-at (tree pos)
-  "Find the scoped key prefix for the active timestamp at POS in TREE."
-  (let ((stamps nil) (counts (make-hash-table :test 'equal)) scope)
+(defun mediant-org-agenda--stamps (tree)
+  "Return timestamp and context pairs in source order for TREE."
+  (let (stamps)
     (org-element-map tree '(timestamp planning)
       (lambda (el)
         (if (eq (org-element-type el) 'planning)
@@ -243,19 +248,29 @@ Return an ISO date string or nil."
                                    ((org-at-table-p) "table")
                                    (t "text")))
                     stamps))))))
-    (dolist (pair (sort stamps (lambda (a b) (< (org-element-property :begin (car a))
-                                              (org-element-property :begin (car b))))))
+    (sort stamps (lambda (a b) (< (org-element-property :begin (car a))
+                                  (org-element-property :begin (car b)))))))
+
+(defun mediant-org-agenda--series (tree)
+  "Return (STAMP KIND PREFIX) for each active timestamp in TREE."
+  (let ((counts (make-hash-table :test 'equal)) series)
+    (dolist (pair (mediant-org-agenda--stamps tree))
       (let* ((stamp (car pair))
              (sig (mediant-org-agenda--stamp-signature stamp (cdr pair))))
         (when sig
           (let ((n (1+ (gethash sig counts 0))))
             (puthash sig n counts)
-            (when (= pos (org-element-property :begin stamp))
-              (setq scope (format "M%d-%s-" n sig)))))))
-    scope))
+            (push (list stamp (cdr pair) (format "M%d-%s-" n sig)) series)))))
+    (nreverse series)))
 
-(defun mediant-org-agenda--drawer-pairs (tree)
-  "Collect direct section properties from TREE, including late drawers."
+(defun mediant-org-agenda--scope-at (tree pos)
+  "Find the scoped key prefix for the active timestamp at POS in TREE."
+  (cl-loop for (stamp _ prefix) in (mediant-org-agenda--series tree)
+           when (= pos (org-element-property :begin stamp)) return prefix))
+
+(defun mediant-org-agenda--drawer-pairs (tree &optional locations)
+  "Collect direct section properties from TREE, including late drawers.
+If LOCATIONS is a hash table, record the value bounds for source edits."
   (save-excursion
     (let (pairs)
       (org-element-map tree '(property-drawer drawer)
@@ -267,7 +282,11 @@ Return an ISO date string or nil."
             (forward-line)
             (while (< (point) (or (org-element-property :contents-end el) (point)))
               (when (looking-at "^[ \t]*:\\([^:\n]+\\):[ \t]*\\(.*?\\)[ \t]*$")
-                (push (cons (upcase (match-string 1)) (match-string 2)) pairs))
+                (let ((key (upcase (match-string-no-properties 1))))
+                  (when locations
+                    (puthash key (cons (copy-marker (match-beginning 2))
+                                       (copy-marker (match-end 2))) locations))
+                  (push (cons key (match-string-no-properties 2)) pairs)))
               (forward-line)))))
       (nreverse pairs))))
 
@@ -385,7 +404,10 @@ If LINE has no visible time, prefix a compact START marker."
                         (substring-no-properties line) start end))))
     (add-text-properties 0 (length text)
                          `(face mediant-org-agenda-moved
-                                mediant-org-agenda-synthetic t)
+                                mediant-org-agenda-synthetic t
+                                mediant-source ,(mediant-org-agenda--line-marker)
+                                mediant-base ,(mediant-org-agenda--abs-to-iso
+                                               (mediant-org-agenda--line-date)))
                          text)
     (if (and mediant-org-agenda-show-notes note)
         (concat text "\n" (mediant-org-agenda--note-line note))
@@ -857,6 +879,201 @@ Only called when `org-agenda-show-all-dates' is nil."
               (let ((org-log-done nil) (org-todo-log-states nil))
                 (org-todo org-last-state)
                 (org-add-planning-info nil nil 'closed)))))))))
+
+;;; Editing Mediant properties
+
+(defun mediant-org-agenda--property-key (name tree pairs pos value)
+  "Resolve NAME at POS in TREE using PAIRS, checking ownership for VALUE."
+  (let* ((task (or (org-get-todo-state)
+                   (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]")))
+         (rule (equal name "RRULE"))
+         (series (mediant-org-agenda--series tree))
+         (eligible
+          (cl-remove-if-not
+           (lambda (item)
+             (pcase-let ((`(,stamp ,kind ,scope) item))
+               (if rule
+                   (let ((planning (member kind '("scheduled" "deadline"))))
+                     (if task planning (not planning)))
+                 (or (org-element-property :repeater-type stamp)
+                     (assoc (concat scope "RRULE") pairs)))))
+           series))
+         (selected
+          (if (cdr eligible)
+              (cl-find-if (lambda (item)
+                            (let* ((stamp (car item))
+                                   (begin (org-element-property :begin stamp)))
+                              (and (<= begin pos)
+                                   (< pos (+ begin (length (org-element-property :raw-value stamp)))))))
+                          eligible)
+            (car eligible)))
+         (scope (nth 2 selected)))
+    (cond
+     ((and value task (assoc "RRULE" pairs) (not eligible)
+           (string-prefix-p "EXCEPTION-" name))
+      (user-error "Task rules use the current planning date, without occurrence exceptions"))
+     ((and value (equal name "RRULE-MODE")
+           (not (and task (assoc "RRULE" pairs))))
+      (user-error "Set a task recurrence rule first"))
+     ((member name '("SHOW-YEARS" "RRULE-MODE")) name)
+     ((and value rule task (not (= 1 (length eligible))))
+      (user-error "A task rule needs one scheduled date or one deadline"))
+     ((and value rule (not eligible))
+      (user-error "A recurrence rule needs an active timestamp"))
+     ((and rule task (not value)) name)
+     ((and (cdr eligible) (not scope))
+      (user-error "Place point on the timestamp to edit"))
+     ((and rule value
+           (or (org-element-property :repeater-type (car selected))
+               (string-match-p ">--<" (org-element-property :raw-value (car selected)))
+               (and task (cl-some (lambda (item) (org-element-property :repeater-type (car item))) series))))
+      (user-error "Choose a single date without an inline repeater"))
+     ((and rule task) name)
+     ((and scope (or (cdr eligible)
+                     (if rule (assoc (concat scope name) pairs)
+                       (cl-some (lambda (p) (string-prefix-p scope (car p))) pairs))))
+      (concat scope name))
+     (t name))))
+
+(defun mediant-org-agenda--check-property (name value)
+  "Reject unsupported Mediant property NAME or VALUE before editing."
+  (unless
+      (pcase name
+        ("RRULE" (or (null value) (mediant-org-agenda--parse-rule value)))
+        ("RRULE-MODE" (member value '(nil "skip")))
+        ("SERIES-UNTIL" (or (null value) (mediant-org-agenda--valid-date-p value)))
+        ("SHOW-YEARS" (member value '(nil "t")))
+        ((pred (lambda (key) (string-prefix-p "EXCEPTION-" key)))
+         (let* ((note (string-prefix-p "EXCEPTION-NOTE-" name))
+                (date (substring name (if note 15 10))))
+           (and (mediant-org-agenda--valid-date-p date)
+                (or note (null value) (mediant-org-agenda-parse-exception-value value))))))
+    (user-error "Invalid Mediant property %s or value %S" name value)))
+
+(defun mediant-org-agenda--write-property (key text pairs locations)
+  "Write TEXT or remove KEY using drawer PAIRS and source LOCATIONS."
+  (when (> (cl-count key pairs :key #'car :test #'equal) 1)
+    (user-error "Resolve duplicate %s properties first" key))
+  (let ((local (assoc key pairs)))
+    (unless (equal text (cdr local))
+      (cond
+       ;; Org's property API cannot address late legacy drawers.
+       ((and local (not (org-entry-get nil key)))
+        (save-excursion
+          (let ((bounds (gethash key locations)))
+            (goto-char (car bounds))
+            (if text
+                (progn
+                  (delete-region (point) (cdr bounds))
+                  (when (eq (char-before) ?:) (insert " "))
+                  (insert text))
+              (delete-region (line-beginning-position) (line-beginning-position 2))))))
+       (text (org-entry-put nil key text))
+       (local (org-entry-delete nil key))))))
+
+(defun mediant-org-agenda--property (name marker write value)
+  "Read NAME at MARKER, or WRITE VALUE to the resolved local property."
+  (mediant-org-agenda--check-property name value)
+  (let ((target (or marker (and (derived-mode-p 'org-agenda-mode)
+                                (or (mediant-org-agenda--line-property 'mediant-source)
+                                    (mediant-org-agenda--line-marker)))
+                    (point-marker))))
+    (unless (marker-buffer target) (user-error "No live Org entry"))
+    (with-current-buffer (marker-buffer target)
+      (unless (derived-mode-p 'org-mode) (user-error "Select an Org entry"))
+      (save-excursion
+        (save-restriction
+          (widen)
+          (goto-char target)
+          (org-back-to-heading t)
+          (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+          (let* ((tree (org-element-parse-buffer))
+                 (locations (and write (make-hash-table :test 'equal)))
+                 (pairs (mediant-org-agenda--drawer-pairs tree locations))
+                 (key (mediant-org-agenda--property-key name tree pairs (marker-position target) value))
+                 (local (assoc key pairs))
+                 (fallback (and (not (equal name "RRULE")) (not (equal key name))
+                                (cdr (assoc name pairs)))))
+            (if (not write)
+                (let ((text (if local (cdr local) fallback)))
+                  (unless (equal text "") text))
+              (atomic-change-group
+                (when (and (equal key "RRULE") local (null value)
+                           (equal (downcase (or (cdr (assoc "RRULE-MODE" pairs)) "")) "skip"))
+                  (mediant-org-agenda--write-property "RRULE-MODE" nil pairs locations))
+                (mediant-org-agenda--write-property key (or value (and fallback "")) pairs locations))
+              value)))))))
+
+(defun mediant-property-get (name &optional marker)
+  "Read the effective Mediant property NAME at MARKER or point.
+Use an unprefixed name such as RRULE or EXCEPTION-NOTE-2027-01-29.
+On a heading with several series, select a timestamp."
+  (mediant-org-agenda--property (upcase name) marker nil nil))
+
+(defun mediant-property-set (name value &optional marker)
+  "Set Mediant property NAME to VALUE at MARKER or point.
+Nil or empty VALUE clears the setting for the selected series only.
+Return the stored value or nil.  Leave saving the source to the caller."
+  (when (and value (string-match-p "[\r\n]" value))
+    (user-error "Use a single line for a Mediant property"))
+  (mediant-org-agenda--property (upcase name) marker t
+                                (unless (or (null value) (string-blank-p value)) (string-trim value))))
+
+(defun mediant-set-rrule (rule)
+  "Set RULE on the selected timestamp.  Empty input clears the rule."
+  (interactive (list (read-string "Recurrence rule: " (mediant-property-get "RRULE"))))
+  (mediant-property-set "RRULE" rule))
+
+(defun mediant-toggle-skip-missed ()
+  "Toggle skipping missed dates when completing an RRULE task."
+  (interactive)
+  (mediant-property-set "RRULE-MODE"
+                        (unless (equal (downcase (or (mediant-property-get "RRULE-MODE") "")) "skip") "skip")))
+
+(defun mediant-toggle-show-years ()
+  "Toggle the elapsed year count for annual events on this heading."
+  (interactive)
+  (mediant-property-set "SHOW-YEARS"
+                        (unless (equal (downcase (or (mediant-property-get "SHOW-YEARS") "")) "t") "t")))
+
+(defun mediant-set-series-until (date)
+  "Set the first excluded DATE, or clear it with a prefix argument."
+  (interactive (list (unless current-prefix-arg (org-read-date nil nil nil "First excluded date"))))
+  (mediant-property-set "SERIES-UNTIL" date))
+
+(defun mediant-org-agenda--read-base ()
+  "Read the original date, defaulting to the current agenda occurrence."
+  (let ((base (when (derived-mode-p 'org-agenda-mode)
+                (or (mediant-org-agenda--line-property 'mediant-base)
+                    (when-let* ((day (mediant-org-agenda--line-date)))
+                      (mediant-org-agenda--abs-to-iso day))))))
+    (org-read-date nil nil nil "Original occurrence date" nil base)))
+
+(defun mediant-set-exception (date override)
+  "Set OVERRIDE on original DATE.  Nil clears only the override."
+  (interactive
+   (let* ((date (mediant-org-agenda--read-base))
+          (current (mediant-property-get (concat "EXCEPTION-" date)))
+          (prompt (if current (format "Change %s: " current) "Occurrence: "))
+          (action (completing-read prompt '("Skip" "Shift" "Reschedule" "Restore") nil t)))
+     (list date
+           (pcase action
+             ("Skip" "cancelled")
+             ("Shift" (concat "shift " (read-string "Shift (+45m, -1h, +1d): ")))
+             ("Reschedule"
+              (let ((day (org-read-date nil nil nil "New date"))
+                    (time (read-string "New time or range (empty keeps original): ")))
+                (concat "reschedule " day (unless (string-empty-p time) (concat " " time)))))
+             ("Restore" nil)))))
+  (mediant-property-set (concat "EXCEPTION-" date) override))
+
+(defun mediant-set-occurrence-note (date note)
+  "Set NOTE on original DATE.  Empty input clears only the note."
+  (interactive
+   (let ((date (mediant-org-agenda--read-base)))
+     (list date (read-string "Occurrence note: "
+                             (mediant-property-get (concat "EXCEPTION-NOTE-" date))))))
+  (mediant-property-set (concat "EXCEPTION-NOTE-" date) note))
 
 ;;;###autoload
 (define-minor-mode mediant-org-agenda-mode
