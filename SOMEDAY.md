@@ -3,6 +3,7 @@
 ## Calendar interoperability
 
 - [ ] ICS import/export
+  - [ ] When the start date [doesn't match the rule](ORG-SYNTAX.md#advanced-event-recurrence), export the first matching base occurrence as `DTSTART`. Compute it from the original interval anchor and verify that subsequent slots stay aligned. For example, starting Tuesday 2027-01-05 with `FREQ=WEEKLY;INTERVAL=2;BYDAY=MO` gives January 18 and February 1. January 11 falls in an off week.
 - [ ] Subscribe to ICS URLs
 - [ ] Serve ICS endpoint
 
