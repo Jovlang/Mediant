@@ -221,3 +221,25 @@ it("restores selected event weekdays and waits for explicit submission", async (
   await vi.waitFor(() => expect(source).toContain(":RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR"));
   expect(source).toContain("<2027-01-04 Mon 15:00>");
 });
+
+it("restores both repeat choices from a task draft without changing its storage format", async () => {
+  await boot();
+  el(".add-item-btn").click();
+  type("#add-title", "Review");
+  type("#add-dead", "20/04/2027");
+  for (const [id, value] of [["#add-dead-repeat", "+2w"], ["#add-dead-repeat-completion", "++"]]) {
+    const field = el<HTMLSelectElement>(id);
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  window.dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(async () => expect((await stored())[0]?.form).toMatchObject({ repeat: ["", "", "++2w"] }));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLSelectElement>("#add-dead-repeat").value).toBe("+2w");
+  expect(el<HTMLSelectElement>("#add-dead-repeat-completion").value).toBe("++");
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toContain("DEADLINE: <2027-04-20 Tue ++2w>"));
+});

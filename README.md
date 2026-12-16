@@ -272,6 +272,14 @@ Edits preserve unrelated prose, whitespace, line endings and document structure.
 
 Org is the foundation, not the ceiling. Mediant implements a useful subset of Org's semantics and extends its calendar model where a small, declarative addition provides practical value. It is not intended to reproduce every feature of Emacs or evaluate arbitrary Elisp. See [Org syntax and compatibility](ORG-SYNTAX.md) for supported constructs, limitations and deliberate differences from Emacs.
 
+### Repeating tasks
+
+Choose **How often** for each repeating task date. **On completion** appears once you select a frequency. A scheduled date and a deadline can use different settings.
+
+- **Keep the rhythm** advances one interval from the previous date, even if the next date is still in the past.
+- **Skip missed dates** follows the same rhythm until the next date in the future.
+- **Count from completion** starts the interval when you complete the task.
+
 ### Repeating events
 
 Open **Repeat** on an event. Choose a simple interval or pick a pattern.

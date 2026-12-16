@@ -1,4 +1,4 @@
-import { attachPatterns, repeatValue, restoreRepeat } from "./ui/repeat.ts";
+import { attachPatterns, repeatValue, restoreRepeat, syncCompletion } from "./ui/repeat.ts";
 import { parseRule } from "./org/rrule.ts";
 import { DraftStore, type DraftRecord } from "./ui/drafts.ts";
 import { parseDateTime } from "./dateInput.ts";
@@ -260,18 +260,35 @@ async function submitQuickCapture(): Promise<void> {
   }
 }
 
-function repeatOptions(task: boolean) {
+function makeRepeatField(id: string, task: boolean) {
   const options = [{ value: "", label: t("repeatNone") }];
-  const marks: OrgRepeater["mark"][] = task ? ["+", "++", ".+"] : ["+"];
-  for (const mark of marks) {
-    for (const unit of ["d", "w", "m", "y"] as const) {
-      for (const value of mark === "+" && unit === "w" ? [1, 2] : [1]) {
-        const rule = { mark, unit, value };
-        options.push({ value: formatRepeaterValue(rule), label: repeatLabel(rule) });
-      }
+  for (const unit of ["d", "w", "m", "y"] as const) {
+    for (const value of unit === "w" ? [1, 2] : [1]) {
+      const rule = { mark: "+" as const, unit, value };
+      options.push({ value: formatRepeaterValue(rule), label: repeatLabel(rule) });
     }
   }
-  return options;
+  const field = makeSelect(t("repeat"), id, options);
+  field.select.addEventListener("change", () => syncCompletion(field.select));
+  configureCompletion(field.select, task);
+  return field;
+}
+
+// The primary date field is shared by events and inline task dates.
+function configureCompletion(select: HTMLSelectElement, task: boolean) {
+  const container = select.parentElement!;
+  container.querySelector("label")!.textContent = t(task ? "howOften" : "repeat");
+  container.querySelector(".repeat-completion")?.remove();
+  if (!task) return;
+  const completion = makeSelect(t("onCompletion"), select.id + "-completion", [
+    { value: "+", label: t("keepRhythm") },
+    { value: "++", label: t("skipDates") },
+    { value: ".+", label: t("fromCompletion") },
+  ]);
+  completion.container.classList.add("repeat-completion");
+  completion.select.addEventListener("change", scheduleEditAutosave);
+  container.append(completion.container);
+  syncCompletion(select);
 }
 
 function hasParsedDate(input: HTMLInputElement): boolean {
@@ -425,7 +442,7 @@ function buildAddPanel(): void {
   });
 
   // Keep each repeat control beside its date.
-  const repeatSelect = makeSelect(t("repeat"), "add-repeat", repeatOptions(false));
+  const repeatSelect = makeRepeatField("add-repeat", false);
   attachPatterns(repeatSelect.select, whenInput.input, scheduleEditAutosave);
   const repeatSummonRow = makeRepeatSummonRow(t("summonRepeat"), () => { revealedRepeat = true; syncVisibility(); repeatSelect.select.focus(); });
   const yearsLabel = document.createElement("label");
@@ -437,7 +454,7 @@ function buildAddPanel(): void {
   showYears.addEventListener("change", scheduleEditAutosave);
   whenInput.container.after(repeatSelect.container, repeatSummonRow, yearsLabel);
 
-  const schedRepeatSelect = makeSelect(t("scheduledRepeat"), "add-sched-repeat", repeatOptions(true));
+  const schedRepeatSelect = makeRepeatField("add-sched-repeat", true);
   schedInput.container.after(schedRepeatSelect.container);
   const schedRepeatSummonRow = document.createElement("button");
   schedRepeatSummonRow.type = "button";
@@ -445,7 +462,7 @@ function buildAddPanel(): void {
   schedRepeatSummonRow.textContent = t("summonSchedRepeat");
   schedRepeatSummonRow.addEventListener("click", () => { revealedSchedRepeat = true; syncVisibility(); schedRepeatSelect.select.focus(); });
 
-  const deadRepeatSelect = makeSelect(t("deadlineRepeat"), "add-dead-repeat", repeatOptions(true));
+  const deadRepeatSelect = makeRepeatField("add-dead-repeat", true);
   deadInput.container.after(deadRepeatSelect.container);
   const deadRepeatSummonRow = document.createElement("button");
   deadRepeatSummonRow.type = "button";
@@ -1446,13 +1463,13 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     tags: tagsVal,
     todoState: TASK_STATES.find(state => state === refs.taskState.value),
     priority: editingPriority,
-    date: active.date, time: active.time, repeater: refs.repeatSelect.value,
+    date: active.date, time: active.time, repeater: repeatValue(refs.repeatSelect),
     schedDate: scheduled.date,
     schedTime: scheduled.time,
-    schedRepeater: scheduled.date ? (refs.schedRepeatSelect.value || null) : null,
+    schedRepeater: scheduled.date ? (repeatValue(refs.schedRepeatSelect) || null) : null,
     deadDate: deadline.date,
     deadTime: deadline.time,
-    deadRepeater: deadline.date ? (refs.deadRepeatSelect.value || null) : null,
+    deadRepeater: deadline.date ? (repeatValue(refs.deadRepeatSelect) || null) : null,
     checkboxItems,
     body,
   };
@@ -1751,11 +1768,12 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
   refs.tagPicker.setTags([]);
+  configureCompletion(refs.repeatSelect, false);
   refs.repeatSelect.disabled = false;
   refs.repeatSelect.dataset.simple = "false";
   restoreRepeat(refs.repeatSelect, "");
-  refs.schedRepeatSelect.value = "";
-  refs.deadRepeatSelect.value = "";
+  restoreRepeat(refs.schedRepeatSelect, "");
+  restoreRepeat(refs.deadRepeatSelect, "");
   rebuildCheckboxUI(refs.checkboxSection);
   selectRadioValue(refs.typeGroup, defaultType);
   refs.typeGroup.style.display = "";
@@ -1840,11 +1858,12 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   refs.when.input.value = "";
   refs.sched.input.value = "";
   refs.dead.input.value = "";
+  configureCompletion(refs.repeatSelect, !!entry.todo);
   refs.repeatSelect.disabled = false;
   refs.repeatSelect.dataset.simple = "false";
   restoreRepeat(refs.repeatSelect, "");
-  refs.schedRepeatSelect.value = "";
-  refs.deadRepeatSelect.value = "";
+  restoreRepeat(refs.schedRepeatSelect, "");
+  restoreRepeat(refs.deadRepeatSelect, "");
   clearExtraDates();
   disarmDeleteBtn();
   const when = dateForSlot(entry, "when");
@@ -1966,7 +1985,7 @@ function buildExtraDates(entry: OrgEntry) {
       }
       let repeat: HTMLSelectElement | undefined;
       if (index) {
-        const control = makeSelect(t("repeat"), id + "-repeat", repeatOptions(slot !== "when"));
+        const control = makeRepeatField(id + "-repeat", !!entry.todo);
         repeat = control.select;
         if (!entry.todo && !closing && entry.timestamps.includes(ts)) attachPatterns(repeat, field.input, scheduleEditAutosave);
         setRepeatValue(repeat, ts);
@@ -1991,16 +2010,7 @@ function buildExtraDates(entry: OrgEntry) {
 function setRepeatValue(select: HTMLSelectElement, ts: OrgEntry["timestamps"][number]) {
   // An unsupported or conflicting rule must survive unrelated edits.
   select.disabled = !!ts.ruleKey && !ts.rule;
-  select.querySelector("option[data-source]")?.remove();
-  const value = formatRepeaterValue(ts.repeater);
-  if (ts.repeater && !Array.from(select.options).some(o => o.value === value)) {
-    const option = document.createElement("option");
-    option.dataset.source = "";
-    option.value = value;
-    option.textContent = repeatLabel(ts.repeater);
-    select.append(option);
-  }
-  restoreRepeat(select, ts.rule?.raw ?? value);
+  restoreRepeat(select, ts.rule?.raw ?? formatRepeaterValue(ts.repeater));
 }
 
 function nextOccurrenceBoundary(
@@ -2194,7 +2204,7 @@ function panelSnapshot() {
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
       end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
     showYears: r.showYears.checked,
-    repeat: [repeatValue(r.repeatSelect), r.schedRepeatSelect.value, r.deadRepeatSelect.value],
+    repeat: [repeatValue(r.repeatSelect), repeatValue(r.schedRepeatSelect), repeatValue(r.deadRepeatSelect)],
     priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
     checklist: editingCheckboxItems.map(item => ({ ...item })),
     ...(editingBaseDate && {
@@ -2307,7 +2317,8 @@ function restoreForm(form: PanelSnapshot) {
   r.sched.input.value = form.scheduled;
   r.dead.input.value = form.deadline;
   restoreRepeat(r.repeatSelect, form.repeat[0]);
-  [, r.schedRepeatSelect.value, r.deadRepeatSelect.value] = form.repeat;
+  restoreRepeat(r.schedRepeatSelect, form.repeat[1]);
+  restoreRepeat(r.deadRepeatSelect, form.repeat[2]);
   for (const row of extraDates) {
     const saved = form.dates.find(date => date.key === row.key);
     if (!saved) continue;

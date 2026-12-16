@@ -1399,6 +1399,10 @@ body:has(.add-panel[open]) {
   gap: 0.22rem;
 }
 
+.repeat-completion {
+  margin-top: 0.35rem;
+}
+
 .add-label {
   font-size: 0.7rem;
   font-weight: 500;

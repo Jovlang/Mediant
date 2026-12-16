@@ -35,6 +35,45 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("keeps frequency and completion independent for each inline task date", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = () => localStorage.getItem("mediant-org-source")!;
+    const original = "* TODO Øv\nA <2026-04-20 9:00 ++3w -2d> og B <2026-04-21 .+1m>";
+    localStorage.setItem("mediant-org-source", original);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".item-title-text")!.click();
+    const select = (id: string) => document.querySelector<HTMLSelectElement>("#" + id)!;
+    const change = (id: string, value: string) => {
+      const field = select(id);
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const frequency = select("add-repeat");
+    const completion = select("add-repeat-completion");
+    expect(frequency.selectedOptions[0].textContent).toBe("Hver 3. uke");
+    expect(completion.selectedOptions[0].textContent).toBe("Hopp over passerte datoer");
+    expect(select("edit-when-2-repeat-completion").value).toBe(".+");
+    await flush();
+    expect(source()).toBe(original);
+    change("add-repeat-completion", ".+");
+    await flush();
+    expect(source()).toBe(original.replace("++3w", ".+3w"));
+    change("add-repeat", "+2w");
+    change("edit-when-2-repeat-completion", "+");
+    await flush();
+    expect(source()).toBe(original.replace("++3w", ".+2w").replace(".+1m", "+1m"));
+    change("add-repeat", "");
+    expect(completion.parentElement!.style.display).toBe("none");
+    await flush();
+    expect(source()).toContain("A <2026-04-20 9:00 -2d>");
+    change("add-repeat", "+1y");
+    expect(completion.value).toBe("+");
+    await flush();
+    expect(source()).toContain("A <2026-04-20 9:00 +1y -2d>");
+  });
+
   it("edits an individual advanced series, its exceptions and its source representation", async () => {
     const original = "* Studio\n:PROPERTIES:\n:KEEP: x\n:RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR\n:END:\nProse <2026-04-20 Mon 15:00> stays.";
     const source = () => localStorage.getItem("mediant-org-source")!;
@@ -45,6 +84,7 @@ describe("main.ts integration", () => {
     const rows = document.querySelectorAll<HTMLElement>(".item-title-text");
     expect(rows).toHaveLength(3);
     rows[1].click();
+    expect(document.querySelector("#add-repeat-completion")).toBeNull();
     const note = document.querySelector<HTMLTextAreaElement>(".occurrence-note")!;
     note.value = "Bring keys";
     note.dispatchEvent(new Event("input", { bubbles: true }));
@@ -624,7 +664,12 @@ DEADLINE: <2027-01-03 sø.>
     expect(schedInput?.value).toBe("21/04/2026 17:00");
     expect(schedPreview?.textContent).toBe("Tue 21 Apr 2026, 17:00");
     expect(document.querySelector(".add-panel")?.classList.contains("is-editing")).toBe(true);
-    expect(schedRepeatSelect?.value).toBe(".+1w");
+    const schedCompletion = document.querySelector<HTMLSelectElement>("#add-sched-repeat-completion")!;
+    const deadCompletion = document.querySelector<HTMLSelectElement>("#add-dead-repeat-completion")!;
+    expect(schedRepeatSelect?.value).toBe("+1w");
+    expect(schedCompletion.value).toBe(".+");
+    expect(schedRepeatSelect?.options).toHaveLength(6);
+    expect(deadCompletion.parentElement!.style.display).toBe("none");
     expect(deadRepeatSelect?.value).toBe("");
     expect((schedRepeatSelect?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("");
     expect((deadRepeatSelect?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
@@ -740,27 +785,35 @@ DEADLINE: <2027-01-03 sø.>
     schedInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect(schedInput!.value).toBe("22/04/2026 19:15");
     expect(schedPreview?.textContent).toBe("Wed 22 Apr 2026, 19:15");
-    schedRepeatSelect!.value = "++1w";
+    schedRepeatSelect!.value = "+1w";
     schedRepeatSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    schedCompletion.value = "++";
+    schedCompletion.dispatchEvent(new Event("change", { bubbles: true }));
     expect(checkboxSection?.style.display).toBe("");
     schedRepeatSelect!.value = "";
     schedRepeatSelect!.dispatchEvent(new Event("change", { bubbles: true }));
     expect(checkboxSection?.style.display).toBe("");
-    schedRepeatSelect!.value = "++1w";
+    schedRepeatSelect!.value = "+1w";
     schedRepeatSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    schedCompletion.value = "++";
+    schedCompletion.dispatchEvent(new Event("change", { bubbles: true }));
     deadInput!.value = "23/04/2026 08:00";
     deadInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect((deadRepeatSelect?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
-    deadRepeatSelect!.value = ".+1m";
+    deadRepeatSelect!.value = "+1m";
     deadRepeatSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    deadCompletion.value = ".+";
+    deadCompletion.dispatchEvent(new Event("change", { bubbles: true }));
     deadInput!.value = "";
     deadInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect((deadRepeatSelect?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
     deadInput!.value = "23/04/2026 08:00";
     deadInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect((deadRepeatSelect?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("");
-    deadRepeatSelect!.value = ".+1m";
+    deadRepeatSelect!.value = "+1m";
     deadRepeatSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    deadCompletion.value = ".+";
+    deadCompletion.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
 
     const editedSource = localStorage.getItem("mediant-org-source") ?? "";

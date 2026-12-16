@@ -25,7 +25,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | File | Responsibility |
 |---|---|
 | `src/org/rrule.ts` | Strict event rule parsing and local calendar matching. Keep the subset aligned with Emacs and the shared cases in `test/rrule.json`. |
-| `src/ui/repeat.ts` | Event pattern controls and restoration inside the existing repeat field. |
+| `src/ui/repeat.ts` | Event patterns and task repeat fields. Combine frequency and completion behavior into one repeater for source edits and drafts. |
 | `src/org/timestamp.ts` | Timestamp parsing, Date conversion, recurrence expansion, per-occurrence exception application. Owns Org timestamp conversion and recurrence stepping. Exports `expandRecurrences()` for base slots and `expandOccurrences()` for occurrences with exceptions applied. |
 | `src/org/document.ts` | Source snapshot, heading and list ancestry, containers, inline objects and field spans. Owns structural boundaries. |
 | `src/org/parser.ts` | Interprets structural nodes, validates supported dates, projects source-aware entries and resolves per-series properties. |

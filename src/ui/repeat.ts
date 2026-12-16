@@ -1,6 +1,7 @@
 import { DAY_ABBREVS, DAY_NAMES } from "../dateLabels.ts";
 import { parseDateTime } from "../dateInput.ts";
 import { repeatLabel, t } from "../i18n.ts";
+import type { OrgRepeater } from "../org/timestamp.ts";
 import { parseRule, weekdays, type Rule } from "../org/rrule.ts";
 
 const week = [1, 2, 3, 4, 5, 6, 0];
@@ -19,13 +20,46 @@ function pattern(rule: Rule) {
   return "custom";
 }
 
+function completionFor(select: HTMLSelectElement) {
+  return select.parentElement?.querySelector<HTMLSelectElement>(".repeat-completion select");
+}
+
+export function syncCompletion(select: HTMLSelectElement) {
+  const completion = completionFor(select);
+  if (!completion) return;
+  completion.parentElement!.style.display = select.value ? "" : "none";
+  if (!select.value) completion.value = "+";
+}
+
+// Drafts and source editing continue to use the single combined repeater.
 export function repeatValue(select: HTMLSelectElement) {
+  const completion = completionFor(select);
+  if (completion && select.value) return completion.value + select.value.slice(1);
   return select.dataset.rule ?? select.value;
 }
 
 export function restoreRepeat(select: HTMLSelectElement, value: string) {
   const rule = parseRule(value);
-  select.value = rule ? pattern(rule) : value;
+  const completion = completionFor(select);
+  const parts = /^(\.\+|\+\+?)(\d+)([dwmy])$/.exec(value);
+  let frequency = rule ? pattern(rule) : value;
+  if (completion) {
+    completion.value = parts?.[1] ?? "+";
+    frequency = parts ? "+" + parts[2] + parts[3] : "";
+  }
+  select.querySelector("option[data-source]")?.remove();
+  if (parts && !Array.from(select.options).some(o => o.value === frequency)) {
+    const option = document.createElement("option");
+    option.dataset.source = "";
+    option.value = frequency;
+    option.textContent = repeatLabel({
+      mark: completion ? "+" : parts[1] as OrgRepeater["mark"],
+      value: Number(parts[2]), unit: parts[3] as OrgRepeater["unit"],
+    });
+    select.append(option);
+  }
+  select.value = frequency;
+  syncCompletion(select);
   delete select.dataset.rule;
   if (rule) select.dataset.rule = value;
   select.dispatchEvent(new Event("restore-repeat"));
