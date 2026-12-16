@@ -3,6 +3,7 @@ import { parseDateTime } from "../dateInput.ts";
 import { DAY_ABBREVS_EN, STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
 import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
+import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
@@ -110,7 +111,6 @@ export interface EntryFields {
   readonly body: string;
   readonly boxes: readonly CheckboxItem[];
   readonly when: string;
-  readonly rangeEnd?: string;
   readonly scheduled: string;
   readonly deadline: string;
 }
@@ -138,12 +138,13 @@ export function formatCapture(fields: EntryFields, level: number): string {
 }
 
 export interface PanelTarget {
+  readonly visibleTitle?: boolean;
   readonly when?: number;
   readonly scheduled?: number;
   readonly deadline?: number;
   /** Index of each retained checkbox in the current source snapshot. */
   readonly boxes?: readonly (number | undefined)[];
-  readonly selected?: number;
+  readonly dates?: readonly { offset: number; start?: string; end?: string }[];
   readonly onMap?: (map: (offset: number) => number | undefined) => void;
 }
 
@@ -180,6 +181,44 @@ function textChange(source: string, field: Span, next: string): Edit {
   return { start: field.start + left, end: field.end - right, text: next.slice(left, next.length - right) };
 }
 
+// Keep untouched prefixes and suffixes anchored. If a replacement spans
+// multiple dates, split it at word boundaries near the old divisions.
+function renameTitle(doc: OrgDocument, h: Section, next: string): Edit[] {
+  const parts = titleParts(projectHeading(doc, h));
+  if (!parts.length) return [insert(h.title.start, next + " ")];
+  const old = parts.map(p => p.separator + p.text).join("");
+  const change = textChange(old, { start: 0, end: old.length }, next);
+  const edits: Edit[] = [];
+  let cursor = 0;
+  let previous = 0;
+  for (const [index, part] of parts.entries()) {
+    cursor += part.separator.length + part.text.length;
+    let cut = next.length;
+    if (index < parts.length - 1) {
+      if (cursor <= change.start) cut = cursor;
+      else if (cursor >= change.end) cut = cursor + next.length - old.length;
+      else {
+        const fraction = (cursor - change.start) / (change.end - change.start);
+        const ideal = change.start + fraction * change.text.length;
+        cut = change.start + change.text.length;
+        let distance = Infinity;
+        for (const match of next.matchAll(/\s+/g)) {
+          if (match.index < change.start || match.index > change.start + change.text.length) continue;
+          if (Math.abs(match.index - ideal) < distance) {
+            distance = Math.abs(match.index - ideal);
+            cut = match.index;
+          }
+        }
+      }
+    }
+    cut = Math.max(previous, cut);
+    const value = next.slice(previous, cut).trim();
+    if (value !== part.text) edits.push(textChange(doc.source, part, value));
+    previous = cut;
+  }
+  return edits;
+}
+
 export function editEntryFields(source: string, number: number, next: EntryFields, previous?: EntryFields, target: PanelTarget = {}): string {
   const doc = parseDocument(source);
   const h = atLine(doc, number);
@@ -193,6 +232,10 @@ export function editEntryFields(source: string, number: number, next: EntryField
     const wanted = key === "title" ? escapeTitle(next.title) : next[key];
     const original = h[key];
     if (wanted === before[key] || wanted === value(doc, original)) continue;
+    if (key === "title" && target.visibleTitle && h.stamps.some(s => s.context === "title")) {
+      edits.push(...renameTitle(doc, h, wanted));
+      continue;
+    }
     if (original) {
       const cut = !wanted && key !== "title";
       const start = cut && key === "tags" ? original.start - 1 : original.start;
@@ -209,32 +252,39 @@ export function editEntryFields(source: string, number: number, next: EntryField
   }
 
   const isPlanning = (s: Stamp) => s.context === "scheduled" || s.context === "deadline";
-  const range = h.stamps.find(stamp => stamp.start === target.selected);
-  const closing = closingEndpoint(range?.value);
-  const wantedEnd = next.rangeEnd ? readTimestamp(next.rangeEnd) : null;
-  if (range && closing && next.rangeEnd !== before.rangeEnd) {
-    if (!wantedEnd) return source;
-    const opening = (["when", "scheduled", "deadline"] as const).find(key => target[key] === range.start);
-    const start = opening && readTimestamp(next[opening]);
-    if (wantedEnd.date < (start ? start.date : range.value.date)) return source;
-    edits.push(...timestampEdits({ ...range, start: range.end - closing.raw.length, value: closing }, wantedEnd));
-  }
+  const changes = new Map((target.dates ?? []).map(change => [change.offset, change]));
   const newPlanning: string[] = [];
   for (const key of ["deadline", "scheduled", "when"] as const) {
+    if (before[key] === next[key]) continue;
     const offset = target[key];
     const original = !previous && offset === undefined ? firstSlot(h, key) : h.stamps.find(s => s.start === offset);
-    const desired = next[key] ? readTimestamp(next[key]) : null;
-    if (next[key] && !desired) return source;
     if (key === "when" && h.status && next.status && offset === undefined) continue;
-    if (before[key] === next[key]) continue;
-    if (original?.value.endDate && desired && desired.date > ((range === original && wantedEnd?.date) || original.value.endDate)) return source;
-    if (original && desired) edits.push(...timestampEdits(original, desired));
-    else if (original) edits.push(removeStamp(doc, original));
-    else if (desired) {
+    if (original) {
+      changes.set(original.start, { ...changes.get(original.start), offset: original.start, start: next[key] });
+    } else if (next[key]) {
+      const desired = readTimestamp(next[key]);
+      if (!desired) return source;
       if (key === "when") {
         const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
         edits.push(insertLines(doc, at, [desired.raw], eol));
       } else newPlanning.push(key.toUpperCase() + ": " + desired.raw);
+    }
+  }
+  for (const { offset, start, end } of changes.values()) {
+    const original = h.stamps.find(s => s.start === offset);
+    if (!original) return source;
+    if (start === "") {
+      edits.push(removeStamp(doc, original));
+      continue;
+    }
+    const opening = start === undefined ? original.value : readTimestamp(start);
+    const closing = closingEndpoint(original.value);
+    const wantedEnd = end === undefined ? closing : readTimestamp(end);
+    if (!opening || (wantedEnd && opening.date > wantedEnd.date)) return source;
+    if (start !== undefined) edits.push(...timestampEdits(original, opening));
+    if (end !== undefined) {
+      if (!closing || !wantedEnd) return source;
+      edits.push(...timestampEdits({ ...original, start: original.end - closing.raw.length, value: closing }, wantedEnd));
     }
   }
   if (newPlanning.length) {

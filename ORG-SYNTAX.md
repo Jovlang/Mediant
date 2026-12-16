@@ -89,9 +89,9 @@ The first direct `#+begin_src description` block provides the description field.
 
 ### Source editing
 
-Agenda titles omit recognized active timestamps, including ranges and repeaters. The editor shows the full heading title. Dates in code, verbatim text and other protected contexts stay visible.
+Agenda and editor titles omit recognized active timestamps, including ranges and repeaters. Renaming an entry preserves the embedded dates in its heading. Dates in code, verbatim text and other protected contexts stay visible.
 
-Click a calendar, deadline or overdue title to open the timestamp that produced that row. A heading with several dates gets a **Timestamp** selector, including dates outside the visible week. The title, status, tags, priority, description and checklist belong to the heading. Date, time, repeater, range end and per-occurrence fields belong to the selected date source. The status selector changes the heading keyword. Completion from a repeating row advances that row's series.
+Click a calendar, deadline or overdue title to open the timestamp that produced that row. The editor shows each date in its own field, including dates outside the visible week. The clicked date appears first among dates of its kind. The title, status, tags, priority, description and checklist belong to the heading. Each date has its own time, repeat setting and optional range end. Occurrence controls apply to the clicked occurrence. The status selector changes the heading keyword. Completion from a repeating row advances that row's series.
 
 An unchanged document serializes to the original string, including indentation, mixed line endings, trailing spaces and the presence or absence of the final newline. Edits splice the current source at parser-owned UTF-16 ranges. An existing date stays inside its original sentence, list item or planning field. An edit to one series preserves neighboring timestamps even if their text is identical.
 
@@ -155,7 +155,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.
 - Use real base dates from the repeater when writing keys. Shifts and reschedules can bring a real base slot into view from outside the visible range. An exception for a date the repeater never visits stays inert.
-- The edit panel's "This occurrence" controls are the UI surface for these properties and always write the unshifted base date, so property values round-trip cleanly. The skip and stop-repeat toggles, move date/time field, note field, and Clear override action persist immediately; there is no separate Move or Save note step.
+- The edit panel's "This occurrence" controls are the UI surface for these properties and always write the unshifted base date, so property values round-trip cleanly. Skipping, moving, adding a note and ending a series save immediately. **Undo move** and **Undo cancellation** preserve the occurrence note.
 
 **Headings with several series.** Existing unprefixed properties retain their heading-wide meaning. When there are several repeaters, edits in **This occurrence** use a scoped property. Its prefix records the ordinal among equal signatures, followed by the timestamp context, date, start time, end time, closing date and repeater. Empty components are retained. Times omit the colon so the resulting key is an ordinary Org property name.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument, serializeDocument, slice } from "../document.ts";
 import type { RecurrenceException } from "../model.ts";
+import { visibleTitle } from "../title.ts";
 import { parseOrg, parseOverride } from "../parser.ts";
 import { removeProperty, upsertProperty } from "../drawer.ts";
 import { appendAgendaItemToSource, deleteOrgBlockInSource, editEntryFields, formatCapture, toggleCheckboxInSource,
@@ -123,6 +124,20 @@ describe("source documents", () => {
     expect(parseTimestamps("<2026-04-21 9:00 --1d +2w>")[0].repeater?.value).toBe(2);
   });
 
+  it.each([
+    [`Foo  (${stamp})  bar`, "New title", `New  (${stamp})  title`],
+    [`${stamp}  First`, "New title", `${stamp}  New title`],
+    [`First ${stamp}`, "New title", `New title ${stamp}`],
+    [stamp, "New title", `New title ${stamp}`],
+    [`First =${stamp}= ${stamp}`, `New =${stamp}=`, `New =${stamp}= ${stamp}`],
+  ])("renames the visible text of %s without rewriting its dates", (title, next, expected) => {
+    const source = `** TODO [#A] ${title} :work:\r\nBody`;
+    const before = { ...fields, title: visibleTitle(parseOrg(source)[0]) };
+    const result = editEntryFields(source, 1, { ...before, title: next }, before, { visibleTitle: true });
+    expect(result).toBe(source.replace(title, expected));
+    expect(visibleTitle(parseOrg(result)[0])).toBe(next);
+  });
+
   it("keeps an unsupported sibling date when deleting a supported date", () => {
     const src = "* TODO Real\n<2026-04-21>\n<2026-04-22 09:00 +1h>";
     const [date] = parseOrg(src)[0].timestamps;
@@ -162,9 +177,9 @@ describe("source documents", () => {
     const second = rows[1].sourceTimestamp;
     expect(second.origin).toEqual({ sourceFile: "work.org", line: 3, start: source.lastIndexOf(range),
       end: source.lastIndexOf(range) + range.length, context: "text" });
-    const after = editEntryFields(source, 1, { ...fields, when: "<2026-04-21 10:00 +2w>",
-      rangeEnd: "<2026-04-26 12:00>" }, { ...fields, when: "<2026-04-21 09:00 +2w>", rangeEnd: "<2026-04-25 11:00>" },
-      { when: second.offset, selected: second.offset });
+    const after = editEntryFields(source, 1, { ...fields, when: "<2026-04-21 10:00 +2w>" },
+      { ...fields, when: "<2026-04-21 09:00 +2w>" },
+      { when: second.offset, dates: [{ offset: second.offset!, end: "<2026-04-26 12:00>" }] });
     expect(after).toBe(source.slice(0, second.offset) + range.replace("9:00", "10:00").replace("25 11", "26 12") + " after\r");
   });
 

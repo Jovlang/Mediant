@@ -35,7 +35,7 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     expect(rows[2].textContent).toContain("(3/5)");
     expect(rows[4].textContent).toContain("–14:00");
     rows[2].querySelector<HTMLElement>(".item-title")!.click();
-    expect(el<HTMLInputElement>("#add-title").value).toBe("🐟 " + stamp);
+    expect(el<HTMLInputElement>("#add-title").value).toBe("🐟");
     expect(localStorage.getItem(storage)).toBe(initial);
     expect(el<HTMLInputElement>("#add-when").value).toBe("20/04/2026 10:00");
     expect(el<HTMLInputElement>("#edit-range-end").value).toBe("24/04/2026 14:00");
@@ -48,18 +48,17 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     const changed = initial.slice(0, offset) + initial.slice(offset).replace(stamp, "<2026-04-21 11:30 +3w -2d>");
     expect(localStorage.getItem(storage)).toBe(changed);
     expect(el<HTMLInputElement>(".edit-checkbox-text").value).toContain("<2026-04-21 11:30 +3w -2d>");
-    input("#add-title", "Revised 🐟 " + stamp);
+    input("#add-title", "Revised 🐟");
     await vi.waitFor(() => expect(localStorage.getItem(storage)).toBe(changed.replace("TODO 🐟", "TODO Revised 🐟")));
 
-    const picker = el<HTMLSelectElement>("#edit-timestamp");
-    picker.selectedIndex = 2;
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.querySelector("#edit-timestamp")).toBeNull();
+    expect(el<HTMLSelectElement>("#add-repeat").selectedOptions[0].textContent).toBe("Every 3 weeks");
     expect(el<HTMLInputElement>("#edit-range-end").value).toBe("24/04/2026 14:00");
     input("#edit-range-end", "25/04/2026 16:00");
-    expect(localStorage.getItem(storage)).toContain("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>\r\n");
-    expect(el<HTMLInputElement>("#add-when").value).toBe("20/04/2026 10:00");
+    await vi.waitFor(() => expect(localStorage.getItem(storage)).toContain("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>\r\n"));
+    expect(el<HTMLInputElement>("#edit-when-3").value).toBe("20/04/2026 10:00");
     expect(el(".add-delete-btn").textContent).toBe("Delete");
-    input("#add-when", "");
+    input("#edit-when-3", "");
     await vi.waitFor(() => expect(parseOrg(localStorage.getItem(storage)!)[0].timestamps).toHaveLength(2));
     expect(localStorage.getItem(storage)).toBe(changed.replace("TODO 🐟", "TODO Revised 🐟").replace(range, ""));
   } finally {

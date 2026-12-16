@@ -78,6 +78,35 @@ DEADLINE: <2027-01-03 sø.>
     expect(localStorage.getItem("mediant-org-source")).toBe(promoted.replace("DEADLINE: <2027-01-03 sø.>\n", ""));
   });
 
+  it("edits equal title dates independently alongside a deadline and scheduled date", async () => {
+    const date = "<2026-04-20 Mon 9:00 +1w -2d>";
+    const source = `* TODO Ring  (${date})   tannlegen ${date} :work:\r\nSCHEDULED: <2026-04-21> DEADLINE: <2026-04-22>\r\n`;
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
+    const field = (id: string) => document.querySelector<HTMLInputElement>("#" + id)!;
+    const edit = async (id: string, value: string) => {
+      field(id).value = value;
+      field(id).dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    expect(field("add-title").value).toBe("Ring tannlegen");
+    expect(field("add-dead").value).toBe("22/04/2026");
+    expect(field("add-sched").value).toBe("21/04/2026");
+    expect(field("add-when").value).toBe("20/04/2026 09:00");
+    expect(field("edit-when-2").value).toBe("20/04/2026 09:00");
+    expect(document.querySelector("#edit-timestamp")).toBeNull();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+    await edit("add-title", "Kontakt tannlegen");
+    await edit("edit-when-2", "20/04/2026 12:30");
+    await edit("add-when", "20/04/2026 10:15");
+    await edit("add-title", "Kontakt legen");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("Ring", "Kontakt")
+      .replace("tannlegen", "legen").replace("9:00", "10:15").replace("9:00", "12:30"));
+  });
+
   it("clears planning fields independently and keeps the undated task", async () => {
     const task = "* TODO Send form";
     const scheduled = "SCHEDULED: <2026-04-20 Mon>";
@@ -627,7 +656,7 @@ DEADLINE: <2027-01-03 sø.>
     const occurrencePreview = document.querySelector<HTMLElement>(".occurrence-preview");
     const occurrenceNote = document.querySelector<HTMLTextAreaElement>(".occurrence-note");
     const occurrenceButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".occurrence-btn"));
-    const clearOverrideButton = occurrenceButtons.find(button => button.textContent === "Clear override");
+    const clearOverrideButton = occurrenceButtons.find(button => button.textContent === "Undo move");
     expect(skipCheckbox).not.toBeUndefined();
     expect(endSeriesCheckbox).not.toBeNull();
     expect(occurrenceInput).not.toBeNull();
@@ -673,6 +702,7 @@ DEADLINE: <2027-01-03 sø.>
     expect(occurrencePreview?.textContent).toBe("Wed 29 Apr 2026, 18:00");
     await flush();
 
+    expect(clearOverrideButton!.textContent).toBe("Undo move");
     let sourceWithMove = localStorage.getItem("mediant-org-source") ?? "";
     expect(sourceWithMove).toContain(series + "EXCEPTION-2026-04-22: reschedule 2026-04-29 18:00");
 
@@ -724,6 +754,7 @@ DEADLINE: <2027-01-03 sø.>
     skipCheckbox.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
 
+    expect(clearOverrideButton!.textContent).toBe("Undo cancellation");
     let sourceWithSkip = localStorage.getItem("mediant-org-source") ?? "";
     expect(sourceWithSkip).toContain(series + "EXCEPTION-2026-04-22: cancelled");
 

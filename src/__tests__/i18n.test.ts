@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from "vitest";
-import { t, getLocale, setLocale } from "../i18n.ts";
+import { t, getLocale, setLocale, repeatLabel, SUPPORTED_LOCALES } from "../i18n.ts";
 import { formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 
 describe("i18n", () => {
@@ -20,6 +20,22 @@ describe("i18n", () => {
     expect(t("delete")).toBe("Slett");
     expect(t("typeTodo")).toBe("Oppgave");
     expect(getLocale()).toBe("nb");
+  });
+
+  it("distinguishes all three repeat rules without showing Org notation", () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      setLocale(locale);
+      const labels = (["+", "++", ".+"] as const).map(mark => repeatLabel({ mark, value: 3, unit: "w" }));
+      expect(new Set(labels).size).toBe(3);
+      for (const label of labels) {
+        expect(label).toContain("3");
+        expect(label).not.toContain("+");
+      }
+    }
+    setLocale("nb");
+    expect(repeatLabel({ mark: "+", value: 3, unit: "w" })).toBe("Hver 3. uke");
+    expect(repeatLabel({ mark: "++", value: 1, unit: "w" })).toBe("Hver uke, hopp over passerte datoer");
+    expect(repeatLabel({ mark: ".+", value: 1, unit: "w" })).toBe("1 uke etter fullføring");
   });
 
   it("localizes deadline placement toggle labels", () => {

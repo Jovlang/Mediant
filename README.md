@@ -236,7 +236,7 @@ Active timestamps can appear in headings, planning fields, paragraphs, lists and
   Dinner <2026-12-15 Tue 19:00>.
 ```
 
-Each supported timestamp is independently addressable. Clicking an agenda appearance selects its originating timestamp. Headings with multiple dates expose a timestamp selector.
+The editor shows dates in their own fields, including dates embedded in the title. When several dates have the same role, the one you clicked appears first in that group. Each date keeps its own repeat setting and range end.
 
 New captures use conventional Org syntax, keeping simple documents simple.
 

@@ -1,3 +1,4 @@
+import { visibleTitle } from "../org/title.ts";
 /**
  * DOM rendering: AgendaDay[] + DeadlineItem[] → HTML.
  *
@@ -695,32 +696,6 @@ function renderStateTextBadge(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function agendaTitle({ title, titleStart, timestamps }: OrgEntry): string {
-  if (titleStart === undefined) return title;
-  let result = "";
-  let cursor = 0;
-  for (const { origin } of timestamps) {
-    if (origin?.context !== "title") continue;
-    const start = origin.start - titleStart;
-    const end = origin.end - titleStart;
-    let left = result + title.slice(cursor, start);
-    let right = title.slice(end);
-    // Only unwrap parentheses made empty by this omission.
-    if (left.trimEnd().endsWith("(") && right.trimStart().startsWith(")")) {
-      left = left.trimEnd().slice(0, -1);
-      right = right.trimStart().slice(1);
-    }
-    result = left.trimEnd();
-    const rest = right.trimStart();
-    cursor = title.length - rest.length;
-    const hadSpace = left !== result || right !== rest;
-    if (hadSpace && result && rest && !result.endsWith("(") && !/^[.,;:!?)…]/.test(rest)) {
-      result += " ";
-    }
-  }
-  return (result + title.slice(cursor)).trim();
-}
-
 function renderTitle(entry: OrgEntry): HTMLElement {
   const title = el("span", "item-title");
   title.dataset.action = "edit";
@@ -735,7 +710,7 @@ function renderTitle(entry: OrgEntry): HTMLElement {
     title.appendChild(document.createTextNode(" "));
   }
   const titleText = el("span", "item-title-text");
-  titleText.textContent = agendaTitle(entry);
+  titleText.textContent = visibleTitle(entry);
   if (!titleText.textContent) title.setAttribute("aria-label", t(entry.todo ? "editTask" : "editEvent"));
   title.appendChild(titleText);
   return title;

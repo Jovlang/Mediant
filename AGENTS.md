@@ -89,6 +89,7 @@ emacs -Q --batch -L elisp \
 
 ## Design principles
 
+- **Org is the storage format, not the user interface.** Ordinary agenda operations should not require knowledge of Org syntax, document hierarchy, serialization or internal identifiers. Expose user intent rather than implementation mechanics. Preserve source fidelity behind the editing interface, and expose advanced capabilities only where they serve a concrete user need.
 - **Org is the input language.** Use Emacs Org as the grammar reference. Extend structural coverage independently of the agenda and its six task states.
 - **Preserve source.** Keep unknown text and formatting. Add editable fields only when their syntax elements can be addressed precisely.
 - **Track individual dates.** A heading may own many distinct timestamps. Carry the source snapshot location and base slot through the agenda, renderer and edit panel.
@@ -109,7 +110,7 @@ emacs -Q --batch -L elisp \
 
 See `ORG-SYNTAX.md` for the full breakdown of supported, gracefully ignored, and unsupported syntax.
 
-The capture form writes conventional new headings. Existing entries are edited at their original syntax locations. Active dates may appear in titles, planning, prose, tables and list items. Closed opaque blocks protect all their contents. The editor exposes a selector for multiple timestamps and a closing endpoint for ranges. Legacy properties retain their heading-wide meaning. Scoped properties isolate edits to individual repeating timestamps.
+The capture form writes conventional new headings. Existing entries are edited at their original syntax locations. Active dates may appear in titles, planning, prose, tables and list items. Closed opaque blocks protect all their contents. Agenda and editor titles use the same visible text. Keep embedded dates in place when renaming an entry. The editor shows one field per date and a closing endpoint for each range. Legacy properties retain their heading-wide meaning. Scoped properties isolate edits to individual repeating timestamps.
 
 ## UI structure
 

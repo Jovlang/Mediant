@@ -1,3 +1,4 @@
+import type { OrgRepeater } from "./org/timestamp.ts";
 import type { TaskState } from "./org/model.ts";
 
 export type Locale = "en" | "nb" | "it" | "de";
@@ -9,7 +10,6 @@ const LOCALE_STORAGE_KEY = "mediant-locale";
 const messages = {
   en: {
     rangeEnd: "Range end",
-    sourceTimestamp: "Timestamp",
     // Header / navigation
     today: "Today",
     todayAria: "Today",
@@ -118,19 +118,11 @@ const messages = {
 
     // Repeat options
     repeatNone: "None",
-    repeatEveryDay: "Every day (+1d)",
-    repeatEveryWeek: "Every week (+1w)",
-    repeatEvery2Weeks: "Every 2 weeks (+2w)",
-    repeatEveryMonth: "Every month (+1m)",
-    repeatEveryYear: "Every year (+1y)",
-    repeatNextFutureDay: "Next future day (++1d)",
-    repeatNextFutureWeek: "Next future week (++1w)",
-    repeatNextFutureMonth: "Next future month (++1m)",
-    repeatNextFutureYear: "Next future year (++1y)",
-    repeatDayFromDone: "1 day from done (.+1d)",
-    repeatWeekFromDone: "1 week from done (.+1w)",
-    repeatMonthFromDone: "1 month from done (.+1m)",
-    repeatYearFromDone: "1 year from done (.+1y)",
+    repeatEveryDay: "Every day",
+    repeatEveryWeek: "Every week",
+    repeatEvery2Weeks: "Every 2 weeks",
+    repeatEveryMonth: "Every month",
+    repeatEveryYear: "Every year",
 
     // Tag picker
     addTagOption: "Add \"{tag}\"",
@@ -140,7 +132,11 @@ const messages = {
     skipThisOccurrence: "Skip this occurrence",
     stopRepeatingAfter: "Stop repeating after this occurrence",
     moveToDateTime: "Move to date/time",
-    clearOverride: "Clear override",
+    undoMove: "Undo move",
+    undoCancellation: "Undo cancellation",
+    repeatInterval: "Every {interval}",
+    skipMissed: "{frequency}, skip missed dates",
+    afterCompletion: "{interval} after completion",
     noteForOccurrence: "Note for this occurrence",
     summonScheduled: "+ Scheduled",
     summonDeadline: "+ Deadline",
@@ -181,7 +177,6 @@ const messages = {
   },
   nb: {
     rangeEnd: "Sluttdato",
-    sourceTimestamp: "Tidsstempel",
     today: "I dag",
     todayAria: "I dag",
     prev7Days: "Forrige 7 dager",
@@ -283,19 +278,11 @@ const messages = {
     addSubtask: "+ Legg til deloppgave",
 
     repeatNone: "Ingen",
-    repeatEveryDay: "Hver dag (+1d)",
-    repeatEveryWeek: "Hver uke (+1w)",
-    repeatEvery2Weeks: "Annenhver uke (+2w)",
-    repeatEveryMonth: "Hver måned (+1m)",
-    repeatEveryYear: "Hvert år (+1y)",
-    repeatNextFutureDay: "Neste fremtidige dag (++1d)",
-    repeatNextFutureWeek: "Neste fremtidige uke (++1w)",
-    repeatNextFutureMonth: "Neste fremtidige måned (++1m)",
-    repeatNextFutureYear: "Neste fremtidige år (++1y)",
-    repeatDayFromDone: "1 dag etter fullført (.+1d)",
-    repeatWeekFromDone: "1 uke etter fullført (.+1w)",
-    repeatMonthFromDone: "1 måned etter fullført (.+1m)",
-    repeatYearFromDone: "1 år etter fullført (.+1y)",
+    repeatEveryDay: "Hver dag",
+    repeatEveryWeek: "Hver uke",
+    repeatEvery2Weeks: "Annenhver uke",
+    repeatEveryMonth: "Hver måned",
+    repeatEveryYear: "Hvert år",
 
     addTagOption: "Legg til «{tag}»",
 
@@ -303,7 +290,11 @@ const messages = {
     skipThisOccurrence: "Hopp over denne forekomsten",
     stopRepeatingAfter: "Slutt å gjenta etter denne forekomsten",
     moveToDateTime: "Flytt til dato/klokkeslett",
-    clearOverride: "Fjern overstyring",
+    undoMove: "Angre flytting",
+    undoCancellation: "Angre avlysning",
+    repeatInterval: "Hver {interval}",
+    skipMissed: "{frequency}, hopp over passerte datoer",
+    afterCompletion: "{interval} etter fullføring",
     noteForOccurrence: "Notat for denne forekomsten",
     summonScheduled: "+ Planlagt",
     summonDeadline: "+ Frist",
@@ -341,7 +332,6 @@ const messages = {
   },
   it: {
     rangeEnd: "Fine intervallo",
-    sourceTimestamp: "Data e ora",
     today: "Oggi",
     todayAria: "Oggi",
     prev7Days: "7 giorni precedenti",
@@ -443,19 +433,11 @@ const messages = {
     addSubtask: "+ Aggiungi sottoattività",
 
     repeatNone: "Nessuno",
-    repeatEveryDay: "Ogni giorno (+1d)",
-    repeatEveryWeek: "Ogni settimana (+1w)",
-    repeatEvery2Weeks: "Ogni 2 settimane (+2w)",
-    repeatEveryMonth: "Ogni mese (+1m)",
-    repeatEveryYear: "Ogni anno (+1y)",
-    repeatNextFutureDay: "Prossimo giorno futuro (++1d)",
-    repeatNextFutureWeek: "Prossima settimana futura (++1w)",
-    repeatNextFutureMonth: "Prossimo mese futuro (++1m)",
-    repeatNextFutureYear: "Prossimo anno futuro (++1y)",
-    repeatDayFromDone: "1 giorno dal completamento (.+1d)",
-    repeatWeekFromDone: "1 settimana dal completamento (.+1w)",
-    repeatMonthFromDone: "1 mese dal completamento (.+1m)",
-    repeatYearFromDone: "1 anno dal completamento (.+1y)",
+    repeatEveryDay: "Ogni giorno",
+    repeatEveryWeek: "Ogni settimana",
+    repeatEvery2Weeks: "Ogni 2 settimane",
+    repeatEveryMonth: "Ogni mese",
+    repeatEveryYear: "Ogni anno",
 
     addTagOption: "Aggiungi \"{tag}\"",
 
@@ -463,7 +445,11 @@ const messages = {
     skipThisOccurrence: "Salta questa ricorrenza",
     stopRepeatingAfter: "Smetti di ripetere dopo questa ricorrenza",
     moveToDateTime: "Sposta a data/ora",
-    clearOverride: "Cancella sostituzione",
+    undoMove: "Annulla spostamento",
+    undoCancellation: "Annulla cancellazione",
+    repeatInterval: "Ogni {interval}",
+    skipMissed: "{frequency}, salta le date passate",
+    afterCompletion: "{interval} dopo il completamento",
     noteForOccurrence: "Nota per questa ricorrenza",
     summonScheduled: "+ Pianificato",
     summonDeadline: "+ Scadenza",
@@ -501,7 +487,6 @@ const messages = {
   },
   de: {
     rangeEnd: "Enddatum",
-    sourceTimestamp: "Zeitstempel",
     today: "Heute",
     todayAria: "Heute",
     prev7Days: "Vorherige 7 Tage",
@@ -603,19 +588,11 @@ const messages = {
     addSubtask: "+ Unteraufgabe hinzufügen",
 
     repeatNone: "Keine",
-    repeatEveryDay: "Jeden Tag (+1d)",
-    repeatEveryWeek: "Jede Woche (+1w)",
-    repeatEvery2Weeks: "Alle 2 Wochen (+2w)",
-    repeatEveryMonth: "Jeden Monat (+1m)",
-    repeatEveryYear: "Jedes Jahr (+1y)",
-    repeatNextFutureDay: "Nächster zukünftiger Tag (++1d)",
-    repeatNextFutureWeek: "Nächste zukünftige Woche (++1w)",
-    repeatNextFutureMonth: "Nächster zukünftiger Monat (++1m)",
-    repeatNextFutureYear: "Nächstes zukünftiges Jahr (++1y)",
-    repeatDayFromDone: "1 Tag nach Erledigung (.+1d)",
-    repeatWeekFromDone: "1 Woche nach Erledigung (.+1w)",
-    repeatMonthFromDone: "1 Monat nach Erledigung (.+1m)",
-    repeatYearFromDone: "1 Jahr nach Erledigung (.+1y)",
+    repeatEveryDay: "Jeden Tag",
+    repeatEveryWeek: "Jede Woche",
+    repeatEvery2Weeks: "Alle 2 Wochen",
+    repeatEveryMonth: "Jeden Monat",
+    repeatEveryYear: "Jedes Jahr",
 
     addTagOption: "\"{tag}\" hinzufügen",
 
@@ -623,7 +600,11 @@ const messages = {
     skipThisOccurrence: "Diese Wiederholung überspringen",
     stopRepeatingAfter: "Nach dieser Wiederholung aufhören",
     moveToDateTime: "Zu Datum/Uhrzeit verschieben",
-    clearOverride: "Überschreibung löschen",
+    undoMove: "Verschiebung rückgängig machen",
+    undoCancellation: "Absage rückgängig machen",
+    repeatInterval: "Alle {interval}",
+    skipMissed: "{frequency}, verpasste Termine überspringen",
+    afterCompletion: "{interval} nach Erledigung",
     noteForOccurrence: "Notiz für diese Wiederholung",
     summonScheduled: "+ Geplant",
     summonDeadline: "+ Frist",
@@ -709,6 +690,20 @@ export function t(key: MessageKey, params?: Readonly<Record<string, string | num
   return str;
 }
 
+
+export function repeatLabel({ mark, value, unit }: OrgRepeater): string {
+  const units = { d: "day", w: "week", m: "month", y: "year" };
+  const interval = () => new Intl.NumberFormat(getLocale(), {
+    style: "unit", unit: units[unit], unitDisplay: "long",
+  }).format(value);
+  if (mark === ".+") return t("afterCompletion", { interval: interval() });
+  const single = { d: "repeatEveryDay", w: "repeatEveryWeek", m: "repeatEveryMonth", y: "repeatEveryYear" } as const;
+  const frequency = value === 1 ? t(single[unit])
+    : unit === "w" && value === 2 ? t("repeatEvery2Weeks")
+    : t("repeatInterval", { interval: getLocale() === "nb"
+      ? value + ". " + ({ d: "dag", w: "uke", m: "måned", y: "år" })[unit] : interval() });
+  return mark === "++" ? t("skipMissed", { frequency }) : frequency;
+}
 
 export function taskStateLabel(state: TaskState): string {
   const labels = {
