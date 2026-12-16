@@ -181,40 +181,34 @@ function textChange(source: string, field: Span, next: string): Edit {
   return { start: field.start + left, end: field.end - right, text: next.slice(left, next.length - right) };
 }
 
-// Keep untouched prefixes and suffixes anchored. If a replacement spans
-// multiple dates, split it at word boundaries near the old divisions.
+// Keep a local rename on its original side of each date. When a replacement
+// crosses a hidden date, keep the new phrase together before the affected
+// dates. Never replace the dates themselves: their offsets also anchor edits.
 function renameTitle(doc: OrgDocument, h: Section, next: string): Edit[] {
   const parts = titleParts(projectHeading(doc, h));
   if (!parts.length) return [insert(h.title.start, next + " ")];
   const old = parts.map(p => p.separator + p.text).join("");
   const change = textChange(old, { start: 0, end: old.length }, next);
-  const edits: Edit[] = [];
   let cursor = 0;
-  let previous = 0;
-  for (const [index, part] of parts.entries()) {
-    cursor += part.separator.length + part.text.length;
-    let cut = next.length;
-    if (index < parts.length - 1) {
-      if (cursor <= change.start) cut = cursor;
-      else if (cursor >= change.end) cut = cursor + next.length - old.length;
-      else {
-        const fraction = (cursor - change.start) / (change.end - change.start);
-        const ideal = change.start + fraction * change.text.length;
-        cut = change.start + change.text.length;
-        let distance = Infinity;
-        for (const match of next.matchAll(/\s+/g)) {
-          if (match.index < change.start || match.index > change.start + change.text.length) continue;
-          if (Math.abs(match.index - ideal) < distance) {
-            distance = Math.abs(match.index - ideal);
-            cut = match.index;
-          }
-        }
-      }
-    }
-    cut = Math.max(previous, cut);
-    const value = next.slice(previous, cut).trim();
-    if (value !== part.text) edits.push(textChange(doc.source, part, value));
-    previous = cut;
+  const spans = parts.map(part => {
+    const from = cursor + part.separator.length;
+    cursor = from + part.text.length;
+    return { ...part, from, to: cursor };
+  });
+  const first = spans.findIndex(p => p.to >= change.start);
+  let last = first;
+  while (spans[last].to < change.end) last++;
+  const left = spans[first];
+  const right = spans[last];
+  const replacement = next.slice(left.from, right.to + next.length - old.length);
+  const edits = [textChange(doc.source, left, replacement)];
+  for (let i = first + 1; i <= last; i++) {
+    const part = spans[i];
+    // Remove the old words and their leading space. Preserve parentheses,
+    // date spelling, range endpoints and separators before later dates.
+    const gap = doc.source.slice(spans[i - 1].end, part.start);
+    if (!/^\s/.test(gap)) edits.push(insert(spans[i - 1].end, " "));
+    edits.push({ start: part.start - (gap.length - gap.trimEnd().length), end: part.end, text: "" });
   }
   return edits;
 }

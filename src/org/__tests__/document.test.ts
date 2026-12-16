@@ -125,7 +125,11 @@ describe("source documents", () => {
   });
 
   it.each([
-    [`Foo  (${stamp})  bar`, "New title", `New  (${stamp})  title`],
+    [`Foo  (${stamp})  bar`, "New title", `New title  (${stamp})`],
+    [`Møte ${stamp}, Oslo`, "Kjøp melk", `Kjøp melk ${stamp}`],
+    [`En${stamp}To`, "Ta med mat", `Ta med mat ${stamp}`],
+    [`Reise ${stamp} fra <2026-04-22> Oslo`, "Betal", `Betal ${stamp} <2026-04-22>`],
+    [`Før ${stamp} etter`, "Før møtet", `Før ${stamp} møtet`],
     [`${stamp}  First`, "New title", `${stamp}  New title`],
     [`First ${stamp}`, "New title", `New title ${stamp}`],
     [stamp, "New title", `New title ${stamp}`],

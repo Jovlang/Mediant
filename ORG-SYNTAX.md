@@ -89,7 +89,7 @@ The first direct `#+begin_src description` block provides the description field.
 
 ### Source editing
 
-Agenda and editor titles omit recognized active timestamps, including ranges and repeaters. Renaming an entry preserves the embedded dates in its heading. Dates in code, verbatim text and other protected contexts stay visible.
+Agenda and editor titles omit recognized active timestamps, including ranges and repeaters. Local title edits keep dates in place. When a rewrite spans an embedded date, the replacement text stays together before the affected dates in the same heading. The dates retain their order and spelling. Dates in code, verbatim text and other protected contexts stay visible.
 
 Click a calendar, deadline or overdue title to open the timestamp that produced that row. The editor shows each date in its own field, including dates outside the visible week. The clicked date appears first among dates of its kind. The title, status, tags, priority, description and checklist belong to the heading. Each date has its own time, repeat setting and optional range end. Occurrence controls apply to the clicked occurrence. The status selector changes the heading keyword. Completion from a repeating row advances that row's series.
 
