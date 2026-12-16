@@ -15,7 +15,7 @@
 ## Notifications
 
 - [x] Schedule [Web Push reminders](README.md#web-push-reminders) from Org files independently of browser filters, navigation and running tabs.
-- [ ] Verify end-to-end delivery through live push providers on desktop and a suspended iOS Home Screen app.
+- [x] Verify end-to-end delivery through live push providers on desktop and a suspended iOS Home Screen app.
 
 ## Recurring items
 
