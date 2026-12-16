@@ -1,3 +1,4 @@
+import { DraftStore, type DraftRecord } from "./ui/drafts.ts";
 import { parseDateTime } from "./dateInput.ts";
 import { visibleTitle } from "./org/title.ts";
 import { parseDocument } from "./org/document.ts";
@@ -13,6 +14,7 @@ import {
   deleteOrgBlockInSource,
   editEntryFields,
   formatCapture,
+  restoreSection,
   type EntryFields,
   setTaskStateInSource,
   toggleCheckboxInSource,
@@ -34,6 +36,7 @@ const MONTH_AHEAD_DAYS = 30;
 // ── State ────────────────────────────────────────────────────────────
 
 let entries: OrgEntry[] = [];
+const sections = new Map<string, Map<number, { start: number; end: number }>>();
 let unclosedLocations: string[] = [];
 let currentStart = todayMidnight();
 // Static and single-file server mode both use the unnamed source.
@@ -84,6 +87,7 @@ let previousDraft: EntryFields | null = null;
 let editingCheckboxItems: { text: string; checked: boolean; sourceIndex?: number }[] = [];
 
 interface TagPicker {
+  input: HTMLInputElement;
   container: HTMLElement;
   getTags: () => string[];
   setTags: (tags: string[]) => void;
@@ -149,6 +153,7 @@ let revealedOccMove = false;
 let revealedOccNote = false;
 let revealedDescription = false;
 interface SourceSave {
+  drafts: Set<Draft>;
   pending: string | null;
   inFlight: string | null;
   promise: Promise<boolean> | null;
@@ -171,6 +176,7 @@ function buildQuickCaptureOverlay(): void {
   quickCaptureInputEl = document.createElement("input");
   quickCaptureInputEl.type = "text";
   quickCaptureInputEl.className = "quick-capture-input";
+  quickCaptureInputEl.addEventListener("input", () => rememberQuick());
   quickCaptureInputEl.placeholder = t("quickTaskCapture");
   quickCaptureInputEl.autocomplete = "off";
   quickCaptureInputEl.spellcheck = true;
@@ -206,6 +212,9 @@ function openQuickCapture(): void {
 
 function closeQuickCapture(): void {
   if (!quickCaptureOverlayEl || !quickCaptureInputEl) return;
+  rememberQuick(true);
+  quickDraft = undefined;
+  renderDrafts();
   quickCaptureOverlayEl.classList.remove("is-open");
   quickCaptureInputEl.value = "";
   if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
@@ -230,10 +239,15 @@ async function submitQuickCapture(): Promise<void> {
     return;
   }
 
+  rememberQuick(true);
+  const draft = quickDraft;
   quickCaptureInputEl.readOnly = true;
   if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
   try {
-    if (await queueSourceSave(captureFile, updated)) {
+    const saved = await queueSourceSave(captureFile, updated, draft);
+    if (draft !== quickDraft) return;
+    if (saved) {
+      quickDraft = undefined;
       quickCaptureInputEl.value = "";
     } else if (quickCaptureErrorEl) {
       quickCaptureErrorEl.textContent = t("couldNotSaveTask");
@@ -317,7 +331,18 @@ function buildAddPanel(): void {
   // Occurrence section (per-occurrence exceptions on a repeating entry)
   const occurrenceSection = makePanelSection(t("sectionOccurrence"), "occurrence");
   occurrenceSection.classList.add("occurrence-section");
-  form.appendChild(occurrenceSection);
+  const actions = document.createElement("div");
+  actions.className = "draft-actions";
+  actions.hidden = true;
+  const message = document.createElement("span");
+  message.setAttribute("role", "status");
+  const saveDraft = document.createElement("button");
+  saveDraft.type = "button";
+  saveDraft.onclick = () => void saveRecovered();
+  actions.append(message, saveDraft);
+  form.append(actions, occurrenceSection);
+  form.addEventListener("input", () => rememberPanel());
+  form.addEventListener("change", () => rememberPanel());
 
   const detailsSection = makePanelSection(t("sectionTaskDetails"), "details");
   form.appendChild(detailsSection);
@@ -347,8 +372,8 @@ function buildAddPanel(): void {
   taskState.select.addEventListener("change", () => {
     const state = TASK_STATES.find(value => value === taskState.select.value);
     if (editingLine !== null && state) {
-      const source = sourceContent(editingSourceFile);
-      void queueSourceSave(editingSourceFile, setTaskStateInSource(source, editingLine, state, getLocale()));
+      const source = editingContent();
+      void savePanelSource(setTaskStateInSource(source, editingLine, state, getLocale()));
     }
   });
   detailsSection.appendChild(taskState.container);
@@ -686,7 +711,8 @@ function buildAddPanel(): void {
     }
     disarmDeleteBtn();
     if (!findEditingEntry() || !canLeavePanel()) return;
-    const source = sourceContent(editingSourceFile);
+    const source = editingContent();
+    if (panelDraft) drafts.remove(panelDraft.id);
     void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine));
     closeInvalidatedEditPanel();
   });
@@ -1052,6 +1078,7 @@ function makeTagPicker(label: string, id: string): TagPicker {
 
   return {
     container,
+    input,
     getTags: () => [...selected],
     setTags: (tags: string[]) => {
       selected = [...tags];
@@ -1424,20 +1451,47 @@ function restoreFocusAfterPanelClose(): void {
   }
 }
 
-function queueSourceSave(file: string, updated: string): Promise<boolean> {
+function pendingDraft(draft: Draft) {
+  return [...sourceSaves.values()].some(save => save.drafts.has(draft));
+}
+
+function savePanelSource(updated: string): Promise<boolean> {
+  if (recovering && panelDraft) {
+    panelDraft.working = updated;
+    drafts.put(panelDraft);
+    rememberPanel();
+    return Promise.resolve(true);
+  }
+  const saving = queueSourceSave(editingSourceFile, updated, panelDraft);
+  if (panelDraft && pendingDraft(panelDraft) && !drafts.items.has(panelDraft.id)) rememberPanel();
+  return saving;
+}
+
+function queueSourceSave(file: string, updated: string, draft?: Draft): Promise<boolean> {
   const existing = sourceSaves.get(file);
   if (updated === sourceContent(file)) return existing?.promise ?? Promise.resolve(true);
   if (exceedsLimit(updated)) {
-    preserveDraft(file, updated);
+    if (draft) {
+      draft.failed = true;
+      if (draft === panelDraft && draft.line !== null && !recovering) {
+        const h = parseDocument(updated).headings.find(h => h.line.number === draft.line);
+        if (h) {
+          draft.working = updated.slice(h.line.start, h.sectionEnd);
+          editingLine = 1;
+          recovering = true;
+        }
+      }
+      rememberPanel(true);
+    }
     alert("Source exceeds the 4 MB limit.");
     return Promise.resolve(false);
   }
 
-  const save = existing ?? { pending: null, inFlight: null, promise: null };
+  const save: SourceSave = existing ?? { pending: null, inFlight: null, promise: null, drafts: new Set() };
+  if (draft) save.drafts.add(draft);
   save.pending = updated;
   sourceSaves.set(file, save);
   save.promise ??= drainSourceSaves(file, save);
-  // Keep rendered line numbers aligned with the text the next edit will use.
   renderSourceAgenda();
   return save.promise;
 }
@@ -1450,35 +1504,74 @@ async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean
       save.inFlight = updated;
       if (!await persistSource(file, updated, save)) {
         if (sourceSaves.get(file) === save) {
-          invalidateSourceSave(file);
+          invalidateSourceSave(file, false);
           renderSourceAgenda();
         }
         return false;
       }
+      if (sourceSaves.get(file) !== save) return false;
       save.inFlight = null;
+      // A newer queued version includes the earlier edits. Only acknowledge
+      // the final version, and never clear an incomplete form on a late PUT.
+      const earlier = save.pending !== null ? parseDocument(updated) : null;
+      for (const draft of save.drafts) {
+        if (draft.line !== null && draft.file === file && !draft.copying) {
+          const h = earlier?.headings.find(h => h.line.number === draft.line);
+          const section = earlier ? h && { start: h.line.start, end: h.sectionEnd }
+            : sections.get(file)?.get(draft.line);
+          if (section) {
+            draft.original = updated.slice(section.start, section.end);
+            draft.version = revision(file);
+          }
+        }
+        if (save.pending !== null || draft.incomplete || (draft.submitted && draft.submitted !== JSON.stringify(draft.form))) {
+          if (drafts.items.has(draft.id)) drafts.put(draft);
+          continue;
+        }
+        if (draft === panelDraft && draft.form) initialCapture = JSON.stringify(draft.form);
+        drafts.remove(draft.id);
+      }
     }
     return sourceSaves.get(file) === save;
   } finally {
-    if (sourceSaves.get(file) === save) sourceSaves.delete(file);
+    if (sourceSaves.get(file) === save) {
+      sourceSaves.delete(file);
+      renderDrafts();
+    }
   }
 }
 
-function invalidateSourceSave(file: string): void {
-  const editing = editingLine !== null && editingSourceFile === file;
+function invalidateSourceSave(file: string, external = true): void {
   const save = sourceSaves.get(file);
-  const local = save?.pending ?? save?.inFlight;
-  const invalid = editing && hasInvalidDraft();
-  if (local != null || invalid) preserveDraft(file, local, invalid);
+  const editing = editingLine !== null && editingSourceFile === file;
+  if (editing) rememberPanel(true);
+  for (const draft of save?.drafts ?? []) {
+    draft.failed = true;
+    drafts.put(draft, true);
+  }
   sourceSaves.delete(file);
-  if (editing) closeInvalidatedEditPanel();
+  if (editing && !recovering) {
+    if (external) closeInvalidatedEditPanel();
+    else if (panelDraft?.working) {
+      editingLine = 1;
+      recovering = true;
+      updateDraftActions();
+    }
+  }
+  renderDrafts();
 }
 
 function scheduleEditAutosave(): void {
+  applyPanelEdits();
+  rememberPanel();
+}
+
+function applyPanelEdits(): void {
   if (editingLine === null) return;
   if (!addPanelEl?.classList.contains("is-editing")) return;
   const fields = readPanelFields();
   if (!fields) return;
-  const source = sourceContent(editingSourceFile);
+  const source = editingContent();
   const entry = findEditingEntry();
   if (!entry || !previousDraft) return;
   const selected = selectedTimestamp(entry);
@@ -1499,7 +1592,7 @@ function scheduleEditAutosave(): void {
     boxes: boxes.map(b => b.sourceIndex), onMap: map => { mapOffset = map; },
   });
   if (updated === source) return;
-  void queueSourceSave(editingSourceFile, updated);
+  void savePanelSource(updated);
   const after = findEditingEntry();
   if (!after) return;
   const choices = entryDates(after);
@@ -1562,6 +1655,9 @@ function formatRepeaterValue(repeater?: OrgRepeater | null): string {
 
 /** Return the entry currently open in the edit panel. */
 function findEditingEntry() {
+  if (recovering && panelDraft?.working !== undefined) {
+    return projectEntries(parseDocument(panelDraft.working), editingSourceFile).find(e => e.sourceLineNumber === editingLine);
+  }
   return entries.find(e => e.sourceFile === editingSourceFile && e.sourceLineNumber === editingLine);
 }
 
@@ -1620,7 +1716,10 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   syncPriorityStepper(refs.priorityGroup);
   refs.syncVisibility();
 
-  initialCapture = panelSnapshot();
+  panelDraft = newDraft(captureFile, null);
+  recovering = false;
+  updateDraftActions();
+  initialCapture = JSON.stringify(panelSnapshot());
   refs.titleInput.setAttribute("autofocus", "");
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
@@ -1638,7 +1737,7 @@ function tsToDateTimeDisplay(ts: { date: string; startTime: string | null; endTi
   return t ? `${d} ${t}` : d;
 }
 
-function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string | null = null, offset?: number): void {
+function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string | null = null, offset?: number, draft?: Draft): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -1654,9 +1753,15 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
   revealedOccNote = false;
   revealedDescription = false;
 
-  const entry = entries.find(e => e.sourceFile === sourceFile && e.sourceLineNumber === sourceLine);
+  const entry = draft?.working !== undefined
+    ? projectEntries(parseDocument(draft.working), sourceFile).find(e => e.sourceLineNumber === sourceLine)
+    : entries.find(e => e.sourceFile === sourceFile && e.sourceLineNumber === sourceLine);
   if (!entry) return;
 
+  recovering = !!draft;
+  const section = sections.get(sourceFile)?.get(sourceLine);
+  panelDraft = draft ?? { ...newDraft(sourceFile, sourceLine), version: revision(sourceFile),
+    original: section && sourceContent(sourceFile).slice(section.start, section.end) };
   editingLine = sourceLine;
   editingSourceFile = sourceFile;
   previousDraft = null;
@@ -1729,6 +1834,8 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
 
   previousDraft = readPanelFields();
   refs.syncVisibility();
+  initialCapture = JSON.stringify(panelSnapshot());
+  updateDraftActions();
 
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
@@ -1967,11 +2074,11 @@ async function toggleOccurrenceSkipped(): Promise<void> {
   if (editingLine === null || editingBaseDate === null || !addPanelRefs) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const baseSource = sourceContent(editingSourceFile);
+  const baseSource = editingContent();
   const updated = addPanelRefs.skipCheckbox.checked
     ? writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, "cancelled")
     : writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, null);
-  await queueSourceSave(editingSourceFile, updated);
+  await savePanelSource(updated);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
 
@@ -1981,11 +2088,11 @@ async function toggleOccurrenceIsLast(): Promise<void> {
   if (!entry) return;
   const nextBaseKey = nextOccurrenceBoundary(selectedTimestamp(entry) ?? null, editingBaseDate);
   if (nextBaseKey === null) return;
-  const baseSource = sourceContent(editingSourceFile);
+  const baseSource = editingContent();
   const updated = addPanelRefs.endSeriesCheckbox.checked
     ? writeOccurrenceProperty(baseSource, entry, "SERIES-UNTIL", nextBaseKey)
     : writeOccurrenceProperty(baseSource, entry, "SERIES-UNTIL", null);
-  await queueSourceSave(editingSourceFile, updated);
+  await savePanelSource(updated);
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
 
@@ -1993,8 +2100,8 @@ async function applyOverride(value: string, opts: { resetInput?: boolean } = {})
   if (editingLine === null || editingBaseDate === null) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const updated = writeOccurrenceProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-${editingBaseDate}`, value);
-  await queueSourceSave(editingSourceFile, updated);
+  const updated = writeOccurrenceProperty(editingContent(), entry, `EXCEPTION-${editingBaseDate}`, value);
+  await savePanelSource(updated);
   refreshOccurrenceSection({ resetOccurrenceInput: opts.resetInput ?? true });
 }
 
@@ -2002,8 +2109,8 @@ async function applyNote(text: string): Promise<void> {
   if (editingLine === null || editingBaseDate === null) return;
   const entry = findEditingEntry();
   if (!entry) return;
-  const updated = writeOccurrenceProperty(sourceContent(editingSourceFile), entry, `EXCEPTION-NOTE-${editingBaseDate}`, text);
-  await queueSourceSave(editingSourceFile, updated);
+  const updated = writeOccurrenceProperty(editingContent(), entry, `EXCEPTION-NOTE-${editingBaseDate}`, text);
+  await savePanelSource(updated);
   refreshOccurrenceSection();
 }
 
@@ -2014,95 +2121,314 @@ async function clearException(which: "override" | "note"): Promise<void> {
   const key = which === "override"
     ? `EXCEPTION-${editingBaseDate}`
     : `EXCEPTION-NOTE-${editingBaseDate}`;
-  const updated = writeOccurrenceProperty(sourceContent(editingSourceFile), entry, key, null);
-  await queueSourceSave(editingSourceFile, updated);
+  const updated = writeOccurrenceProperty(editingContent(), entry, key, null);
+  await savePanelSource(updated);
   refreshOccurrenceSection({ resetOccurrenceInput: which === "override" });
 }
 
-// Keep raw inputs too. An invalid date can prevent the entire form from
-// reaching the source queue, including a newly typed description.
-function panelSnapshot(): string {
+// Raw input survives validation failures. The working source is kept private
+// so reopening an edit never replaces the live agenda or sends a request.
+function panelSnapshot() {
   const r = addPanelRefs!;
-  return JSON.stringify({
-    title: r.titleInput.value, description: r.bodyTextarea.value,
-    when: r.when.input.value,
-    dates: extraDates.map(row => [row.field.input.value, row.end?.input.value, row.repeat?.value]),
-    scheduled: r.sched.input.value, deadline: r.dead.input.value,
+  return {
+    type: checkedRadioValue(r.typeGroup, "add-type", "todo") as "event" | "todo",
+    status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
+    when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
+    dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
+      end: row.end?.input.value, repeat: row.repeat?.value })),
     repeat: [r.repeatSelect.value, r.schedRepeatSelect.value, r.deadRepeatSelect.value],
-    priority: editingPriority, tags: r.tagPicker.getTags(), checklist: editingCheckboxItems,
-    ...(editingBaseDate && { base: editingBaseDate, move: r.occurrenceInput.value, note: r.noteTextarea.value }),
-  }, null, 2);
+    priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
+    checklist: editingCheckboxItems.map(item => ({ ...item })),
+    ...(editingBaseDate && {
+      base: editingBaseDate, move: r.occurrenceInput.value, note: r.noteTextarea.value,
+      skipped: r.skipCheckbox.checked, last: r.endSeriesCheckbox.checked,
+    }),
+  };
 }
 
+type PanelSnapshot = ReturnType<typeof panelSnapshot>;
+interface Draft extends DraftRecord {
+  file: string;
+  line: number | null;
+  form?: PanelSnapshot;
+  quick?: string;
+  // Only this heading and its own section are needed for offline editing.
+  version?: string;
+  original?: string;
+  working?: string;
+  offset?: number;
+  failed?: boolean;
+  incomplete?: boolean;
+  copying?: boolean;
+  submitted?: string;
+}
+let scope = "static";
+const drafts = new DraftStore<Draft>(renderDrafts);
+let panelDraft: Draft | undefined;
+let quickDraft: Draft | undefined;
+let recovering = false;
 let initialCapture = "";
+
+function newDraft(file: string, line: number | null): Draft {
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+  return { id, updated: Date.now(), scope, file, line };
+}
+
+function revision(file: string) {
+  const data = sources.get(file);
+  return serverMode ? data?.version : data?.content;
+}
+
+function editingContent() {
+  return recovering ? panelDraft!.working! : sourceContent(editingSourceFile);
+}
+
+function rememberPanel(immediate = false) {
+  if (!addPanelEl?.open || !panelDraft || !addPanelEl.isConnected) return;
+  const form = panelSnapshot();
+  const draft = panelDraft;
+  const serialized = JSON.stringify(form);
+  if (!recovering && !pendingDraft(draft) && serialized === initialCapture) {
+    drafts.remove(draft.id);
+    return;
+  }
+  if (drafts.items.has(draft.id) && !pendingDraft(draft) && serialized === JSON.stringify(draft.form)) {
+    if (immediate) drafts.flush();
+    return;
+  }
+  if (editingLine !== null) {
+    const section = recovering ? undefined : sections.get(draft.file)?.get(editingLine);
+    if (section) draft.working = editingContent().slice(section.start, section.end);
+    const entry = findEditingEntry();
+    const offset = entry && selectedTimestamp(entry)?.offset;
+    draft.offset = offset === undefined ? undefined : offset - (section?.start ?? 0);
+  }
+  draft.form = form;
+  draft.incomplete = hasInvalidDraft() || !!form.tagQuery;
+  draft.updated = Date.now();
+  drafts.put(draft, immediate);
+  updateDraftActions();
+}
+
+function rememberQuick(immediate = false) {
+  if (!isQuickCaptureOpen() || !quickCaptureInputEl?.isConnected || quickCaptureInputEl.readOnly) return;
+  const text = quickCaptureInputEl.value;
+  if (!text) {
+    if (quickDraft) drafts.remove(quickDraft.id);
+    quickDraft = undefined;
+    return;
+  }
+  if (quickDraft?.quick === text) {
+    if (immediate) drafts.flush();
+    return;
+  }
+  quickDraft ??= newDraft(captureFile, null);
+  if (drafts.volatile && quickCaptureErrorEl) quickCaptureErrorEl.textContent = t("draftVolatile");
+  quickDraft.quick = text;
+  quickDraft.updated = Date.now();
+  drafts.put(quickDraft, immediate);
+}
 
 function hasInvalidDraft(): boolean {
   const move = addPanelRefs!.occurrenceInput.value;
   if (editingBaseDate && move.trim() && !parseOccurrenceOverrideInput(move, editingBaseDate)) return true;
-  return !readPanelFields() && (editingLine !== null || panelSnapshot() !== initialCapture);
+  return !readPanelFields() && (editingLine !== null || JSON.stringify(panelSnapshot()) !== initialCapture);
 }
 
 function canLeavePanel(): boolean {
   return !hasInvalidDraft() || window.confirm(t("discardInvalid"));
 }
 
-// Keep each rejection separate from the live agenda and from subsequent saves.
-function preserveDraft(file: string, source?: string | null, includePanel = false): void {
-  let tray = document.querySelector<HTMLElement>(".drafts");
-  if (!tray) {
-    tray = document.createElement("aside");
-    tray.className = "drafts";
-    document.body.append(tray);
+function restoreForm(form: PanelSnapshot) {
+  const r = addPanelRefs!;
+  r.titleInput.value = form.title;
+  r.taskState.value = form.status;
+  r.bodyTextarea.value = form.description;
+  r.when.input.value = form.when;
+  r.sched.input.value = form.scheduled;
+  r.dead.input.value = form.deadline;
+  [r.repeatSelect.value, r.schedRepeatSelect.value, r.deadRepeatSelect.value] = form.repeat;
+  for (const row of extraDates) {
+    const saved = form.dates.find(date => date.key === row.key);
+    if (!saved) continue;
+    row.field.input.value = saved.start;
+    refreshDateTimeInput(row.field);
+    if (row.repeat) row.repeat.value = saved.repeat ?? "";
+    if (row.end) {
+      row.end.input.value = saved.end ?? "";
+      refreshDateTimeInput(row.end);
+    }
   }
-  const draft = document.createElement("details");
-  const summary = document.createElement("summary");
-  summary.textContent = [t("unsavedDraft"), file].filter(Boolean).join(" · ");
-  draft.append(summary);
-  for (const value of [includePanel ? panelSnapshot() : null, source]) {
-    if (value == null) continue;
-    const copy = document.createElement("textarea");
-    copy.readOnly = true;
-    copy.value = value;
-    copy.setAttribute("aria-label", summary.textContent);
-    copy.addEventListener("focus", () => copy.select());
-    draft.append(copy);
+  editingPriority = form.priority;
+  syncPriorityStepper(r.priorityGroup);
+  r.tagPicker.setTags(form.tags);
+  r.tagPicker.input.value = form.tagQuery;
+  editingCheckboxItems = form.checklist.map(item => ({ ...item }));
+  rebuildCheckboxUI(r.checkboxSection);
+  revealedTags ||= !!form.tagQuery;
+  revealedSched ||= !!form.scheduled;
+  revealedDead ||= !!form.deadline;
+  if (form.base) {
+    revealedOccMove = !!form.move;
+    revealedOccNote = !!form.note;
+    r.occurrenceInput.value = form.move ?? "";
+    updateDateTimePreview(r.occurrenceInput, r.occurrencePreview, form.base);
+    refreshOccurrenceSection();
+    r.noteTextarea.value = form.note ?? "";
   }
-  const discard = document.createElement("button");
-  discard.textContent = t("discardDraft");
-  discard.onclick = () => {
-    draft.remove();
-    if (!tray.childElementCount) tray.remove();
-  };
-  draft.append(discard);
-  tray.prepend(draft);
-  draft.open = true;
+  r.syncVisibility();
 }
 
+function openDraft(draft: Draft) {
+  if (addPanelEl?.open || isQuickCaptureOpen()) return;
+  if (draft.quick !== undefined) {
+    quickDraft = draft;
+    quickCaptureInputEl!.value = draft.quick;
+    openQuickCapture();
+  } else if (draft.form) {
+    if (draft.line === null) openAddPanel(null, null, draft.form.type);
+    else openEditPanel(1, draft.file, draft.form.base, draft.offset, draft);
+    panelDraft = draft;
+    recovering = true;
+    restoreForm(draft.form);
+    updateDraftActions();
+  }
+  renderDrafts();
+}
+
+function needsCopy(draft: Draft) {
+  if (draft.line === null) return false;
+  const section = sections.get(draft.file)?.get(draft.line);
+  return !section || draft.version !== revision(draft.file) ||
+    draft.original !== sourceContent(draft.file).slice(section.start, section.end);
+}
+
+function updateDraftActions() {
+  const area = addPanelEl?.querySelector<HTMLElement>(".draft-actions");
+  if (!area) return;
+  const draft = panelDraft;
+  const warning = drafts.volatile && draft && drafts.items.has(draft.id);
+  area.hidden = !recovering && !warning;
+  addPanelDeleteBtnEl!.hidden = recovering;
+  if (!draft || area.hidden) return;
+  const copy = needsCopy(draft);
+  area.querySelector("span")!.textContent = [
+    warning ? t("draftVolatile") : "",
+    recovering ? t(copy ? "draftConflict" : draft.failed ? "draftFailed" : "unsavedDraft") : "",
+  ].filter(Boolean).join(" ");
+  const save = area.querySelector("button")!;
+  save.disabled = sourceSaves.has(copy || draft.line === null ? captureFile : draft.file);
+  save.hidden = !recovering;
+  save.textContent = t(copy ? "saveCopy" : draft.failed ? "retryDraft" : "save");
+}
+
+async function saveRecovered() {
+  if (!recovering || !panelDraft || !addPanelEl) return;
+  const draft = panelDraft;
+  const area = addPanelEl.querySelector<HTMLElement>(".draft-actions")!;
+  const opts = panelOptions({ focusInvalid: true });
+  if (addPanelRefs!.tagPicker.input.value.trim()) {
+    addPanelRefs!.tagPicker.focus();
+    area.querySelector("span")!.textContent = t("draftTag");
+    return;
+  }
+  if (!opts || hasInvalidDraft()) {
+    area.querySelector("span")!.textContent = t("draftInvalid");
+    return;
+  }
+  const copy = needsCopy(draft);
+  const file = copy || draft.line === null ? captureFile : draft.file;
+  if (sourceSaves.has(file)) return;
+  let updated: string;
+  if (draft.line === null) {
+    updated = appendAgendaItemToSource(sourceContent(file), formatCapture(panelFields(opts), opts.level));
+  } else {
+    scheduleEditAutosave();
+    if (!draft.working || !draft.original) return;
+    if (copy) {
+      const entry = findEditingEntry();
+      if (!entry) return;
+      // A new heading must not claim the original's identifiers.
+      const section = removeProperty(removeProperty(draft.working, entry, "ID"), entry, "CUSTOM_ID");
+      updated = appendAgendaItemToSource(sourceContent(file), section);
+    } else {
+      const restored = restoreSection(sourceContent(file), draft.line, draft.original, draft.working);
+      if (restored === null) return;
+      updated = restored;
+    }
+  }
+  rememberPanel(true);
+  const button = area.querySelector("button")!;
+  button.disabled = true;
+  draft.copying = copy;
+  const snapshot = JSON.stringify(draft.form);
+  draft.submitted = snapshot;
+  const ok = await queueSourceSave(file, updated, draft);
+  delete draft.submitted;
+  button.disabled = false;
+  if (panelDraft !== draft) return;
+  if (ok && snapshot === JSON.stringify(panelSnapshot())) {
+    drafts.remove(draft.id);
+    closeInvalidatedEditPanel();
+  } else updateDraftActions();
+}
+
+function renderDrafts() {
+  updateDraftActions();
+  document.querySelector(".drafts")?.remove();
+  if (!agendaLoaded) return;
+  const tray = document.createElement("aside");
+  tray.className = "drafts";
+  const items = [...drafts.items.values()].sort((a, b) => b.updated - a.updated);
+  for (const draft of items) {
+    if (draft === panelDraft || draft === quickDraft || pendingDraft(draft)) continue;
+    const row = document.createElement("div");
+    const open = document.createElement("button");
+    open.className = "draft-open";
+    const title = draft.form?.title || draft.quick || draft.file || t("unsavedChanges");
+    open.textContent = t("unsavedDraft") + " · " + title;
+    open.title = t("resumeDraft");
+    open.onclick = () => openDraft(draft);
+    const discard = document.createElement("button");
+    discard.className = "draft-discard";
+    discard.textContent = t("discardDraft");
+    discard.onclick = () => drafts.remove(draft.id);
+    row.append(open, discard);
+    tray.append(row);
+  }
+  if (!tray.childElementCount) return;
+  if (drafts.volatile) tray.append(t("draftVolatile"));
+  document.querySelector("#agenda")?.firstElementChild?.after(tray);
+}
+
+function flushDrafts() {
+  rememberPanel();
+  rememberQuick();
+  drafts.flush();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushDrafts();
+});
+window.addEventListener("pagehide", flushDrafts);
 window.addEventListener("beforeunload", event => {
-  if (sourceSaves.size || document.querySelector(".drafts") ||
-      (addPanelEl?.open && (editingLine === null ? panelSnapshot() !== initialCapture : hasInvalidDraft()))) {
+  flushDrafts();
+  if (sourceSaves.size || drafts.unsettled || (drafts.volatile && drafts.items.size)) {
     event.preventDefault();
     event.returnValue = true;
   }
 });
 
 function closeAddPanel(): void {
-  if (!addPanelEl || !canLeavePanel()) return;
-  if (editingLine === null) {
+  if (!addPanelEl) return;
+  rememberPanel(true);
+  if (editingLine === null && !recovering) {
     const opts = panelOptions({ focusInvalid: false });
-    const orgText = opts && formatCapture(panelFields(opts), opts.level);
-    if (orgText !== null) {
-      const before = sourceContent(captureFile);
-      void queueSourceSave(captureFile, appendAgendaItemToSource(before, orgText));
+    if (opts && !addPanelRefs!.tagPicker.input.value.trim()) {
+      const orgText = formatCapture(panelFields(opts), opts.level);
+      void queueSourceSave(captureFile, appendAgendaItemToSource(sourceContent(captureFile), orgText), panelDraft);
     }
   }
-  disarmDeleteBtn();
-  addPanelEl.classList.remove("is-open");
-  addPanelEl.close();
-  editingLine = null;
-  editingBaseDate = null;
-
-  restoreFocusAfterPanelClose();
+  closeInvalidatedEditPanel();
 }
 
 function closeInvalidatedEditPanel(): void {
@@ -2114,6 +2440,9 @@ function closeInvalidatedEditPanel(): void {
   addPanelEl.classList.remove("is-editing");
   addPanelEl.classList.remove("has-occurrence");
   if (addPanelEl.open) addPanelEl.close();
+  panelDraft = undefined;
+  recovering = false;
+  renderDrafts();
   restoreFocusAfterPanelClose();
 }
 
@@ -2310,6 +2639,8 @@ async function init(): Promise<void> {
   // If a local Mediant server is running, hydrate from the configured
   // Org file and skip the textarea input screen entirely.
   const isServer = await probeServer();
+  if (!isServer) scope = "static";
+  drafts.open(scope);
   if (isServer) {
     currentStart = todayMidnight();
     render();
@@ -2401,6 +2732,9 @@ async function readServerSources(): Promise<{ files: Map<string, SourceData>; in
   if (!response.ok) return null;
   const data = await response.json() as ServerSourceData;
   const key = response.headers?.get?.("Mediant-Push-Key");
+  const target = "server:" + (response.headers?.get?.("Mediant-Draft-Scope") ?? ("files" in data ? "directory" : "file"));
+  if (serverMode && scope !== target) return null;
+  scope = target;
   if (!serverMode && key) {
     void configurePush(key).then(() => {
       if (agendaLoaded) render();
@@ -2438,16 +2772,19 @@ async function persistSource(file: string, content: string, save: SourceSave): P
     const version = sources.get(file)?.version ?? "";
     const response = await fetch("/api/source", {
       method: "PUT",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        ...(/^server:[a-f0-9]{64}$/.test(scope) ? { "Mediant-Draft-Scope": scope.slice(7) } : {}),
+      },
       body: JSON.stringify({ content, version, ...(file ? { path: file } : {}) }),
     });
     if (response.status === 409) {
-      alert("File was modified externally; reloading from disk.");
+      if (!save.drafts.size) alert("File was modified externally; reloading from disk.");
       await reloadFromServer();
       return false;
     }
     if (!response.ok) {
-      alert(`Failed to save: ${response.status} ${response.statusText}`);
+      if (!save.drafts.size) alert(`Failed to save: ${response.status} ${response.statusText}`);
       return false;
     }
     const result = await response.json() as { version: string };
@@ -2458,7 +2795,7 @@ async function persistSource(file: string, content: string, save: SourceSave): P
     sources.set(file, { content, version: result.version });
     return true;
   } catch (e) {
-    alert(`Save failed: ${(e as Error).message}`);
+    if (!save.drafts.size) alert(`Save failed: ${(e as Error).message}`);
     return false;
   }
 }
@@ -2541,8 +2878,10 @@ function refreshLocalReminders(): void {
 function refreshEntries(): void {
   const files = [...new Set([...sources.keys(), ...sourceSaves.keys()])].sort();
   unclosedLocations = [];
+  sections.clear();
   entries = files.flatMap(file => {
     const doc = parseDocument(sourceContent(file));
+    sections.set(file, new Map(doc.headings.map(h => [h.line.number, { start: h.line.start, end: h.sectionEnd }])));
     for (const { open } of doc.unclosed) {
       unclosedLocations.push(`${file ? file + ":" : ""}${open.number} · ${open.text.trim().slice(0, 80)}`);
     }
@@ -2586,6 +2925,7 @@ function render(): void {
     monthAhead,
     hideDeadlines,
   });
+  renderDrafts();
   if (keepSettings) container.querySelector(".agenda-settings-menu")?.setAttribute("open", "");
 }
 

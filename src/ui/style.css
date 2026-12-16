@@ -2145,30 +2145,39 @@ body:has(.add-panel[open]) {
   }
 }
 
-.drafts {
-  position: fixed;
-  z-index: 1000;
-  inset: auto 1rem 1rem auto;
-  width: min(32rem, 100% - 2rem);
-  max-height: 50vh;
-  overflow: auto;
+.drafts, .draft-actions {
   background: var(--bg-card);
-  box-shadow: var(--panel-shadow);
   border: 1px solid var(--border);
   border-radius: .6rem;
-  padding: 1rem;
+  margin-block: .75rem;
+  padding: .45rem .75rem;
+  color: var(--text-dim);
+  font-size: .9rem;
   overflow-wrap: anywhere;
 }
 
-.drafts summary, .drafts button { cursor: pointer; }
-.drafts button { padding: .4rem; }
-.drafts textarea {
-  display: block;
-  width: 100%;
-  height: 10rem;
-  margin: .6rem 0;
-  font: .9rem var(--font-mono);
+.drafts > div, .draft-actions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
 }
+
+.drafts button, .draft-actions button {
+  cursor: pointer;
+  font: inherit;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding-block: .6rem;
+}
+
+.draft-open { flex: 1; min-width: 0; }
+.drafts .draft-discard { color: var(--text-dim); font-size: .82rem; }
+.draft-actions button { flex-shrink: 0; }
+.drafts button:hover, .draft-actions button:hover { text-decoration: underline; }
+.add-panel.is-editing .add-delete-btn[hidden] { display: none; }
 
 .source-warning {
   margin-block: 1rem;

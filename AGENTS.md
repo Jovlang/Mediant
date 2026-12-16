@@ -39,6 +39,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | `src/reminders.ts` | Shared reminder selection from bounded agenda occurrences. Vite also builds the server entry in `dist/server/reminders.js`. |
 | `src/ui/push.ts`, `public/push-worker.js` | Device subscription management, background notification display and click handling. |
 | `server/push.mjs` | Server-local scheduling, per-target VAPID keys, subscriptions, receipts and delivery via `web-push`. |
+| `src/ui/drafts.ts` | IndexedDB storage for browser-local drafts, with bounded debounce, explicit flush and in-memory fallback. |
 | `src/ui/notifications.ts` | Stores notification preference, requests permission, and schedules reminders for eligible timed items today. |
 | `src/i18n.ts` | English, Norwegian, Italian, and German UI strings, locale detection, and locale persistence (`mediant-locale`). |
 | `src/ui/style.css` | Styles for the agenda, settings, quick capture, and side panel. |
@@ -125,6 +126,7 @@ The capture form writes conventional new headings. Existing entries are edited a
 - **Settings.** The menu holds status, tag visibility, empty-day visibility, completed and skipped visibility, deadline placement, range length, notifications, and language. Checked checklist rows are hidden with **Hide completed & skipped**. **Hide empty days** applies after filtering and removes the day container when all days are empty. See [Local storage](docs/BROWSER.md#local-storage) for preference keys.
 - **Notifications.** Reminders are independent of filters and navigation. Exclude skipped occurrences and closed tasks. With `MEDIANT_VAPID_SUBJECT`, the server checks today and tomorrow in server local time and sends Web Push one hour before each start. Otherwise browser timers cover today. See [Web Push reminders](README.md#web-push-reminders).
 - **Capture and edit.** `q` opens quick capture. `Enter` saves a task, clears the field on success, and keeps it focused. Quick capture accepts status prefixes or inline states, priorities, tags, scheduled dates, deadlines and active timestamps. It shares `src/dateInput.ts` with the editor. `a` or **Write** opens the add panel, which captures valid input when closed. Existing entries autosave valid edits as fields change. The editor keeps the original task/event type. New tasks and events append under `* Tasks` or `* Events` in the capture source.
+- **Drafts.** Preserve raw forms and quick captures while typing, including invalid input. Flush on pagehide and hidden visibility. Reopening a draft is local. Require explicit submission, preserve newer input across save acknowledgements, and offer a separate copy on conflict. The CLI's `Mediant-Draft-Scope` header scopes IndexedDB to the target path and guards writes after a server target switch. See [Unsaved changes](docs/BROWSER.md#unsaved-changes).
 - **Date fields.** See [Date input shorthand](docs/BROWSER.md#date-input-shorthand) for supported date and time forms and locale tokens. Keep display labels centralized in `src/dateLabels.ts`.
 - **Keyboard.** See [Keyboard shortcuts](README.md#keyboard-shortcuts) for global keys. Text inputs, textareas, selects, and other editable controls suspend them. The tag picker supports arrow keys and Enter to select a suggestion, plus Backspace in an empty tag field to remove the last selected tag.
 
@@ -144,6 +146,7 @@ Vitest covers the parser, agenda, browser, and server. The CLI suite opens local
 - `src/ui/__tests__/notifications.test.ts` — notification preference, permission handling, and scheduling behavior
 - `src/__tests__/i18n.test.ts` — locale detection (en/nb/it/de), stored locale preference, string lookup, and fallback behavior
 - `src/__tests__/main.test.ts` — browser-level integration for static mode, TODO toggles, series editing, occurrence exceptions, and persistence
+- `src/__tests__/drafts.test.ts` — IndexedDB recovery across restarts, target isolation, incomplete input, explicit retry, conflicts and discard
 - `src/__tests__/main-server.test.ts` — browser-level integration for server mode single-file and directory writes, captures, and per-file save queues during SSE reloads
 - `server/push.test.ts` — encrypted delivery, restart persistence, expiry, retries and occurrence selection
 - `server/cli.test.ts` — CLI/server behavior for static serving, default `Mediant.org` selection, source API shape, per-file writes and version conflicts, and SSE for edits and directory membership changes

@@ -1,0 +1,201 @@
+// @vitest-environment happy-dom
+import { IDBFactory } from "fake-indexeddb";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const el = <T extends HTMLElement = HTMLElement>(selector: string) => {
+  const node = document.querySelector<T>(selector);
+  expect(node, selector).not.toBeNull();
+  return node!;
+};
+function type(selector: string, value: string) {
+  const field = el<HTMLInputElement>(selector);
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+async function boot() {
+  vi.resetModules();
+  document.body.innerHTML = '<div id="agenda"></div>';
+  await import("../main.ts");
+  await vi.waitFor(() => expect(document.querySelector(".item-title")).not.toBeNull());
+}
+async function stored(): Promise<Array<{ form: { title: string; deadline: string; description: string }; quick?: string }>> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("mediant-drafts");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      const read = db.transaction("drafts").objectStore("drafts").getAll();
+      read.onsuccess = () => { db.close(); resolve(read.result); };
+      read.onerror = () => reject(read.error);
+    };
+  });
+}
+let source: string;
+let target: string;
+let writes: string[];
+let save: (content: string) => Promise<Response>;
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("EventSource", class {});
+  localStorage.clear();
+  source = "* Tasks\n** TODO Original\n** TODO Other\n";
+  target = "a";
+  writes = [];
+  save = async content => {
+    source = content;
+    return Response.json({ version: "saved" });
+  };
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, opts?: RequestInit) => {
+    if (opts?.method === "PUT") {
+      const { content } = JSON.parse(String(opts.body));
+      writes.push(content);
+      return save(content);
+    }
+    return Response.json({ content: source, version: "base" }, { headers: { "Mediant-Draft-Scope": target } });
+  }));
+});
+
+it("persists incomplete capture during typing, flushes on pagehide and scopes it to the target", async () => {
+  await boot();
+  el(".add-item-btn").click();
+  type("#add-title", "New task");
+  type("#add-dead", "31/0");
+  await vi.waitFor(async () => expect((await stored())[0]?.form.deadline).toBe("31/0"));
+  type("#add-description", "unfinished ");
+  window.dispatchEvent(new Event("pagehide"));
+  expect((await stored())[0].form.description).toBe("unfinished ");
+  target = "b";
+  await boot();
+  expect(document.querySelector(".draft-open")).toBeNull();
+  target = "a";
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-title").value).toBe("New task");
+  expect(el<HTMLInputElement>("#add-dead").value).toBe("31/0");
+  expect(el<HTMLTextAreaElement>("#add-description").value).toBe("unfinished ");
+  el(".draft-actions button").click();
+  expect(writes).toEqual([]);
+  type("#add-dead", "31/01/2027");
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(async () => expect(await stored()).toEqual([]));
+  expect(writes).toHaveLength(1);
+  expect(source).toContain("** TODO New task");
+});
+
+it("keeps the editor on a network failure and retries only on request", async () => {
+  const success = save;
+  save = async () => { throw new Error("Offline"); };
+  await boot();
+  el(".item-title").click();
+  type("#add-title", "Offline title");
+  await vi.waitFor(() => expect(el(".draft-actions button").textContent).toBe("Retry"));
+  expect(el<HTMLDialogElement>("dialog").open).toBe(true);
+  save = success;
+  type("#add-description", "More notes");
+  window.dispatchEvent(new Event("online"));
+  expect(writes).toHaveLength(1);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(el<HTMLDialogElement>("dialog").open).toBe(false));
+  expect(source).toContain("Offline title");
+  expect(source).toContain("More notes");
+  expect(source).toContain("** TODO Other");
+  expect(await stored()).toEqual([]);
+});
+
+it("retains newer incomplete fields after an older successful save and persists discard", async () => {
+  let resolve!: (response: Response) => void;
+  save = () => new Promise(done => { resolve = done; });
+  await boot();
+  el(".item-title").click();
+  type("#add-title", "Saved");
+  type("#add-dead", "12/");
+  el("dialog").dispatchEvent(new Event("cancel"));
+  resolve(Response.json({ version: "saved" }));
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  expect((await stored())[0].form.deadline).toBe("12/");
+  el(".draft-discard").click();
+  expect(await stored()).toEqual([]);
+  await boot();
+  expect(document.querySelector(".draft-open")).toBeNull();
+});
+
+it("restores the edited section after restart without exposing or replacing another entry", async () => {
+  source = "* Tasks\n** TODO Original\n:PROPERTIES:\n:ID: existing\n:END:\n*** TODO Child\n** TODO Other\n";
+  await boot();
+  el(".item-title").click();
+  type("#add-dead", "30/");
+  type("#add-description", "Keep me");
+  type("#add-title", "My version");
+  window.dispatchEvent(new Event("pagehide"));
+  const [draft] = await stored();
+  expect(JSON.stringify(draft)).not.toMatch(/Child|Other/);
+  source = source.replace("Original", "External");
+  const disk = source;
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-title").value).toBe("My version");
+  expect(el<HTMLInputElement>("#add-dead").value).toBe("30/");
+  expect(el(".draft-actions button").textContent).toBe("Save a copy");
+  type("#add-dead", "30/04/2027");
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(el<HTMLDialogElement>("dialog").open).toBe(false));
+  expect(source).toContain(disk);
+  expect(source).toContain("** TODO My version");
+  expect(source).toContain("Keep me");
+  expect(source.match(/:ID: existing/g)).toHaveLength(1);
+  expect(source.match(/TODO Child/g)).toHaveLength(1);
+  expect(await stored()).toEqual([]);
+});
+
+it("keeps a recovered quick capture local until Enter", async () => {
+  await boot();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+  type(".quick-capture-input", "NEXT Draft title");
+  el(".quick-capture-overlay").click();
+  await vi.waitFor(async () => expect((await stored())[0]?.quick).toBe("NEXT Draft title"));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>(".quick-capture-input").value).toBe("NEXT Draft title");
+  expect(writes).toEqual([]);
+  el(".quick-capture-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await vi.waitFor(async () => expect(await stored()).toEqual([]));
+  expect(writes).toHaveLength(1);
+});
+
+it("restores a partial edit and saves only the corrected section on explicit confirmation", async () => {
+  await boot();
+  el(".item-title").click();
+  type("#add-dead", "11/");
+  type("#add-title", "Revised");
+  type("#add-description", "Notes");
+  window.dispatchEvent(new Event("pagehide"));
+  expect((await stored())[0].form.title).toBe("Revised");
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  type("#add-dead", "11/01/2027");
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(el<HTMLDialogElement>("dialog").open).toBe(false));
+  expect(source).toBe("* Tasks\n** TODO Revised\nDEADLINE: <2027-01-11 Mon>\n#+begin_src description\n  Notes\n#+end_src\n** TODO Other\n");
+  expect(await stored()).toEqual([]);
+});
+
+it("reports unavailable durable storage and keeps an in-memory draft", async () => {
+  vi.stubGlobal("indexedDB", undefined);
+  await boot();
+  el(".add-item-btn").click();
+  type("#add-title", "Incomplete");
+  type("#add-sched", "11/");
+  expect(el(".draft-actions").textContent).toContain("Local storage unavailable");
+  el("dialog").dispatchEvent(new Event("cancel"));
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-sched").value).toBe("11/");
+  expect(writes).toEqual([]);
+});

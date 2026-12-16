@@ -434,6 +434,14 @@ function shiftEndTime(start: Date, baseStartTime: string, baseEndTime: string): 
   return formatHHMM(shiftedEnd);
 }
 
+// A recovered edit owns just its heading and section. Only replace it if
+// the caller verified the file revision and the exact original still fits.
+export function restoreSection(source: string, line: number, original: string, replacement: string): string | null {
+  const h = parseDocument(source).headings.find(h => h.line.number === line);
+  if (!h || source.slice(h.line.start, h.sectionEnd) !== original) return null;
+  return applyEdits(source, [{ start: h.line.start, end: h.sectionEnd, text: replacement }]);
+}
+
 export function deleteOrgBlockInSource(source: string, number: number): string {
   const doc = parseDocument(source);
   const h = atLine(doc, number);

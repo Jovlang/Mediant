@@ -311,9 +311,12 @@ describe("main.ts server mode", () => {
     serverVersion = "v4";
     eventSources[0].emit("external");
     await flush();
-    const fields = document.querySelector<HTMLTextAreaElement>(".drafts textarea")!;
-    expect(JSON.parse(fields.value)).toMatchObject({ scheduled: "31/0", description: "Unqueued notes" });
     expect(document.querySelector(".add-panel.is-open")).toBeNull();
+    document.querySelector<HTMLButtonElement>(".draft-open")!.click();
+    expect(sched.value).toBe("31/0");
+    expect(body.value).toBe("Unqueued notes");
+    expect(document.querySelector(".draft-actions button")?.textContent).toBe("Save a copy");
+    expect(putCalls).toHaveLength(3);
   });
 
   it("preserves the latest queued draft separately on conflict and reopens the latest disk source", async () => {
@@ -348,10 +351,13 @@ describe("main.ts server mode", () => {
     await waitFor(() => title()?.textContent === "External");
     await flush();
     expect(puts).toEqual(["base"]);
-    const draft = document.querySelector<HTMLTextAreaElement>(".drafts textarea")!;
-    expect(draft.value).toBe("** TODO Pending\n");
-    expect(draft.readOnly).toBe(true);
-    document.querySelector<HTMLButtonElement>(".drafts button")!.click();
+    expect(document.querySelector(".drafts textarea")).toBeNull();
+    document.querySelector<HTMLButtonElement>(".draft-open")!.click();
+    expect(input.value).toBe("Pending");
+    expect(document.querySelector(".draft-actions button")?.textContent).toBe("Save a copy");
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    expect(puts).toEqual(["base"]);
+    document.querySelector<HTMLButtonElement>(".draft-discard")!.click();
     expect(document.querySelector(".drafts")).toBeNull();
     expect(document.querySelector(".add-panel.is-open")).toBeNull();
     title()!.click();
@@ -375,7 +381,9 @@ describe("main.ts server mode", () => {
     body.dispatchEvent(new Event("input", { bubbles: true }));
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     await flush();
-    expect(document.querySelector<HTMLTextAreaElement>(".drafts textarea")!.value).toContain("My notes");
+    document.querySelector<HTMLButtonElement>(".draft-open")!.click();
+    expect(body.value).toBe("My notes");
+    expect(document.querySelector(".draft-actions button")?.textContent).toBe("Retry");
     expect(localStorage.getItem("mediant-org-source")).toBeNull();
   });
 

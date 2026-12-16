@@ -74,6 +74,7 @@ if (!fs.existsSync(distDir) || !fs.existsSync(path.join(distDir, "index.html")))
 }
 
 const targetPath = path.resolve(args.target ?? DEFAULT_SOURCE_FILE);
+const draftScope = createHash("sha256").update(targetPath).digest("hex");
 const targetStat = fs.statSync(targetPath, { throwIfNoEntry: false });
 const directoryMode = args.target !== null && targetStat?.isDirectory() === true;
 const sourceDir = directoryMode ? targetPath : path.dirname(targetPath);
@@ -372,6 +373,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url === "/api/source" && req.method === "GET") {
+    res.setHeader("Mediant-Draft-Scope", draftScope);
     if (push) res.setHeader("Mediant-Push-Key", push.publicKey);
     try {
       const body = JSON.stringify(readSources());
@@ -388,6 +390,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url === "/api/source" && req.method === "PUT") {
+    if (req.headers["mediant-draft-scope"] && req.headers["mediant-draft-scope"] !== draftScope) {
+      res.writeHead(412).end("source target changed");
+      return;
+    }
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
       res.writeHead(415).end("expected application/json");
       return;

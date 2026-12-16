@@ -108,6 +108,14 @@ describe("server/cli.mjs", () => {
   it("writes updates with JSON body and returns a new version", async () => {
     const server = await startServer("** TODO Before\n");
     const initial = await fetch(server.url("/api/source"));
+    const scope = initial.headers.get("Mediant-Draft-Scope");
+    expect(scope).toMatch(/^[0-9a-f]{64}$/);
+    const wrongTarget = await fetch(server.url("/api/source"), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "Mediant-Draft-Scope": "other" },
+      body: JSON.stringify({ content: "wrong file", version: "" }),
+    });
+    expect(wrongTarget.status).toBe(412);
     const initData = await initial.json();
     const version = initData.version;
     expect(version).toBeTruthy();
@@ -124,6 +132,7 @@ describe("server/cli.mjs", () => {
     expect(putResult.version).not.toBe(version);
 
     const reread = await fetch(server.url("/api/source"));
+    expect(reread.headers.get("Mediant-Draft-Scope")).toBe(scope);
     const rereadData = await reread.json();
     expect(rereadData.content).toBe("** TODO After\n");
     expect(rereadData.version).toBe(putResult.version);

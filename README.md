@@ -189,6 +189,8 @@ In the WAITING example, `Posten` remains part of the title. Quick capture and th
 
 Click a calendar day to create an event on that date. Click an existing item to edit it. Valid changes save automatically.
 
+Mediant keeps [local drafts](docs/BROWSER.md#unsaved-changes) while you type. Choose **Unsaved draft** above the agenda to resume an interrupted edit or capture. Recovered drafts wait for you to save them.
+
 Click tags or priority indicators to filter the agenda. Use the settings menu to filter by task status.
 
 ### Date input

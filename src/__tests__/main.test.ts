@@ -637,15 +637,15 @@ DEADLINE: <2027-01-03 sø.>
     invalidSchedInput!.value = "31/0";
     invalidSchedInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect(invalidSchedPreview?.textContent).toBe("");
-    const confirmDiscard = vi.spyOn(window, "confirm").mockReturnValue(false);
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
-    expect(confirmDiscard).toHaveBeenCalledOnce();
-    expect(document.querySelector(".add-panel.is-open")).not.toBeNull();
+    expect(document.querySelector(".add-panel.is-open")).toBeNull();
+    document.querySelector<HTMLButtonElement>(".draft-open")!.click();
     expect(invalidTitleInput!.value).toBe("Yoga should not save");
-    confirmDiscard.mockRestore();
-    await flush();
-
+    expect(invalidSchedInput!.value).toBe("31/0");
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    document.querySelector<HTMLButtonElement>(".draft-discard")!.click();
     expect(localStorage.getItem("mediant-org-source")).toBe(sourceBeforeInvalidSave);
+    updatedTitle!.click();
 
     const occurrenceToggles = document.querySelectorAll<HTMLInputElement>(".occurrence-toggle-checkbox");
     const skipCheckbox = occurrenceToggles[0];
