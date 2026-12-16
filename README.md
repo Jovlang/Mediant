@@ -357,12 +357,16 @@ Load `mediant-org-agenda` as above. Run these commands with `M-x` from an Org en
 
 | Command | Action |
 | --- | --- |
-| `mediant-set-rrule` | Enter a [recurrence rule](ORG-SYNTAX.md#advanced-event-recurrence) for an event or a singly planned task. Empty input removes the rule and its skip setting. |
+| `mediant-set-rrule` | Choose a recurrence pattern for an event or a task with one planning date. Select **Remove rule** to clear the rule and its skip setting. |
 | `mediant-toggle-skip-missed` | Switch an RRULE task between advancing one occurrence and skipping missed dates. |
 | `mediant-set-series-until` | Select the first date to exclude. Use `C-u` before the command to remove the cutoff. |
 | `mediant-toggle-show-years` | Toggle elapsed years for annual events on the heading. |
 | `mediant-set-exception` | Skip, shift, reschedule or restore an occurrence. |
 | `mediant-set-occurrence-note` | Edit a one-line note. Empty input removes only the note. |
+
+Run `M-x mediant-set-rrule` and press `TAB` to see the choices. Enter the interval, then answer the prompts for that pattern. For example, choose **Monthly by weekday**, accept **1** month, then select **Last** and **Friday**. For several weekdays or dates, separate the choices with commas, as in `Monday,Thursday` or `1,15`. Weekday names follow Emacs Calendar. Press `C-g` to cancel without changing the source.
+
+The command shows the resulting rule in the echo area. Existing patterns supply defaults. For [rules outside the guided choices](ORG-SYNTAX.md#advanced-event-recurrence), the default is **Keep current rule**. Use `C-u M-x mediant-set-rrule` to edit rule text directly. Invalid text stays available for correction. Empty text removes the rule.
 
 For notes and exceptions, choose the **original** occurrence date. A moved agenda item supplies its original date as the default. These edits apply to event rules and ordinary repeaters. Task rules use the current planning date and support a cutoff.
 

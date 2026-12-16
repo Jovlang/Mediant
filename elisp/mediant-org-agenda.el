@@ -37,6 +37,7 @@
 
 (require 'calendar)
 (require 'cl-lib)
+(require 'crm)
 (require 'org)
 (require 'org-agenda)
 (require 'org-element)
@@ -482,6 +483,8 @@ If LINE has no visible time, prefix a compact START marker."
           (skip-chars-backward " \t")
           (insert (propertize (format " (%d år)" years) 'mediant-years t)))))))
 
+(defconst mediant-org-agenda--weekday-codes ["SU" "MO" "TU" "WE" "TH" "FR" "SA"])
+
 ;; A rule tests a single absolute day. Interval arithmetic never traverses
 ;; earlier periods, including when checking a distant exception key.
 (defun mediant-org-agenda--parse-rule (text)
@@ -517,7 +520,7 @@ If LINE has no visible time, prefix a compact START marker."
             (unless (string-match "\\`\\([+-]?[0-9][0-9]?\\)?\\(SU\\|MO\\|TU\\|WE\\|TH\\|FR\\|SA\\)\\'" s)
               (throw 'invalid nil))
             (let ((n (and (match-string 1 s) (string-to-number (match-string 1 s))))
-                  (day (cl-position (match-string 2 s) '("SU" "MO" "TU" "WE" "TH" "FR" "SA") :test #'equal)))
+                  (day (cl-position (match-string 2 s) mediant-org-agenda--weekday-codes :test #'equal)))
               (when (and n (or (not (<= 1 (abs n) 53)) (member freq '("DAILY" "WEEKLY"))))
                 (throw 'invalid nil))
               (push (cons day n) days))))
@@ -1019,10 +1022,124 @@ Return the stored value or nil.  Leave saving the source to the caller."
   (mediant-org-agenda--property (upcase name) marker t
                                 (unless (or (null value) (string-blank-p value)) (string-trim value))))
 
+(defconst mediant-org-agenda--positions
+  '(("First" . 1) ("Second" . 2) ("Third" . 3) ("Fourth" . 4)
+    ("Fifth" . 5) ("Second to last" . -2) ("Last" . -1)))
+
+(defun mediant-org-agenda--read-selections (prompt choices defaults)
+  "Read one or more labels from CHOICES with PROMPT and DEFAULTS.
+Return the corresponding rule components separated by commas."
+  (let ((completion-ignore-case t)
+        (crm-separator "[ \t]*,[ \t]*")
+        (initial (and defaults
+                      (mapconcat (lambda (v) (car (rassoc v choices))) defaults ",")))
+        (question prompt) selected)
+    (while (not selected)
+      (setq selected (mapcar (lambda (s) (cdr (assoc-string s choices t)))
+                             (completing-read-multiple question choices nil t initial)))
+      (when (or (null selected) (memq nil selected))
+        (setq selected nil initial nil question (concat "Choose from the list. " prompt))))
+    (mapconcat (lambda (v) (format "%s" v)) (delete-dups selected) ",")))
+
+(defun mediant-org-agenda--read-pattern (frequency rule)
+  "Read day choices for FREQUENCY, using parsed RULE as defaults."
+  (let* ((days (plist-get rule :days))
+         (dates (plist-get rule :dates))
+         (week (mapcar (lambda (n) (cons (calendar-day-name n nil t)
+                                         (aref mediant-org-agenda--weekday-codes n)))
+                       '(1 2 3 4 5 6 0)))
+         (completion-ignore-case t))
+    (pcase frequency
+      ("Weekly on selected days"
+       (concat ";BYDAY="
+               (mediant-org-agenda--read-selections
+                "Weekdays (comma-separated, TAB for names): " week
+                (mapcar (lambda (day) (aref mediant-org-agenda--weekday-codes (car day)))
+                        (reverse days)))))
+      ("Monthly on selected dates"
+       (let ((choices (append (mapcar (lambda (n) (cons (number-to-string n) n))
+                                      (number-sequence 1 31))
+                              '(("Last" . -1)))))
+         (concat ";BYMONTHDAY="
+                 (mediant-org-agenda--read-selections
+                  "Dates (1–31 or Last, comma-separated): " choices dates))))
+      ("Monthly by weekday"
+       (let* ((position (completing-read "Which occurrence (First, Second, …, Last)? "
+                                         mediant-org-agenda--positions nil t nil nil
+                                         (or (car (rassoc (cdar days) mediant-org-agenda--positions)) "First")))
+              (weekday (completing-read "Weekday (TAB for names): " week nil t nil nil
+                                        (calendar-day-name (or (caar days) 1) nil t))))
+         (concat ";BYDAY=" (number-to-string (cdr (assoc-string position mediant-org-agenda--positions t)))
+                 (cdr (assoc-string weekday week t)))))
+      (_ ""))))
+
+(defun mediant-org-agenda--rule-choice (rule)
+  "Return the exact guided choice for RULE, or nil for a custom rule."
+  (let ((freq (plist-get rule :freq))
+        (days (plist-get rule :days))
+        (dates (plist-get rule :dates)))
+    (unless (plist-get rule :months)
+      (cond
+       ((not (or days dates)) (capitalize freq))
+       ((equal freq "WEEKLY") "Weekly on selected days")
+       ((and (equal freq "MONTHLY") (not days) (cl-every (lambda (n) (>= n -1)) dates))
+        "Monthly on selected dates")
+       ((and (equal freq "MONTHLY") (not dates) (= (length days) 1)
+             (rassoc (cdar days) mediant-org-agenda--positions))
+        "Monthly by weekday")))))
+
+(defun mediant-org-agenda--read-rule-text (initial)
+  "Edit INITIAL as rule text, retaining invalid input for correction."
+  (let ((prompt "Rule (e.g. FREQ=WEEKLY;BYDAY=MO,TH): ") value)
+    (while (progn
+             (setq value (string-trim (read-string prompt initial)))
+             (not (or (string-empty-p value) (mediant-org-agenda--parse-rule value))))
+      (setq initial value
+            prompt "Invalid rule. Use FREQ, INTERVAL, BYDAY, BYMONTHDAY or BYMONTH. Retry: "))
+    value))
+
+(defun mediant-org-agenda--read-rule (current)
+  "Guide the user through a recurrence, preserving CURRENT unless replaced."
+  (let* ((rule (and current (mediant-org-agenda--parse-rule current)))
+         (old (and rule (mediant-org-agenda--rule-choice rule)))
+         (patterns '(("Weekly on selected days" . "WEEKLY")
+                     ("Monthly by weekday" . "MONTHLY")
+                     ("Monthly on selected dates" . "MONTHLY")
+                     ("Daily" . "DAILY") ("Weekly" . "WEEKLY")
+                     ("Monthly" . "MONTHLY") ("Yearly" . "YEARLY")))
+         (choices (append (mapcar #'car patterns) '("Edit as text")
+                          (when current '("Keep current rule" "Remove rule"))))
+         (completion-ignore-case t)
+         (answer (completing-read "Repeat (TAB for patterns): " choices nil t nil nil
+                                  (or old (and current "Keep current rule") (caar patterns))))
+         (choice (assoc-string answer choices t)))
+    (pcase choice
+      ("Keep current rule" current)
+      ("Remove rule" nil)
+      ("Edit as text" (mediant-org-agenda--read-rule-text current))
+      (_
+       (let* ((freq (cdr (assoc choice patterns)))
+              (unit (pcase freq ("DAILY" "day") ("WEEKLY" "week") ("MONTHLY" "month") ("YEARLY" "year")))
+              (step (read-number (format "Every how many %ss? " unit) (or (plist-get rule :step) 1))))
+         (while (not (and (integerp step) (<= 1 step 2147483647)))
+           (setq step (read-number "Enter a whole number from 1 to 2147483647: " 1)))
+         (let ((result (concat "FREQ=" freq (unless (= step 1) (format ";INTERVAL=%d" step))
+                               (mediant-org-agenda--read-pattern choice (and (equal choice old) rule)))))
+           (if (and rule (equal (mediant-org-agenda--parse-rule result) rule)) current result)))))))
+
 (defun mediant-set-rrule (rule)
-  "Set RULE on the selected timestamp.  Empty input clears the rule."
-  (interactive (list (read-string "Recurrence rule: " (mediant-property-get "RRULE"))))
-  (mediant-property-set "RRULE" rule))
+  "Set RULE on the selected timestamp, or remove it with nil.
+Interactively choose a pattern and interval.  With a prefix argument,
+edit the rule text directly.  Empty text removes the rule."
+  (interactive
+   (let ((current (mediant-property-get "RRULE")))
+     (list (if current-prefix-arg (mediant-org-agenda--read-rule-text current)
+             (mediant-org-agenda--read-rule current)))))
+  (let ((interactivep (called-interactively-p 'interactive)))
+    (unless (and interactivep (equal rule (mediant-property-get "RRULE")))
+      (setq rule (mediant-property-set "RRULE" rule)))
+    (when interactivep (message "%s" (or rule "Recurrence rule removed")))
+    rule))
 
 (defun mediant-toggle-skip-missed ()
   "Toggle skipping missed dates when completing an RRULE task."
