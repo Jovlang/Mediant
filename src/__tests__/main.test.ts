@@ -1596,6 +1596,10 @@ DEADLINE: <2026-04-21 Tue>
     click(".input-load-btn");
     expect(document.querySelector(".inbox-link")?.textContent).toBe("Inbox · 1");
     expect(document.querySelector("#agenda")?.textContent).not.toContain("Past");
+    click(".view-nav .inbox-capture");
+    const quick = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    expect(document.activeElement).toBe(quick);
+    click(".quick-capture-overlay");
     click(".inbox-link");
     expect(document.querySelectorAll(".inbox-title")).toHaveLength(2);
     expect(document.querySelector("#agenda h1")).toBeNull();
@@ -1606,7 +1610,7 @@ DEADLINE: <2026-04-21 Tue>
     expect(document.querySelector<HTMLInputElement>("#add-title")!.value).toBe("Nested");
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     click(".inbox-capture");
-    const quick = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    expect(document.activeElement).toBe(quick);
     quick.value = "Maybe #home";
     quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await flush();

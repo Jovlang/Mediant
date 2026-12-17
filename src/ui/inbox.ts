@@ -23,12 +23,9 @@ export function inboxNavigation(count: number, active: boolean, navigate: (activ
   const inbox = button(t("inbox") + " · " + count, () => navigate(true));
   inbox.className = "inbox-link";
   (active ? inbox : agenda).setAttribute("aria-current", "page");
-  nav.append(agenda, inbox);
-  if (active) {
-    const quick = button("+ " + t("quickTaskCapture"), capture);
-    quick.className = "inbox-capture";
-    nav.append(quick);
-  }
+  const quick = button("+ " + t("quickTaskCapture"), capture);
+  quick.className = "inbox-capture";
+  nav.append(agenda, inbox, quick);
   return nav;
 }
 
