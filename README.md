@@ -351,6 +351,8 @@ Two optional Elisp packages provide closer integration.
 
 With the mode enabled, marking a task with a supported planning rule `DONE` in Org or its agenda advances the date in the source buffer and restores the active state if another occurrence exists. Save the buffer as usual. Press `g` to refresh the agenda after the date changes. The mode also makes Org agenda interpret Mediant's advanced event schedules, recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
 
+Cancelling a scheduled or deadline occurrence of an RRULE task moves its calendar appearance to the next eligible date. The global TODO list still shows the open task. Its default prefix is the Org category, often the filename without `.org`, so a daily file can look like a scheduled date there.
+
 ### Editing Mediant properties in Emacs
 
 Load `mediant-org-agenda` as above. Run these commands with `M-x` from an Org entry or an agenda item. If a heading contains several series, put point on the timestamp you want to edit. The commands edit the source buffer. Save it as usual and press `g` in the agenda to refresh.

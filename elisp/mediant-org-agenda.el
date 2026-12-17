@@ -920,11 +920,16 @@ Keep native warning and overdue calculations and point back to the source."
     (with-temp-buffer
       (insert text)
       (let ((org-todo-keywords keywords)) (delay-mode-hooks (org-mode)))
-      (setq-local buffer-file-name file)
+      ;; Org abbreviates buffer-file-name for agenda tooltips.  A modified
+      ;; copy visiting FILE would let save-some-buffers overwrite the entire
+      ;; source with this one heading during collection.
+      (set-buffer-modified-p nil)
+      (setq-local buffer-read-only t)
+      (setq-local auto-save-visited-mode nil)
       (setq-local org-category category)
       (setq-local org-file-tags tags)
       (goto-char (point-min))
-      (let ((items (apply collect args)))
+      (let ((items (let ((buffer-file-name file)) (apply collect args))))
         (dolist (item items)
           (org-add-props item nil 'org-marker marker 'org-hd-marker head
                          'mediant-base base 'mediant-note (plist-get (plist-get plan :exception) :note)))

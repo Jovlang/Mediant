@@ -592,6 +592,45 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (should (string-match-p "9:00-10:00.*Report" text))
     (should-not (string-match-p "Water\\|Report" (mediant-org-agenda-test--agenda-text source "2027-01-04" 1)))))
 
+(ert-deftest mediant-task-projection-safe-during-save ()
+  (let* ((source "* TODO Testgreie
+ SCHEDULED: <2026-12-16 on.>
+ :PROPERTIES:
+ :RRULE: FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,SU
+ :EXCEPTION-2026-12-16: cancelled
+ :END:
+* DONE Other
+ DEADLINE: <2026-12-18 fre.>
+")
+         (file (make-temp-file "mediant-save" nil ".org" source))
+         (org-agenda-files (list file))
+         (org-agenda-start-on-weekday nil)
+         (format-item (symbol-function 'org-agenda-format-item))
+         projected)
+    (unwind-protect
+        (progn
+          (mediant-org-agenda-mode 1)
+          (cl-letf (((symbol-function 'org-agenda-format-item)
+                     (lambda (&rest args)
+                       (when (and (not (eq (current-buffer) (get-file-buffer file)))
+                                  (save-excursion
+                                    (goto-char (point-min))
+                                    (search-forward "SCHEDULED: <2026-12-20>" nil t)))
+                         (setq projected t)
+                         (save-some-buffers t (lambda () (equal buffer-file-name file))))
+                       (apply format-item args))))
+            (org-agenda-list nil "2026-12-16" 7))
+          (should projected)
+          (should (equal source (with-temp-buffer (insert-file-contents file) (buffer-string))))
+          (with-current-buffer (get-file-buffer file)
+            (should (equal source (buffer-string))))
+          (with-current-buffer org-agenda-buffer-name
+            (should (= 1 (mediant-org-agenda-test--count-matches "Testgreie" (buffer-string))))))
+      (mediant-org-agenda-mode -1)
+      (when (get-buffer org-agenda-buffer-name) (kill-buffer org-agenda-buffer-name))
+      (when (get-file-buffer file) (kill-buffer (get-file-buffer file)))
+      (delete-file file))))
+
 (provide 'mediant-org-agenda-test)
 
 ;;; mediant-org-agenda-test.el ends here
