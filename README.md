@@ -427,6 +427,7 @@ Use the magnifying glass to filter the current agenda by title. Combine this wit
 | Key | Action |
 | --- | --- |
 | `q` | Quick capture |
+| `s` | Open or focus agenda title search |
 | `a` | Add task or event |
 | `t` | Today |
 | `n` / `p` | Next / previous period |

@@ -2850,7 +2850,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return Boolean(el.closest("input, textarea, select, [contenteditable='true']"));
 }
 
-type ShortcutAction = "next" | "prev" | "today" | "add" | "quick-capture" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
+type ShortcutAction = "next" | "prev" | "today" | "add" | "quick-capture" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
 
 const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   n: "next",
@@ -2858,6 +2858,7 @@ const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   t: "today",
   a: "add",
   q: "quick-capture",
+  s: "search",
   h: "hide-empty-days",
   d: "hide-completed",
   u: "hide-deadlines",
@@ -2912,6 +2913,11 @@ async function init(): Promise<void> {
     } else if (action === "quick-capture") {
       e.preventDefault();
       openQuickCapture();
+    } else if (action === "search" && agendaLoaded && !addPanelEl?.open && !isQuickCaptureOpen()) {
+      e.preventDefault();
+      const input = document.getElementById("agenda-search");
+      if (input) input.focus();
+      else document.querySelector<HTMLButtonElement>(".search-toggle")?.click();
     } else if (action === "hide-empty-days") {
       e.preventDefault();
       toggleHideEmptyDays();

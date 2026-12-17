@@ -1375,8 +1375,13 @@ DEADLINE: <2026-04-21 Tue>
     await waitFor(() => document.querySelector(".input-load-btn") !== null);
     document.querySelector<HTMLElement>(".input-load-btn")!.click();
     const toggle = () => document.querySelector<HTMLButtonElement>(".search-toggle")!;
-    toggle().click();
+    const pressS = (target: HTMLElement, ctrlKey = false) =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey, bubbles: true, cancelable: true }));
+    expect(pressS(document.body, true)).toBe(true);
+    expect(document.querySelector("#agenda-search")).toBeNull();
+    expect(pressS(document.body)).toBe(false);
     const input = document.querySelector<HTMLInputElement>("#agenda-search")!;
+    expect(pressS(input)).toBe(true);
     const search = (value: string) => {
       input.value = value;
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1385,6 +1390,10 @@ DEADLINE: <2026-04-21 Tue>
     expect(document.activeElement).toBe(input);
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     search("BLÅ");
+    toggle().focus();
+    pressS(toggle());
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("BLÅ");
     expect(titles()).toEqual(["Blå rapport", "Blå frist", "Blå rapport", "Blå plan", "Rapport blåbær", "Blå svar", "Blå tur"]);
     expect(document.querySelectorAll(".day-block")).toHaveLength(1);
     expect(document.querySelector(".waiting-section button")?.getAttribute("aria-expanded")).toBe("true");
