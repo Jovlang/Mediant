@@ -124,6 +124,7 @@ The capture form writes conventional new headings. Existing entries are edited a
 - **Annual events.** `:SHOW-YEARS: t` enables elapsed years for annual event timestamps on the heading. Subtract the original year from the unshifted slot year. Keep the original title and date. The first occurrence has no suffix. Year counts affect presentation only.
 - **Calendar items.** All-day items appear first, followed by untimed planning items and then timed items ordered by start time. Status and time appear in secondary metadata. Titles can include priority marks and recurrence chips. The timed and planning section shows descriptions below their items.
 - **Undated lists.** Tasks groups `NEXT`, `TODO`, `DONE`, then `CANCELLED`. Waiting shows `WAITING`, and Someday shows `SOMEDAY`. Each group follows filename order across files and source order within each file. Norwegian labels are **Når jeg har tid**, **Venter**, and **Når jeg har lyst**.
+- **Waiting.** Optional local `:WAITING_FOR:` names are active only for WAITING tasks. Preserve names across state changes. Suggest names from loaded sources and support `:w=name` and `:w="Full name"` in quick capture. Match names case-insensitively across sections. Optional grouping keeps source order within each group and unnamed tasks last.
 - **Completion.** The agenda control marks an open task done, advances a repeating task while preserving its state, or reopens a completed or cancelled task as `TODO`. The edit-panel status control changes the heading keyword without advancing dates. Completed, cancelled and skipped rows use muted styling.
 - **Checklists.** Checklist rows display beneath items in the calendar, upcoming deadlines, and undated lists. Clicking a checkbox writes its marker to the original source file. The task editor can add, rename, remove, or toggle checklist items.
 - **Occurrence editing.** Moved instances show an earlier/later chip. Skipped occurrences show a small mark and muted styling. Notes appear under the occurrence. The **This occurrence** section on a repeating entry autosaves skip, move, note, and stop-after changes. The title’s `data-base-date` uses the unshifted slot.
@@ -171,7 +172,7 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 ## Non-goals (v1)
 
 - Heading hierarchy in the agenda
-- Arbitrary property drawers beyond `:RRULE:` / `:RRULE-MODE:` / `:SHOW-YEARS:` / `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
+- Arbitrary property drawers beyond `:WAITING_FOR:` / `:RRULE:` / `:RRULE-MODE:` / `:SHOW-YEARS:` / `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
 - "This and future" split operations (tracked in SOMEDAY.md)
 - Timezone handling
 - Advanced state workflows / custom TODO sequences

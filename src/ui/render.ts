@@ -1,3 +1,4 @@
+import { groupWaiting, waitingName } from "../agenda/waiting.ts";
 import { visibleTitle } from "../org/title.ts";
 /**
  * DOM rendering: AgendaDay[] + DeadlineItem[] → HTML.
@@ -17,6 +18,8 @@ import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPOR
 export interface RenderAgendaOptions {
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
+  readonly activeWaitingFor?: string | null;
+  readonly groupByWaiting?: boolean;
   readonly activeTagFilters?: readonly string[];
   readonly activePriorityFilter?: "A" | "B" | "C" | null;
   readonly hideTags?: boolean;
@@ -109,6 +112,12 @@ export function renderAgenda(
   if (!header.parentElement) container.append(header);
   renderHeader(header, week[0].date, week[week.length - 1].date, options, updateResults);
 
+  if (options.activeWaitingFor) {
+    const clear = waitingButton(options.activeWaitingFor, true);
+    clear.classList.add("waiting-filter");
+    clear.textContent += " ×";
+    container.append(clear);
+  }
   if (options.unclosedLocations?.length) {
     const warning = el("aside", "source-warning");
     warning.setAttribute("role", "status");
@@ -151,6 +160,7 @@ function renderSections(
   const hideSkipped = options.hideCompletedAndSkipped ?? false;
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);
   function matches({ entry, elapsedYears }: { entry: OrgEntry; elapsedYears?: number }) {
+    if (options.activeWaitingFor && waitingName(entry)?.toLowerCase() !== options.activeWaitingFor.toLowerCase()) return false;
     if (options.activeTaskState && entry.todo !== options.activeTaskState) return false;
     if (!words.length) return true;
     const title = displayTitle(entry, elapsedYears).toLowerCase();
@@ -554,7 +564,26 @@ function renderUndatedTaskSection(
   header.appendChild(label);
   section.appendChild(header);
 
-  for (const item of items) {
+  const grouped = kind === "waiting" && currentRenderOptions.groupByWaiting;
+  if (kind === "waiting") {
+    const toggle = el("button", "waiting-group-toggle");
+    toggle.dataset.action = "group-waiting";
+    toggle.setAttribute("aria-pressed", String(!!grouped));
+    toggle.textContent = t("groupWaiting");
+    section.append(toggle);
+  }
+  const groups = grouped ? groupWaiting(items, getLocale()) : [{ name: "", items }];
+  for (const group of groups) {
+    if (grouped) {
+      const heading = el("h3", "waiting-group");
+      heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"), " (" + group.items.length + ")");
+      section.append(heading);
+    }
+    for (const item of group.items) appendTask(item);
+  }
+  return section;
+
+  function appendTask(item: UndatedTaskItem) {
     const row = el("div", "undated-item");
     if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
     const state = renderStateBadge(item.entry, "TODO");
@@ -567,13 +596,12 @@ function renderUndatedTaskSection(
       state.title = taskStateLabel(item.entry.todo);
       state.setAttribute("aria-description", state.title);
     }
-    const metadata = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
-    if (item.entry.waitingFor && kind === "waiting") metadata.push(item.entry.waitingFor);
+    const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
+    const name = waitingName(item.entry);
+    if (!grouped && name) metadata.push(waitingButton(name));
     row.append(state, renderTitleWithTags(title, item.entry.effectiveTags, null, checklist, metadata));
     section.appendChild(row);
   }
-
-  return section;
 }
 
 // ── Day card ─────────────────────────────────────────────────────────
@@ -696,6 +724,9 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
   }
   if (item.category === "deadline" || item.category === "scheduled") {
     parts.push(...extraTaskStateMetadata(item.entry));
+  } else {
+    const name = waitingName(item.entry);
+    if (name) parts.push(waitingButton(name));
   }
   if (hasTime && !stateBadge) parts.push(formatTimeRange(item.startTime, item.endTime));
   if (item.range?.closingTime) parts.push(`–${item.range.closingTime}`);
@@ -704,11 +735,25 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
   return parts;
 }
 
-function extraTaskStateMetadata(entry: OrgEntry): string[] {
-  if (entry.todo === "NEXT") return [t("taskNextMeta")];
-  if (entry.todo === "WAITING") return [entry.waitingFor ? t("waitingFor") + " " + entry.waitingFor : t("taskWaitingMeta")];
-  if (entry.todo === "SOMEDAY") return [t("taskSomedayMeta")];
-  return [];
+function waitingButton(name: string, prefix = false) {
+  const button = el("button", "waiting-name");
+  button.dataset.action = "toggle-waiting-filter";
+  button.dataset.name = name;
+  button.textContent = prefix ? t("waitingFor") + " " + name : name;
+  return button;
+}
+
+function extraTaskStateMetadata(entry: OrgEntry): MetadataPart[] {
+  const name = waitingName(entry);
+  if (name) return [waitingButton(name, true)];
+  const label = taskStatusText(entry);
+  return label ? [label] : [];
+}
+
+function taskStatusText(entry: OrgEntry): string | undefined {
+  if (entry.todo === "NEXT") return t("taskNextMeta");
+  if (entry.todo === "WAITING") return t("taskWaitingMeta");
+  if (entry.todo === "SOMEDAY") return t("taskSomedayMeta");
 }
 
 function taskStateMetadataLabel(item: AgendaItem): string {
@@ -716,7 +761,7 @@ function taskStateMetadataLabel(item: AgendaItem): string {
   if (item.entry.todo === "DONE") return t("taskDoneMeta");
   if (item.category === "deadline") return t("taskDeadlineMeta");
   if (item.category === "scheduled") return t("taskScheduledMeta");
-  return extraTaskStateMetadata(item.entry)[0] ?? t("taskOpenMeta");
+  return taskStatusText(item.entry) ?? t("taskOpenMeta");
 }
 
 function renderOverrideChip(
@@ -862,7 +907,7 @@ function renderCheckboxItems(
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,

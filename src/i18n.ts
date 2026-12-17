@@ -196,6 +196,8 @@ const messages = {
     taskStateCancelled: "Cancelled",
     taskWaitingMeta: "waiting",
     waitingFor: "Waiting for",
+    groupWaiting: "Group by name",
+    waitingUnknown: "Unspecified",
     taskSomedayMeta: "someday",
 
     appTitle: "Mediant",
@@ -381,6 +383,8 @@ const messages = {
     taskStateCancelled: "Avlyst",
     taskWaitingMeta: "venter",
     waitingFor: "Venter på",
+    groupWaiting: "Grupper etter navn",
+    waitingUnknown: "Ikke angitt",
     taskSomedayMeta: "når jeg har lyst",
 
     appTitle: "Mediant",
@@ -565,6 +569,8 @@ const messages = {
     taskStateCancelled: "Annullata",
     taskWaitingMeta: "in attesa",
     waitingFor: "In attesa di",
+    groupWaiting: "Raggruppa per nome",
+    waitingUnknown: "Non specificato",
     taskSomedayMeta: "un giorno",
 
     appTitle: "Mediant",
@@ -749,6 +755,8 @@ const messages = {
     taskStateCancelled: "Abgebrochen",
     taskWaitingMeta: "wartet",
     waitingFor: "Wartet auf",
+    groupWaiting: "Nach Namen gruppieren",
+    waitingUnknown: "Nicht angegeben",
     taskSomedayMeta: "irgendwann",
 
     appTitle: "Mediant",

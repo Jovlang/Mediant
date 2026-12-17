@@ -50,6 +50,8 @@ let sources = new Map<string, SourceData>([["", {
 let captureFile = "";
 let serverMode = false;
 let agendaLoaded = false;
+let activeWaitingFor: string | null = null;
+let groupByWaiting = localStorage.getItem("mediant-group-waiting") === "true";
 let activeTagFilters = new Set<string>();
 let activeTaskState: TaskState | null = null;
 let activePriorityFilter: "A" | "B" | "C" | null = null;
@@ -2716,8 +2718,9 @@ function closeSearch(): void {
 
 function clearFilters(): void {
   closeSearch();
-  if (activeTagFilters.size === 0 && activePriorityFilter === null && activeTaskState === null) return;
+  if (!activeWaitingFor && activeTagFilters.size === 0 && activePriorityFilter === null && activeTaskState === null) return;
   activeTaskState = null;
+  activeWaitingFor = null;
   activeTagFilters.clear();
   activePriorityFilter = null;
   render();
@@ -3130,6 +3133,7 @@ function render(): void {
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
     unclosedLocations,
     activeTaskState,
+    activeWaitingFor, groupByWaiting,
     activeTagFilters: [...activeTagFilters].sort(),
     activePriorityFilter,
     hideTags,
@@ -3196,6 +3200,14 @@ function setupNavigation(): void {
       toggleMonthAhead();
     } else if (action === "toggle-hide-deadlines") {
       toggleHideDeadlines();
+    } else if (action === "toggle-waiting-filter") {
+      const name = btn.dataset.name;
+      activeWaitingFor = name && name.toLowerCase() !== activeWaitingFor?.toLowerCase() ? name : null;
+      render();
+    } else if (action === "group-waiting") {
+      groupByWaiting = !groupByWaiting;
+      localStorage.setItem("mediant-group-waiting", String(groupByWaiting));
+      render();
     } else if (action === "toggle-tag-filter") {
       const tag = btn.dataset.tag;
       if (tag) toggleTagFilter(tag);

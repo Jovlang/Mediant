@@ -714,6 +714,45 @@ body {
   content: "▸";
 }
 
+.waiting-name,
+.waiting-group-toggle {
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.waiting-group-toggle,
+.waiting-group {
+  margin: 0.3rem 1rem;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+
+.waiting-group {
+  margin-top: 0.8rem;
+}
+
+.waiting-name:hover,
+.waiting-group-toggle:hover,
+.waiting-group-toggle[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.waiting-filter {
+  margin-bottom: 0.65rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.undated-section [aria-expanded="false"] ~ .waiting-group,
+.undated-section [aria-expanded="false"] ~ .waiting-group-toggle,
 .undated-section [aria-expanded="false"] ~ .undated-item {
   display: none;
 }

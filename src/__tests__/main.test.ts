@@ -56,6 +56,41 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("groups waiting names and filters across dated and undated tasks", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const name = (value: string) => "\n:PROPERTIES:\n:WAITING_FOR: " + value + "\n:END:";
+    const source = [
+      "* WAITING First" + name("Zoe"), "* WAITING Unknown", "* WAITING Second" + name("zoe"),
+      "* WAITING Other" + name("Anna"), "* TODO Inactive" + name("Zoe"),
+      "* WAITING Due\nDEADLINE: <2026-04-21 Tue>" + name("Zoe"),
+      "* WAITING Today\nSCHEDULED: <2026-04-20 Mon>" + name("Anna"),
+    ].join("\n");
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    const texts = (selector: string) => [...document.querySelectorAll(selector)].map(el => el.textContent);
+    click(".input-load-btn");
+    expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other"]);
+    click(".waiting-group-toggle");
+    expect(texts(".waiting-group")).toEqual(["Anna (1)", "Zoe (2)", "Ikke angitt (1)"]);
+    expect(localStorage.getItem("mediant-group-waiting")).toBe("true");
+    click(".deadline-item .waiting-name");
+    expect(texts(".item-title")).toEqual(["Due", "First", "Second"]);
+    click(".waiting-filter");
+    click(".days-card .waiting-name");
+    expect(texts(".item-title")).toEqual(["Today", "Other"]);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    expect(texts(".item-title")).toHaveLength(7);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
+    const input = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    input.value = "Call :w=z";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect([...document.querySelectorAll<HTMLOptionElement>("#quick-waiting-names option")].map(o => o.value))
+      .toEqual(["Call :w=Zoe"]);
+  });
+
   it("opens the calendar on the typed date and keeps the time range, preview and existing repetition", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = () => localStorage.getItem("mediant-org-source")!;

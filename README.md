@@ -390,6 +390,8 @@ Send report ! :s mon :d fri #work
 
 Use `:w=` to choose or type who you are waiting for. Quote names containing spaces. Plain `:w` leaves the following words in the title. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
 
+Click a name to filter the whole agenda. Click it again or press `x` to clear the selection. In Waiting, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
+
 Ordinary text is enough. The shorthand is a convenience, not a requirement.
 
 ### Repeating tasks
