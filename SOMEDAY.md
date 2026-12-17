@@ -1,5 +1,7 @@
 # SOMEDAY
 
+Reviewed on 2026-12-17. Checked items are complete. Unchecked items describe remaining work or ideas under consideration.
+
 ## Calendar interoperability
 
 - [ ] ICS import/export
@@ -14,7 +16,7 @@
 
 ## Notifications
 
-- [x] Schedule [Web Push reminders](README.md#web-push-reminders) from Org files independently of browser filters, navigation and running tabs.
+- [x] Schedule [Web Push reminders](README.md#web-push-notifications) from Org files independently of browser filters, navigation and running tabs.
 - [x] Verify end-to-end delivery through live push providers on desktop and a suspended iOS Home Screen app.
 
 ## Recurring items
@@ -27,10 +29,12 @@ Preserve earlier occurrences, unrelated timestamps and surrounding source conten
 
 ## Multi-day timestamps
 
+- [x] Display [existing ranges](ORG-SYNTAX.md#timestamp-ranges-spanning-days) through the closing date, edit either endpoint and send one reminder per range.
+- [x] Show open tasks with only non-repeating plain dates as overdue once the last date or range has ended.
 - [ ] Create a range by adding an end date to an existing timestamp
 - [ ] Convert a range back to a single timestamp
 - [ ] Complete exception semantics for multi-day occurrences, including shifts across midnight, duration preservation and occurrence notes
-- [ ] Clarify deadline and overdue semantics for date ranges
+- [ ] Define which endpoint determines due and overdue dates for `DEADLINE` and `SCHEDULED` ranges
 - [ ] Verify compatibility with the optional Emacs agenda integration
 
 ## Org compatibility
@@ -38,6 +42,7 @@ Preserve earlier occurrences, unrelated timestamps and surrounding source conten
 - [ ] Deadline warning cookies
 - [ ] Scheduled delay cookies
 - [ ] Habit-style repeaters and habit history
+
 Diary sexp evaluation is deliberately outside scope, not a deferred compatibility task. See [Calendar semantics, not calendar programs](PHILOSOPHY.md#10-calendar-semantics-not-calendar-programs).
 
 ## Optional GTD metadata
@@ -46,9 +51,9 @@ Inspired by Everdo's native GTD model and context-aware action filtering.
 
 - [ ] Support Org's standard `:EFFORT:` property for estimated task duration and filtering by available time.
 - [ ] Consider an optional `:ENERGY:` property (low, medium, high) for filtering actions by required energy.
-- [x] Consider an optional `:WAITING_FOR:` property for WAITING items, including filtering or grouping by whom the user is waiting for.
+- [x] Support optional `:WAITING_FOR:` names on WAITING tasks, with [quick capture, filtering and grouping by name](README.md#quick-capture).
 
-Keep these properties independent of TODO state, tags, scheduling and deadlines. Do not require estimates or contact information during capture. Preserve unknown or unsupported property values and Org round-trip compatibility. Unestimated tasks should remain valid and visible by default.
+Preserve names across status changes and use them only while the task is WAITING. Keep effort and energy independent of task status, tags, scheduling and deadlines. Do not require estimates or contact information during capture. Preserve unknown or unsupported property values and Org round-trip compatibility. Unestimated tasks should remain valid and visible by default.
 
 The goal is situational relevance, not productivity measurement: no points, streaks, mandatory estimation or additional review rituals.
 
