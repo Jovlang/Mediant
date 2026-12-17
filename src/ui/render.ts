@@ -448,6 +448,76 @@ function createPushTestButton(): HTMLButtonElement {
   return button;
 }
 
+function openHelp(trigger: HTMLElement): void {
+  const dialog = el("dialog", "agenda-help");
+  dialog.setAttribute("aria-labelledby", "help-title");
+  const header = el("header");
+  const title = el("h2");
+  title.id = "help-title";
+  title.textContent = t("help");
+  const close = el("button");
+  close.textContent = t("close");
+  close.addEventListener("click", () => dialog.close());
+  header.append(title, close);
+  dialog.append(header);
+
+  function section(name: string, rows: string[][], tag: "kbd" | "code", intro?: string) {
+    const heading = el("h3");
+    heading.textContent = name;
+    dialog.append(heading);
+    if (intro) {
+      const text = el("p");
+      text.textContent = intro;
+      dialog.append(text);
+    }
+    const list = el("dl");
+    for (const [keys, label] of rows) {
+      const term = el("dt");
+      const key = el(tag);
+      key.textContent = keys;
+      term.append(key);
+      const description = el("dd");
+      description.textContent = label;
+      list.append(term, description);
+    }
+    dialog.append(list);
+  }
+
+  section(t("shortcuts"), [
+    ["1 / 2 / 3", [t("agendaView"), t("inbox"), t("documents")].join(" / ")],
+    ["q", t("quickTaskCapture")], ["a", t("addLabel")], ["s", t("helpSearch")],
+    ["t", t("today")], ["p / n", t("helpPeriod")], ["m", t("helpRange")],
+    ["h", t("hideEmptyDays")], ["d", t("hideCompletedAndSkipped")],
+    ["u", t("hideDeadlines")], ["x", t("helpClear")],
+  ], "kbd");
+
+  section(t("quickTaskCapture"), [
+    ["TODO:", taskStateLabel("TODO")], ["NEXT: / :n", taskStateLabel("NEXT")],
+    ["WAITING: / :w", taskStateLabel("WAITING")], [':w="Anna Berg"', t("waitingFor")],
+    ["SOMEDAY: / :m", taskStateLabel("SOMEDAY")],
+    ["DONE:", taskStateLabel("DONE")], ["CANCELLED:", taskStateLabel("CANCELLED")],
+    [":s", t("scheduled")],
+    [":d", t("deadline")], [":a", t("typeEvent")],
+    ["! / !!!", t("priority") + " A"], ["!!", t("priority") + " B"], ["#tag", t("tags")],
+  ], "code", t("helpCapture"));
+  const dates = el("p");
+  dates.textContent = t("helpDates");
+  dialog.append(dates);
+  for (const example of [t("helpTaskExample"), t("helpEventExample"), t("helpWaitingExample")]) {
+    const line = el("code");
+    line.textContent = example;
+    dialog.append(line);
+  }
+
+  dialog.addEventListener("keydown", event => event.stopPropagation());
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    trigger.focus();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   const menu = document.createElement("details");
   menu.className = "agenda-settings-menu";
@@ -458,6 +528,11 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   if (status) summary.classList.add("has-status-filter");
   summary.setAttribute("aria-label", status ? `${t("settings")} · ${taskStateLabel(status)}` : t("settings"));
   menu.appendChild(summary);
+
+  const help = el("button", "help-button");
+  help.textContent = t("help");
+  help.setAttribute("aria-haspopup", "dialog");
+  help.addEventListener("click", () => openHelp(summary));
 
   const panel = el("div", "agenda-settings-panel");
   panel.append(
@@ -470,6 +545,7 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
     createNotificationToggle({ label: true }),
     ...(pushEnabled() && !updatingPush ? [createPushTestButton()] : []),
     ...createLanguageButtons(),
+    help,
   );
   menu.appendChild(panel);
 

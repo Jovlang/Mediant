@@ -288,6 +288,8 @@ body {
   right: 0;
   top: calc(100% + 0.45rem);
   min-width: 13rem;
+  max-height: 70dvh;
+  overflow-y: auto;
   display: grid;
   gap: 0.45rem;
   padding: 0.55rem;
@@ -316,6 +318,65 @@ body {
 
 .agenda-settings-panel button:hover {
   background: color-mix(in srgb, var(--bg-card) 82%, var(--text) 6%);
+}
+
+.agenda-help {
+  margin: auto;
+  width: min(32rem, 94vw);
+  max-height: 88dvh;
+  padding: 0 1.25rem 1.25rem;
+  background: var(--bg-card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--panel-shadow);
+  font-size: 0.875rem;
+}
+
+.agenda-help::backdrop { background: rgb(0 0 0 / 40%); }
+
+.agenda-help header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.875rem;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+}
+
+.agenda-help h2 { font-size: 1.125rem; }
+.agenda-help h3 { margin: 1rem 0 0.5rem; font-size: 1rem; }
+.agenda-help p { margin-bottom: 0.75rem; }
+.agenda-help button {
+  background: var(--bg);
+  color: inherit;
+  border: none;
+  border-radius: 1rem;
+  padding: 0.5rem 0.875rem;
+  cursor: pointer;
+}
+
+.agenda-help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.agenda-help :is(kbd, code) {
+  font: 0.8125rem var(--font-mono);
+  background: var(--bg);
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.3rem;
+}
+
+.agenda-help > code {
+  display: block;
+  margin-top: 0.375rem;
+  padding: 0.55rem;
+  overflow-wrap: anywhere;
 }
 
 .settings-divider {

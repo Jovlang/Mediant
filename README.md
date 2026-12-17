@@ -432,6 +432,8 @@ Use the magnifying glass to filter the current agenda by title. Combine this wit
 
 ### Keyboard shortcuts
 
+Open **… → Help** in the agenda for keyboard shortcuts and quick capture examples.
+
 | Key | Action |
 | --- | --- |
 | `1` / `2` / `3` | Agenda / Inbox / Documents |

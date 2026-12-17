@@ -3401,7 +3401,7 @@ function setupNavigation(): void {
 
   document.addEventListener("click", () => {
     const active = document.activeElement;
-    if (active?.closest(".date-calendar, .date-picker-button, .search-toggle")) return;
+    if (active?.closest(".agenda-help, .date-calendar, .date-picker-button, .search-toggle")) return;
     if (active instanceof HTMLElement && !(active instanceof HTMLInputElement) && !(active instanceof HTMLTextAreaElement) && !(active instanceof HTMLSelectElement)) {
       active.blur();
     }

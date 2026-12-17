@@ -26,7 +26,8 @@ vi.mock("../notifications.ts", () => ({
 import { createNotificationToggle, renderAgenda } from "../render.ts";
 import { collectDeadlines } from "../../agenda/generate.ts";
 import { parseOrg } from "../../org/parser.ts";
-import { setLocale } from "../../i18n.ts";
+import { parseQuickCapture } from "../../org/sourceEdit.ts";
+import { setLocale, SUPPORTED_LOCALES, t } from "../../i18n.ts";
 
 describe("renderAgenda", () => {
   beforeEach(() => {
@@ -978,6 +979,39 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(container.querySelector(".agenda-settings-menu .month-ahead-toggle")?.textContent).toBe("Show fewer days");
     expect(container.querySelector(".agenda-settings-menu .month-ahead-toggle")?.classList.contains("is-on")).toBe(true);
     expect(container.querySelector(".agenda-settings-menu .notification-toggle.is-labeled")?.textContent).toBe("Enable notifications");
+  });
+
+  it.each(SUPPORTED_LOCALES)("accepts the quick capture examples in %s", locale => {
+    setLocale(locale);
+    const task = parseQuickCapture(t("helpTaskExample"));
+    expect(task?.target).toBe("Tasks");
+    expect(task?.text).toContain("SCHEDULED:");
+    expect(task?.text).toContain("DEADLINE:");
+    const event = parseQuickCapture(t("helpEventExample"));
+    expect(event?.target).toBe("Events");
+    expect(event?.text).toContain("12:00");
+    expect(parseQuickCapture(t("helpWaitingExample"))?.text).toContain(":WAITING_FOR:");
+  });
+
+  it("opens localized shortcut and quick capture help from settings", () => {
+    setLocale("nb");
+    const container = document.createElement("div");
+    document.body.append(container);
+    renderAgenda(container, makeWeek([[], [], [], [], [], [], []]), [], [], [], new Date());
+    const menu = container.querySelector("details.agenda-settings-menu") as HTMLDetailsElement;
+    menu.open = true;
+    const help = menu.querySelector<HTMLButtonElement>(".help-button")!;
+    expect(help.textContent).toBe("Hjelp");
+    help.click();
+    expect(menu.open).toBe(false);
+    const dialog = document.querySelector<HTMLDialogElement>(".agenda-help")!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain("Hurtigtaster");
+    expect(dialog.textContent).toContain("Hurtigregistrering");
+    expect(dialog.textContent).toContain('Svar :w="Oslo kommune"');
+    expect(dialog.textContent).toContain("Lunsj :a +1 12:00");
+    dialog.querySelector("button")!.click();
+    expect(dialog.open).toBe(false);
   });
 
   it("labels the month-ahead toggle as more days when inactive", () => {
