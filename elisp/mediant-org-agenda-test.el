@@ -56,14 +56,27 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (insert line "\n")
     start))
 
+(ert-deftest mediant-org-agenda-test-years-locale ()
+  (dolist (case '(("en_US.UTF-8" "year" "years")
+                  ("nb_NO" "år" "år")
+                  ("de-DE" "Jahr" "Jahre")
+                  ("it_IT" "anno" "anni")
+                  ("C" "year" "years")))
+    (let ((system-time-locale (car case)))
+      (should (equal (mediant-org-agenda--years-suffix 1)
+                     (format " (1 %s)" (nth 1 case))))
+      (should (equal (mediant-org-agenda--years-suffix 2)
+                     (format " (2 %s)" (nth 2 case)))))))
+
 (ert-deftest mediant-org-agenda-test-show-years ()
-  (let* ((source (concat
+  (let* ((system-time-locale "C")
+         (source (concat
                   (mediant-org-agenda-test--active-event "Mormor :family:" ":SHOW-YEARS: t\n" "<1935-03-29 Fri +1y>")
                   (mediant-org-agenda-test--active-event "Other" "" "<1935-03-29 Fri +1y>")
                   (mediant-org-agenda-test--active-event "TODO Task" ":SHOW-YEARS: t\n" "<1935-03-29 Fri +1y>")))
          (text (mediant-org-agenda-test--agenda-text source "2027-03-29" 1)))
-    (should (string-match-p "Mormor (92 år)" text))
-    (should (= 1 (mediant-org-agenda-test--count-matches "92 år" text)))))
+    (should (string-match-p "Mormor (92 years)" text))
+    (should (= 1 (mediant-org-agenda-test--count-matches "92 years" text)))))
 
 (ert-deftest mediant-org-agenda-test-scoped-planning-exceptions ()
   (let ((text (mediant-org-agenda-test--agenda-text
@@ -301,7 +314,8 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (should (string-match-p "Later" text))))
 
 (ert-deftest mediant-org-agenda-test-rrule-annual ()
-  (let ((source (mediant-org-agenda-test--active-event
+  (let ((system-time-locale "nb_NO")
+        (source (mediant-org-agenda-test--active-event
                  "Year" ":RRULE: FREQ=YEARLY;BYDAY=-1FR\n:SHOW-YEARS: t\n" "<2020-12-25>")))
     (should (string-match-p "Year (7 år)" (mediant-org-agenda-test--agenda-text source "2027-12-31" 1)))))
 

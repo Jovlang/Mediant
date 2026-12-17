@@ -461,6 +461,18 @@ If LINE has no visible time, prefix a compact START marker."
              (insert "\n" line))))))
    table))
 
+(defun mediant-org-agenda--years-suffix (years)
+  "Format YEARS for the agenda using the Emacs time locale."
+  (let* ((locale (or system-time-locale
+                     (getenv "LC_ALL") (getenv "LC_TIME") (getenv "LANG") "C"))
+         (language (car (split-string (downcase locale) "[-_.@]")))
+         (unit (pcase language
+                 ((or "nb" "nn" "no") "år")
+                 ("de" (if (= years 1) "Jahr" "Jahre"))
+                 ("it" (if (= years 1) "anno" "anni"))
+                 (_ (if (= years 1) "year" "years")))))
+    (format " (%d %s)" years unit)))
+
 (defun mediant-org-agenda--show-years (marker stamp base-key)
   "Annotate an annual event at MARKER using STAMP and its BASE-KEY."
   (when (and (eq (org-element-property :repeater-unit stamp) 'year)
@@ -481,7 +493,7 @@ If LINE has no visible time, prefix a compact START marker."
           (when (re-search-backward "[ \t]+:[^ \t\n]+:[ \t]*$" (line-beginning-position) t)
             (goto-char (match-beginning 0)))
           (skip-chars-backward " \t")
-          (insert (propertize (format " (%d år)" years) 'mediant-years t)))))))
+          (insert (propertize (mediant-org-agenda--years-suffix years) 'mediant-years t)))))))
 
 (defconst mediant-org-agenda--weekday-codes ["SU" "MO" "TU" "WE" "TH" "FR" "SA"])
 
@@ -605,7 +617,7 @@ MARKER and PAIRS supply the original timestamp and its scoped properties."
                  (iso (mediant-org-agenda--abs-to-iso current))
                  (ts (concat "<" iso (and time (concat " " time)) (and end (concat "-" end)) ">"))
                  (years (and annual (- (string-to-number key) (org-element-property :year-start stamp))))
-                 (head (concat (org-get-heading t t nil nil) (and years (> years 0) (format " (%d år)" years))))
+                 (head (concat (org-get-heading t t nil nil) (and years (> years 0) (mediant-org-agenda--years-suffix years))))
                  (level (make-string (org-reduced-level (org-outline-level)) ?\s))
                  (item (org-agenda-format-item nil head level (org-get-category) (org-get-tags) ts org-ts-regexp)))
             (org-add-props item nil 'org-marker marker 'org-hd-marker (org-agenda-new-marker)

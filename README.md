@@ -28,13 +28,13 @@ Suppose you have a weekly choir rehearsal. Next week it starts an hour later, th
 
 ```org
 * Choir rehearsal
-  <2027-01-11 Mon 18:00-21:00 +1w>
   :PROPERTIES:
   :EXCEPTION-2027-01-18: shift +1h
   :EXCEPTION-NOTE-2027-01-18: Bring scores
   :EXCEPTION-2027-01-25: cancelled
   :SERIES-UNTIL: 2027-06-01
   :END:
+  <2027-01-11 Mon 18:00-21:00 +1w>
 ```
 
 Individual occurrences can be moved, cancelled or annotated independently of the underlying series.
@@ -102,7 +102,7 @@ Mediant's extensions use the existing Org property mechanism rather than introdu
 | `SERIES-UNTIL` | End a recurring series |
 | `SHOW-YEARS` | Display elapsed years for an annual event |
 
-All these settings can be managed interactively in Emacs and through the visual editor in Mediant Web.
+Emacs provides interactive commands for all these properties. Mediant Web’s visual editor covers common recurrence patterns, exceptions, notes, cutoffs and anniversary counts. Both agendas also understand RRULE combinations beyond the visual editor’s presets. Edit those rules directly in the Org file or use `C-u M-x mediant-set-rrule` in Emacs.
 
 See [ORG-SYNTAX.md](ORG-SYNTAX.md) for the supported recurrence grammar, examples and limitations.
 
@@ -394,7 +394,7 @@ Choose a recurrence pattern and how the task behaves on completion:
 - **Skip missed dates** — advance to the next future occurrence.
 - **Count from completion** — calculate the next date from when the task was completed. Available for simple intervals.
 
-Use **This occurrence** to move, skip or annotate individual dates without disrupting the series.
+Use **Occurrence controls** to move, skip or annotate individual dates without disrupting the series.
 
 ### Filtering
 
