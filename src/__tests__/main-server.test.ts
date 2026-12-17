@@ -517,7 +517,7 @@ describe("main.ts server mode", () => {
     await waitFor(() => !!document.querySelector(".inbox-link"));
     document.querySelector<HTMLElement>(".inbox-link")!.click();
     function move() {
-      document.querySelector<HTMLElement>(".inbox-clarify")!.click();
+      document.querySelector<HTMLElement>(".inbox-title")!.click();
       document.querySelector<HTMLInputElement>("#add-type-move")!.click();
       const dest = document.querySelector<HTMLSelectElement>("#inbox-destination")!;
       dest.value = [...dest.options].find(o => o.textContent === "work.org › Project")!.value;

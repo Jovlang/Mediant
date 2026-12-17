@@ -3310,10 +3310,7 @@ function render(): void {
   }, openQuickCapture);
   if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
   if (inInbox) {
-    renderInbox(container, inboxItems, {
-      edit: line => openEditPanel(line, INBOX),
-      clarify: line => openEditPanel(line, INBOX, { clarify: true }),
-    });
+    renderInbox(container, inboxItems, line => openEditPanel(line, INBOX, { clarify: true }));
     container.prepend(nav);
     renderDrafts();
     return;

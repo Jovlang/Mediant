@@ -2526,19 +2526,23 @@ body:has(.add-panel[open]) {
   padding: .5rem var(--section-padding-x);
   overflow-wrap: anywhere;
 }
-.inbox-list article {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .6rem;
-  padding: .25rem 0;
-}
+.inbox-list:has(article) { padding: .5rem 0; }
 .inbox-list article + article { border-top: 1px solid var(--border-light); }
-.inbox-list .inbox-title { color: var(--text); padding-left: 0; text-align: left; font-weight: 550; }
-.inbox-list button:hover { color: var(--border-today); }
-.inbox-list small, .inbox-list .inbox-clarify { color: var(--text-dim); font-size: .85rem; }
-.inbox-list .inbox-clarify { line-height: 1.5rem; padding-right: 0; }
-.inbox-list p { white-space: pre-wrap; font-size: .92rem; }
+.inbox-list .inbox-row {
+  display: block;
+  width: 100%;
+  padding: .35rem var(--section-padding-x);
+  padding-inline-start: calc(var(--section-padding-x) + var(--indent));
+  text-align: start;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.inbox-row:first-child { padding-top: .6rem; }
+.inbox-row:last-child { padding-bottom: .6rem; }
+.inbox-title { font-weight: 550; margin-inline-end: .5rem; }
+.inbox-row:is(:hover, :focus-visible) .inbox-title { color: var(--border-today); }
+.inbox-row small { color: var(--text-dim); font-size: .85rem; }
+.inbox-description { display: block; white-space: pre-wrap; font-size: .92rem; }
 .add-panel:not(.is-clarifying) :is(label[for="add-type-move"], .inbox-file),
 .add-panel:not(.is-moving) .inbox-destination,
 .add-panel.is-moving .add-form > .add-section:not(.add-section-details),

@@ -1520,7 +1520,7 @@ DEADLINE: <2026-04-21 Tue>
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     click(".input-load-btn");
     click(".inbox-link");
-    click(".inbox-clarify");
+    click(".inbox-row");
     expect(document.querySelector<HTMLInputElement>("#add-title")!.value).toBe("Reply");
     const status = document.querySelector<HTMLSelectElement>("#add-task-state")!;
     status.value = "WAITING";
@@ -1546,12 +1546,12 @@ DEADLINE: <2026-04-21 Tue>
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     click(".input-load-btn");
     click(".inbox-link");
-    click(".inbox-clarify");
+    click(".inbox-row");
     click("#add-type-event");
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     await flush();
     expect(localStorage.getItem("mediant-inbox.org")).toBe(thought);
-    click(".inbox-clarify");
+    click(".inbox-row");
     click("#add-type-event");
     click(".inbox-file");
     const when = document.querySelector<HTMLInputElement>("#add-when")!;
@@ -1576,7 +1576,7 @@ DEADLINE: <2026-04-21 Tue>
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     click(".input-load-btn");
     click(".inbox-link");
-    click(".inbox-clarify");
+    click(".inbox-row");
     click("#add-type-event");
     click("#add-type-move");
     click("#add-type-todo");
@@ -1599,7 +1599,12 @@ DEADLINE: <2026-04-21 Tue>
     click(".inbox-link");
     expect(document.querySelectorAll(".inbox-title")).toHaveLength(2);
     expect(document.querySelector("#agenda h1")).toBeNull();
-    expect(document.querySelectorAll(".inbox-clarify")).toHaveLength(1);
+    expect(document.querySelector(".inbox-clarify")).toBeNull();
+    expect(document.querySelectorAll("button.inbox-row")).toHaveLength(2);
+    click(".inbox-row:last-child");
+    expect(document.querySelector("dialog.is-clarifying")?.hasAttribute("open")).toBe(true);
+    expect(document.querySelector<HTMLInputElement>("#add-title")!.value).toBe("Nested");
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     click(".inbox-capture");
     const quick = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
     quick.value = "Maybe #home";
@@ -1614,7 +1619,7 @@ DEADLINE: <2026-04-21 Tue>
     await flush();
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     expect(localStorage.getItem("mediant-inbox.org")).toContain("* Call  :home:");
-    click("article:last-child .inbox-clarify");
+    click("article:last-child small");
     expect(document.querySelector<HTMLInputElement>("#add-type-todo")?.checked).toBe(true);
     click(".inbox-file");
     await flush();
