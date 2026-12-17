@@ -46,7 +46,7 @@ Inspired by Everdo's native GTD model and context-aware action filtering.
 
 - [ ] Support Org's standard `:EFFORT:` property for estimated task duration and filtering by available time.
 - [ ] Consider an optional `:ENERGY:` property (low, medium, high) for filtering actions by required energy.
-- [ ] Consider an optional `:CONTACT:` property for WAITING items, including filtering or grouping by whom the user is waiting for.
+- [x] Consider an optional `:WAITING_FOR:` property for WAITING items, including filtering or grouping by whom the user is waiting for.
 
 Keep these properties independent of TODO state, tags, scheduling and deadlines. Do not require estimates or contact information during capture. Preserve unknown or unsupported property values and Org round-trip compatibility. Unestimated tasks should remain valid and visible by default.
 
