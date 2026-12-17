@@ -2855,9 +2855,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return Boolean(el.closest("input, textarea, select, [contenteditable='true']"));
 }
 
-type ShortcutAction = "next" | "prev" | "today" | "add" | "quick-capture" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
+type ShortcutAction = View | "next" | "prev" | "today" | "add" | "quick-capture" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
 
 const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
+  1: "agenda",
+  2: "inbox",
+  3: "documents",
   n: "next",
   p: "prev",
   t: "today",
@@ -2902,6 +2905,12 @@ async function init(): Promise<void> {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
+    if (action === "agenda" || action === "inbox" || action === "documents") {
+      if (!agendaLoaded || !addPanelEl?.isConnected || addPanelEl.open || isQuickCaptureOpen() || e.isComposing || e.defaultPrevented) return;
+      e.preventDefault();
+      navigateView(action);
+      return;
+    }
     const canSearch = action === "search" && activeView !== "inbox";
     if (activeView !== "agenda" && !canSearch && action !== "quick-capture" && action !== "add") return;
     if (action === "next") {
@@ -3316,17 +3325,19 @@ function renderSourceAgenda(): void {
 
 // ── Render ───────────────────────────────────────────────────────────
 
+function navigateView(view: View): void {
+  if (activeView === view) return;
+  activeView = view;
+  document.getElementById("agenda")?.replaceChildren();
+  render();
+}
+
 function render(): void {
   const container = document.getElementById("agenda");
   if (!container) return;
 
   agendaLoaded = true;
-  const nav = viewNavigation(inboxItems.length, activeView, active => {
-    if (activeView === active) return;
-    activeView = active;
-    container.replaceChildren();
-    render();
-  }, openQuickCapture);
+  const nav = viewNavigation(inboxItems.length, activeView, navigateView, openQuickCapture);
   if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
   if (activeView !== "agenda") {
     if (activeView === "documents") {

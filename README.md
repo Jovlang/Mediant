@@ -434,6 +434,7 @@ Use the magnifying glass to filter the current agenda by title. Combine this wit
 
 | Key | Action |
 | --- | --- |
+| `1` / `2` / `3` | Agenda / Inbox / Documents |
 | `q` | Quick capture |
 | `s` | Open or focus search in Agenda or Documents |
 | `a` | Add task or event |

@@ -21,6 +21,29 @@ describe("Documents", () => {
     document.body.innerHTML = '<div id="agenda"></div>';
   });
 
+  it("switches views with 1–3 without intercepting typing or browser shortcuts", async () => {
+    await loadStatic("* TODO Plan");
+    const press = (key: string, target = document.body, ctrlKey = false) =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
+    const active = () => el(".view-nav [aria-current]").className;
+    expect(press("2")).toBe(false);
+    expect(active()).toBe("inbox-link");
+    press("3");
+    expect(active()).toBe("documents-link");
+    expect(press("1", document.body, true)).toBe(true);
+    click(".search-toggle");
+    expect(press("2", el("#agenda-search"))).toBe(true);
+    expect(active()).toBe("documents-link");
+    click(".search-toggle");
+    click(".document-edit");
+    expect(press("1", el("#add-title"))).toBe(true);
+    expect(press("2", el("dialog"))).toBe(true);
+    expect(active()).toBe("documents-link");
+    el("dialog").dispatchEvent(new Event("cancel"));
+    press("1");
+    expect(active()).toBe("agenda-link");
+  });
+
   it("reads notes in source order and keeps code, tables and drawers inert", async () => {
     const source = [
       "#+TITLE: Journal", "Opening notes", "* Project :notes:", "First paragraph", "",
