@@ -598,7 +598,7 @@ describe("appendAgendaItemToSource", () => {
 
 describe("appendQuickCaptureToTasks", () => {
   it.each([
-    ["! Send søknad :n :d 15.01", "NEXT [#A] Send søknad\nDEADLINE: <2027-01-15 Fri>"],
+    ["! Send søknad :n :d 15.01", "NEXT [#C] Send søknad\nDEADLINE: <2027-01-15 Fri>"],
     ["!! Kjøp skjorte :s mon #shopping", "TODO [#B] Kjøp skjorte  :shopping:\nSCHEDULED: <2026-04-27 Mon>"],
     ["Øve sang :n #music", "NEXT Øve sang  :music:"],
     ["Spania-solariebrillene :w Posten", "WAITING Spania-solariebrillene Posten"],
@@ -625,7 +625,7 @@ describe("appendQuickCaptureToTasks", () => {
     expect(appendQuickCaptureToTasks("", "Permit reply :w Posten #work"))
       .toContain("** WAITING Permit reply Posten  :work:");
     expect(appendQuickCaptureToTasks("", "Prepare rehearsal :n #music !"))
-      .toContain("** NEXT [#A] Prepare rehearsal  :music:");
+      .toContain("** NEXT [#C] Prepare rehearsal  :music:");
     expect(appendQuickCaptureToTasks("", "Implement Elisp backend :m !!"))
       .toContain("** SOMEDAY [#B] Implement Elisp backend");
   });
@@ -717,11 +717,11 @@ describe("appendQuickCaptureToTasks", () => {
     expect(appendQuickCaptureToTasks(source, " \n\t ")).toBe(source);
   });
 
-  it("parses leading ! as [#A] priority", () => {
+  it("parses leading ! as [#C] priority", () => {
     const updated = appendQuickCaptureToTasks("", "! Buy milk");
-    expect(updated).toBe("* Tasks\n** TODO [#A] Buy milk\n");
+    expect(updated).toBe("* Tasks\n** TODO [#C] Buy milk\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
-    expect(task.priority).toBe("A");
+    expect(task.priority).toBe("C");
     expect(task.title).toBe("Buy milk");
   });
 

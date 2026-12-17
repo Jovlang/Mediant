@@ -498,7 +498,8 @@ function openHelp(trigger: HTMLElement): void {
     ["DONE:", taskStateLabel("DONE")], ["CANCELLED:", taskStateLabel("CANCELLED")],
     [":s", t("scheduled")],
     [":d", t("deadline")], [":a", t("typeEvent")],
-    ["! / !!!", t("priority") + " A"], ["!!", t("priority") + " B"], ["#tag", t("tags")],
+    ["!", t("priority") + " C"], ["!!", t("priority") + " B"],
+    ["!!!", t("priority") + " A"], ["#tag", t("tags")],
   ], "code", t("helpCapture"));
   const dates = el("p");
   dates.textContent = t("helpDates");

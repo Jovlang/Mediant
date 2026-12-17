@@ -612,7 +612,7 @@ export function parseQuickCapture(rawText: string, forceTask = false) {
     } else if (state) {
       status = state;
     } else if (/^!{1,3}$/.test(word)) {
-      priority = word === "!!" ? "B" : "A";
+      priority = word === "!" ? "C" : word === "!!" ? "B" : "A";
     } else if (/^#[\p{L}0-9_@]+$/u.test(word)) {
       tags.push(word.slice(1));
     } else if (/^:[sda]$/.test(word)) {

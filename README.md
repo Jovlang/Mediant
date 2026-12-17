@@ -396,6 +396,8 @@ Tap a filename or heading to fold or unfold it. The page remembers folds while y
 
 Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`, or press `a` to open the full editor. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 
+Use `!` for priority C, `!!` for B and `!!!` for A.
+
 Quick capture supports optional shorthand:
 
 ```text
