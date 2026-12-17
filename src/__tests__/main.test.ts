@@ -311,6 +311,10 @@ describe("main.ts integration", () => {
     const field = (id: string) => document.querySelector<HTMLInputElement>("#" + id)!;
     const title = () => document.querySelector<HTMLElement>(".item-title-text")!;
     expect(title().textContent).toBe("Mormor har bursdag 🎂");
+    const morning = { due: new Date(2027, 2, 29, 9).getTime(), id: expect.any(String), startTime: null };
+    expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
+      { ...morning, title: "Mormor har bursdag 🎂" },
+    ]);
     title().click();
     expect(field("add-when").value).toBe("29/03/1935");
     const years = field("add-show-years");
@@ -320,7 +324,7 @@ describe("main.ts integration", () => {
     expect(title().textContent).toBe("Mormor har bursdag 🎂 (92 år)");
     expect(localStorage.getItem("mediant-org-source")).toBe(original.replace("<1935", ":PROPERTIES:\n:SHOW-YEARS: t\n:END:\n<1935"));
     expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
-      { title: "Mormor har bursdag 🎂 (92 år)", dateStr: "2027-03-29", startTime: null },
+      { title: "Mormor har bursdag 🎂 (92 år)", ...morning },
     ]);
     years.click();
     await flush();
@@ -483,7 +487,7 @@ DEADLINE: <2027-01-03 sø.>
     await waitFor(() => document.querySelector(".days-card") !== null);
 
     expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
-      { title: "Review", dateStr: "2026-04-20", startTime: "14:00" },
+      { title: "Review", due: new Date(2026, 3, 20, 13).getTime(), id: expect.any(String), startTime: "14:00" },
     ]);
     notificationMocks.scheduleNotifications.mockClear();
     document.querySelector<HTMLElement>(".tag[data-tag='work']")!.click();

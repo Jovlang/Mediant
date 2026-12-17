@@ -94,7 +94,7 @@ The supported recurrence units are days, weeks, months and years. Agenda display
 
 ### Timestamp ranges spanning days
 
-`<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows every day through the closing date, with a position such as (2/4) even when the opening falls outside the view. Only the opening time triggers a reminder. The last row shows the closing time when present. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating range advances both dates together.
+`<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows every day through the closing date, with a position such as (2/4) even when the opening falls outside the view. The range gets one reminder, an hour before the opening time or at 09:00 on the first day for an all-day event. The last row shows the closing time when present. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating range advances both dates together.
 
 ### Descriptions and checklists
 
@@ -204,7 +204,7 @@ The usual cancellation, move, note and cutoff properties use the matching **base
 <1935-03-29 to. +1y>
 ```
 
-`SHOW-YEARS` is local to the heading. With value `t`, each yearly event timestamp uses its own starting year. The first occurrence keeps the plain title. Later occurrences append the difference between the unshifted slot year and the starting year, localized for the agenda. Regular Org recurrence and leap-day rules still apply. Tasks and other intervals ignore the property. Switching the checkbox off removes the property. No computed number is saved to Org. Diary expressions remain unsupported and are never evaluated.
+`SHOW-YEARS` is local to the heading. With value `t`, each yearly event timestamp uses its own starting year. The first occurrence keeps the plain title. Later occurrences append the difference between the unshifted slot year and the starting year, localized for the agenda. Regular Org recurrence and leap-day rules still apply. Tasks and other intervals ignore the property. Switching the checkbox off removes the property. The count affects only the displayed title and never controls reminder selection or timing. No computed number is saved to Org. Diary expressions remain unsupported and are never evaluated.
 
 ### Recurrence exceptions
 

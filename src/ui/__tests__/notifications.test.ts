@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 
+import { parseOrg } from "../../org/parser.ts";
+import { reminders } from "../../reminders.ts";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const originalTz = process.env.TZ;
@@ -26,30 +28,38 @@ describe("scheduleNotifications", () => {
     vi.stubGlobal("Notification", notificationMock);
   });
 
-  it("shows the anniversary text at 09:00 local time without a start-time message", async () => {
+  it("shows a plain all-day event at 09:00 local time without a start-time message", async () => {
     vi.setSystemTime(new Date(2027, 2, 29, 8, 59));
     const { scheduleNotifications } = await import("../notifications.ts");
-    scheduleNotifications([{ title: "Mormor har bursdag (92 år)", dateStr: "2027-03-29", startTime: null }]);
+    scheduleNotifications(reminders(parseOrg("* Holiday\n<2027-03-29>"), new Date(), 2));
     vi.advanceTimersByTime(59999);
     expect(notificationMock).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(notificationMock).toHaveBeenCalledWith("Mormor har bursdag (92 år)", expect.objectContaining({ body: "" }));
+    expect(notificationMock).toHaveBeenCalledWith("Holiday", expect.objectContaining({ body: "" }));
+  });
+
+  it("notifies before midnight for a start tomorrow", async () => {
+    vi.setSystemTime(new Date(2026, 3, 24, 23, 29));
+    const { scheduleNotifications } = await import("../notifications.ts");
+    scheduleNotifications(reminders(parseOrg("* Night shift\n<2026-04-25 00:30>"), new Date(), 2));
+    vi.advanceTimersByTime(60000);
+    expect(notificationMock).toHaveBeenCalledWith("Night shift", expect.objectContaining({
+      body: "Starts in 1 hour · 00:30",
+    }));
   });
 
   it("treats today as the local calendar day, not the UTC date", async () => {
     vi.setSystemTime(new Date("2026-04-24T22:30:00Z"));
     const { scheduleNotifications } = await import("../notifications.ts");
 
-    scheduleNotifications([
-      { title: "Night shift", dateStr: "2026-04-25", startTime: "02:00" },
-    ]);
+    scheduleNotifications(reminders(parseOrg("* Night shift\n<2026-04-25 02:00>"), new Date(), 2));
 
     expect(vi.getTimerCount()).toBe(1);
 
     vi.advanceTimersByTime(30 * 60 * 1000);
     expect(notificationMock).toHaveBeenCalledWith("Night shift", expect.objectContaining({
       body: "Starts in 1 hour · 02:00",
-      tag: "mediant-2026-04-25-02:00-Night shift",
+      tag: expect.stringMatching(/^mediant-/),
     }));
   });
 });

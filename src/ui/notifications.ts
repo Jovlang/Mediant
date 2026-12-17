@@ -1,12 +1,7 @@
-import { reminderTime } from "../reminders.ts";
 import { t } from "../i18n.ts";
 
 const STORAGE_KEY = "mediant-notifications";
 let activeTimers: ReturnType<typeof setTimeout>[] = [];
-
-function formatLocalDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 export function notificationsEnabled(): boolean {
   return localStorage.getItem(STORAGE_KEY) === "on";
@@ -36,14 +31,9 @@ export function clearScheduled(): void {
   activeTimers = [];
 }
 
-/**
- * Schedule today’s timed events and morning anniversary reminders.
- * Refresh when sources, the local calendar day or notification settings change.
- *
- * A null start time identifies an all-day anniversary.
- */
+/** Include tomorrow's early starts whose reminders fall before midnight. */
 export function scheduleNotifications(
-  items: readonly { title: string; dateStr: string; startTime: string | null }[],
+  items: readonly { title: string; due: number; id: string; startTime: string | null }[],
 ): void {
   clearScheduled();
 
@@ -51,21 +41,16 @@ export function scheduleNotifications(
   if (!("Notification" in window) || Notification.permission !== "granted") return;
 
   const now = Date.now();
-  const todayStr = formatLocalDateKey(new Date());
 
   for (const item of items) {
-    if (item.dateStr !== todayStr) continue;
-
-    const fireAt = reminderTime(new Date(now), item.startTime);
-    const delay = fireAt - now;
-
+    const delay = item.due - now;
     // Only schedule if the notification time is in the future
     if (delay > 0) {
       const timer = setTimeout(() => {
         new Notification(item.title, {
           icon: "/icon.svg",
           body: item.startTime ? t("notificationStartsIn1Hour", { time: item.startTime }) : "",
-          tag: `mediant-${item.dateStr}-${item.startTime}-${item.title}`,
+          tag: `mediant-${item.id}`,
         });
       }, delay);
       activeTimers.push(timer);

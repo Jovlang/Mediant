@@ -339,7 +339,9 @@ npm start -- ~/org/
 3. Enable notifications in Mediant's settings.
 4. Send a test notification to verify delivery.
 
-Mediant sends notifications one hour before timed occurrences, and at 09:00 for all-day anniversaries with year counts.
+Mediant sends a reminder one hour before each timed occurrence, including starts just after midnight. All-day events get a reminder at 09:00 local time on the event day. Multi-day events get one reminder based on the first day. Scheduled dates and deadlines without a time do not trigger reminders.
+
+Reminders follow moved occurrences to their new date and time. `SHOW-YEARS` only changes the displayed title. It has no effect on which reminders are sent or when.
 
 Cancelled occurrences and closed tasks are excluded. Notifications follow the server's local time, independently of agenda filters.
 
@@ -349,7 +351,7 @@ Push keys and subscriptions are stored under `~/.mediant/push/`. Keep this direc
 
 Keep the source and push endpoints behind the same access controls. Run one notification scheduler per target.
 
-Without `MEDIANT_VAPID_SUBJECT`, reminders use browser timers while the page is active.
+Without `MEDIANT_VAPID_SUBJECT`, reminders use the browser’s local time while the page is active.
 
 ## Daily workflow
 

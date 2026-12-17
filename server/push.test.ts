@@ -222,3 +222,37 @@ it("rechecks an external edit before sending remaining reminders during a slow d
   await push.tick();
   expect(send).toHaveBeenCalledOnce();
 });
+
+it("sends all-day openings at 09:00 on their effective day, independently of year counts", async () => {
+  content = [
+    "* Trip", "<2026-04-21>--<2026-04-23>",
+    "* Annual", "<2000-04-21 +1y>",
+    "* First", ":PROPERTIES:", ":SHOW-YEARS: t", ":END:", "<2026-04-21 +1y>",
+    "* Moved", ":PROPERTIES:", ":EXCEPTION-2026-04-20: shift +1d", ":END:", "<2026-04-20 +1w>",
+    "* Skip", ":PROPERTIES:", ":EXCEPTION-2026-04-21: cancelled", ":END:", "<2026-04-21 +1w>",
+    "* TODO Planning", "SCHEDULED: <2026-04-21> DEADLINE: <2026-04-21>",
+    "* DONE Closed", "<2026-04-21>",
+    "* Already started", "<2026-04-20 12:00>--<2026-04-22 14:00>",
+  ].join("\n");
+  const send = vi.fn();
+  const push = start(send);
+  push.update("PUT", device);
+  vi.setSystemTime(new Date(2026, 3, 21, 8, 59));
+  await push.tick();
+  expect(send).not.toHaveBeenCalled();
+  vi.setSystemTime(new Date(2026, 3, 21, 9));
+  await push.tick();
+  expect(send.mock.calls.map(call => JSON.parse(call[1]).title).sort())
+    .toEqual(["Annual", "First", "Moved", "Trip"]);
+  content = content.replace("* Annual", "* Annual\n:PROPERTIES:\n:SHOW-YEARS: t\n:END:");
+  await push.tick();
+  vi.setSystemTime(new Date(2026, 3, 22, 9));
+  await push.tick();
+  expect(send).toHaveBeenCalledTimes(4);
+});
+
+it("only reminds one hour before a timed range opens", () => {
+  const files = [{ path: "", content: "* Trip\n<2026-04-21 11:15>--<2026-04-23 14:00>" }];
+  expect(plan(files, new Date(2026, 3, 21))).toMatchObject([{ due: new Date(2026, 3, 21, 10, 15).getTime() }]);
+  expect(plan(files, new Date(2026, 3, 22))).toEqual([]);
+});

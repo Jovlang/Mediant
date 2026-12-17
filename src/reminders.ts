@@ -3,8 +3,7 @@ import { isClosedTask, type OrgEntry } from "./org/model.ts";
 import { formatYMD } from "./org/timestamp.ts";
 import { parseOrg } from "./org/parser.ts";
 
-// Only anniversaries have reminders without a start time.
-export function reminderTime(date: Date, startTime: string | null): number {
+function reminderTime(date: Date, startTime: string | null): number {
   const [hour, minute] = (startTime ?? "09:00").split(":").map(Number);
   return new Date(date).setHours(hour, minute, 0, 0) - (startTime ? 3600000 : 0);
 }
@@ -14,8 +13,9 @@ export function reminders(entries: OrgEntry[], today: Date, days: number) {
   return generateAgenda(entries, today, days).flatMap(day => day.items.flatMap(item => {
     const { entry, startTime, date, skipped, baseDate } = item;
     if (skipped || isClosedTask(entry.todo)) return [];
+    if (item.range && item.range.day > 1) return [];
+    if (!startTime && item.category !== "all-day") return [];
     const dateStr = formatYMD(date);
-    if (!startTime && (!item.elapsedYears || (item.range && item.range.day > 1))) return [];
     const due = reminderTime(date, startTime);
     // Keep identity stable across title changes and unrelated line insertions.
     const key = item.sourceTimestamp.seriesKey;
