@@ -714,6 +714,21 @@ body {
   content: "▸";
 }
 
+.waiting-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+
+.waiting-section > button.day-header {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.waiting-section > :is(.waiting-group, .undated-item) {
+  grid-column: 1 / -1;
+}
+
 .waiting-name,
 .waiting-group-toggle {
   background: none;
@@ -726,15 +741,16 @@ body {
   overflow-wrap: anywhere;
 }
 
-.waiting-group-toggle,
-.waiting-group {
-  margin: 0.3rem 1rem;
+.waiting-group-toggle {
+  margin-right: var(--section-padding-x);
+  text-align: right;
   font-size: 0.82rem;
-  color: var(--text-dim);
 }
 
 .waiting-group {
-  margin-top: 0.8rem;
+  margin: 0.8rem 1rem 0.3rem;
+  font-size: 0.82rem;
+  color: var(--text-dim);
 }
 
 .waiting-name:hover,
