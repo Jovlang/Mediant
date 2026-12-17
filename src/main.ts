@@ -1,3 +1,4 @@
+import { attachWaitingSuggestions } from "./ui/waitingSuggestions.ts";
 import { attachCalendar, closeCalendar } from "./ui/datePicker.ts";
 import { attachPatterns, repeatValue, restoreRepeat, syncCompletion } from "./ui/repeat.ts";
 import { parseRule } from "./org/rrule.ts";
@@ -178,11 +179,13 @@ const sourceSaves = new Map<string, SourceSave>();
 let reloadPromise: Promise<void> | null = null;
 let reloadRequested = false;
 
+let closeWaitingSuggestions: () => void;
+
 function buildQuickCaptureOverlay(): void {
   quickCaptureOverlayEl = document.createElement("div");
   quickCaptureOverlayEl.className = "quick-capture-overlay";
   quickCaptureOverlayEl.addEventListener("click", (e) => {
-    if (!box.contains(e.target as Node)) closeQuickCapture();
+    if (e.target === e.currentTarget) closeQuickCapture();
   });
 
   const box = document.createElement("div");
@@ -191,29 +194,15 @@ function buildQuickCaptureOverlay(): void {
   quickCaptureInputEl = document.createElement("input");
   quickCaptureInputEl.type = "text";
   quickCaptureInputEl.className = "quick-capture-input";
-  const suggestions = document.createElement("datalist");
-  suggestions.id = "quick-waiting-names";
-  quickCaptureInputEl.setAttribute("list", suggestions.id);
-  box.append(suggestions);
-  quickCaptureInputEl.addEventListener("input", () => {
-    rememberQuick();
-    const marker = quickCaptureInputEl!.value.match(/^(.*(?:^|\s):w=)(".*|[^\s"]*)$/);
-    suggestions.replaceChildren();
-    if (!marker) return;
-    const query = marker[2].replace(/^"/, "").toLowerCase();
-    for (const name of waitingNames()) {
-      if (!name.toLowerCase().includes(query)) continue;
-      const option = document.createElement("option");
-      option.label = name;
-      option.value = marker[1] + (/[\s"]/.test(name) || marker[2].startsWith('"') ? JSON.stringify(name) : name);
-      suggestions.append(option);
-    }
-  });
+  box.append(quickCaptureInputEl);
+  closeWaitingSuggestions = attachWaitingSuggestions(quickCaptureInputEl, waitingNames);
+  quickCaptureInputEl.addEventListener("input", () => rememberQuick());
   quickCaptureInputEl.placeholder = t("quickTaskCapture");
   quickCaptureInputEl.autocomplete = "off";
   quickCaptureInputEl.spellcheck = true;
   quickCaptureInputEl.setAttribute("aria-label", t("quickTaskCapture"));
   quickCaptureInputEl.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       void submitQuickCapture();
@@ -227,7 +216,7 @@ function buildQuickCaptureOverlay(): void {
   quickCaptureErrorEl.className = "quick-capture-error";
   quickCaptureErrorEl.setAttribute("role", "status");
 
-  box.append(quickCaptureInputEl, quickCaptureErrorEl);
+  box.append(quickCaptureErrorEl);
   quickCaptureOverlayEl.appendChild(box);
   document.body.appendChild(quickCaptureOverlayEl);
 }
@@ -249,7 +238,7 @@ function closeQuickCapture(): void {
   renderDrafts();
   quickCaptureOverlayEl.classList.remove("is-open");
   quickCaptureInputEl.value = "";
-  quickCaptureInputEl.list?.replaceChildren();
+  closeWaitingSuggestions();
   if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
   const target = quickCaptureLastFocusEl;
   quickCaptureLastFocusEl = null;
@@ -282,7 +271,7 @@ async function submitQuickCapture(): Promise<void> {
     if (saved) {
       quickDraft = undefined;
       quickCaptureInputEl.value = "";
-      quickCaptureInputEl.list?.replaceChildren();
+      closeWaitingSuggestions();
     } else if (quickCaptureErrorEl) {
       quickCaptureErrorEl.textContent = t("couldNotSaveTask");
     }

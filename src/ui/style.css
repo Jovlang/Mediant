@@ -1311,6 +1311,30 @@ body {
   line-height: 1.35;
 }
 
+#quick-waiting-names {
+  max-height: min(45dvh, 20rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+}
+
+#quick-waiting-names [role="option"] {
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.35rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+#quick-waiting-names [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: color-mix(in srgb, var(--border-today) 16%, var(--bg-card));
+}
+
 .quick-capture-input:focus {
   outline: none;
   border-color: var(--border-today);

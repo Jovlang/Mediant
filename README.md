@@ -388,7 +388,7 @@ Piano rehearsal :a tomorrow 14:00
 Send report ! :s mon :d fri #work
 ```
 
-Use `:w=` to choose or type who you are waiting for. Quote names containing spaces. Plain `:w` leaves the following words in the title. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
+Use `:w=` to choose or type who you are waiting for. Click a suggestion or use the arrow keys and Enter to insert it. Mediant quotes names containing spaces automatically when selected. When typing a name with spaces yourself, include the quotes. Plain `:w` leaves the following words in the title. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
 
 Click a name to filter the whole agenda. Click it again or press `x` to clear the selection. In Waiting, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
 

@@ -61,9 +61,9 @@ describe("main.ts integration", () => {
     const name = (value: string) => "\n:PROPERTIES:\n:WAITING_FOR: " + value + "\n:END:";
     const source = [
       "* WAITING First" + name("Zoe"), "* WAITING Unknown", "* WAITING Second" + name("zoe"),
-      "* WAITING Other" + name("Anna"), "* TODO Inactive" + name("Zoe"),
+      "* WAITING Other" + name("Anna Smith"), "* TODO Inactive" + name("Zoe"),
       "* WAITING Due\nDEADLINE: <2026-04-21 Tue>" + name("Zoe"),
-      "* WAITING Today\nSCHEDULED: <2026-04-20 Mon>" + name("Anna"),
+      "* WAITING Today\nSCHEDULED: <2026-04-20 Mon>" + name("Anna Smith"),
     ].join("\n");
     localStorage.setItem("mediant-org-source", source);
     await import("../main.ts");
@@ -73,7 +73,7 @@ describe("main.ts integration", () => {
     click(".input-load-btn");
     expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other"]);
     click(".waiting-group-toggle");
-    expect(texts(".waiting-group")).toEqual(["Anna", "Zoe", "Ikke angitt"]);
+    expect(texts(".waiting-group")).toEqual(["Anna Smith", "Zoe", "Ikke angitt"]);
     expect(localStorage.getItem("mediant-group-waiting")).toBe("true");
     click(".deadline-item .waiting-name");
     expect(texts(".item-title")).toEqual(["Due", "First", "Second"]);
@@ -87,8 +87,22 @@ describe("main.ts integration", () => {
     const input = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
     input.value = "Call :w=z";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    expect([...document.querySelectorAll<HTMLOptionElement>("#quick-waiting-names option")].map(o => o.value))
-      .toEqual(["Call :w=Zoe"]);
+    expect(texts('#quick-waiting-names [role="option"]')).toEqual(["Zoe"]);
+    const key = (key: string) => input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    key("ArrowDown");
+    expect(input.getAttribute("aria-activedescendant")).toBe("quick-waiting-names-0");
+    key("Enter");
+    expect(input.value).toBe("Call :w=Zoe");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+    input.value = "Call :w=";
+    input.dispatchEvent(new Event("input"));
+    key("Escape");
+    expect(input.value).toBe("Call :w=");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    input.dispatchEvent(new Event("input"));
+    click('#quick-waiting-names [role="option"]');
+    expect(input.value).toBe('Call :w="Anna Smith"');
   });
 
   it("opens the calendar on the typed date and keeps the time range, preview and existing repetition", async () => {
