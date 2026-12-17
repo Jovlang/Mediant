@@ -240,7 +240,7 @@ function renderHeader(
 
   const title = el("span", "nav-title");
   const weekDate = el("span", "nav-week-date");
-  weekDate.textContent = formatDateRange(startDate, endDate);
+  weekDate.append(...formatDateRange(startDate, endDate));
   title.append(weekDate);
 
   const nextBtn = el("button", "nav-arrow");
@@ -1114,19 +1114,22 @@ function isSameDate(a: Date, b: Date): boolean {
     && a.getDate() === b.getDate();
 }
 
-function formatDateRange(start: Date, end: Date): string {
-  const currentYear = new Date().getFullYear();
-  const sameMonth = start.getMonth() === end.getMonth();
+function formatDateRange(start: Date, end: Date): (string | HTMLElement)[] {
+  function year(date: Date) {
+    const label = el("span", "nav-year");
+    label.textContent = ` ${date.getFullYear()}`;
+    return label;
+  }
+
   const sameYear = start.getFullYear() === end.getFullYear();
-  if (sameMonth && sameYear) {
-    const year = start.getFullYear() === currentYear ? "" : ` ${start.getFullYear()}`;
-    return `${formatDayNumber(start.getDate())}–${formatDayNumber(end.getDate())} ${MONTH_ABBREVS[start.getMonth()]}${year}`;
-  }
-  if (sameYear) {
-    const year = start.getFullYear() === currentYear ? "" : ` ${start.getFullYear()}`;
-    return `${formatDayMonth(start, MONTH_ABBREVS)} – ${formatDayMonth(end, MONTH_ABBREVS)}${year}`;
-  }
-  return `${formatDayMonth(start, MONTH_ABBREVS)} ${start.getFullYear()} – ${formatDayMonth(end, MONTH_ABBREVS)} ${end.getFullYear()}`;
+  const first = formatDayMonth(start, MONTH_ABBREVS);
+  const last = formatDayMonth(end, MONTH_ABBREVS);
+  if (!sameYear) return [first, year(start), " – ", last, year(end)];
+
+  const range = start.getMonth() === end.getMonth()
+    ? `${formatDayNumber(start.getDate())}–${formatDayNumber(end.getDate())} ${MONTH_ABBREVS[start.getMonth()]}`
+    : `${first} – ${last}`;
+  return start.getFullYear() === new Date().getFullYear() ? [range] : [range, year(start)];
 }
 
 function formatDateKey(date: Date): string {
