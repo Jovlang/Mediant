@@ -234,7 +234,7 @@ function renderHeader(
   const nav = el("nav", "agenda-nav");
 
   const prevBtn = el("button", "nav-arrow");
-  prevBtn.innerHTML = "&larr;";
+  prevBtn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>';
   prevBtn.setAttribute("aria-label", options.monthAhead ? t("prev30Days") : t("prev7Days"));
   prevBtn.dataset.action = "prev";
 
@@ -244,12 +244,13 @@ function renderHeader(
   title.append(weekDate);
 
   const nextBtn = el("button", "nav-arrow");
-  nextBtn.innerHTML = "&rarr;";
+  nextBtn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
   nextBtn.setAttribute("aria-label", options.monthAhead ? t("next30Days") : t("next7Days"));
   nextBtn.dataset.action = "next";
 
   const todayBtn = el("button", "agenda-nav-today");
-  todayBtn.textContent = t("today");
+  todayBtn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v4m10-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>';
+  todayBtn.append(t("today"));
   todayBtn.dataset.action = "today";
   todayBtn.setAttribute("aria-label", t("todayAria"));
 
