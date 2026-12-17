@@ -716,17 +716,13 @@ body {
 
 .waiting-section {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
 }
 
-.waiting-section > button.day-header {
-  justify-content: flex-start;
-  gap: 0.5rem;
-}
-
-.waiting-section > :is(.waiting-group, .undated-item) {
-  grid-column: 1 / -1;
+.waiting-section > .day-header,
+.waiting-section > .waiting-group-toggle {
+  grid-area: 1 / 1;
 }
 
 .waiting-name,
@@ -742,7 +738,8 @@ body {
 }
 
 .waiting-group-toggle {
-  margin-right: var(--section-padding-x);
+  justify-self: end;
+  margin-right: calc(var(--section-padding-x) + 1.25rem);
   text-align: right;
   font-size: 0.82rem;
 }
