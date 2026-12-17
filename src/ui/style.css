@@ -2549,3 +2549,93 @@ body:has(.add-panel[open]) {
 .add-panel.is-moving .add-section-details > .add-field:not(:has(#add-type-move), .inbox-destination) {
   display: none;
 }
+
+/* Document outline */
+.documents {
+  margin-block-start: 1rem;
+  padding-block-end: calc(4rem + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.document-file {
+  margin-block-end: .8rem;
+  padding: .35rem var(--section-padding-x) .55rem;
+  border-radius: .75rem;
+  box-shadow: var(--card-shadow);
+  background: var(--bg-card);
+}
+.documents summary {
+  cursor: pointer;
+  padding: .6rem 0;
+  line-height: 1.5;
+  font-weight: 550;
+}
+.documents summary::marker { color: var(--text-dim); font-size: .8em; }
+.documents summary:hover { color: var(--border-today); }
+.document-file > summary { font-size: 1.075rem; font-weight: 650; }
+.document-section { position: relative; }
+.document-file > .document-section { border-top: 1px solid var(--border-light); }
+.document-section .document-section {
+  margin-inline-start: .4rem;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: .85rem;
+}
+.document-section .document-section .document-section .document-section .document-section {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border: 0;
+}
+.document-section:has(> .document-edit) > details > summary { padding-inline-end: 2.75rem; }
+.document-status {
+  display: inline-block;
+  background: var(--bg-state);
+  border-radius: .3rem;
+  padding: .1rem .4rem;
+  font-size: .8rem;
+  font-weight: 500;
+  vertical-align: .1rem;
+}
+.document-section small {
+  margin-inline-start: .65rem;
+  color: var(--text-dim);
+  font-size: .82rem;
+  font-weight: 400;
+}
+.document-edit {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -.35rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--text-dim);
+  border: 0;
+  border-radius: .5rem;
+  cursor: pointer;
+}
+.document-edit:is(:hover, :focus-visible) { color: var(--border-today); background: var(--bg-state); }
+.document-prose, .document-literal, .document-planning, .document-title, .document-drawer {
+  margin: .15rem 0 .8rem 1rem;
+}
+.document-title { font-size: 1.2rem; font-weight: 650; }
+.document-prose { white-space: pre-wrap; line-height: 1.65; }
+.document-literal {
+  padding: .7rem;
+  overflow-x: auto;
+  border-radius: .45rem;
+  background: var(--bg-panel);
+  font: .875rem/1.5 var(--font-mono);
+}
+.document-planning, .document-drawer { font-size: .85rem; color: var(--text-dim); }
+.document-drawer summary { font-weight: 400; padding: .15rem 0; }
+.document-drawer pre { margin: .3rem 0; }
+@media (max-width: 42rem) {
+  .view-nav { gap: .2rem; }
+  .view-nav button { font-size: .875rem; padding: .45rem .35rem; }
+  .view-nav .inbox-capture { font-size: 1.2rem; padding: .15rem .6rem; }
+  .inbox-capture span { display: none; }
+  .document-file { padding-inline: .75rem; }
+  .document-section .document-section { padding-inline-start: .5rem; margin-inline-start: .25rem; }
+  .document-prose, .document-literal, .document-planning, .document-title, .document-drawer { margin-inline-start: .35rem; }
+}

@@ -26,7 +26,9 @@ import {
 } from "./org/sourceEdit.ts";
 import { type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
-import { inboxNavigation, renderInbox, type Destination } from "./ui/inbox.ts";
+import { viewNavigation, type View } from "./ui/navigation.ts";
+import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
+import { renderInbox, type Destination } from "./ui/inbox.ts";
 import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
@@ -52,7 +54,10 @@ let sources = new Map<string, SourceData>([["", {
 const localKey = (file: string) => file === INBOX ? "mediant-inbox.org" : "mediant-org-source";
 sources.set(INBOX, { content: localStorage.getItem(localKey(INBOX)) ?? "", version: "" });
 let inboxItems: ReturnType<typeof collectInboxItems> = [];
-let inInbox = false;
+let activeView: View = "agenda";
+let singleName = "";
+const documents = new Map<string, DocumentSource>();
+const renderDocuments = createDocumentReader();
 let refiling = false;
 let recoveryRequired = false;
 let captureFile = "";
@@ -2897,7 +2902,7 @@ async function init(): Promise<void> {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
-    if (inInbox && action !== "quick-capture" && action !== "add") return;
+    if (activeView !== "agenda" && action !== "quick-capture" && action !== "add") return;
     if (action === "next") {
       e.preventDefault();
       navigateWeek("next");
@@ -2966,7 +2971,7 @@ function startClockTicker(): void {
   const tick = (): void => {
     if (!agendaLoaded || document.visibilityState !== "visible") return;
     if (reminderDay !== new Date().toDateString()) refreshLocalReminders();
-    if (!inInbox) render();
+    if (activeView === "agenda") render();
   };
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   setTimeout(() => {
@@ -3052,6 +3057,7 @@ async function readServerSources(): Promise<{ files: Map<string, SourceData>; in
     return { files: new Map(data.files.map(file => [file.path, file])), inbox: data.inbox };
   }
   if (typeof data.content !== "string" || typeof data.version !== "string") return null;
+  singleName = decodeURIComponent(response.headers?.get?.("Mediant-Source-Name") ?? "");
   const files = new Map<string, SourceData>([["", data]]);
   if (data.inboxSource) files.set(INBOX, data.inboxSource);
   return { files, inbox: "" };
@@ -3284,13 +3290,19 @@ function refreshEntries(): void {
   const files = [...new Set([...sources.keys(), ...sourceSaves.keys()])].sort();
   unclosedLocations = [];
   sections.clear();
+  const previous = new Map(documents);
+  documents.clear();
   entries = files.flatMap(file => {
-    const doc = parseDocument(sourceContent(file));
+    const content = sourceContent(file);
+    const cached = previous.get(file);
+    const doc = cached?.doc.source === content ? cached.doc : parseDocument(content);
     sections.set(file, new Map(doc.headings.map(h => [h.line.number, { start: h.line.start, end: h.sectionEnd }])));
     for (const { open } of doc.unclosed) {
       unclosedLocations.push(`${file ? file + ":" : ""}${open.number} · ${open.text.trim().slice(0, 80)}`);
     }
-    return projectEntries(doc, file);
+    const projected = cached?.doc === doc ? cached.entries : projectEntries(doc, file);
+    if (serverMode || file !== INBOX || doc.source) documents.set(file, { doc, entries: projected });
+    return projected;
   });
   inboxItems = collectInboxItems(entries);
   refreshLocalReminders();
@@ -3308,15 +3320,19 @@ function render(): void {
   if (!container) return;
 
   agendaLoaded = true;
-  const nav = inboxNavigation(inboxItems.length, inInbox, active => {
-    if (inInbox === active) return;
-    inInbox = active;
+  const nav = viewNavigation(inboxItems.length, activeView, active => {
+    if (activeView === active) return;
+    activeView = active;
     container.replaceChildren();
     render();
   }, openQuickCapture);
   if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
-  if (inInbox) {
-    renderInbox(container, inboxItems, line => openEditPanel(line, INBOX, { clarify: true }));
+  if (activeView !== "agenda") {
+    if (activeView === "documents") {
+      renderDocuments(container, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile));
+    } else {
+      renderInbox(container, inboxItems, line => openEditPanel(line, INBOX, { clarify: true }));
+    }
     container.prepend(nav);
     renderDrafts();
     return;

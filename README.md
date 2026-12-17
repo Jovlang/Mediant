@@ -384,6 +384,12 @@ Open **Inbox** to see everything awaiting clarification. The count includes one 
 
 Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).
 
+### Documents
+
+Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
+
+Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tap the pencil beside a task or event to use the existing editor. Other notes are read-only. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
+
 ### Quick capture
 
 Use an explicit task state such as `TODO: Buy groceries`, or press `a` to open the full editor. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.

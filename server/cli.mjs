@@ -404,6 +404,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url === "/api/source" && req.method === "GET") {
     res.setHeader("Mediant-Draft-Scope", draftScope);
+    if (!directoryMode) res.setHeader("Mediant-Source-Name", encodeURIComponent(path.basename(targetPath)));
     if (fs.existsSync(recoveryPath)) res.setHeader("Mediant-Refile-Recovery", "required");
     if (push) res.setHeader("Mediant-Push-Key", push.publicKey);
     try {

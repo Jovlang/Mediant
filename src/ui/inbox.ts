@@ -16,19 +16,6 @@ function button(label: string, click: () => void) {
   return el;
 }
 
-export function inboxNavigation(count: number, active: boolean, navigate: (active: boolean) => void, capture: () => void) {
-  const nav = document.createElement("nav");
-  nav.className = "view-nav";
-  const agenda = button(t("agendaView"), () => navigate(false));
-  const inbox = button(t("inbox") + " · " + count, () => navigate(true));
-  inbox.className = "inbox-link";
-  (active ? inbox : agenda).setAttribute("aria-current", "page");
-  const quick = button("+ " + t("quickTaskCapture"), capture);
-  quick.className = "inbox-capture";
-  nav.append(agenda, inbox, quick);
-  return nav;
-}
-
 export function renderInbox(container: HTMLElement, items: readonly (readonly OrgEntry[])[], open: (line: number) => void) {
   const list = document.createElement("section");
   list.className = "inbox-list";

@@ -181,6 +181,10 @@ const messages = {
 
     // Quick capture
     agendaView: "Agenda",
+    documents: "Documents",
+    documentLabel: "Document",
+    noDocuments: "No documents yet.",
+    emptyDocument: "Empty document",
     inbox: "Inbox",
     emptyInbox: "Your inbox is empty. Press q to capture a thought.",
     clarify: "Clarify",
@@ -377,6 +381,10 @@ const messages = {
     summonNote: "+ Notat",
 
     agendaView: "Agenda",
+    documents: "Dokumenter",
+    documentLabel: "Dokument",
+    noDocuments: "Ingen dokumenter ennå.",
+    emptyDocument: "Tomt dokument",
     inbox: "Innboks",
     emptyInbox: "Innboksen er tom. Trykk q for å skrive ned en tanke.",
     clarify: "Avklar",
@@ -571,6 +579,10 @@ const messages = {
     summonNote: "+ Nota",
 
     agendaView: "Agenda",
+    documents: "Documenti",
+    documentLabel: "Documento",
+    noDocuments: "Nessun documento.",
+    emptyDocument: "Documento vuoto",
     inbox: "In arrivo",
     emptyInbox: "Nessun elemento. Premi q per annotare un pensiero.",
     clarify: "Chiarisci",
@@ -765,6 +777,10 @@ const messages = {
     summonNote: "+ Notiz",
 
     agendaView: "Agenda",
+    documents: "Dokumente",
+    documentLabel: "Dokument",
+    noDocuments: "Noch keine Dokumente.",
+    emptyDocument: "Leeres Dokument",
     inbox: "Eingang",
     emptyInbox: "Der Eingang ist leer. Drücke q, um einen Gedanken festzuhalten.",
     clarify: "Klären",

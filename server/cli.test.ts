@@ -169,6 +169,7 @@ describe("server/cli.mjs", () => {
     const response = await fetch(server.url("/api/source"));
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toMatch(/application\/json/);
+    expect(response.headers.get("Mediant-Source-Name")).toBe("agenda.org");
     const data = await response.json();
     expect(data.content).toBe("** TODO First\n");
     expect(data.version).toBeTruthy();
