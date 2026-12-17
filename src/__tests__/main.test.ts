@@ -1511,6 +1511,83 @@ DEADLINE: <2026-04-21 Tue>
     expect(next.closest(".undated-item")?.querySelector(".item-metadata")).toBeNull();
   });
 
+  it("uses the task editor to clarify a waiting item with a name, tags and children", async () => {
+    const thought = "* Reply  :work:\n:PROPERTIES:\n:ID: original\n:END:\n** Details\n";
+    localStorage.setItem("mediant-inbox.org", thought);
+    localStorage.setItem("mediant-org-source", "* WAITING Old\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    click(".inbox-link");
+    click(".inbox-clarify");
+    expect(document.querySelector<HTMLInputElement>("#add-title")!.value).toBe("Reply");
+    const status = document.querySelector<HTMLSelectElement>("#add-task-state")!;
+    status.value = "WAITING";
+    status.dispatchEvent(new Event("change", { bubbles: true }));
+    const name = document.querySelector<HTMLInputElement>("#add-waiting-for")!;
+    expect(name.parentElement!.style.display).not.toBe("none");
+    name.focus();
+    expect(document.querySelector<HTMLOptionElement>("#waiting-names option")?.value).toBe("Ada");
+    name.value = "Ada Lovelace";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    click(".inbox-file");
+    await waitFor(() => localStorage.getItem("mediant-inbox.org") === "");
+    expect(localStorage.getItem("mediant-org-source")).toContain(
+      "* Tasks\n** WAITING Reply  :work:\n:PROPERTIES:\n:ID: original\n:WAITING_FOR: Ada Lovelace\n:END:\n*** Details\n");
+    expect(document.querySelector("dialog")!.open).toBe(false);
+  });
+
+  it("leaves a thought untouched on cancel and reuses the event date field on confirmation", async () => {
+    const thought = "* Lunch\n** Guest\n";
+    localStorage.setItem("mediant-inbox.org", thought);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    click(".inbox-link");
+    click(".inbox-clarify");
+    click("#add-type-event");
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")).toBe(thought);
+    click(".inbox-clarify");
+    click("#add-type-event");
+    click(".inbox-file");
+    const when = document.querySelector<HTMLInputElement>("#add-when")!;
+    expect(document.activeElement).toBe(when);
+    when.value = "31.02";
+    when.dispatchEvent(new Event("input", { bubbles: true }));
+    click("#add-type-todo");
+    expect(document.querySelector<HTMLInputElement>("#add-type-event")!.checked).toBe(true);
+    expect(when.value).toBe("31.02");
+    when.value = "tomorrow 12:30";
+    when.dispatchEvent(new Event("input", { bubbles: true }));
+    click(".inbox-file");
+    await waitFor(() => localStorage.getItem("mediant-inbox.org") === "");
+    expect(localStorage.getItem("mediant-org-source")).toBe("* Events\n** Lunch\n<2026-04-21 Tue 12:30>\n*** Guest\n");
+  });
+
+  it("keeps active dates and planning separate while switching clarification modes", async () => {
+    const source = "* TODO Travel\nDEADLINE: <2026-05-10 Sun>\nTickets <2026-05-09 Sat>\n";
+    localStorage.setItem("mediant-inbox.org", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    click(".inbox-link");
+    click(".inbox-clarify");
+    click("#add-type-event");
+    click("#add-type-move");
+    click("#add-type-todo");
+    expect(document.querySelector<HTMLInputElement>("#add-sched")!.value).toBe("");
+    expect(localStorage.getItem("mediant-inbox.org")).toBe(source);
+    click("#add-type-event");
+    click(".inbox-file");
+    await waitFor(() => localStorage.getItem("mediant-inbox.org") === "");
+    expect(localStorage.getItem("mediant-org-source")).toBe("* Events\n" + source.replace("* TODO", "**"));
+  });
+
   it("captures, edits and processes whole Inbox items independently of agenda state", async () => {
     localStorage.setItem("mediant-inbox.org", "* DONE Past\n<2026-04-20 Mon>\n** Nested\n");
     await import("../main.ts");
@@ -1521,7 +1598,9 @@ DEADLINE: <2026-04-21 Tue>
     expect(document.querySelector("#agenda")?.textContent).not.toContain("Past");
     click(".inbox-link");
     expect(document.querySelectorAll(".inbox-title")).toHaveLength(2);
-    click(".agenda-header button");
+    expect(document.querySelector("#agenda h1")).toBeNull();
+    expect(document.querySelectorAll(".inbox-clarify")).toHaveLength(1);
+    click(".inbox-capture");
     const quick = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
     quick.value = "Maybe #home";
     quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -1535,10 +1614,9 @@ DEADLINE: <2026-04-21 Tue>
     await flush();
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     expect(localStorage.getItem("mediant-inbox.org")).toContain("* Call  :home:");
-    const details = document.querySelector<HTMLDetailsElement>("article:last-child details")!;
-    details.open = true;
-    details.dispatchEvent(new Event("toggle"));
-    details.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    click("article:last-child .inbox-clarify");
+    expect(document.querySelector<HTMLInputElement>("#add-type-todo")?.checked).toBe(true);
+    click(".inbox-file");
     await flush();
     expect(localStorage.getItem("mediant-org-source")).toBe("* Tasks\n** TODO Call  :home:\n");
     expect(localStorage.getItem("mediant-inbox.org")).toBe("* DONE Past\n<2026-04-20 Mon>\n** Nested\n");

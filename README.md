@@ -379,7 +379,7 @@ Press `q`, type a thought and press Enter. Mediant saves an ordinary heading in 
 Open **Inbox** to see everything awaiting clarification. The count includes one item per visible root heading. Children appear beneath their parent. Even dated and completed headings stay here, outside the agenda and reminders, until moved. Org COMMENT subtrees stay hidden as elsewhere in Mediant.
 
 - Click a title to edit it. Close the editor to leave the item in place. Confirming deletion removes the selected heading and all its children.
-- Open **Clarify** and choose a task status or **Event**. An event uses its existing active dates or asks for a date. Confirm to move the subtree under **Tasks** or **Events**.
+- Click **Clarify** beside the title to open the regular editor. Choose a task status or **Event**. For **Waiting**, you can enter a name or select a suggestion. An event uses its existing active dates or asks for a date. Valid edits autosave in the Inbox. Click **File** to move the subtree under **Tasks** or **Events**.
 - Choose **Move to…** to file a subtree unchanged at the root of a loaded document or under a heading. Directory mode offers all loaded agenda files.
 
 Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).

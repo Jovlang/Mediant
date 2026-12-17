@@ -517,14 +517,11 @@ describe("main.ts server mode", () => {
     await waitFor(() => !!document.querySelector(".inbox-link"));
     document.querySelector<HTMLElement>(".inbox-link")!.click();
     function move() {
-      const details = document.querySelector<HTMLDetailsElement>(".inbox-list details")!;
-      details.open = true;
-      details.dispatchEvent(new Event("toggle"));
-      const [kind, dest] = details.querySelectorAll<HTMLSelectElement>("form select");
-      kind.value = "move";
-      kind.dispatchEvent(new Event("change"));
+      document.querySelector<HTMLElement>(".inbox-clarify")!.click();
+      document.querySelector<HTMLInputElement>("#add-type-move")!.click();
+      const dest = document.querySelector<HTMLSelectElement>("#inbox-destination")!;
       dest.value = [...dest.options].find(o => o.textContent === "work.org › Project")!.value;
-      details.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      document.querySelector<HTMLElement>(".inbox-file")!.click();
     }
     move();
     await waitFor(() => posts.length === 1 && !document.body.inert);

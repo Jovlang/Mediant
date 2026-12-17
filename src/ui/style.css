@@ -2497,13 +2497,13 @@ body:has(.add-panel[open]) {
   color: var(--bg-card);
 }
 
-.view-nav, .inbox-list form {
+.view-nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .6rem;
 }
-.view-nav button, .inbox-list .inbox-title, .inbox-list form > button, .inbox-list summary, .agenda-header > h1 + button {
+.view-nav button, .inbox-list button, .inbox-file {
   background: none;
   border: 0;
   color: var(--text-dim);
@@ -2511,35 +2511,37 @@ body:has(.add-panel[open]) {
   font: inherit;
   padding: .35rem .5rem;
 }
-.view-nav button[aria-current], .inbox-list form > button, .agenda-header > h1 + button {
+.view-nav button[aria-current], .view-nav .inbox-capture, .inbox-file {
   color: var(--border-today);
   background: var(--bg-state);
   border-radius: .5rem;
   font-weight: 600;
 }
-.agenda-header h1 { font-size: 1.3rem; }
+.inbox-capture, .inbox-file { margin-inline-start: auto; }
 .inbox-list {
+  margin-top: 1rem;
   border-radius: .75rem;
   box-shadow: var(--card-shadow);
   background: var(--bg-card);
-  padding: .75rem var(--section-padding-x);
+  padding: .5rem var(--section-padding-x);
   overflow-wrap: anywhere;
 }
-.inbox-list article { padding: .55rem 0; }
+.inbox-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .6rem;
+  padding: .25rem 0;
+}
 .inbox-list article + article { border-top: 1px solid var(--border-light); }
 .inbox-list .inbox-title { color: var(--text); padding-left: 0; text-align: left; font-weight: 550; }
-.inbox-list .inbox-title:hover, .inbox-list summary:hover { color: var(--border-today); }
-.inbox-list small, .inbox-list summary { color: var(--text-dim); font-size: .85rem; padding-left: 0; }
+.inbox-list button:hover { color: var(--border-today); }
+.inbox-list small, .inbox-list .inbox-clarify { color: var(--text-dim); font-size: .85rem; }
+.inbox-list .inbox-clarify { line-height: 1.5rem; padding-right: 0; }
 .inbox-list p { white-space: pre-wrap; font-size: .92rem; }
-.inbox-list form > select, .inbox-list .datetime-input-wrap > input:not([type=date]) {
-  background: var(--bg-panel);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: .4rem;
-  padding: .45rem;
-  font: inherit;
-  max-width: 100%;
+.add-panel:not(.is-clarifying) :is(label[for="add-type-move"], .inbox-file),
+.add-panel:not(.is-moving) .inbox-destination,
+.add-panel.is-moving .add-form > .add-section:not(.add-section-details),
+.add-panel.is-moving .add-section-details > .add-field:not(:has(#add-type-move), .inbox-destination) {
+  display: none;
 }
-.inbox-list .datetime-input-wrap[hidden] { display: none; }
-.inbox-list .datetime-input-wrap { width: min(100%, 17rem); }
-.inbox-list .datetime-input-wrap > input:not([type=date]) { width: 100%; padding-right: 2.25rem; }
