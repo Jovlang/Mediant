@@ -88,6 +88,13 @@
       (should (eq 'file+headline (car target)))
       (should (equal "Tasks" (nth 2 target))))))
 
+(ert-deftest mediant-capture-waiting-for ()
+  (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "WAITING"))
+            ((symbol-function 'read-string) (lambda (&rest _) " Oslo kommune "))
+            ((symbol-function 'mediant--read-timestamp) (lambda (&rest _) "<2026-04-20>")))
+    (should (equal (mediant--capture-task "DEADLINE")
+                   "* WAITING %?\nDEADLINE: <2026-04-20>\n:PROPERTIES:\n:WAITING_FOR: Oslo kommune\n:END:\n"))))
+
 (ert-deftest mediant-capture-templates-test-task-statuses ()
   "Every task template prompts for status and writes the expected planning."
   (dolist (status '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE" "CANCELLED"))
@@ -97,6 +104,7 @@
                  (should require-match)
                  (should (equal default "TODO"))
                  status))
+              ((symbol-function 'read-string) (lambda (&rest _) ""))
               ((symbol-function 'mediant--read-timestamp)
                (lambda (repeater prompt)
                  (should-not repeater)

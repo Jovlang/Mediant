@@ -380,11 +380,15 @@ Quick capture supports optional shorthand:
 Buy groceries #home
 Prepare rehearsal :n #music
 Permit reply :w Posten #work
+Refund :w=TanExpress
+Permit reply :w="Oslo kommune" #work
 Learn Italian :m
 Submit application :n :d 15.01
 Piano rehearsal :a tomorrow 14:00
 Send report ! :s mon :d fri #work
 ```
+
+Use `:w=` to choose or type who you are waiting for. Quote names containing spaces. Plain `:w` leaves the following words in the title. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
 
 Ordinary text is enough. The shorthand is a convenience, not a requirement.
 

@@ -580,13 +580,24 @@ export function appendQuickCaptureToTasks(source: string, rawText: string): stri
   const tags: string[] = [];
   const title: string[] = [];
   const dates = new Map<string, string>();
-  const words = text.slice(statusPrefix?.[0].length ?? 0).split(/\s+/);
+  let waitingFor: string | undefined;
+  const words = text.slice(statusPrefix?.[0].length ?? 0).match(/:w="(?:[^"\\]|\\.)*"(?=\s|$)|\S+/g) ?? [];
   const states = new Map([[":n", "NEXT"], [":w", "WAITING"], [":m", "SOMEDAY"]]);
 
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
     const state = states.get(word);
-    if (state) {
+    if (word.startsWith(":w=")) {
+      if (waitingFor) return source;
+      const name = word.slice(3);
+      try {
+        waitingFor = (name.startsWith('"') ? JSON.parse(name) as string : name).trim();
+      } catch {
+        return source;
+      }
+      if (!waitingFor || /[\r\n]/.test(waitingFor)) return source;
+      status = "WAITING";
+    } else if (state) {
       status = state;
     } else if (/^!{1,3}$/.test(word)) {
       priority = word === "!!" ? "B" : "A";
@@ -615,6 +626,10 @@ export function appendQuickCaptureToTasks(source: string, rawText: string): stri
   if (dates.has(":s")) planning.push(`SCHEDULED: ${dates.get(":s")}`);
   if (dates.has(":d")) planning.push(`DEADLINE: ${dates.get(":d")}`);
   if (planning.length) lines.push(planning.join(" "));
+  if (waitingFor) {
+    if (status !== "WAITING") return source;
+    lines.push(":PROPERTIES:", ":WAITING_FOR: " + waitingFor, ":END:");
+  }
   if (dates.has(":a")) lines.push(dates.get(":a")!);
   return appendChildUnderTopLevelHeading(source, "Tasks", lines.join("\n"));
 }

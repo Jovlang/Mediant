@@ -42,18 +42,26 @@ PROMPT overrides the default minibuffer prompt."
             (if repeater (concat " " repeater) "")
             ">")))
 
+(require 'subr-x)
+
 (defun mediant--capture-task (&rest fields)
   "Prompt for a task status and dates for the Org planning FIELDS."
   (let* ((status (completing-read "Task status: "
                                   '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE" "CANCELLED")
                                   nil t nil nil "TODO"))
+         (name (when (equal status "WAITING")
+                 (string-trim (read-string "Waiting for (optional): "))))
          (planning
           (mapconcat (lambda (field)
                        (concat field ": "
                                (mediant--read-timestamp nil
                                                         (concat (capitalize field) ": "))))
                      fields " ")))
-    (concat "* " status " %?\n" (when fields (concat planning "\n")))))
+    (concat "* " status " %?\n" (when fields (concat planning "\n"))
+            (when (and name (not (string-empty-p name)))
+              (concat ":PROPERTIES:\n:WAITING_FOR: "
+                      (replace-regexp-in-string "[\r\n]+" " " name)
+                      "\n:END:\n")))))
 
 (with-eval-after-load 'org-capture
   (let ((mediant-file (expand-file-name "Mediant.org" org-directory)))

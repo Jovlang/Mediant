@@ -785,3 +785,15 @@ it("inserts directly after a BOM at EOF or before the first heading", () => {
     .toBe(bom + "* Tasks\r\n** TODO First\r\n" + broken);
   expect(appendOrgTextToSource(bom + "x", "* Next")).toBe(bom + "x\n* Next\n");
 });
+
+it("captures waiting names separately from titles, dates and tags", () => {
+  const capture = (text: string) => parseOrg(appendQuickCaptureToTasks("", text))[1];
+  expect(capture("Refund :w=Janus")).toMatchObject({ todo: "WAITING", title: "Refund", waitingFor: "Janus" });
+  expect(capture('Reply :w="Oslo kommune" #work :d 15.01')).toMatchObject({
+    title: "Reply", waitingFor: "Oslo kommune", localTags: ["work"], planning: [{ kind: "deadline" }],
+  });
+  expect(capture("Reply :w Posten").title).toBe("Reply Posten");
+  for (const text of ['Reply :w="Oslo', "Reply :w=", "Reply :w=A :w=B"]) {
+    expect(appendQuickCaptureToTasks("", text)).toBe("");
+  }
+});
