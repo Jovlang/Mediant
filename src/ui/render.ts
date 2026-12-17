@@ -269,7 +269,7 @@ function renderHeader(
   }
 }
 
-function createSearchToggle(header: HTMLElement, updateResults: () => void): HTMLButtonElement {
+export function createSearchToggle(header: HTMLElement, updateResults: () => void, label: string = t("searchTitles")): HTMLButtonElement {
   const toggle = el("button", "search-toggle");
   toggle.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>`;
 
@@ -286,14 +286,14 @@ function createSearchToggle(header: HTMLElement, updateResults: () => void): HTM
     status.setAttribute("role", "status");
     row.append(input, clear, status);
   }
-  input.placeholder = t("searchTitles");
+  input.placeholder = label;
   input.setAttribute("aria-label", input.placeholder);
   clear.setAttribute("aria-label", t("clearSearch"));
 
   function syncControls() {
     const open = !!row.parentElement;
     toggle.setAttribute("aria-expanded", String(open));
-    toggle.title = open ? t("closeSearch") : t("searchTitles");
+    toggle.title = open ? t("closeSearch") : label;
     toggle.setAttribute("aria-label", toggle.title);
     clear.hidden = !input.value;
   }

@@ -111,6 +111,86 @@ describe("Documents", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("searches headings and body together, revealing only matching paths and restoring prior folds", async () => {
+    const source = [
+      "* Trips", "** Fjord", "*** Blå plan", "#+begin_src description", "  Take [maps] to Oslo", "#+end_src",
+      "*** Other", "Oslo", "* Archive", "Blå", "* COMMENT Hidden", "Secret",
+    ].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    const folds = all(".documents details") as HTMLDetailsElement[];
+    folds[0].open = folds[1].open = folds[3].open = false;
+    const original = folds.map(node => node.open);
+    const key = (target: HTMLElement, key: string) =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    expect(key(document.body, "s")).toBe(false);
+    const input = el<HTMLInputElement>(".document-search input");
+    expect(document.activeElement).toBe(input);
+    expect(key(input, "s")).toBe(true);
+    const search = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    search("FJORD");
+    expect(folds.slice(0, 3).every(n => n.open)).toBe(true);
+    expect(el("summary mark").textContent).toBe("Fjord");
+    search(" [maps]  BLÅ ");
+    expect(all(".documents mark").map(n => n.textContent)).toEqual(["Blå", "[maps]"]);
+    expect(folds.slice(0, 4).every(n => n.open)).toBe(true);
+    expect(folds[4].parentElement!.hidden).toBe(true);
+    expect(folds[5].parentElement!.hidden).toBe(true);
+    search("Secret");
+    expect(el(".search-status").textContent).toBe("No matches");
+    search(".*");
+    expect(el(".documents").hidden).toBe(true);
+    click(".search-clear");
+    expect(folds.map(node => node.open)).toEqual(original);
+    expect(el(".documents").hidden).toBe(false);
+    expect(el(".documents mark")).toBeNull();
+    search("oslo");
+    expect(all(".documents mark")).toHaveLength(2);
+    el(".search-toggle").focus();
+    key(document.body, "s");
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("oslo");
+    key(input, "Escape");
+    expect(el(".document-search input")).toBeNull();
+    expect(folds.map(node => node.open)).toEqual(original);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
+  it("finds text across files, updates results after external edits and keeps search local to Documents", async () => {
+    let refresh: () => void;
+    vi.stubGlobal("EventSource", class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { refresh = () => this.onmessage?.({ data: "changed" }); }
+    });
+    const files = [
+      { path: "one.org", version: "1", content: "Map index\n* Road\n** Plan\n| Map |" },
+      { path: "two.org", version: "2", content: "* Map\n* Notes\n<em>text</em>" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ files, inbox: "Mediant.org" })));
+    await import("../main.ts");
+    await vi.waitFor(() => expect(el(".documents-link")).toBeTruthy());
+    click(".documents-link");
+    click(".search-toggle");
+    const input = el<HTMLInputElement>(".document-search input");
+    input.value = "map";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(all(".document-file[open]")).toHaveLength(2);
+    expect(all(".documents mark")).toHaveLength(3);
+    files[0] = { path: "one.org", version: "3", content: "* Other\n" };
+    refresh!();
+    await vi.waitFor(() => expect(all(".documents mark")).toHaveLength(1));
+    expect(document.activeElement).toBe(input);
+    expect(all(".document-file[open]")).toHaveLength(1);
+    click(".agenda-link");
+    expect(el("#agenda-search")).toBeNull();
+    click(".documents-link");
+    expect(el(".documents mark")).toBeNull();
+    expect(all(".document-file[open]")).toHaveLength(0);
+  });
+
   it("provides a readable empty state without creating an Inbox file", async () => {
     await loadStatic("");
     click(".documents-link");

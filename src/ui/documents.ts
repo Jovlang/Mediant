@@ -1,3 +1,4 @@
+import { attachDocumentSearch } from "./documentSearch.ts";
 import { formatDayMonth } from "../dateLabels.ts";
 import { toDate } from "../org/timestamp.ts";
 import { t, taskStateLabel } from "../i18n.ts";
@@ -114,16 +115,22 @@ export function createDocumentReader() {
     details.append(summary);
     details.open = folds.get(key) ?? expanded;
     details.ontoggle = () => {
-      if (details.isConnected) folds.set(key, details.open);
+      if (details.isConnected && !details.closest(".is-searching")) folds.set(key, details.open);
     };
     return details;
   }
 
-  return function renderDocuments(container: HTMLElement, documents: ReadonlyMap<string, DocumentSource>,
+  return function renderDocuments(container: HTMLElement, nav: HTMLElement, documents: ReadonlyMap<string, DocumentSource>,
     singleName: string, edit: (entry: OrgEntry) => void) {
     const list = document.createElement("section");
     list.className = "documents";
-    container.replaceChildren(list);
+    // Retain the search input and its focus across saves and external edits.
+    const header = container.querySelector<HTMLElement>(".document-search") ?? document.createElement("div");
+    header.className = "document-search";
+    if (!header.isConnected) container.append(header);
+    container.querySelector(".view-nav")?.remove();
+    container.querySelector(".documents")?.remove();
+    container.append(list);
     if (!documents.size) list.textContent = t("noDocuments");
     for (const [file, { doc, entries }] of documents) {
       const fileNode = fold(JSON.stringify([file]), file || singleName || t("documentLabel"), documents.size === 1);
@@ -163,5 +170,6 @@ export function createDocumentReader() {
       }
       if (fileNode.childElementCount === 1) textBlock(fileNode, "prose", t("emptyDocument"));
     }
+    attachDocumentSearch(nav, header, list);
   };
 }

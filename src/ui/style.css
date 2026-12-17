@@ -2639,3 +2639,22 @@ body:has(.add-panel[open]) {
   .document-section .document-section { padding-inline-start: .5rem; margin-inline-start: .25rem; }
   .document-prose, .document-literal, .document-planning, .document-title, .document-drawer { margin-inline-start: .35rem; }
 }
+.view-nav .search-toggle { margin-inline-start: auto; padding: 0; }
+.view-nav .search-toggle + .inbox-capture { margin-inline-start: 0; }
+.document-search:not(:empty) { margin-top: .75rem; }
+.search-path > :is(.document-prose, .document-literal, .document-planning) { display: none; }
+.documents mark {
+  background: #ffe58a;
+  color: #29210c;
+  border-radius: .15em;
+}
+@media (max-width: 24rem) {
+  .view-nav:has(.search-toggle) { gap: .1rem; }
+  .view-nav:has(.search-toggle) button { padding-inline: .25rem; }
+  .view-nav .search-toggle, .view-nav .search-toggle + .inbox-capture { width: 2rem; height: 2rem; }
+}
+
+@media (max-width: 22rem) {
+  .view-nav:has(.search-toggle) button { padding-inline: .2rem; font-size: .8rem; }
+  .view-nav:has(.search-toggle) .inbox-capture { font-size: 1.15rem; }
+}

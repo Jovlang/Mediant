@@ -2902,7 +2902,8 @@ async function init(): Promise<void> {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
-    if (activeView !== "agenda" && action !== "quick-capture" && action !== "add") return;
+    const canSearch = action === "search" && activeView !== "inbox";
+    if (activeView !== "agenda" && !canSearch && action !== "quick-capture" && action !== "add") return;
     if (action === "next") {
       e.preventDefault();
       navigateWeek("next");
@@ -2918,7 +2919,7 @@ async function init(): Promise<void> {
     } else if (action === "quick-capture") {
       e.preventDefault();
       openQuickCapture();
-    } else if (action === "search" && agendaLoaded && !addPanelEl?.open && !isQuickCaptureOpen()) {
+    } else if (canSearch && agendaLoaded && !addPanelEl?.open && !isQuickCaptureOpen()) {
       e.preventDefault();
       const input = document.getElementById("agenda-search");
       if (input) input.focus();
@@ -3329,7 +3330,7 @@ function render(): void {
   if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
   if (activeView !== "agenda") {
     if (activeView === "documents") {
-      renderDocuments(container, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile));
+      renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile));
     } else {
       renderInbox(container, inboxItems, line => openEditPanel(line, INBOX, { clarify: true }));
     }

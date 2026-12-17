@@ -388,6 +388,8 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
 
+Press `s` or tap the magnifying glass to search headings and body text across all loaded documents. Search ignores case. All words must appear in the same section, in any order. Matching branches open automatically and the matching text is highlighted. Clear the field or press Escape to restore your previous folds.
+
 Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tap the pencil beside a task or event to use the existing editor. Other notes are read-only. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
 
 ### Quick capture
@@ -433,7 +435,7 @@ Use the magnifying glass to filter the current agenda by title. Combine this wit
 | Key | Action |
 | --- | --- |
 | `q` | Quick capture |
-| `s` | Open or focus agenda title search |
+| `s` | Open or focus search in Agenda or Documents |
 | `a` | Add task or event |
 | `t` | Today |
 | `n` / `p` | Next / previous period |
