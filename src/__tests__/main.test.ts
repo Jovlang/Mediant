@@ -73,7 +73,7 @@ describe("main.ts integration", () => {
     click(".input-load-btn");
     expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other"]);
     click(".waiting-group-toggle");
-    expect(texts(".waiting-group")).toEqual(["Anna (1)", "Zoe (2)", "Ikke angitt (1)"]);
+    expect(texts(".waiting-group")).toEqual(["Anna", "Zoe", "Ikke angitt"]);
     expect(localStorage.getItem("mediant-group-waiting")).toBe("true");
     click(".deadline-item .waiting-name");
     expect(texts(".item-title")).toEqual(["Due", "First", "Second"]);

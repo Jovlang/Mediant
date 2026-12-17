@@ -576,7 +576,7 @@ function renderUndatedTaskSection(
   for (const group of groups) {
     if (grouped) {
       const heading = el("h3", "waiting-group");
-      heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"), " (" + group.items.length + ")");
+      heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
       section.append(heading);
     }
     for (const item of group.items) appendTask(item);
