@@ -1,18 +1,216 @@
 # Mediant
 
-A calm, self-hostable, document-centric agenda backed by plain-text Org files.
-
 **Peace of mind, not productivity points.**
 
-> Not every future thing is the same kind of thing.
+Mediant is a project for bringing richer calendar semantics and a calm, accessible agenda to plain-text Org documents.
+
+It consists of two independently usable components:
+
+| Component | Purpose |
+| --- | --- |
+| **mediant-org-agenda.el** | An extension to Emacs Org Agenda providing advanced recurrence rules, individual occurrence exceptions, series cutoffs and anniversary counts. |
+| **Mediant Web** | A self-hosted, document-centric web agenda for viewing and managing Org documents across devices. |
+
+The Emacs package does not require the web app or a Node.js server. The web app does not require Emacs.
+
+Both understand the same calendar extensions and operate on ordinary Org files.
+
+- [Getting started with Emacs](#emacs)
+- [Getting started with the web app](#mediant-web)
+
+## Calendar semantics
+
+Org provides an excellent foundation for organizing tasks and events. Mediant extends its calendar model using ordinary Org properties.
+
+### Recurrence exceptions
+
+Suppose you have a weekly choir rehearsal. Next week it starts an hour later, the following week it is cancelled, and rehearsals end in June.
+
+```org
+* Choir rehearsal
+  <2027-01-11 Mon 18:00-21:00 +1w>
+  :PROPERTIES:
+  :EXCEPTION-2027-01-18: shift +1h
+  :EXCEPTION-NOTE-2027-01-18: Bring scores
+  :EXCEPTION-2027-01-25: cancelled
+  :SERIES-UNTIL: 2027-06-01
+  :END:
+```
+
+Individual occurrences can be moved, cancelled or annotated independently of the underlying series.
+
+The repeating timestamp remains intact. Exceptions are associated with their original occurrence dates. `SERIES-UNTIL` specifies the first excluded date.
+
+This works for recurring tasks as well as events.
+
+### Advanced recurrence
+
+Ordinary Org repeaters handle simple intervals. For more elaborate calendar patterns, Mediant supports a subset of the standard iCalendar RRULE format.
+
+```org
+* TODO Submit monthly report
+  DEADLINE: <2027-01-29 Fri>
+  :PROPERTIES:
+  :RRULE: FREQ=MONTHLY;BYDAY=-1FR
+  :END:
+```
+
+The report is due on the last Friday of every month.
+
+Other supported patterns include:
+
+- Every Monday and Thursday
+- Every third week on selected weekdays
+- The first Monday of every month
+- The first and fifteenth of every month
+- The last day of every month
+
+RRULE tasks retain ordinary deadline and scheduling semantics. A missed deadline remains overdue until handled. Completing the task advances it to its next occurrence.
+
+You can choose whether to work through missed occurrences individually or skip to the next future date.
+
+Completion-relative recurrence remains available through ordinary Org repeaters.
+
+Advanced task rules currently support tasks with one scheduled date or one deadline.
+
+### Birthdays and anniversaries
+
+```org
+* Grandma's birthday 🎂
+  :PROPERTIES:
+  :SHOW-YEARS: t
+  :END:
+  <1935-03-29 Fri +1y>
+```
+
+On March 29, 2027, the agenda displays:
+
+**Grandma's birthday 🎂 (92 years)**
+
+The original date remains unchanged. Individual anniversaries can be moved, cancelled or annotated like any other recurring event.
+
+### A declarative model
+
+Mediant's extensions use the existing Org property mechanism rather than introducing a new document grammar, a separate database or executable expressions.
+
+| Property | Purpose |
+| --- | --- |
+| `RRULE` | Advanced recurrence pattern |
+| `RRULE-MODE` | Handling missed task occurrences |
+| `EXCEPTION-YYYY-MM-DD` | Move or cancel an occurrence |
+| `EXCEPTION-NOTE-YYYY-MM-DD` | Annotate an occurrence |
+| `SERIES-UNTIL` | End a recurring series |
+| `SHOW-YEARS` | Display elapsed years for an annual event |
+
+All these settings can be managed interactively in Emacs and through the visual editor in Mediant Web.
+
+See [ORG-SYNTAX.md](ORG-SYNTAX.md) for the supported recurrence grammar, examples and limitations.
+
+## Emacs
+
+The `mediant-org-agenda.el` package extends the existing Org Agenda. It is not a replacement agenda interface.
+
+### Installation
+
+Clone this repository and add the following to your Emacs configuration:
+
+```elisp
+(add-to-list 'load-path "/path/to/Mediant/elisp")
+(require 'mediant-org-agenda)
+(mediant-org-agenda-mode 1)
+```
+
+Org Agenda now interprets Mediant's calendar extensions, including advanced task and event recurrence, individual exceptions, occurrence notes, series cutoffs and anniversary counts.
+
+Completing an RRULE task advances its planning date and restores its active state when another occurrence exists.
+
+Changes are made in the source buffer. Save your Org file as usual.
+
+### Interactive commands
+
+The following commands are available through `M-x` in Org and agenda buffers.
+
+| Command | Purpose |
+| --- | --- |
+| `mediant-set-rrule` | Define or remove an advanced recurrence rule |
+| `mediant-toggle-skip-missed` | Toggle handling of missed task occurrences |
+| `mediant-set-series-until` | Define or remove a series cutoff |
+| `mediant-toggle-show-years` | Toggle anniversary year counts |
+| `mediant-set-exception` | Skip, shift, reschedule or restore an occurrence |
+| `mediant-set-occurrence-note` | Add, edit or remove an occurrence note |
+
+Run `M-x mediant-set-rrule` to define a recurrence pattern through guided minibuffer prompts with completion.
+
+For example:
+
+```text
+Repeat: Monthly by weekday
+Every how many months? 1
+Which occurrence? Last
+Weekday: Friday
+```
+
+This generates and validates:
+
+```org
+:RRULE: FREQ=MONTHLY;BYDAY=-1FR
+```
+
+You do not need to learn RRULE syntax to use the command. If you prefer direct text editing, use `C-u M-x mediant-set-rrule`.
+
+Existing rules supply defaults. Press `C-g` to cancel without modifying the source.
+
+For headings with multiple timestamp series, place point on the timestamp you want to edit. When editing an occurrence from the agenda, its original occurrence date is used as the default.
+
+Press `g` to refresh the agenda after making changes.
+
+### Lisp API
+
+The interactive commands are also callable from Lisp. Dedicated property accessors are available for further customization.
+
+```elisp
+(mediant-set-exception "2027-01-29" "shift +45m")
+
+(mediant-set-occurrence-note
+ "2027-01-29" "Bring keys")
+
+(mediant-property-get
+ "EXCEPTION-NOTE-2027-01-29")
+
+(mediant-property-set
+ "EXCEPTION-2027-01-29" nil)
+```
+
+An optional source marker can be supplied to the property accessors.
+
+### Optional capture templates
+
+Mediant also provides Org capture templates:
+
+```elisp
+(add-to-list 'load-path "/path/to/Mediant/elisp")
+(load "mediant-capture-templates")
+```
+
+The templates use `org-directory` and target `Mediant.org`.
+
+See [capture template documentation](docs/EMACS-CAPTURE.md).
+
+To use the same task states as Mediant Web, add:
+
+```org
+#+TODO: NEXT TODO WAITING SOMEDAY | DONE CANCELLED
+```
+
+## Mediant Web
+
+A calm, self-hosted, document-centric agenda backed by plain-text Org files.
 
 ![Mediant agenda](Mediant.png)
 
 Mediant is an orientation tool first. Open it to see what needs attention, what is happening today and what lies ahead. Then get on with your life.
 
-Mediant is not an enterprise productivity platform for collaborative stakeholder alignment workflows. Nor is it a system that rewards you for spending more time in it. You will never be greeted with *“You've completed 2 of your 5 daily tasks! Keep your Karma streak going! 🥰”*. A good day is not measured by how many boxes you tick.
-
-It's your agenda.
+> Not every future thing is the same kind of thing.
 
 - **Deadlines** — things that exert pressure
 - **Calendar** — things that have a place in time
@@ -20,113 +218,65 @@ It's your agenda.
 - **Waiting** — things that depend on something else
 - **Someday** — possibilities you have set aside
 
-The interface stays quiet. A single, curated view brings these different kinds of information together, using placement, typography and colour to communicate relevance rather than requiring you to navigate between separate lists.
+A single, curated view brings these different kinds of information together, using placement, typography and colour to communicate relevance rather than requiring you to navigate between separate lists.
 
-## The philosophy
+### Features
 
-- **Orientation, not engagement.** A successful session can last a few seconds. The goal is to know what matters, not to spend time managing it.
-- **Peace of mind, not productivity points.** No streaks, completion targets or pressure to turn every possibility into a commitment.
-- **GTD-native, not a workflow to configure.** Task states, scheduled dates and deadlines have distinct meanings. Getting Things Done is an underlying grammar, not an administrative procedure.
-- **Documents before task objects.** Tasks and events can arise naturally alongside project notes, reflections and plans. Not everything in an agenda needs to be checked off.
-- **Semantic richness, interaction simplicity.** The software should absorb complexity rather than make users maintain private conventions.
-- **Data independence.** Your documents are useful in their own right, whether or not you use Mediant.
+- Rolling seven-day or thirty-day agenda
+- Independent deadline and overdue overview
+- Advanced recurrence for tasks and events
+- Individual occurrence cancellations, rescheduling and notes
+- Birthdays and anniversaries with optional year counts
+- Quick capture and keyboard navigation
+- Visual date and recurrence editors
+- Autosaving and local draft recovery
+- Checklists, tags, priorities and descriptions
+- Combined text, status, tag and priority filters
+- Browser and Web Push reminders
+- Live updates from external file changes
+- Single-file and directory-based agendas
+- English, Norwegian, Italian and German interfaces
 
-Once set up, Mediant should be usable by someone who has never heard of Org or Emacs. You can use the visual interface without knowing the storage syntax, while retaining the freedom to edit the same documents with other tools.
+### Your documents, your data
 
-See [PHILOSOPHY.md](PHILOSOPHY.md) for the design principles behind Mediant.
-
-## Your documents, your data
-
-Mediant reads and edits ordinary Org files. There is no proprietary storage format, database, account or built-in cloud service.
+Mediant reads and edits ordinary Org files.
 
 ```org
 * TODO Pay tax balance :finance:
-  DEADLINE: <2026-05-31 Sun +1y>
+  DEADLINE: <2027-05-31 Mon +1y>
 
 * Public holiday :holiday:
-  <2026-04-05 Sun>
+  <2027-05-17 Mon>
 
 * SOMEDAY Read Shakespeare :books:
 ```
 
-Use Mediant on its own or alongside Emacs. Edit your files with other tools, synchronize them with Dropbox, Syncthing or Nextcloud, and back them up however you prefer.
+There is no proprietary document format, agenda database, account or built-in cloud service.
 
-Your documents remain usable without Mediant.
+Use Mediant on its own or alongside Emacs. Synchronize your documents with Dropbox, Syncthing or Nextcloud, and back them up however you prefer.
 
-## The shape of the agenda
+Your documents remain yours, and remain usable without Mediant.
 
-### Deadlines
+### Getting started
 
-Deadlines have gravity.
-
-The overview brings overdue tasks and approaching deadlines to your attention, independently of the calendar. Upcoming deadlines are shown up to 30 days ahead by default.
-
-An open task with only non-repeating plain timestamps appears once in the overdue overview after its last date has passed. A range counts through its closing day.
-
-### Calendar
-
-A rolling seven-day agenda shows scheduled tasks, events, recurring occurrences and multi-day periods. Expand it to 30 days whenever you need a broader perspective.
-
-A task can have both a scheduled date and a deadline. These represent different things and retain their independent appearances.
-
-### Tasks, Waiting and Someday
-
-Click the Tasks, Waiting or Someday heading to collapse or expand its list. Your browser remembers each choice across page reloads.
-
-Task status describes your relationship to the work.
-
-| Status | Meaning |
-| --- | --- |
-| `NEXT` | An action you intend to tackle next |
-| `TODO` | Work you have committed to |
-| `WAITING` | Work that depends on something else |
-| `SOMEDAY` | A possibility |
-| `DONE` | Completed work |
-| `CANCELLED` | Work you no longer intend to do |
-
-Changing an existing task to `DONE` or `CANCELLED` adds an Org state log below planning and properties, newest first. It records the previous state and local time using the selected language for the weekday. Reopening keeps the history. Advancing a repeater leaves its status unchanged and adds no log.
-
-Dates and task states are independent. Both `DONE` and `CANCELLED` close a task and stop its reminders. Closed tasks stay out of the deadline and overdue overview. Toggle either state in the agenda to reopen the task as `TODO` without advancing repeating dates. To skip just one occurrence, use **This occurrence**.
-
-## Features
-
-- Rolling agenda with deadline and overdue overview
-- Multi-day events and recurring tasks
-- Per-occurrence cancellations, rescheduling, notes and series cutoffs
-- Birthdays and anniversaries with optional year counts
-- Quick capture and keyboard navigation
-- Autosaving field edits and local draft recovery
-- Checklists, tags, priorities and descriptions
-- Combined title, task status, tag and priority filters
-- Optional browser and Web Push reminders
-- English, Norwegian, Italian and German interfaces
-- Live updates from external file changes
-- Single-file and directory-based agendas
-
-## Getting started
-
-Clone the repository, install the development tools and build:
+The development tools require Node.js 20.19+ within the Node 20 series, or Node.js 22.12+.
 
 ```sh
+git clone https://github.com/Jovlang/Mediant.git
+cd Mediant
 npm install
 npm run build
 ```
 
-The development tools require Node.js 20.19+ within the Node 20 series, or Node.js 22.12+.
-
-### Server mode
-
-Run Mediant against a file or directory:
+Run the server against an Org file or directory:
 
 ```sh
-node server/cli.mjs
-node server/cli.mjs ~/org/Mediant.org
 node server/cli.mjs ~/org/
 ```
 
 Open `http://localhost:4242`.
 
-With no argument, Mediant uses `./Mediant.org`. Directory mode combines all top-level regular Org files into one agenda. Existing entries are edited in their original files; new captures go to `Mediant.org`.
+Directory mode combines the top-level regular Org files into one agenda. Existing entries are edited in their original files, and new captures go to `Mediant.org`.
 
 To build and launch in one command:
 
@@ -144,98 +294,111 @@ mediant ~/org/ --port 7000
 mediant ~/org/ --daemon
 ```
 
-See the [server API](docs/API.md) for reading, saving and watching files.
+Without a source argument, Mediant uses `./Mediant.org`.
 
-The CLI prints the daemon PID once the server is listening and exits with a failure status if startup fails. Stop it with `kill <pid>`.
+### Remote access
 
-The server binds to `127.0.0.1` and has no built-in authentication. Use Tailscale, an SSH tunnel or an appropriately secured reverse proxy for remote access.
+Mediant binds to `127.0.0.1` by default and has no built-in authentication.
 
-By default the CLI accepts `localhost` and `127.0.0.1` on the listening port. For a proxy or tunnel, set `MEDIANT_ALLOWED_HOSTS=agenda.example,localhost:8888` to add exact public hosts including any non-default ports. Preserve the public Host header at the proxy.
+For access from your phone or other devices, use Tailscale, an SSH tunnel or an appropriately secured reverse proxy.
 
-### Web Push reminders
+Do not expose the unauthenticated server directly to the public internet.
 
-To receive reminders with the agenda closed, run the server continuously. Replace the example address with your contact email and set the time zone used by your Org files.
+When using a proxy or tunnel, configure additional accepted hosts with `MEDIANT_ALLOWED_HOSTS`:
 
 ```sh
-MEDIANT_VAPID_SUBJECT=mailto:you@example.org TZ=Europe/Oslo npm start -- ~/org/
+MEDIANT_ALLOWED_HOSTS=agenda.example,localhost:8888
 ```
 
-1. Serve Mediant through an authenticated HTTPS origin. Keep the source and push endpoints behind the same access controls. Anyone with access can subscribe to reminders for the entire target.
-2. Open Mediant on each device. On [iOS or iPadOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), add it to the Home Screen and launch it there.
-3. Choose **Enable notifications** in settings and grant permission. Choose **Disable notifications** on that device to unsubscribe.
-4. Reopen settings and choose **Send test notification**. This sends a Web Push to just this device, even with an empty agenda. **Test sent** confirms that the push provider accepted the message. Check the device for the Mediant notification to confirm delivery.
-
-The server checks Org files on changes and every 15 seconds while subscriptions exist. It sends reminders one hour before timed occurrences, including events shortly after midnight. All-day anniversaries with year counts have reminders at 09:00 local time. Times follow the server’s local clock. Filters and navigation have no effect. Skipped occurrences and closed tasks are excluded. Titles may appear on the lock screen.
-
-The server needs outbound HTTPS to the browser’s push provider. The device needs network access to receive a push. After a restart, the server sends missed reminders less than two minutes old and discards older ones. Test messages expire after one minute.
-
-The server stores VAPID keys, subscriptions and recent delivery receipts per absolute source path under `~/.mediant/push/`. Override this with `MEDIANT_PUSH_DIR`. Keep this directory private, persistent and outside the served files. Run one scheduler per target. Changing the target path or losing the keys requires enabling notifications again.
-
-Without `MEDIANT_VAPID_SUBJECT`, the server uses the same browser timers as static mode. These cover today’s events while the page gets runtime. When switching to Web Push, enable notifications again on each device.
+Preserve the public Host header at the proxy.
 
 ### Static mode
 
-The browser interface also works without the server.
+You can also try the browser interface without a persistent server:
 
 ```sh
 npx vite
 ```
 
-Paste an Org document into the input screen and load the agenda. The source and preferences are stored in the browser's [`localStorage`](docs/BROWSER.md#local-storage).
+Paste an Org document into the input screen. The source and preferences are stored in the browser's `localStorage`.
 
 The bundled [Mediant.org](Mediant.org) contains examples of supported syntax.
 
+### Web Push notifications
+
+To receive reminders with the agenda closed, run Mediant continuously and configure Web Push:
+
+```sh
+MEDIANT_VAPID_SUBJECT=mailto:you@example.org \
+TZ=Europe/Oslo \
+npm start -- ~/org/
+```
+
+1. Serve Mediant through an authenticated HTTPS origin.
+2. Open Mediant on your device. On iOS and iPadOS, add it to the Home Screen and launch it from there.
+3. Enable notifications in Mediant's settings.
+4. Send a test notification to verify delivery.
+
+Mediant sends notifications one hour before timed occurrences, and at 09:00 for all-day anniversaries with year counts.
+
+Cancelled occurrences and closed tasks are excluded. Notifications follow the server's local time, independently of agenda filters.
+
+Anyone with access to the server can subscribe to reminders for its entire document source. Notification titles may appear on device lock screens.
+
+Push keys and subscriptions are stored under `~/.mediant/push/`. Keep this directory private and persistent. Its location can be overridden with `MEDIANT_PUSH_DIR`.
+
+Keep the source and push endpoints behind the same access controls. Run one notification scheduler per target.
+
+Without `MEDIANT_VAPID_SUBJECT`, reminders use browser timers while the page is active.
+
 ## Daily workflow
 
-Press `q` to capture a task. Press `a` to create a task or event using the editor.
+### Task states
 
-Quick capture defaults to TODO. Use standalone markers anywhere in the task for NEXT (`:n`), WAITING (`:w`), SOMEDAY (`:m`), priority A (`!`), priority B (`!!`) and tags (`#work`). Full status prefixes like `NEXT:` and the older `!!!` for A still work.
+Task status describes your relationship to the work.
 
-After the title, use `:s` for scheduled dates, `:d` for deadlines and `:a` for active timestamps. Each accepts [date shorthand](docs/BROWSER.md#date-input-shorthand) and an optional time. Use each date marker once. Invalid dates leave the input open for correction.
+| Status | Meaning |
+| --- | --- |
+| `NEXT` | An action you intend to tackle next |
+| `TODO` | Work you have committed to |
+| `WAITING` | Work that depends on something else |
+| `SOMEDAY` | A possibility |
+| `DONE` | Completed work |
+| `CANCELLED` | Work you no longer intend to do |
+
+Scheduled dates and deadlines have independent meanings. A task can have both.
+
+### Quick capture
+
+Press `q` to capture a task or `a` to open the full editor.
+
+Quick capture supports optional shorthand:
 
 ```text
 Buy groceries #home
 Prepare rehearsal :n #music
 Permit reply :w Posten #work
-Implement Elisp backend :m
+Learn Italian :m
 Submit application :n :d 15.01
 Piano rehearsal :a tomorrow 14:00
 Send report ! :s mon :d fri #work
 ```
 
-In the WAITING example, `Posten` remains part of the title. Quick capture and the editor prefix a leading `COMMENT` keyword with a visible comma so Org keeps the heading and its children visible.
+Ordinary text is enough. The shorthand is a convenience, not a requirement.
 
-Click a calendar day to create an event on that date. Click an existing item to edit it. Valid changes save automatically.
+### Repeating tasks
 
-Mediant keeps [local drafts](docs/BROWSER.md#unsaved-changes) while you type. Choose **Unsaved draft** above the agenda to resume an interrupted edit or capture. Recovered drafts wait for you to save them.
+Choose a recurrence pattern and how the task behaves on completion:
 
-Use the magnifying glass to filter the current agenda by visible title. Every word must appear somewhere in the title, in any order and regardless of case. Matching sections expand temporarily. Clear the field with × or press Escape to close it and keep your other filters.
+- **Keep the rhythm** — advance to the next occurrence, even if it is in the past.
+- **Skip missed dates** — advance to the next future occurrence.
+- **Count from completion** — calculate the next date from when the task was completed. Available for simple intervals.
 
-Click tags or priority indicators to filter the agenda. Use the settings menu to filter by task status.
+Use **This occurrence** to move, skip or annotate individual dates without disrupting the series.
 
-### Birthdays and anniversaries
+### Filtering
 
-Choose **Event**, enter one title and the original date (for example, **29/03/1935**), then choose **Repeat → Every year** and tick **Show number of years**. On March 29, 2027, “Grandma’s birthday 🎂” appears as **Grandma’s birthday 🎂 (92 years)**. You can enable this on an existing annual event. Its title and date stay intact.
-
-With reminders enabled, all-day anniversaries send a reminder at 09:00 local time. Timed events keep their usual one-hour lead. The count uses the year of the original calendar slot even when you move one occurrence into another year.
-
-The setting uses [an ordinary Org property](ORG-SYNTAX.md#annual-events). Emacs shows the yearly event on its own. The optional Mediant agenda package adds the count.
-
-### Date input
-
-Date fields accept convenient shorthand:
-
-| Input | Meaning |
-| --- | --- |
-| `15` | Next 15th |
-| `15/12` | 15 December |
-| `15/12/2026` | Explicit date |
-| `15 dec` | Date with month name |
-| `+3` | Three days from today |
-| `mon` | Next Monday |
-| `15 dec 14:30` | Date and time |
-
-See the [date input rules](docs/BROWSER.md#date-input-shorthand) for time ranges, date defaults and supported abbreviations in all four languages.
+Use the magnifying glass to filter the current agenda by title. Combine this with existing tag, status and priority filters.
 
 ### Keyboard shortcuts
 
@@ -251,150 +414,56 @@ See the [date input rules](docs/BROWSER.md#date-input-shorthand) for time ranges
 | `u` | Toggle deadline placement |
 | `x` | Clear filters |
 
-Shortcuts are disabled while editing form fields.
+See [browser documentation](docs/BROWSER.md) for date shorthand, local storage and draft recovery.
 
-## Working with Org
+## Org compatibility
 
-Mediant is a source-preserving Org document editor and agenda, not an importer.
+Mediant Web is a source-preserving Org document editor and agenda, not an importer.
 
 Active timestamps can appear in headings, planning fields, paragraphs, lists and tables. A single heading can generate multiple calendar appearances.
 
 ```org
-* Conference <2026-12-15 Tue>
-  DEADLINE: <2026-12-13 Sun>
-  Registration opens <2026-12-14 Mon 09:00>.
-  Dinner <2026-12-15 Tue 19:00>.
+* Conference <2027-12-15 Wed>
+  DEADLINE: <2027-12-13 Mon>
+  Registration opens <2027-12-14 Tue 09:00>.
+  Dinner <2027-12-15 Wed 19:00>.
 ```
 
-The editor shows dates in their own fields, including dates embedded in the title. When several dates have the same role, the one you clicked appears first in that group. Each date keeps its own repeat setting and range end.
+The editor exposes dates independently of surrounding text.
 
-New captures use conventional Org syntax, keeping simple documents simple.
+Edits preserve unrelated prose, whitespace, line endings and document structure. Unsupported constructs remain in the source rather than being discarded.
 
-Edits preserve unrelated prose, whitespace, line endings and document structure. Unsupported syntax remains in the source rather than being discarded.
+Mediant Web supports a deliberate subset of Org semantics. It is not intended to reproduce every feature of Emacs or evaluate arbitrary Elisp.
 
-Org is the foundation, not the ceiling. Mediant implements a useful subset of Org's semantics and extends its calendar model where a small, declarative addition provides practical value. It is not intended to reproduce every feature of Emacs or evaluate arbitrary Elisp. See [Org syntax and compatibility](ORG-SYNTAX.md) for supported constructs, limitations and deliberate differences from Emacs.
+In particular, diary sexps are outside the scope of the web app. They can describe arbitrary calendar computations, but evaluating an expression is not the same as understanding and editing the calendar semantics it represents.
 
-### Repeating tasks
+Mediant instead provides a declarative recurrence model that both the web editor and the Emacs package can interpret and manipulate.
 
-Choose **How often** for each repeating task date. **On completion** appears once you select a frequency. A scheduled date and a deadline can use different settings.
+Simple recurrences retain ordinary Org timestamp syntax. Advanced patterns, exceptions and additional calendar semantics use Org properties.
 
-- **Keep the rhythm** advances one interval from the previous date, even if the next date is still in the past.
-- **Skip missed dates** follows the same rhythm until the next date in the future.
-- **Count from completion** starts the interval when you complete the task.
+See [ORG-SYNTAX.md](ORG-SYNTAX.md) for supported constructs and deliberate differences from Emacs.
 
-For a task with one scheduled date or one deadline, **How often** also offers the same patterns as events. Select Monday and Thursday for watering plants, the last Friday of the month for sending a report, or the 1st and 15th for checking the accounts. The first matching day on or after the date you enter becomes the task date.
+## Philosophy
 
-With these patterns, one occurrence is open at a time. Only that occurrence triggers reminders. A missed deadline stays overdue until you complete it. **Keep the rhythm** works through missed dates one at a time. **Skip missed dates** advances directly to the next future match. Both keep the original interval. **Count from completion** is available for simple intervals only.
+Mediant is not an enterprise productivity platform for collaborative stakeholder alignment workflows. Nor is it a system that rewards you for spending more time in it.
 
-Use **This occurrence** to skip a date, move it, add a note or end the series. Skipping makes the next date available without marking the task done. Moving a date changes its reminder and overdue age while the series keeps its rhythm. Completing the final occurrence marks the task done. See [task rule storage](ORG-SYNTAX.md#advanced-task-recurrence) for Emacs behavior.
+You will never be greeted with *“You've completed 2 of your 5 daily tasks! Keep your Karma streak going! 🥰”*.
 
-### Repeating events
+A good day is not measured by how many boxes you tick.
 
-Open **Repeat** on an event. Choose a simple interval or pick a pattern.
+It's your agenda.
 
-- **Weekly on selected days** lets you select Monday, Wednesday and Friday together.
-- **Monthly by weekday** lets you choose the last Friday or the first Monday every three months.
-- **Monthly on selected dates** lets you choose the 1st and 15th together, or the last day of the month.
+- **Orientation, not engagement.** A successful session can last a few seconds. The goal is to know what matters, not to spend time managing it.
+- **Peace of mind, not productivity points.** No streaks, completion targets or pressure to turn every possibility into a commitment.
+- **GTD-native, not a workflow to configure.** Getting Things Done is an underlying grammar, not an administrative procedure.
+- **Documents before task objects.** Tasks and events can arise naturally alongside project notes, reflections and plans.
+- **Semantic richness, interaction simplicity.** Software should absorb complexity rather than make users maintain private conventions.
+- **Data independence.** Your documents are useful in their own right, whether or not you use Mediant.
+- **Org is the foundation, not the ceiling.** Declarative extensions are welcome when they provide concrete practical value.
 
-The start date anchors the interval. Only matching dates appear. Use **This occurrence** to make an exception. The editor keeps ordinary repeaters for simple schedules and stores advanced patterns in an [RRULE property](ORG-SYNTAX.md#advanced-event-recurrence). The pattern controls offer intervals from 1 to 12. Other supported patterns appear as **Custom schedule** and stay intact until you select a replacement.
+Once set up, Mediant Web should be usable by someone who has never heard of Org or Emacs, while retaining the freedom to edit the same documents in either environment.
 
-### Recurrence exceptions
-
-Mediant extends Org's repeaters with optional properties for individual occurrences:
-
-```org
-* TODO Yoga :health:
-  SCHEDULED: <2026-04-27 Mon 17:00-18:00 +1w>
-  :PROPERTIES:
-  :EXCEPTION-2026-05-04: shift +45m
-  :EXCEPTION-NOTE-2026-05-04: Bring mat and water
-  :EXCEPTION-2026-05-18: cancelled
-  :SERIES-UNTIL: 2026-06-01
-  :END:
-```
-
-These are ordinary Org properties. The original repeating timestamp remains intact.
-
-Use the **This occurrence** controls to skip, move or annotate an individual occurrence, or stop the series.
-
-### Annual events
-
-The same approach works for birthdays and anniversaries:
-
-```org
-* National day :holiday:
-  :PROPERTIES:
-  :SHOW-YEARS: t
-  :END:
-  <1814-05-17 Tue +1y>
-```
-
-On May 17, 2027, the agenda shows **National day (213 years)**. This is still an ordinary yearly event, so individual occurrences can be moved, cancelled or annotated through the same controls as other recurring events.
-
-These extensions use the existing Org property mechanism rather than a separate database or a new document format. Plain Org displays the original timestamp and any ordinary Org repeater; the optional Emacs integration interprets the additional semantics. The properties themselves do not require any new syntax in the document grammar.
-
-See the [extension specification](ORG-SYNTAX.md#mediant-specific-extensions) for the property grammar.
-
-## Emacs integration
-
-Mediant can coexist with Emacs without additional configuration.
-
-Two optional Elisp packages provide closer integration.
-
-### Extended calendar semantics in Org agenda
-
-```elisp
-(add-to-list 'load-path "/path/to/Mediant/elisp")
-(require 'mediant-org-agenda)
-(mediant-org-agenda-mode 1)
-```
-
-With the mode enabled, marking a task with a supported planning rule `DONE` in Org or its agenda advances the date in the source buffer and restores the active state if another occurrence exists. Save the buffer as usual. Press `g` to refresh the agenda after the date changes. The mode also makes Org agenda interpret Mediant's advanced event schedules, recurrence exceptions, occurrence notes, series cutoffs and anniversary year counts.
-
-Cancelling a scheduled or deadline occurrence of an RRULE task moves its calendar appearance to the next eligible date. The global TODO list still shows the open task. Its default prefix is the Org category, often the filename without `.org`, so a daily file can look like a scheduled date there.
-
-### Editing Mediant properties in Emacs
-
-Load `mediant-org-agenda` as above. Run these commands with `M-x` from an Org entry or an agenda item. If a heading contains several series, put point on the timestamp you want to edit. The commands edit the source buffer. Save it as usual and press `g` in the agenda to refresh.
-
-| Command | Action |
-| --- | --- |
-| `mediant-set-rrule` | Choose a recurrence pattern for an event or a task with one planning date. Select **Remove rule** to clear the rule and its skip setting. |
-| `mediant-toggle-skip-missed` | Switch an RRULE task between advancing one occurrence and skipping missed dates. |
-| `mediant-set-series-until` | Select the first date to exclude. Use `C-u` before the command to remove the cutoff. |
-| `mediant-toggle-show-years` | Toggle elapsed years for annual events on the heading. |
-| `mediant-set-exception` | Skip, shift, reschedule or restore an occurrence. |
-| `mediant-set-occurrence-note` | Edit a one-line note. Empty input removes only the note. |
-
-Run `M-x mediant-set-rrule` and press `TAB` to see the choices. Enter the interval, then answer the prompts for that pattern. For example, choose **Monthly by weekday**, accept **1** month, then select **Last** and **Friday**. For several weekdays or dates, separate the choices with commas, as in `Monday,Thursday` or `1,15`. Weekday names follow Emacs Calendar. Press `C-g` to cancel without changing the source.
-
-The command shows the resulting rule in the echo area. Existing patterns supply defaults. For [rules outside the guided choices](ORG-SYNTAX.md#advanced-event-recurrence), the default is **Keep current rule**. Use `C-u M-x mediant-set-rrule` to edit rule text directly. Invalid text stays available for correction. Empty text removes the rule.
-
-For notes and exceptions, choose the **original** occurrence date. A moved agenda item supplies its original date as the default. For a task rule, the prompt defaults to the outstanding occurrence. Choose **Skip** to expose the next date, **Shift** for a relative change or **Reschedule** for a new date and optional time. To undo a skip, run `mediant-set-exception` from the source heading, enter the skipped date and choose **Restore**. Save the buffer and refresh the agenda with `g`.
-
-Lisp callers can use the commands directly or call `mediant-property-get` and `mediant-property-set` with an optional final source marker. Use property names without colons or timestamp prefixes. Passing `nil` clears a setting. For example, on a repeating event:
-
-```elisp
-(mediant-set-exception "2027-01-29" "shift +45m")
-(mediant-set-occurrence-note "2027-01-29" "Bring keys")
-(mediant-property-get "EXCEPTION-NOTE-2027-01-29")
-(mediant-property-set "EXCEPTION-2027-01-29" nil) ; Keep the note.
-```
-
-### Capture templates
-
-```elisp
-(add-to-list 'load-path "/path/to/Mediant/elisp")
-(load "mediant-capture-templates")
-```
-
-The templates use `org-directory` and target `Mediant.org`. See the [capture template keys and prompts](docs/EMACS-CAPTURE.md) for tasks and events.
-
-To use the same task states in Emacs, add:
-
-```org
-#+TODO: NEXT TODO WAITING SOMEDAY | DONE CANCELLED
-```
+See [PHILOSOPHY.md](PHILOSOPHY.md) for the design principles behind Mediant.
 
 ## Architecture
 
@@ -410,17 +479,23 @@ Agenda projection
 User interface
 ```
 
+Mediant Web is written in TypeScript, HTML and CSS, with a small optional Node.js server.
+
 The document model retains the original source and indexes structural elements, inline objects and editable fields. Agenda occurrences retain their originating source positions.
 
-Edits operate directly on these source intervals rather than reconstructing the document.
+Edits operate on source intervals rather than reconstructing entire documents.
 
-In server mode, content-based SHA-256 versions detect concurrent modifications. Writes are atomic, and Server-Sent Events notify clients of source changes. Metadata-only changes do not constitute document conflicts.
+Content-based SHA-256 versions detect concurrent modifications. Server writes are atomic, and Server-Sent Events notify clients of external changes.
 
-Mediant is written in TypeScript, HTML and CSS, with a small optional Node server. The server uses the [web-push](https://github.com/web-push-libs/web-push) package for optional Web Push delivery.
+The Emacs package operates directly on Org buffers and the existing Org Agenda.
 
-See [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) for the architecture decisions, upstream research and verification record.
+The TypeScript and Elisp implementations share recurrence test data to keep their calendar semantics consistent.
+
+See [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) for implementation decisions and verification.
 
 ## Development
+
+Web application:
 
 ```sh
 npm test
@@ -428,9 +503,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-The test suite covers document parsing, source preservation, agenda semantics, recurrence, browser interactions and server persistence.
-
-Run the optional Emacs tests:
+Emacs packages:
 
 ```sh
 emacs -Q --batch -L elisp \
@@ -439,20 +512,20 @@ emacs -Q --batch -L elisp \
   -f ert-run-tests-batch-and-exit
 ```
 
-## Design boundaries
-
-Mediant is a personal agenda, not a collaborative workspace or a complete replacement for Emacs.
-
-It deliberately avoids proprietary document storage, accounts, database backends and application-specific cloud synchronization. Additional expressiveness should solve a concrete problem or offer a meaningful compatibility benefit, rather than pursue theoretical completeness. Unsupported Org constructs are preserved where possible and documented.
+The test suites cover document parsing, source preservation, agenda semantics, recurrence, browser interactions, server persistence and Emacs integration.
 
 ## Further documentation
 
-- [PHILOSOPHY.md](PHILOSOPHY.md) — product philosophy and design principles
-- [ORG-SYNTAX.md](ORG-SYNTAX.md) — syntax, compatibility and extensions
+- [PHILOSOPHY.md](PHILOSOPHY.md) — design principles
+- [ORG-SYNTAX.md](ORG-SYNTAX.md) — syntax, compatibility and calendar extensions
 - [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) — architecture and implementation decisions
-- [AGENTS.md](AGENTS.md) — development conventions and project structure
-- [SOMEDAY.md](SOMEDAY.md) — future work
+- [Browser documentation](docs/BROWSER.md)
+- [Server API](docs/API.md)
+- [Emacs capture templates](docs/EMACS-CAPTURE.md)
+- [AGENTS.md](AGENTS.md) — development conventions
+- [SOMEDAY.md](SOMEDAY.md) — possible future work
 
 ## License
 
 [GPLv3](LICENSE)
+
