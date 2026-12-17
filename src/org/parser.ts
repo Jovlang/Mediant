@@ -115,6 +115,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     else timestamps.push(value);
   }
   return {
+    waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",
     level: h.level, title: text(h.title), titleStart: h.title.start,
     todo,

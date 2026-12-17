@@ -35,6 +35,27 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("edits a local waiting name and preserves unrelated properties", async () => {
+    const source = "* WAITING Refund\n:PROPERTIES:\n:ID: keep\n:END:\n* DONE Old\n:PROPERTIES:\n:WAITING_FOR: Janus\n:END:";
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    document.querySelector<HTMLElement>(".waiting-section .item-title")!.click();
+    const field = document.querySelector<HTMLInputElement>("#add-waiting-for")!;
+    field.focus();
+    expect(document.querySelector<HTMLOptionElement>("#waiting-names option")?.value).toBe("Janus");
+    field.value = "Oslo kommune";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("keep", "keep\n:WAITING_FOR: Oslo kommune"));
+    expect(document.querySelector(".waiting-section .item-metadata")?.textContent).toContain("Oslo kommune");
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("opens the calendar on the typed date and keeps the time range, preview and existing repetition", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = () => localStorage.getItem("mediant-org-source")!;

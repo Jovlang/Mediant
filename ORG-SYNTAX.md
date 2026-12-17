@@ -247,7 +247,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
+- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `WAITING_FOR`, `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.
 - Use real base dates from the repeater when writing keys. Shifts and reschedules can bring a real base slot into view from outside the visible range. An exception for a date the repeater never visits stays inert.

@@ -363,7 +363,7 @@ Task status describes your relationship to the work.
 | --- | --- |
 | `NEXT` | An action you intend to tackle next |
 | `TODO` | Work you have committed to |
-| `WAITING` | Work that depends on something else |
+| `WAITING` | Work that depends on something else (optional `WAITING_FOR` property) |
 | `SOMEDAY` | A possibility |
 | `DONE` | Completed work |
 | `CANCELLED` | Work you no longer intend to do |

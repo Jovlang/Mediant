@@ -64,6 +64,14 @@ let quickCaptureInputEl: HTMLInputElement | null = null;
 let quickCaptureErrorEl: HTMLElement | null = null;
 let quickCaptureLastFocusEl: HTMLElement | null = null;
 
+function waitingNames(): string[] {
+  const names = new Map<string, string>();
+  for (const { waitingFor } of entries) {
+    if (waitingFor) names.set(waitingFor.toLowerCase(), waitingFor);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, getLocale()));
+}
+
 /** Collect every unique tag from the current parsed entries. */
 function collectAllTags(): string[] {
   const tags = new Set<string>();
@@ -108,6 +116,7 @@ interface AddPanelRefs {
   typeGroup: HTMLElement;
   priorityGroup: HTMLElement;
   titleInput: HTMLInputElement;
+  waitingFor: HTMLInputElement;
   taskState: HTMLSelectElement;
   when: DateTimeInput;
   sched: DateTimeInput;
@@ -390,14 +399,24 @@ function buildAddPanel(): void {
 
   const taskState = makeSelect(t("taskStatus"), "add-task-state",
     TASK_STATES.map(value => ({ value, label: taskStateLabel(value) })));
+  const waitingFor = makeTextInput(t("waitingFor"), "add-waiting-for");
+  const names = document.createElement("datalist");
+  names.id = "waiting-names";
+  waitingFor.input.setAttribute("list", names.id);
+  waitingFor.container.append(names);
+  waitingFor.input.addEventListener("focus", () => {
+    names.replaceChildren(...waitingNames().map(name => Object.assign(document.createElement("option"), { value: name })));
+  });
+  waitingFor.input.addEventListener("input", scheduleEditAutosave);
   taskState.select.addEventListener("change", () => {
+    waitingFor.container.style.display = taskState.select.value === "WAITING" ? "" : "none";
     const state = TASK_STATES.find(value => value === taskState.select.value);
     if (editingLine !== null && state) {
       const source = editingContent();
       void savePanelSource(setTaskStateInSource(source, editingLine, state, getLocale()));
     }
   });
-  detailsSection.appendChild(taskState.container);
+  detailsSection.append(taskState.container, waitingFor.container);
 
   // Event: when
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -561,6 +580,7 @@ function buildAddPanel(): void {
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
+    waitingFor.container.style.display = isTodo && taskState.select.value === "WAITING" ? "" : "none";
     taskState.container.style.display = isTodo ? "" : "none";
     whenInput.container.style.display = showWhen ? "" : "none";
     yearsLabel.style.display = !isTodo && isAnnual(repeatValue(repeatSelect.select)) ? "" : "none";
@@ -782,6 +802,7 @@ function buildAddPanel(): void {
     typeGroup: typeGroup.container,
     priorityGroup: priorityGroup.container,
     titleInput: titleInput.input,
+    waitingFor: waitingFor.input,
     taskState: taskState.select,
     when: whenInput,
     sched: schedInput,
@@ -1416,6 +1437,7 @@ interface BuildOrgOpts {
   level: number;
   heading: string;
   tags: string;
+  waitingFor?: string;
   todoState?: TaskState;
   priority?: "A" | "B" | "C" | null;
   rule?: string | null;
@@ -1461,6 +1483,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
     title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
     rule: opts.type === "event" && !opts.date ? null : opts.rule, skipMissed: opts.skipMissed,
+    waitingFor: opts.waitingFor,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
     scheduled: opts.schedDate ? makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater) : "",
@@ -1539,6 +1562,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     level: editingLevel,
     heading,
     tags: tagsVal,
+    waitingFor: refs.taskState.value === "WAITING" ? refs.waitingFor.value.trim() : undefined,
     todoState: TASK_STATES.find(state => state === refs.taskState.value),
     priority: editingPriority,
     date: active.date, time: active.time, repeater: repeatValue(refs.repeatSelect),
@@ -1839,6 +1863,7 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   const refs = addPanelRefs;
   refs.showYears.checked = false;
   refs.titleInput.value = prefillTitle ?? "";
+  refs.waitingFor.value = "";
   refs.taskState.value = "TODO";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
@@ -1926,6 +1951,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, baseDate: string 
 
   refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
+  refs.waitingFor.value = entry.waitingFor ?? "";
   refs.taskState.value = entry.todo ?? "TODO";
   refs.tagPicker.setTags([...entry.localTags]);
 
@@ -2283,6 +2309,7 @@ function panelSnapshot() {
   const r = addPanelRefs!;
   return {
     type: checkedRadioValue(r.typeGroup, "add-type", "todo") as "event" | "todo",
+    waitingFor: r.waitingFor.value,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
@@ -2395,6 +2422,7 @@ function restoreForm(form: PanelSnapshot) {
   const r = addPanelRefs!;
   r.showYears.checked = form.showYears ?? false;
   r.titleInput.value = form.title;
+  r.waitingFor.value = form.waitingFor ?? "";
   r.taskState.value = form.status;
   r.bodyTextarea.value = form.description;
   r.when.input.value = form.when;

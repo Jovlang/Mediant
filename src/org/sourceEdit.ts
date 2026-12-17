@@ -107,6 +107,7 @@ function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: Pane
 export interface EntryFields {
   readonly rule?: string | null;
   readonly skipMissed?: boolean;
+  readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly status: string;
   readonly priority: string;
@@ -131,8 +132,10 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.deadline) planning.push("DEADLINE: " + fields.deadline);
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
-  if (fields.showYears || fields.rule) {
+  const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
+  if (fields.showYears || fields.rule || waitingFor) {
     lines.push(":PROPERTIES:");
+    if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
     if (fields.rule) lines.push(":RRULE: " + fields.rule);
     if (fields.rule && fields.skipMissed) lines.push(":RRULE-MODE: skip");
@@ -362,6 +365,10 @@ export function editEntryFields(source: string, number: number, next: EntryField
     rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.when ? next.rule : null });
   }
   const properties = new Map<string, string | null>();
+  if (next.status === "WAITING" && next.waitingFor !== undefined &&
+      next.waitingFor.trim() !== (projectHeading(doc, h).waitingFor ?? "")) {
+    properties.set("WAITING_FOR", next.waitingFor.trim() || null);
+  }
   if (h.status && next.rule !== undefined) {
     const prior = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
     if ((prior || next.rule) && prior?.taskRule?.raw !== next.rule)

@@ -195,6 +195,7 @@ const messages = {
     taskStateDone: "Done",
     taskStateCancelled: "Cancelled",
     taskWaitingMeta: "waiting",
+    waitingFor: "Waiting for",
     taskSomedayMeta: "someday",
 
     appTitle: "Mediant",
@@ -379,6 +380,7 @@ const messages = {
     taskStateDone: "Ferdig",
     taskStateCancelled: "Avlyst",
     taskWaitingMeta: "venter",
+    waitingFor: "Venter på",
     taskSomedayMeta: "når jeg har lyst",
 
     appTitle: "Mediant",
@@ -562,6 +564,7 @@ const messages = {
     taskStateDone: "Completata",
     taskStateCancelled: "Annullata",
     taskWaitingMeta: "in attesa",
+    waitingFor: "In attesa di",
     taskSomedayMeta: "un giorno",
 
     appTitle: "Mediant",
@@ -745,6 +748,7 @@ const messages = {
     taskStateDone: "Erledigt",
     taskStateCancelled: "Abgebrochen",
     taskWaitingMeta: "wartet",
+    waitingFor: "Wartet auf",
     taskSomedayMeta: "irgendwann",
 
     appTitle: "Mediant",

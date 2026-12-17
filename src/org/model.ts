@@ -78,6 +78,7 @@ export interface RecurrenceException {
  *   provides enough context to trace parser output back to source.
  */
 export interface OrgEntry {
+  readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly level: number;
   readonly todo: TodoState;

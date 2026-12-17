@@ -568,6 +568,7 @@ function renderUndatedTaskSection(
       state.setAttribute("aria-description", state.title);
     }
     const metadata = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
+    if (item.entry.waitingFor && kind === "waiting") metadata.push(item.entry.waitingFor);
     row.append(state, renderTitleWithTags(title, item.entry.effectiveTags, null, checklist, metadata));
     section.appendChild(row);
   }
@@ -705,7 +706,7 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
 
 function extraTaskStateMetadata(entry: OrgEntry): string[] {
   if (entry.todo === "NEXT") return [t("taskNextMeta")];
-  if (entry.todo === "WAITING") return [t("taskWaitingMeta")];
+  if (entry.todo === "WAITING") return [entry.waitingFor ? t("waitingFor") + " " + entry.waitingFor : t("taskWaitingMeta")];
   if (entry.todo === "SOMEDAY") return [t("taskSomedayMeta")];
   return [];
 }
