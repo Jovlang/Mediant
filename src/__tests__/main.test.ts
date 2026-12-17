@@ -648,10 +648,10 @@ DEADLINE: <2027-01-03 sø.>
     await waitFor(() => document.querySelector(".quick-capture-overlay.is-open") !== null);
     const quickInput = document.querySelector<HTMLInputElement>(".quick-capture-input");
     expect(quickInput).not.toBeNull();
-    expect(quickInput?.placeholder).toBe("Quick task capture");
+    expect(quickInput?.placeholder).toBe("Quick capture");
     expect(document.activeElement).toBe(quickInput);
 
-    quickInput!.value = "Water plants";
+    quickInput!.value = "TODO: Water plants";
     quickInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
     expect(quickInput!.value).toBe("");
@@ -664,7 +664,7 @@ DEADLINE: <2027-01-03 sø.>
       el => el.textContent?.includes("Water plants"),
     )).toBe(true);
 
-    quickInput!.value = "Second task";
+    quickInput!.value = "TODO: Second task";
     quickInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
     expect(localStorage.getItem("mediant-org-source") ?? "").toContain(
@@ -1509,6 +1509,47 @@ DEADLINE: <2026-04-21 Tue>
     expect(next.querySelector(".item-state-mark")).not.toBeNull();
     expect(next.getAttribute("aria-description")).toBe("Next");
     expect(next.closest(".undated-item")?.querySelector(".item-metadata")).toBeNull();
+  });
+
+  it("captures, edits and processes whole Inbox items independently of agenda state", async () => {
+    localStorage.setItem("mediant-inbox.org", "* DONE Past\n<2026-04-20 Mon>\n** Nested\n");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    expect(document.querySelector(".inbox-link")?.textContent).toBe("Inbox · 1");
+    expect(document.querySelector("#agenda")?.textContent).not.toContain("Past");
+    click(".inbox-link");
+    expect(document.querySelectorAll(".inbox-title")).toHaveLength(2);
+    click(".agenda-header button");
+    const quick = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    quick.value = "Maybe #home";
+    quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Maybe  :home:\n");
+    click(".quick-capture-overlay");
+    click("article:last-child .inbox-title");
+    const title = document.querySelector<HTMLInputElement>("#add-title")!;
+    title.value = "Call";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Call  :home:");
+    const details = document.querySelector<HTMLDetailsElement>("article:last-child details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    details.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe("* Tasks\n** TODO Call  :home:\n");
+    expect(localStorage.getItem("mediant-inbox.org")).toBe("* DONE Past\n<2026-04-20 Mon>\n** Nested\n");
+    click(".inbox-title");
+    click(".add-delete-btn");
+    click(".add-delete-btn");
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")).toBe("");
+    expect(document.querySelector(".inbox-list")?.textContent).toContain("empty");
+    click(".view-nav button");
+    expect(document.querySelector(".item-title")?.textContent).toContain("Call");
   });
 
 });

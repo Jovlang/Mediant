@@ -34,6 +34,21 @@ import type { AgendaItem, AgendaItemOverride, AgendaDay, AgendaWeek, DeadlineIte
 
 // ── Public API ───────────────────────────────────────────────────────
 
+export const INBOX = "inbox.org";
+
+/** One decision per root subtree. Projected headings are in source order,
+ * including outlines with skipped levels and no level-one heading. */
+export function collectInboxItems(entries: readonly OrgEntry[]): readonly (readonly OrgEntry[])[] {
+  const items: OrgEntry[][] = [];
+  for (const entry of entries) {
+    if (entry.sourceFile !== INBOX) continue;
+    const current = items.at(-1);
+    if (!current || entry.level <= current[0].level) items.push([entry]);
+    else current.push(entry);
+  }
+  return items;
+}
+
 /**
  * Generate an agenda spanning `dayCount` consecutive days from `startDate`.
  *
@@ -67,6 +82,7 @@ export function generateAgenda(
   const rangeEnd = end;
 
   for (const entry of entries) {
+    if (entry.sourceFile === INBOX) continue;
     // Active timestamps → "all-day" or "timed"
     for (const ts of entry.timestamps) {
       const category: RenderCategory = isDateOnly(ts) ? "all-day" : "timed";
@@ -110,6 +126,7 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
   const results: DeadlineItem[] = [];
 
   for (const entry of entries) {
+    if (entry.sourceFile === INBOX) continue;
     if (entry.todo === null || isClosedTask(entry.todo)) continue;
     for (const plan of entry.planning) {
       if (plan.kind !== "deadline") continue;
@@ -143,6 +160,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
   const results: OverdueItem[] = [];
 
   for (const entry of entries) {
+    if (entry.sourceFile === INBOX) continue;
     if (entry.todo === null || isClosedTask(entry.todo)) continue;
 
     if (!entry.planning.length && entry.timestamps.length && !entry.timestamps.some(ts => ts.repeater)) {
@@ -190,6 +208,7 @@ export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
   const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
+    if (entry.sourceFile === INBOX) continue;
     if (entry.todo === null || entry.timestamps.length > 0 || entry.planning.length > 0) continue;
     results.push({ entry, section: sections[entry.todo] });
   }

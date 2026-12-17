@@ -276,7 +276,9 @@ node server/cli.mjs ~/org/
 
 Open `http://localhost:4242`.
 
-Directory mode combines the top-level regular Org files into one agenda. Existing entries are edited in their original files, and new captures go to `Mediant.org`.
+Directory mode combines top-level regular Org files into one agenda, reserving `inbox.org` for unclarified items. New tasks and events go to `Mediant.org`. Existing entries are edited in their original files.
+
+Single-file mode also reads and watches the sibling `inbox.org`. Files served from the same directory share this Inbox. Selecting `inbox.org` itself uses its sibling `Mediant.org` for tasks and events. Mediant creates the Inbox on first capture.
 
 To build and launch in one command:
 
@@ -370,9 +372,21 @@ Task status describes your relationship to the work.
 
 Scheduled dates and deadlines have independent meanings. A task can have both.
 
+### Inbox
+
+Press `q`, type a thought and press Enter. Mediant saves an ordinary heading in `inbox.org` and leaves the field ready for another thought. Tags and priority are optional. Static mode keeps the same Org text in [browser storage](docs/BROWSER.md#local-storage).
+
+Open **Inbox** to see everything awaiting clarification. The count includes one item per visible root heading. Children appear beneath their parent. Even dated and completed headings stay here, outside the agenda and reminders, until moved. Org COMMENT subtrees stay hidden as elsewhere in Mediant.
+
+- Click a title to edit it. Close the editor to leave the item in place. Confirming deletion removes the selected heading and all its children.
+- Open **Clarify** and choose a task status or **Event**. An event uses its existing active dates or asks for a date. Confirm to move the subtree under **Tasks** or **Events**.
+- Choose **Move to…** to file a subtree unchanged at the root of a loaded document or under a heading. Directory mode offers all loaded agenda files.
+
+Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).
+
 ### Quick capture
 
-Press `q` to capture a task or `a` to open the full editor.
+Use an explicit task state such as `TODO: Buy groceries`, or press `a` to open the full editor. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 
 Quick capture supports optional shorthand:
 

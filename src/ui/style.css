@@ -2496,3 +2496,50 @@ body:has(.add-panel[open]) {
   background: var(--text);
   color: var(--bg-card);
 }
+
+.view-nav, .inbox-list form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.view-nav button, .inbox-list .inbox-title, .inbox-list form > button, .inbox-list summary, .agenda-header > h1 + button {
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  padding: .35rem .5rem;
+}
+.view-nav button[aria-current], .inbox-list form > button, .agenda-header > h1 + button {
+  color: var(--border-today);
+  background: var(--bg-state);
+  border-radius: .5rem;
+  font-weight: 600;
+}
+.agenda-header h1 { font-size: 1.3rem; }
+.inbox-list {
+  border-radius: .75rem;
+  box-shadow: var(--card-shadow);
+  background: var(--bg-card);
+  padding: .75rem var(--section-padding-x);
+  overflow-wrap: anywhere;
+}
+.inbox-list article { padding: .55rem 0; }
+.inbox-list article + article { border-top: 1px solid var(--border-light); }
+.inbox-list .inbox-title { color: var(--text); padding-left: 0; text-align: left; font-weight: 550; }
+.inbox-list .inbox-title:hover, .inbox-list summary:hover { color: var(--border-today); }
+.inbox-list small, .inbox-list summary { color: var(--text-dim); font-size: .85rem; padding-left: 0; }
+.inbox-list p { white-space: pre-wrap; font-size: .92rem; }
+.inbox-list form > select, .inbox-list .datetime-input-wrap > input:not([type=date]) {
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  padding: .45rem;
+  font: inherit;
+  max-width: 100%;
+}
+.inbox-list .datetime-input-wrap[hidden] { display: none; }
+.inbox-list .datetime-input-wrap { width: min(100%, 17rem); }
+.inbox-list .datetime-input-wrap > input:not([type=date]) { width: 100%; padding-right: 2.25rem; }

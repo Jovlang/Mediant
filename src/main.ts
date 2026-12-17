@@ -14,7 +14,7 @@ import { TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
-  appendQuickCaptureToTasks,
+  parseQuickCapture, appendQuickCapture, deleteSubtree, refileSubtree, type RefileAction,
   deleteOrgBlockInSource,
   editEntryFields,
   formatCapture,
@@ -25,7 +25,8 @@ import {
   toggleDoneInSource,
 } from "./org/sourceEdit.ts";
 import { type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
-import { generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
+import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
+import { inboxNavigation, renderInbox, type Destination } from "./ui/inbox.ts";
 import { renderAgenda } from "./ui/render.ts";
 import type { AgendaDay } from "./agenda/model.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
@@ -48,6 +49,12 @@ let sources = new Map<string, SourceData>([["", {
   content: localStorage.getItem("mediant-org-source") ?? "",
   version: "",
 }]]);
+const localKey = (file: string) => file === INBOX ? "mediant-inbox.org" : "mediant-org-source";
+sources.set(INBOX, { content: localStorage.getItem(localKey(INBOX)) ?? "", version: "" });
+let inboxItems: ReturnType<typeof collectInboxItems> = [];
+let inInbox = false;
+let refiling = false;
+let recoveryRequired = false;
 let captureFile = "";
 let serverMode = false;
 let agendaLoaded = false;
@@ -254,8 +261,10 @@ async function submitQuickCapture(): Promise<void> {
   const text = quickCaptureInputEl.value.trim();
   if (!text) return;
 
-  const src = sourceContent(captureFile);
-  const updated = appendQuickCaptureToTasks(src, text);
+  const capture = parseQuickCapture(text);
+  const file = capture?.target === "inbox" ? INBOX : captureFile;
+  const src = sourceContent(file);
+  const updated = capture ? appendQuickCapture(src, capture) : src;
   if (updated === src) {
     if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = t("invalidCapture");
     return;
@@ -266,7 +275,7 @@ async function submitQuickCapture(): Promise<void> {
   quickCaptureInputEl.readOnly = true;
   if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
   try {
-    const saved = await queueSourceSave(captureFile, updated, draft);
+    const saved = await queueSourceSave(file, updated, draft);
     if (draft !== quickDraft) return;
     if (saved) {
       quickDraft = undefined;
@@ -350,7 +359,7 @@ function makeRepeatSummonRow(label: string, onClick: () => void): HTMLElement {
 function syncDetailsSection(detailsSection: HTMLElement, isTodo: boolean): void {
   detailsSection.dataset.detailKind = isTodo ? "task" : "event";
   const label = detailsSection.querySelector<HTMLElement>(".add-section-label");
-  if (label) label.textContent = isTodo ? t("sectionTaskDetails") : t("sectionEventDetails");
+  if (label) label.textContent = editingLine !== null && editingSourceFile === INBOX ? t("inbox") : isTodo ? t("sectionTaskDetails") : t("sectionEventDetails");
 }
 
 function buildAddPanel(): void {
@@ -793,7 +802,7 @@ function buildAddPanel(): void {
     if (!findEditingEntry() || !canLeavePanel()) return;
     const source = editingContent();
     if (panelDraft) drafts.remove(panelDraft.id);
-    void queueSourceSave(editingSourceFile, deleteOrgBlockInSource(source, editingLine));
+    void queueSourceSave(editingSourceFile, editingSourceFile === INBOX ? deleteSubtree(source, editingLine) : deleteOrgBlockInSource(source, editingLine));
     closeInvalidatedEditPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
@@ -2530,7 +2539,7 @@ async function saveRecovered() {
     return;
   }
   const copy = needsCopy(draft);
-  const file = copy || draft.line === null ? captureFile : draft.file;
+  const file = draft.line === null || (copy && draft.file !== INBOX) ? captureFile : draft.file;
   if (sourceSaves.has(file)) return;
   let updated: string;
   if (draft.line === null) {
@@ -2543,7 +2552,9 @@ async function saveRecovered() {
       if (!entry) return;
       // A new heading must not claim the original's identifiers.
       const section = removeProperty(removeProperty(draft.working, entry, "ID"), entry, "CUSTOM_ID");
-      updated = appendAgendaItemToSource(sourceContent(file), section);
+      updated = file === INBOX
+        ? refileSubtree(section, 1, sourceContent(file), { kind: "move", parent: null }).destination
+        : appendAgendaItemToSource(sourceContent(file), section);
     } else {
       const restored = restoreSection(sourceContent(file), draft.line, draft.original, draft.working);
       if (restored === null) return;
@@ -2644,7 +2655,7 @@ function closeInvalidatedEditPanel(): void {
 function armDeleteBtn(): void {
   if (!addPanelDeleteBtnEl) return;
   addPanelDeleteBtnEl.classList.add("is-armed");
-  addPanelDeleteBtnEl.textContent = t("tapAgainToDelete");
+  addPanelDeleteBtnEl.textContent = t(editingSourceFile === INBOX ? "deleteSubtree" : "tapAgainToDelete");
   if (deleteArmedTimer !== null) clearTimeout(deleteArmedTimer);
   deleteArmedTimer = window.setTimeout(disarmDeleteBtn, 3000);
 }
@@ -2785,6 +2796,7 @@ async function init(): Promise<void> {
   startClockTicker();
 
   document.addEventListener("keydown", (e) => {
+    if (refiling) return;
     if (e.key === "Escape") {
       if (e.defaultPrevented || e.isComposing || addPanelEl?.open) return;
       if (isQuickCaptureOpen()) closeQuickCapture();
@@ -2802,6 +2814,7 @@ async function init(): Promise<void> {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
+    if (inInbox && action !== "quick-capture" && action !== "add") return;
     if (action === "next") {
       e.preventDefault();
       navigateWeek("next");
@@ -2851,6 +2864,7 @@ async function init(): Promise<void> {
     render();
     subscribeToServerChanges();
   } else {
+    recoveryRequired = !!localStorage.getItem("mediant-refile");
     showInput();
   }
 }
@@ -2864,7 +2878,7 @@ function startClockTicker(): void {
   const tick = (): void => {
     if (!agendaLoaded || document.visibilityState !== "visible") return;
     if (reminderDay !== new Date().toDateString()) refreshLocalReminders();
-    render();
+    if (!inInbox) render();
   };
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   setTimeout(() => {
@@ -2930,7 +2944,7 @@ interface SourceData {
   readonly version: string;
 }
 
-type ServerSourceData = SourceData | { files: Array<SourceData & { path: string }>; inbox: string };
+type ServerSourceData = (SourceData & { inboxSource?: SourceData }) | { files: Array<SourceData & { path: string }>; inbox: string };
 
 async function readServerSources(): Promise<{ files: Map<string, SourceData>; inbox: string } | null> {
   const response = await fetch("/api/source");
@@ -2940,6 +2954,7 @@ async function readServerSources(): Promise<{ files: Map<string, SourceData>; in
   const target = "server:" + (response.headers?.get?.("Mediant-Draft-Scope") ?? ("files" in data ? "directory" : "file"));
   if (serverMode && scope !== target) return null;
   scope = target;
+  recoveryRequired = response.headers?.get?.("Mediant-Refile-Recovery") === "required";
   if (!serverMode && key) {
     void configurePush(key).then(() => {
       if (agendaLoaded) render();
@@ -2949,7 +2964,9 @@ async function readServerSources(): Promise<{ files: Map<string, SourceData>; in
     return { files: new Map(data.files.map(file => [file.path, file])), inbox: data.inbox };
   }
   if (typeof data.content !== "string" || typeof data.version !== "string") return null;
-  return { files: new Map([["", data]]), inbox: "" };
+  const files = new Map<string, SourceData>([["", data]]);
+  if (data.inboxSource) files.set(INBOX, data.inboxSource);
+  return { files, inbox: "" };
 }
 
 async function probeServer(): Promise<boolean> {
@@ -2966,21 +2983,116 @@ async function probeServer(): Promise<boolean> {
   }
 }
 
+function sourceHeaders() {
+  return {
+    "Content-Type": "application/json; charset=utf-8",
+    ...(/^server:[a-f0-9]{64}$/.test(scope) ? { "Mediant-Draft-Scope": scope.slice(7) } : {}),
+  };
+}
+
+function refileDestinations(): Destination[] {
+  const targets: Destination[] = [];
+  for (const file of new Set([captureFile, ...sources.keys()])) {
+    if (file === INBOX) continue;
+    const label = file || t("agendaView");
+    targets.push({ file, parent: null, label });
+    const parents: { level: number; title: string }[] = [];
+    for (const entry of entries) {
+      if (entry.sourceFile !== file) continue;
+      while (parents.length && parents.at(-1)!.level >= entry.level) parents.pop();
+      parents.push({ level: entry.level, title: visibleTitle(entry) || entry.title || "…" });
+      targets.push({ file, parent: entry.sourceLineNumber, label: [label, ...parents.map(p => p.title)].join(" › ") });
+    }
+  }
+  return targets;
+}
+
+async function moveFromInbox(line: number, file: string, action: RefileAction) {
+  if (refiling || file === INBOX) return;
+  if (recoveryRequired) return alert(t("moveError"));
+  const source = sourceContent(INBOX);
+  const target = sourceContent(file);
+  refiling = true;
+  document.body.inert = true;
+  try {
+    // The rendered line numbers may include optimistic edits. Wait for both
+    // queues and only use the acknowledged versions of these exact bytes.
+    const saved = await Promise.all([INBOX, file].map(f => sourceSaves.get(f)?.promise));
+    if (saved.includes(false) || sources.get(INBOX)?.content !== source || (sources.get(file)?.content ?? "") !== target) {
+      throw new Error("Source changed");
+    }
+    let version = "", inboxVersion = "";
+    let result: ReturnType<typeof refileSubtree>;
+    if (serverMode) {
+      const response = await fetch("/api/refile", {
+        method: "POST", headers: sourceHeaders(),
+        body: JSON.stringify({ path: file, version: sources.get(file)?.version ?? "",
+          inboxVersion: sources.get(INBOX)!.version, line, action }),
+      });
+      if (!response.ok) throw new Error("Refile failed");
+      const committed = await response.json();
+      ({ version, inboxVersion } = committed);
+      if (!version || !inboxVersion || typeof committed.destination !== "string" || typeof committed.inbox !== "string") {
+        throw new Error("Missing save acknowledgement");
+      }
+      result = committed;
+    } else {
+      result = refileSubtree(source, line, target, action);
+      if (exceedsLimit(result.destination)) throw new Error("Source exceeds the 4 MB limit.");
+      await localWrite(() => {
+        checkLocalSource(file, target);
+        checkLocalSource(INBOX, source);
+        if (localStorage.getItem("mediant-refile")) throw new Error("Unresolved move");
+        localStorage.setItem("mediant-refile", "pending");
+        try {
+          localStorage.setItem(localKey(file), result.destination);
+        } catch (error) {
+          localStorage.removeItem("mediant-refile");
+          throw error;
+        }
+        localStorage.setItem(localKey(INBOX), result.inbox);
+        localStorage.removeItem("mediant-refile");
+      });
+    }
+    sources.set(file, { content: result.destination, version });
+    sources.set(INBOX, { content: result.inbox, version: inboxVersion });
+  } catch {
+    alert(t("moveError"));
+    if (!serverMode) recoveryRequired = !!localStorage.getItem("mediant-refile");
+  } finally {
+    if (serverMode) await reloadFromServer();
+    refiling = false;
+    document.body.inert = false;
+    renderSourceAgenda();
+  }
+}
+
+function checkLocalSource(file: string, expected: string) {
+  if ((localStorage.getItem(localKey(file)) ?? "") !== expected) {
+    throw new Error("Source changed in another tab. Reload before saving.");
+  }
+}
+
+function localWrite(write: () => void) {
+  if (navigator.locks?.request) return navigator.locks.request("mediant-org-source", write);
+  write();
+}
+
 async function persistSource(file: string, content: string, save: SourceSave): Promise<boolean> {
   try {
     if (!serverMode) {
-      localStorage.setItem("mediant-org-source", content);
+      const expected = sources.get(file)?.content ?? "";
+      await localWrite(() => {
+        checkLocalSource(file, expected);
+        localStorage.setItem(localKey(file), content);
+      });
       sources.set(file, { content, version: "" });
       return true;
     }
 
     const version = sources.get(file)?.version ?? "";
     const response = await fetch("/api/source", {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        ...(/^server:[a-f0-9]{64}$/.test(scope) ? { "Mediant-Draft-Scope": scope.slice(7) } : {}),
-      },
+      method: "PUT", headers: sourceHeaders(),
       body: JSON.stringify({ content, version, ...(file ? { path: file } : {}) }),
     });
     if (response.status === 409) {
@@ -3092,6 +3204,7 @@ function refreshEntries(): void {
     }
     return projectEntries(doc, file);
   });
+  inboxItems = collectInboxItems(entries);
   refreshLocalReminders();
 }
 
@@ -3107,6 +3220,26 @@ function render(): void {
   if (!container) return;
 
   agendaLoaded = true;
+  const nav = inboxNavigation(inboxItems.length, inInbox, active => {
+    if (inInbox === active) return;
+    inInbox = active;
+    container.replaceChildren();
+    render();
+  });
+  if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
+  if (inInbox) {
+    renderInbox(container, inboxItems, {
+      capture: openQuickCapture, captureFile, destinations: refileDestinations, datePicker: withDatePicker,
+      edit: line => openEditPanel(line, INBOX), move: moveFromInbox,
+      timestamp: raw => {
+        const parsed = parseDateTime(raw);
+        return parsed?.date ? makeTs(parsed.date, parsed.time, "") : null;
+      },
+    });
+    container.prepend(nav);
+    renderDrafts();
+    return;
+  }
   const today = new Date();
   const dayCount = monthAhead ? MONTH_AHEAD_DAYS : 7;
   const week = generateAgenda(entries, currentStart, dayCount);
@@ -3131,6 +3264,7 @@ function render(): void {
     monthAhead,
     hideDeadlines,
   });
+  container.prepend(nav);
   renderDrafts();
   if (keepSettings) container.querySelector(".agenda-settings-menu")?.setAttribute("open", "");
 }
@@ -3165,6 +3299,7 @@ function setupNavigation(): void {
   });
 
   document.addEventListener("click", (e) => {
+    if (!addPanelEl?.isConnected || refiling) return;
     closeSettingsMenusForClick(e.target);
 
     const targetEl = e.target instanceof HTMLElement ? e.target : null;

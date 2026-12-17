@@ -10,7 +10,7 @@ import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./
 import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
 import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
-const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):(?:\\s|$)`);
+const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):?(?:\\s|$)`);
 function atLine(doc: OrgDocument, number: number) {
   const h = doc.headings.find(h => h.line.number === number);
   return h && interpretSection(doc, h);
@@ -573,9 +573,21 @@ function appendChildUnderTopLevelHeading(source: string, heading: string, child:
   return parent ? appendAt(doc, end, child) : appendAt(doc, end, "* " + heading + doc.eol + child);
 }
 export function appendQuickCaptureToTasks(source: string, rawText: string): string {
+  const capture = parseQuickCapture(rawText, true);
+  return capture ? appendChildUnderTopLevelHeading(source, "Tasks", capture.text) : source;
+}
+
+export function appendQuickCapture(source: string, capture: NonNullable<ReturnType<typeof parseQuickCapture>>) {
+  if (capture.target !== "inbox") return appendChildUnderTopLevelHeading(source, capture.target, capture.text);
+  const doc = parseDocument(source);
+  if (doc.unclosed.length) return source;
+  return appendAt(doc, source.length, capture.text);
+}
+
+export function parseQuickCapture(rawText: string, forceTask = false) {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
-  let status = statusPrefix?.[1] ?? "TODO";
+  let status = statusPrefix?.[1] ?? "";
   let priority = "";
   const tags: string[] = [];
   const title: string[] = [];
@@ -588,14 +600,14 @@ export function appendQuickCaptureToTasks(source: string, rawText: string): stri
     const word = words[i];
     const state = states.get(word);
     if (word.startsWith(":w=")) {
-      if (waitingFor) return source;
+      if (waitingFor) return null;
       const name = word.slice(3);
       try {
         waitingFor = (name.startsWith('"') ? JSON.parse(name) as string : name).trim();
       } catch {
-        return source;
+        return null;
       }
-      if (!waitingFor || /[\r\n]/.test(waitingFor)) return source;
+      if (!waitingFor || /[\r\n]/.test(waitingFor)) return null;
       status = "WAITING";
     } else if (state) {
       status = state;
@@ -604,12 +616,12 @@ export function appendQuickCaptureToTasks(source: string, rawText: string): stri
     } else if (/^#[\p{L}0-9_@]+$/u.test(word)) {
       tags.push(word.slice(1));
     } else if (/^:[sda]$/.test(word)) {
-      if (dates.has(word)) return source;
+      if (dates.has(word)) return null;
       // Consume the date and optional time up to the next capture marker.
       const start = i + 1;
       while (i + 1 < words.length && !/^([:#!])/.test(words[i + 1])) i++;
       const parsed = parseDateTime(words.slice(start, i + 1).join(" "));
-      if (!parsed?.date) return source;
+      if (!parsed?.date) return null;
       const day = DAY_ABBREVS_EN[new Date(parsed.date + "T00:00:00").getDay()];
       dates.set(word, `<${parsed.date} ${day}${parsed.time ? " " + parsed.time : ""}>`);
     } else {
@@ -618,20 +630,23 @@ export function appendQuickCaptureToTasks(source: string, rawText: string): stri
   }
 
   const heading = escapeTitle(sanitizeQuickCaptureHeading(title.join(" ")));
-  if (!heading) return source;
+  if (!heading) return null;
   const priorityStr = priority ? `[#${priority}] ` : "";
   const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
-  const lines = [`** ${status} ${priorityStr}${heading}${tagsStr}`];
+  const task = forceTask || status || dates.has(":s") || dates.has(":d");
+  const target = task ? "Tasks" : dates.has(":a") ? "Events" : "inbox";
+  const prefix = task ? "** " + (status || "TODO") + " " : target === "Events" ? "** " : "* ";
+  const lines = [`${prefix}${priorityStr}${heading}${tagsStr}`];
   const planning = [];
   if (dates.has(":s")) planning.push(`SCHEDULED: ${dates.get(":s")}`);
   if (dates.has(":d")) planning.push(`DEADLINE: ${dates.get(":d")}`);
   if (planning.length) lines.push(planning.join(" "));
   if (waitingFor) {
-    if (status !== "WAITING") return source;
+    if (status !== "WAITING") return null;
     lines.push(":PROPERTIES:", ":WAITING_FOR: " + waitingFor, ":END:");
   }
   if (dates.has(":a")) lines.push(dates.get(":a")!);
-  return appendChildUnderTopLevelHeading(source, "Tasks", lines.join("\n"));
+  return { target, text: lines.join("\n") } as const;
 }
 
 function sanitizeQuickCaptureHeading(rawText: string): string {
@@ -643,4 +658,82 @@ function sanitizeQuickCaptureHeading(rawText: string): string {
     .replace(/\[(\d+)%\]/g, "($1%)")
     .replace(/<([^>]*)>/g, "($1)")
     .replace(/\s+(:[\p{L}a-zA-Z0-9_@]+(?::[\p{L}a-zA-Z0-9_@]+)*:)\s*$/u, (_, tags: string) => ` ${tags.replace(/:/g, ";")}`);
+}
+
+export type RefileAction =
+  | { kind: "move"; parent: number | null }
+  | { kind: "task"; state: TaskState }
+  | { kind: "event"; timestamp?: string };
+
+export function deleteSubtree(source: string, number: number) {
+  const h = atLine(parseDocument(source), number);
+  return h ? applyEdits(source, [{ start: h.line.start, end: h.subtreeEnd, text: "" }]) : source;
+}
+
+/** Both outputs are calculated against the same pair of immutable snapshots. */
+export function refileSubtree(source: string, number: number, destination: string, action: RefileAction) {
+  // The CLI also calls this operation with JSON from the browser.
+  if (action.kind === "task") {
+    if (!TASK_STATES.includes(action.state)) throw new Error("Unknown state");
+  } else if (action.kind === "event") {
+    const ts = action.timestamp;
+    if (ts !== undefined && (typeof ts !== "string" || !/^<[^<>\r\n]+>$/.test(ts) || !readTimestamp(ts))) {
+      throw new Error("Invalid event timestamp");
+    }
+  } else if (action.kind !== "move") throw new Error("Invalid refile action");
+  const doc = parseDocument(source);
+  const dest = parseDocument(destination);
+  const root = atLine(doc, number);
+  if (!root || doc.unclosed.length || dest.unclosed.length) throw new Error("Invalid Org structure");
+  const group = action.kind === "move" ? null : action.kind === "task" ? "Tasks" : "Events";
+  const parent = action.kind === "move"
+    ? dest.headings.find(h => h.line.number === action.parent)
+    : dest.headings.find(h => h.level === 1 && !h.status && slice(destination, h.title) === group);
+  if (parent?.commented || (action.kind === "move" && action.parent !== null && !parent)) {
+    throw new Error("Invalid destination");
+  }
+  const at = parent?.subtreeEnd ?? destination.length;
+  const level = parent ? parent.level + 1 : group ? 2 : 1;
+  const start = root.line.start;
+  const end = root.subtreeEnd;
+  // Only replace stars belonging to real headings. Literal block contents
+  // and all line endings within the subtree remain byte-for-byte intact.
+  const edits: Edit[] = [];
+  const delta = level - root.level;
+  for (const h of doc.headings) {
+    if (h.line.start < start || h.line.start >= end) continue;
+    const offset = h.line.start - start;
+    edits.push({ start: offset, end: offset + h.level, text: "*".repeat(h.level + delta) });
+  }
+  const headingCount = edits.length;
+  if (action.kind !== "move") {
+    const state = action.kind === "task" ? action.state : "";
+    if (root.status) {
+      const after = root.status.end;
+      edits.push({ start: root.status.start - start, end: after - start + (!state && /[ \t]/.test(source[after] ?? "") ? 1 : 0), text: state });
+    } else if (state) {
+      edits.push(insert(root.level, " " + state));
+    }
+  }
+  let block = applyEdits(source.slice(start, end), edits);
+  if (action.kind === "event" && action.timestamp) {
+    const pos = parseDocument(block).headings[0].sectionEnd;
+    const eol = root.line.eol || doc.eol;
+    block = block.slice(0, pos) + (/[\r\n]/.test(block[pos - 1]) ? "" : eol)
+      + action.timestamp + eol + block.slice(pos);
+  }
+  const prefix = (needsLineBreakBefore(dest, at) ? dest.eol : "")
+    + (group && !parent ? "* " + group + dest.eol : "");
+  const suffix = at < destination.length && !/[\r\n]$/.test(block) ? dest.eol : "";
+  const updated = applyEdits(destination, [insert(at, prefix + block + suffix)]);
+  const result = parseDocument(updated);
+  const moved = result.headings.find(h => h.line.start === at + prefix.length);
+  if (!moved || moved.commented || result.unclosed.length ||
+      result.headings.length !== dest.headings.length + headingCount + Number(!!group && !parent)) {
+    throw new Error("Cannot safely insert subtree");
+  }
+  const entry = projectHeading(result, interpretSection(result, moved));
+  if ((action.kind === "event" && (entry.todo || !entry.timestamps.length)) ||
+      (action.kind === "task" && entry.todo !== action.state)) throw new Error("Invalid conversion");
+  return { inbox: applyEdits(source, [{ start, end, text: "" }]), destination: updated };
 }

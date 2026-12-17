@@ -112,6 +112,7 @@ const messages = {
     editEvent: "Edit event",
     save: "Save",
     delete: "Delete",
+    deleteSubtree: "Tap again to delete this item and its children",
     tapAgainToDelete: "Tap again to delete",
 
     // Add/edit panel — fields
@@ -179,9 +180,16 @@ const messages = {
     summonNote: "+ Note",
 
     // Quick capture
-    quickTaskCapture: "Quick task capture",
-    invalidCapture: "Check the task title and dates.",
-    couldNotSaveTask: "Could not save task.",
+    agendaView: "Agenda",
+    inbox: "Inbox",
+    emptyInbox: "Your inbox is empty. Press q to capture a thought.",
+    clarify: "Clarify",
+    moveTo: "Move to…",
+    fileItem: "File",
+    quickTaskCapture: "Quick capture",
+    moveError: "Check both files before retrying. The move may be incomplete.",
+    invalidCapture: "Check the title and dates.",
+    couldNotSaveTask: "Could not save capture.",
 
     // Input screen
     someday: "Someday",
@@ -305,6 +313,7 @@ const messages = {
     editEvent: "Rediger hendelse",
     save: "Lagre",
     delete: "Slett",
+    deleteSubtree: "Trykk igjen for å slette innholdet og alle underpunkter",
     tapAgainToDelete: "Trykk igjen for å slette",
 
     type: "Type",
@@ -367,9 +376,16 @@ const messages = {
     summonMove: "+ Flytt",
     summonNote: "+ Notat",
 
-    quickTaskCapture: "Legg til oppgave",
-    invalidCapture: "Sjekk oppgavetittelen og datoene.",
-    couldNotSaveTask: "Kunne ikke lagre oppgaven.",
+    agendaView: "Agenda",
+    inbox: "Innboks",
+    emptyInbox: "Innboksen er tom. Trykk q for å skrive ned en tanke.",
+    clarify: "Avklar",
+    moveTo: "Flytt til…",
+    fileItem: "Flytt",
+    quickTaskCapture: "Hurtigregistrering",
+    moveError: "Kontroller begge filene før du prøver igjen. Flyttingen kan være ufullstendig.",
+    invalidCapture: "Sjekk tittelen og datoene.",
+    couldNotSaveTask: "Kunne ikke lagre.",
 
     someday: "Når jeg har lyst",
     taskStatus: "Oppgavestatus",
@@ -491,6 +507,7 @@ const messages = {
     editEvent: "Modifica evento",
     save: "Salva",
     delete: "Elimina",
+    deleteSubtree: "Tocca di nuovo per eliminare anche le sottovoci",
     tapAgainToDelete: "Tocca di nuovo per eliminare",
 
     type: "Tipo",
@@ -553,9 +570,16 @@ const messages = {
     summonMove: "+ Sposta",
     summonNote: "+ Nota",
 
-    quickTaskCapture: "Acquisizione rapida attività",
+    agendaView: "Agenda",
+    inbox: "In arrivo",
+    emptyInbox: "Nessun elemento. Premi q per annotare un pensiero.",
+    clarify: "Chiarisci",
+    moveTo: "Sposta in…",
+    fileItem: "Sposta",
+    quickTaskCapture: "Acquisizione rapida",
+    moveError: "Controlla entrambi i file prima di riprovare. Lo spostamento potrebbe essere incompleto.",
     invalidCapture: "Controlla il titolo e le date.",
-    couldNotSaveTask: "Impossibile salvare l'attività.",
+    couldNotSaveTask: "Impossibile salvare.",
 
     someday: "Un giorno",
     taskStatus: "Stato attività",
@@ -677,6 +701,7 @@ const messages = {
     editEvent: "Ereignis bearbeiten",
     save: "Speichern",
     delete: "Löschen",
+    deleteSubtree: "Erneut tippen, um den Eintrag samt Unterpunkten zu löschen",
     tapAgainToDelete: "Erneut tippen zum Löschen",
 
     type: "Typ",
@@ -739,9 +764,16 @@ const messages = {
     summonMove: "+ Verschieben",
     summonNote: "+ Notiz",
 
-    quickTaskCapture: "Schnelle Aufgabenerfassung",
+    agendaView: "Agenda",
+    inbox: "Eingang",
+    emptyInbox: "Der Eingang ist leer. Drücke q, um einen Gedanken festzuhalten.",
+    clarify: "Klären",
+    moveTo: "Verschieben nach…",
+    fileItem: "Ablegen",
+    quickTaskCapture: "Schnellerfassung",
+    moveError: "Prüfe beide Dateien vor einem erneuten Versuch. Das Verschieben ist möglicherweise unvollständig.",
     invalidCapture: "Titel und Datumsangaben prüfen.",
-    couldNotSaveTask: "Aufgabe konnte nicht gespeichert werden.",
+    couldNotSaveTask: "Speichern fehlgeschlagen.",
 
     someday: "Irgendwann",
     taskStatus: "Aufgabenstatus",

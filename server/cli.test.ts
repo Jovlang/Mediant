@@ -20,6 +20,8 @@ let createdDistFixture = false;
 const runningServers: Array<() => Promise<void>> = [];
 
 beforeAll(async () => {
+  const { build } = await import("vite");
+  await build({ logLevel: "silent", build: { ssr: "src/server.ts", outDir: "dist/server" } });
   if (!existsSync(distIndex)) {
     await fs.mkdir(distDir, { recursive: true });
     await fs.writeFile(distIndex, "<!doctype html><title>Mediant test fixture</title>\n", "utf-8");
@@ -40,6 +42,75 @@ afterAll(async () => {
 });
 
 describe("server/cli.mjs", () => {
+  it.each(["single", "directory"])("creates inbox.org on demand and commits both versions in %s mode", async mode => {
+    const single = mode === "single";
+    const server = single ? await startServer("* Main\n") : await startServerInDirectory({});
+    const dir = single ? path.dirname(server.orgPath) : server.dirPath;
+    const file = path.join(dir, "inbox.org");
+    const url = server.url("/api/source");
+    const get = async () => (await fetch(url)).json();
+    const put = body => fetch(body.action ? server.url("/api/refile") : url, {
+      method: body.action ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const before = await get();
+    expect(existsSync(file)).toBe(false);
+    const content = "* Think\r\n** Child\r\n* Keep\r\n";
+    const saved = await put({ path: "inbox.org", content, version: "" });
+    expect(saved.status).toBe(200);
+    const { version } = await saved.json();
+    const after = await get();
+    expect(single ? after.inboxSource : after.files[0]).toMatchObject({ content, version });
+    const destination = single ? server.orgPath : path.join(dir, "Mediant.org");
+    const body = { path: single ? "" : "Mediant.org", content: (before.content ?? "") + "* Think\r\n** Child\r\n",
+      version: before.version ?? "", inboxVersion: version, line: 1, action: { kind: "move", parent: null } };
+    expect((await put({ ...body, version: "stale" })).status).toBe(409);
+    expect(await fs.readFile(file, "utf8")).toBe(content);
+    await fs.appendFile(file, "* External\n");
+    expect((await put(body)).status).toBe(409);
+    expect(await fs.readFile(file, "utf8")).toBe(content + "* External\n");
+    if (single) expect(await fs.readFile(destination, "utf8")).toBe(before.content);
+    else expect(existsSync(destination)).toBe(false);
+    await fs.writeFile(file, content);
+    const responses = await Promise.all([put(body), put(body)]);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    const result = await responses.find(r => r.ok).json();
+    expect(result.inboxVersion).toBe(createHash("sha256").update("* Keep\r\n").digest("hex"));
+    expect(result.version).toBe(createHash("sha256").update(body.content).digest("hex"));
+    expect(await fs.readFile(destination, "utf8")).toBe(body.content);
+    expect(await fs.readFile(file, "utf8")).toBe("* Keep\r\n");
+    expect(existsSync(path.join(dir, ".mediant-refile"))).toBe(false);
+  });
+
+  it("detects an external inbox edit between replacements and flags the partial move", async () => {
+    const preload = `
+      import fs from "node:fs";
+      import path from "node:path";
+      const rename = fs.renameSync;
+      fs.renameSync = (from, to) => {
+        rename(from, to);
+        if (to.endsWith("work.org")) fs.appendFileSync(path.join(path.dirname(to), "inbox.org"), "* New\\n");
+      };
+    `;
+    const server = await startServerInDirectory({ "work.org": "* Work\n", "inbox.org": "* Thought\n" }, preload);
+    const url = server.url("/api/source");
+    const { files } = await (await fetch(url)).json();
+    const put = body => fetch(body.action ? server.url("/api/refile") : url, {
+      method: body.action ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const body = { ...files[1], content: "* Work\n** Thought\n", inboxVersion: files[0].version, line: 1, action: { kind: "move", parent: 1 } };
+    expect((await put(body)).status).toBe(409);
+    const response = await fetch(url);
+    expect(response.headers.get("Mediant-Refile-Recovery")).toBe("required");
+    const current = (await response.json()).files;
+    expect(current[0].content).toBe("* Thought\n* New\n");
+    expect(current[1].content).toBe(body.content);
+    const record = JSON.parse(await fs.readFile(path.join(server.dirPath, ".mediant-refile"), "utf8"));
+    expect(Buffer.from(record.inbox, "base64").toString()).toBe("* Thought\n");
+    expect((await put({ ...current[1], content: body.content + "** Thought\n",
+      inboxVersion: current[0].version, line: 1, action: body.action })).ok).toBe(false);
+    expect(await fs.readFile(path.join(server.dirPath, "work.org"), "utf8")).toBe(body.content);
+  });
+
   it("reports daemon readiness only after binding and fails on a busy port or missing build", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mediant-daemon-"));
     const port = await getFreePort();

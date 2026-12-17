@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { collectDeadlines, collectOverdueItems, collectUndatedTasks, generateAgenda, generateWeek } from "../generate.ts";
+import { collectInboxItems, collectDeadlines, collectOverdueItems, collectUndatedTasks, generateAgenda, generateWeek } from "../generate.ts";
 import { parseOrg } from "../../org/parser.ts";
 import type { OrgEntry } from "../../org/model.ts";
 
@@ -1150,4 +1150,20 @@ describe("multi-day timestamps", () => {
     });
     expect(days[1].items).toHaveLength(0);
   });
+});
+
+it("groups Inbox subtrees by location and excludes every state and date from the agenda", () => {
+  const entries = parseOrg([
+    "** TODO First", "DEADLINE: <2026-04-07 Tue>", "**** Child", "<2026-04-06 Mon>",
+    "** DONE Second", "* Third", "*** WAITING Fourth", "SCHEDULED: <2026-04-05 Sun>",
+    "* COMMENT Private", "** Hidden",
+  ].join("\n"), "inbox.org");
+  expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([
+    ["First", "Child"], ["Second"], ["Third", "Fourth"],
+  ]);
+  expect(collectUndatedTasks(entries)).toEqual([]);
+  expect(collectDeadlines(entries, APRIL_6)).toEqual([]);
+  expect(collectOverdueItems(entries, APRIL_6)).toEqual([]);
+  expect(generateWeek(entries, APRIL_6).flatMap(day => day.items)).toEqual([]);
+  expect(collectInboxItems(parseOrg("* Other", "notes.org"))).toEqual([]);
 });

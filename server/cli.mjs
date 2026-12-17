@@ -26,7 +26,9 @@ Serve the Mediant agenda UI against an Org file or directory.
   Explicit file:     mediant ~/org/todo.org
   Directory target:  mediant ~/org/
                      reads top-level .org files
-                     captures new entries in ~/org/Mediant.org
+                     captures tasks and events in ~/org/Mediant.org
+
+  Plain quick captures use inbox.org beside the agenda file or in the selected directory.
 
 Options:
   --port N        Port to listen on (default: 4242)
@@ -73,12 +75,16 @@ if (!fs.existsSync(distDir) || !fs.existsSync(path.join(distDir, "index.html")))
   die(`No build found at ${distDir}\nRun: npm run build`);
 }
 
-const targetPath = path.resolve(args.target ?? DEFAULT_SOURCE_FILE);
+const selectedPath = path.resolve(args.target ?? DEFAULT_SOURCE_FILE);
+const targetPath = path.basename(selectedPath) === "inbox.org" && !fs.statSync(selectedPath, { throwIfNoEntry: false })?.isDirectory()
+  ? path.join(path.dirname(selectedPath), DEFAULT_SOURCE_FILE) : selectedPath;
 const draftScope = createHash("sha256").update(targetPath).digest("hex");
 const targetStat = fs.statSync(targetPath, { throwIfNoEntry: false });
 const directoryMode = args.target !== null && targetStat?.isDirectory() === true;
 const sourceDir = directoryMode ? targetPath : path.dirname(targetPath);
 
+const inboxPath = path.join(sourceDir, "inbox.org");
+const recoveryPath = path.join(sourceDir, ".mediant-refile");
 if (!directoryMode) {
   if (!targetPath.endsWith(".org")) die(`Source must be an .org file: ${targetPath}`);
   if (!fs.statSync(sourceDir, { throwIfNoEntry: false })?.isDirectory()) {
@@ -129,7 +135,7 @@ const sseClients = new Set();
 let changeSerial = 0;
 
 function sourcePaths() {
-  if (!directoryMode) return [targetPath];
+  if (!directoryMode) return [targetPath, inboxPath];
   return fs.readdirSync(sourceDir, { withFileTypes: true })
     .filter(entry => entry.isFile() && entry.name.endsWith(".org"))
     .map(entry => path.join(sourceDir, entry.name))
@@ -141,8 +147,9 @@ function documentVersion(bytes) {
 }
 
 function readDocument(file) {
+  const noFollow = directoryMode || file === inboxPath;
   const flags = fs.constants.O_RDONLY | fs.constants.O_NONBLOCK
-    | (directoryMode ? fs.constants.O_NOFOLLOW : 0);
+    | (noFollow ? fs.constants.O_NOFOLLOW : 0);
   let fd;
   try {
     fd = fs.openSync(file, flags);
@@ -152,7 +159,7 @@ function readDocument(file) {
       return { bytes, version: documentVersion(bytes), stat };
     }
   } catch (e) {
-    if (e.code !== "ENOENT" && !(directoryMode && e.code === "ELOOP")) throw e;
+    if (e.code !== "ENOENT" && !(noFollow && e.code === "ELOOP")) throw e;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
   }
@@ -165,7 +172,10 @@ function readSource(file) {
 }
 
 function readSources() {
-  if (!directoryMode) return readSource(targetPath);
+  if (!directoryMode) {
+    const inboxSource = readSource(inboxPath);
+    return { ...readSource(targetPath), ...(inboxSource.version && { inboxSource }) };
+  }
   const files = sourcePaths().flatMap(file => {
     const source = readSource(file);
     return source.version ? [{ path: path.basename(file), ...source }] : [];
@@ -190,7 +200,7 @@ let watchedVersions = sourceVersions();
 let push;
 if (process.env.MEDIANT_VAPID_SUBJECT) {
   const { createPush } = await import("./push.mjs");
-  const { plan } = await import("../dist/server/reminders.js");
+  const { plan } = await import("../dist/server/server.js");
   push = createPush({
     directory: process.env.MEDIANT_PUSH_DIR || path.join(os.homedir(), ".mediant", "push"),
     target: targetPath, subject: process.env.MEDIANT_VAPID_SUBJECT, readSources, plan,
@@ -217,7 +227,7 @@ function startWatcher(directory, isSourceName) {
     fs.watch(directory, { recursive: false }, (_event, name) => {
       if (name && !isSourceName(name)) return;
       if (!name) rescan = true;
-      else dirtyFiles.add(directoryMode ? path.join(directory, name) : targetPath);
+      else dirtyFiles.add(directoryMode || (directory === sourceDir && name === "inbox.org") ? path.join(directory, name) : targetPath);
       if (watchTimer) clearTimeout(watchTimer);
       watchTimer = setTimeout(() => {
         try {
@@ -236,10 +246,11 @@ function startWatcher(directory, isSourceName) {
   }
 }
 
-startWatcher(sourceDir, directoryMode ? name => name.endsWith(".org") : name => name === path.basename(targetPath));
+startWatcher(sourceDir, directoryMode ? name => name.endsWith(".org") : name => name === path.basename(targetPath) || name === "inbox.org");
 if (!directoryMode) {
   // An explicitly selected symlink can point to a file in another directory.
   const realSource = fs.realpathSync(targetPath);
+  if (realSource === inboxPath) die("Choose an agenda file distinct from inbox.org");
   if (realSource !== targetPath) {
     startWatcher(path.dirname(realSource), name => name === path.basename(realSource));
   }
@@ -257,7 +268,7 @@ function writeSource(file, bytes, expected, current) {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       // Resolve only explicitly selected symlinks. Stage on the same filesystem.
-      const destination = !directoryMode && current.stat ? fs.realpathSync(file) : file;
+      const destination = !directoryMode && file !== inboxPath && current.stat ? fs.realpathSync(file) : file;
       const tempDir = fs.mkdtempSync(path.join(path.dirname(destination), ".mediant-"));
       const tempFile = path.join(tempDir, "source");
       try {
@@ -289,6 +300,25 @@ function writeSource(file, bytes, expected, current) {
     if (current.version !== expected) return { version: current.version, conflict: true };
   }
   throw new Error("Source changed repeatedly during save");
+}
+
+// Keep a private recovery copy until both replacements have succeeded.
+// Never undo a write over a concurrent editor's changes. A leftover record
+// blocks retries and is surfaced on GET, including after a process restart.
+function commitRefile(file, current, bytes, inbox, remaining) {
+  const record = { destination: file, before: current.version, after: documentVersion(bytes),
+    inbox: inbox.bytes.toString("base64"), remaining: documentVersion(remaining) };
+  fs.writeFileSync(recoveryPath, JSON.stringify(record), { flag: "wx", mode: 0o600 });
+  const saved = writeSource(file, bytes, current.version, current);
+  if (saved.conflict) {
+    fs.unlinkSync(recoveryPath);
+    return null;
+  }
+  if (readDocument(file).version !== saved.version) return null;
+  const removed = writeSource(inboxPath, remaining, inbox.version, inbox);
+  if (removed.conflict || readDocument(file).version !== saved.version || readDocument(inboxPath).version !== removed.version) return null;
+  fs.unlinkSync(recoveryPath);
+  return { version: saved.version, inboxVersion: removed.version };
 }
 
 function serveStatic(req, res) {
@@ -374,6 +404,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url === "/api/source" && req.method === "GET") {
     res.setHeader("Mediant-Draft-Scope", draftScope);
+    if (fs.existsSync(recoveryPath)) res.setHeader("Mediant-Refile-Recovery", "required");
     if (push) res.setHeader("Mediant-Push-Key", push.publicKey);
     try {
       const body = JSON.stringify(readSources());
@@ -389,7 +420,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (url === "/api/source" && req.method === "PUT") {
+  const refile = url === "/api/refile" && req.method === "POST";
+  if (refile || (url === "/api/source" && req.method === "PUT")) {
     if (req.headers["mediant-draft-scope"] && req.headers["mediant-draft-scope"] !== draftScope) {
       res.writeHead(412).end("source target changed");
       return;
@@ -408,12 +440,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const { content, version } = payload ?? {};
-      if (typeof content !== "string" || typeof version !== "string") {
+      if ((!refile && typeof content !== "string") || typeof version !== "string") {
         res.writeHead(400); res.end("missing content or version");
         return;
       }
 
-      let file = targetPath;
+      let file = payload.path === "inbox.org" ? inboxPath : targetPath;
+      if (!directoryMode && payload.path && file !== inboxPath) {
+        res.writeHead(400).end("unknown file");
+        return;
+      }
       if (directoryMode) {
         const name = payload.path;
         if (typeof name !== "string" || !name.endsWith(".org") || path.basename(name) !== name
@@ -424,17 +460,58 @@ const server = http.createServer(async (req, res) => {
         file = path.join(sourceDir, name);
       }
 
+      // Finish module loading before taking either snapshot. From here
+      // through both replacements no other HTTP request can interleave.
+      const operations = refile ? await import("../dist/server/server.js") : null;
       const current = readDocument(file);
       if (version !== current.version) {
         res.writeHead(409, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ version: current.version }));
         return;
       }
-      if (directoryMode && !current.stat && payload.path !== DEFAULT_SOURCE_FILE) {
+      if (directoryMode && !current.stat && payload.path !== DEFAULT_SOURCE_FILE && file !== inboxPath) {
         res.writeHead(404); res.end("source file not found");
         return;
       }
 
+      if (refile) {
+        if (file === inboxPath || typeof payload.inboxVersion !== "string") {
+          res.writeHead(400).end("invalid refile");
+          return;
+        }
+        const inbox = readDocument(inboxPath);
+        if (!inbox.stat || inbox.version !== payload.inboxVersion ||
+            (current.stat && current.stat.dev === inbox.stat.dev && current.stat.ino === inbox.stat.ino)) {
+          res.writeHead(409).end("inbox changed or aliases destination");
+          return;
+        }
+        if (fs.existsSync(recoveryPath)) {
+          res.writeHead(409).end("check .mediant-refile before retrying");
+          return;
+        }
+        let result;
+        try {
+          const decode = bytes => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+          result = operations.refileSubtree(decode(inbox.bytes), payload.line, decode(current.bytes), payload.action);
+        } catch {
+          res.writeHead(400).end("invalid subtree or destination");
+          return;
+        }
+        if (Buffer.byteLength(result.destination) > 4 * 1024 * 1024) {
+          res.writeHead(413).end("destination too large");
+          return;
+        }
+        const moved = commitRefile(file, current, Buffer.from(result.destination), inbox, Buffer.from(result.inbox));
+        if (!moved) {
+          res.writeHead(409).end("refile conflict");
+          return;
+        }
+        watchedVersions.set(file, moved.version);
+        watchedVersions.set(inboxPath, moved.inboxVersion);
+        broadcastChange();
+        res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ...moved, ...result }));
+        return;
+      }
       const bytes = Buffer.from(content, "utf8");
       const result = current.stat && current.bytes.equals(bytes)
         ? { version: current.version }
@@ -479,7 +556,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET") { serveStatic(req, res); return; }
 
-  res.writeHead(405, { Allow: "GET, PUT" });
+  res.writeHead(405, { Allow: "GET, PUT, POST" });
   res.end();
 });
 

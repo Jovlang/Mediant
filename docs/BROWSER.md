@@ -4,11 +4,19 @@
 
 Mediant keeps local drafts while you type in quick capture or the add and edit panels. You can close an incomplete form and reopen it from **Unsaved draft** above the agenda. In static mode, load the agenda first. **Discard draft** removes the local copy. Changes already saved to the document stay in place.
 
-If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in quick capture. If the original file has changed, **Save a copy** appends a separate entry in the capture inbox. It includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
+If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in quick capture. If the original file has changed, **Save a copy** appends a separate entry in the default capture file. Copies of Inbox items stay in the Inbox. It includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
 
 Drafts live in IndexedDB on this browser and device. They can include private text, incomplete fields, and the original and edited section. Server drafts are scoped to the served target and filename. Static mode uses the browser's local source for version comparison. Successful saves clear the corresponding draft unless newer input remains. Clearing website data removes local drafts.
 
 Mediant writes after a short pause, during sustained typing and when a page is hidden. An abrupt shutdown can interrupt the last write. If browser storage fails, a warning appears and drafts remain available only while the page stays open.
+
+## Interrupted moves
+
+Mediant checks both documents before refiling. It saves the destination before removing the original. No filesystem operation can replace two independent files atomically. A lost reply can also leave a successful move unacknowledged. Reload and check both documents before retrying.
+
+If the server reports an interrupted move, stop writes and compare the two files. A private `.mediant-refile` file in the source directory records the destination, its before and after digests, the expected remaining Inbox digest and a base64 backup of the original Inbox bytes. Keep a backup, reconcile any duplicate or missing subtree, then remove the recovery file and reload. Further moves are blocked while the record exists.
+
+In static mode, the browser checks both stored texts and serializes writes across tabs where Web Locks are available. Avoid simultaneous edits in browsers without Web Locks. If a move leaves a warning after reload, compare the two Org texts in local storage and reconcile them before clearing only the `mediant-refile` marker and reloading.
 
 ## Date input shorthand
 
@@ -82,6 +90,8 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | `mediant-push-key` | Public VAPID key for the enabled server subscription on this device. |
 | `mediant-notifications` | Browser timers only. `"on"` or `"off"`, off by default. Reminders also require browser permission. |
 | `mediant-locale` | `en`, `nb`, `it` or `de`. Without a saved choice, use browser language detection with English fallback. |
+| `mediant-inbox.org` | Raw Inbox Org text in static mode, shared by agendas on this origin. |
+| `mediant-refile` | Temporary marker while moving between the two static documents. |
 | `mediant-org-source` | Raw Org text in static mode, initially empty. Server mode reads and saves files on disk. |
 
 Preferences apply in both modes. Changing the host or port changes the origin. Copy your static Org text before clearing site data, which removes both the document and preferences.

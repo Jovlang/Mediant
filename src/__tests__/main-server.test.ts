@@ -476,19 +476,65 @@ describe("main.ts server mode", () => {
     const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
     capture.value = "Quick capture";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await waitFor(() => files.get("Mediant.org")?.content.includes("** TODO Quick capture") === true);
-    expect(puts.at(-1)).toMatchObject({ path: "Mediant.org", version: "" });
+    await waitFor(() => files.get("inbox.org")?.content.includes("* Quick capture") === true);
+    expect(puts.at(-1)).toMatchObject({ path: "inbox.org", version: "" });
 
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     document.querySelector<HTMLButtonElement>(".add-item-btn")!.click();
     titleInput.value = "Panel capture";
     panel.dispatchEvent(new Event("cancel", { cancelable: true }));
     await waitFor(() => files.get("Mediant.org")?.content.includes("** TODO Panel capture") === true);
-    expect(files.get("Mediant.org")?.content).toContain("** TODO Quick capture");
+    expect(files.get("inbox.org")?.content).toBe("* Quick capture\n");
 
     files.delete("new.org");
     eventSources[0].onmessage?.({ data: "removed" });
     await waitFor(() => document.querySelector(".item-title[data-source-file='new.org']") === null);
+  });
+
+  it("refiles by heading and refreshes both snapshots after a conflict without retrying", async () => {
+    const inbox = { path: "inbox.org", version: "i1", content: "* Thought\n** Notes\n" };
+    const work = { path: "work.org", version: "w1", content: "* Project\n" };
+    const posts: unknown[] = [];
+    vi.stubGlobal("alert", vi.fn());
+    vi.stubGlobal("EventSource", class { close() {} });
+    vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+      if (url === "/api/refile") {
+        posts.push(JSON.parse(init.body));
+        if (posts.length === 1) {
+          work.content = "* Other\n* Project\n";
+          work.version = "w2";
+          return makeMockResponse(409);
+        }
+        work.content += "** Thought\n*** Notes\n";
+        work.version = "w3";
+        inbox.content = "";
+        inbox.version = "i2";
+        return makeMockResponse(200, JSON.stringify({ version: "w3", inboxVersion: "i2", inbox: "", destination: work.content }));
+      }
+      return makeMockResponse(200, JSON.stringify({ files: [inbox, work], inbox: "Mediant.org" }));
+    }));
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".inbox-link"));
+    document.querySelector<HTMLElement>(".inbox-link")!.click();
+    function move() {
+      const details = document.querySelector<HTMLDetailsElement>(".inbox-list details")!;
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+      const [kind, dest] = details.querySelectorAll<HTMLSelectElement>("form select");
+      kind.value = "move";
+      kind.dispatchEvent(new Event("change"));
+      dest.value = [...dest.options].find(o => o.textContent === "work.org › Project")!.value;
+      details.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    }
+    move();
+    await waitFor(() => posts.length === 1 && !document.body.inert);
+    expect(alert).toHaveBeenCalledOnce();
+    expect(posts).toEqual([{ path: "work.org", line: 1, version: "w1", inboxVersion: "i1", action: { kind: "move", parent: 1 } }]);
+    expect(document.querySelector(".inbox-title")?.textContent).toBe("Thought");
+    move();
+    await waitFor(() => document.querySelector(".inbox-title") === null);
+    expect(posts[1]).toMatchObject({ path: "work.org", version: "w2", action: { kind: "move", parent: 2 } });
+    expect(document.querySelector(".inbox-link")?.textContent).toBe("Inbox · 0");
   });
 
 });
