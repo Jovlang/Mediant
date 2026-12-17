@@ -492,7 +492,7 @@ function openHelp(trigger: HTMLElement): void {
   ], "kbd");
 
   section(t("quickTaskCapture"), [
-    ["TODO:", taskStateLabel("TODO")], ["NEXT: / :n", taskStateLabel("NEXT")],
+    ["TODO: / :t", taskStateLabel("TODO")], ["NEXT: / :n", taskStateLabel("NEXT")],
     ["WAITING: / :w", taskStateLabel("WAITING")], [':w="Anna Berg"', t("waitingFor")],
     ["SOMEDAY: / :m", taskStateLabel("SOMEDAY")],
     ["DONE:", taskStateLabel("DONE")], ["CANCELLED:", taskStateLabel("CANCELLED")],

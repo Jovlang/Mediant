@@ -594,7 +594,7 @@ export function parseQuickCapture(rawText: string, forceTask = false) {
   const dates = new Map<string, string>();
   let waitingFor: string | undefined;
   const words = text.slice(statusPrefix?.[0].length ?? 0).match(/:w="(?:[^"\\]|\\.)*"(?=\s|$)|\S+/g) ?? [];
-  const states = new Map([[":n", "NEXT"], [":w", "WAITING"], [":m", "SOMEDAY"]]);
+  const states = new Map([[":n", "NEXT"], [":t", "TODO"], [":w", "WAITING"], [":m", "SOMEDAY"]]);
 
   for (let i = 0; i < words.length; i++) {
     const word = words[i];

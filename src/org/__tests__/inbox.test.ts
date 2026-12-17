@@ -7,6 +7,8 @@ describe("Inbox capture and refile", () => {
     ["A question? !! #home", "inbox", "* [#B] A question?  :home:"],
     ["TODO Reply", "Tasks", "** TODO Reply"],
     ["TODO: Reply", "Tasks", "** TODO Reply"],
+    ["Reply :t", "Tasks", "** TODO Reply"],
+    [":t Reply :a tomorrow", "Tasks", "** TODO Reply"],
     ["Visit :m", "Tasks", "** SOMEDAY Visit"],
     ['Ask :w="A B"', "Tasks", "** WAITING Ask"],
     ["Meeting :a tomorrow 10:00", "Events", "** Meeting"],
