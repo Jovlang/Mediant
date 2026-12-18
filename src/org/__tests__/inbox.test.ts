@@ -66,10 +66,10 @@ describe("Inbox capture and refile", () => {
     expect(() => refileSubtree(tail, 1, "", { kind: "event" })).toThrow();
   });
 
-  it("excludes Inbox dates from server reminders", () => {
+  it("includes Inbox dates in server reminders", () => {
     const content = "* TODO Call\n<2026-04-20 Mon 13:00>";
     const today = new Date(2026, 3, 20);
     expect(plan([{ path: "work.org", content }], today)).toHaveLength(1);
-    expect(plan([{ path: "inbox.org", content }], today)).toEqual([]);
+    expect(plan([{ path: "inbox.org", content }], today)).toHaveLength(1);
   });
 });

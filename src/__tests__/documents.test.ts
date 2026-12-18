@@ -126,14 +126,45 @@ describe("Documents", () => {
     change("task-state", "TODO");
     change("dead", "10/02/2027");
     el("dialog").dispatchEvent(new Event("cancel"));
-    const captured = "* Notes\n* TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
-    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured));
+    const captured = "* TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(captured));
     add();
     expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
     expect(el<HTMLInputElement>("#add-when").value).toBe("");
     change("title", "Journal");
     el("dialog").dispatchEvent(new Event("cancel"));
-    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured + "* Journal\n"));
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(captured + "* Journal\n"));
+  });
+
+  it("clarifies a capture in place and returns it to Inbox until filed", async () => {
+    await loadStatic("* Archive\n");
+    click(".inbox-capture");
+    const quick = el<HTMLInputElement>(".quick-capture-input");
+    quick.value = "Concert #music";
+    quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(el(".inbox-link").textContent).toBe("Inbox · 1"));
+    click(".quick-capture-overlay");
+    click(".inbox-link");
+    click(".inbox-row");
+    change("task-state", "TODO");
+    expect(el(".inbox-link").textContent).toBe("Inbox · 0");
+    expect(el<HTMLDialogElement>("dialog").open).toBe(true);
+    change("when", "12/02/2027");
+    change("task-state", "");
+    expect(el(".inbox-link").textContent).toBe("Inbox · 0");
+    el("dialog").dispatchEvent(new Event("cancel"));
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toContain("<2027-02-12 Fri>"));
+    click(".documents-link");
+    click('.document-edit[aria-label$="· Concert"]');
+    change("when", "");
+    el("dialog").dispatchEvent(new Event("cancel"));
+    click(".inbox-link");
+    expect(el(".inbox-link").textContent).toBe("Inbox · 1");
+    click(".inbox-row");
+    click(".inbox-file");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(""));
+    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert  :music:");
+    expect(el(".inbox-link").textContent).toBe("Inbox · 0");
   });
 
   it("files from the agenda after a planning edit shifts the destination", async () => {
@@ -154,7 +185,7 @@ describe("Documents", () => {
     await loadStatic("* Project\n* Other\n");
     click(".add-item-btn");
     change("title", "Notes");
-    el<HTMLSelectElement>("#inbox-destination").selectedIndex = 1;
+    el<HTMLSelectElement>("#inbox-destination").selectedIndex = 2;
     el("dialog").dispatchEvent(new Event("cancel"));
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n** Notes\n* Other\n"));
     click(".documents-link");

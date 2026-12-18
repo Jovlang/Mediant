@@ -256,3 +256,19 @@ it("only reminds one hour before a timed range opens", () => {
   expect(plan(files, new Date(2026, 3, 21))).toMatchObject([{ due: new Date(2026, 3, 21, 10, 15).getTime() }]);
   expect(plan(files, new Date(2026, 3, 22))).toEqual([]);
 });
+
+it("rechecks the sibling Inbox when only its version changes", async () => {
+  const send = vi.fn();
+  let inboxSource = { content: "* Thought", version: "1" };
+  const push = createPush({
+    directory, target: "/agenda.org", subject: "mailto:admin@example.org", send, plan,
+    readSources: () => ({ content: "", version: "unchanged", inboxSource }),
+  });
+  push.update("PUT", device);
+  await push.tick();
+  inboxSource = { content, version: "2" };
+  vi.advanceTimersByTime(60000);
+  await push.tick();
+  expect(send).toHaveBeenCalledOnce();
+  expect(JSON.parse(send.mock.calls[0][1]).title).toBe("Review");
+});

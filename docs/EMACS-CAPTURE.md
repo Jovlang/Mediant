@@ -1,8 +1,8 @@
 # Emacs capture templates
 
-The bundled capture templates let you add entries to Mediant.org from anywhere in Emacs using the standard `org-capture` interface (`M-x org-capture`).
+The bundled capture templates let you add entries to inbox.org from anywhere in Emacs using the standard `org-capture` interface (`M-x org-capture`).
 
-Set `org-directory` before loading [the templates](../elisp/mediant-capture-templates.el). They resolve `Mediant.org` under that directory when `org-capture` loads, or immediately if it is already loaded.
+Set `org-directory` before loading [the templates](../elisp/mediant-capture-templates.el). They resolve `inbox.org` under that directory when `org-capture` loads, or immediately if it is already loaded.
 
 ```elisp
 (add-to-list 'load-path "/path/to/Mediant/elisp")
@@ -13,7 +13,7 @@ Choose a key, answer the prompts, then type the title at the cursor. Finish with
 
 For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING SOMEDAY | DONE CANCELLED` near the top of each relevant Org file. This is an optional Org setting. Mediant recognises the six keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
 
-All templates append top-level headings to `Mediant.org`.
+All templates append top-level headings to `inbox.org`.
 
 | Key | Name                        | Planning |
 | --- | --------------------------- | -------- |

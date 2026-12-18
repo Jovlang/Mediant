@@ -117,7 +117,7 @@ describe("main.ts server mode", () => {
     alert.mockRestore();
   });
 
-  it("writes existing edits and new items to the single server source", async () => {
+  it("edits the selected file and captures in the sibling Inbox", async () => {
     let serverSource = [
       "** TODO Work task",
       "SCHEDULED: <2026-04-20 Mon 11:00>",
@@ -188,9 +188,7 @@ describe("main.ts server mode", () => {
     panel!.dispatchEvent(new Event("cancel", { cancelable: true }));
     await waitFor(() => putCalls.length >= 3);
 
-    expect(putCalls[2].path).toBeUndefined();
-    expect(putCalls[2].content).toContain("\n* Inbox new\n");
-    expect(putCalls[2].content).toContain("** TODO Inbox task");
+    expect(putCalls[2]).toEqual({ path: "inbox.org", version: "", content: "* Inbox new\n" });
   });
 
   it("reloads duplicate SSE data without dropping queued edit saves", async () => {
@@ -476,15 +474,15 @@ describe("main.ts server mode", () => {
     const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
     capture.value = "Quick capture";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await waitFor(() => files.get("Mediant.org")?.content.includes("* Quick capture") === true);
-    expect(puts.at(-1)).toMatchObject({ path: "Mediant.org", version: "" });
+    await waitFor(() => files.get("inbox.org")?.content.includes("* Quick capture") === true);
+    expect(puts.at(-1)).toMatchObject({ path: "inbox.org", version: "" });
 
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     document.querySelector<HTMLButtonElement>(".add-item-btn")!.click();
     titleInput.value = "Panel capture";
     panel.dispatchEvent(new Event("cancel", { cancelable: true }));
-    await waitFor(() => files.get("Mediant.org")?.content.includes("* Panel capture\n") === true);
-    expect(files.get("Mediant.org")?.content).toBe("* Quick capture\n* Panel capture\n");
+    await waitFor(() => files.get("inbox.org")?.content.includes("* Panel capture\n") === true);
+    expect(files.get("inbox.org")?.content).toBe("* Quick capture\n* Panel capture\n");
 
     files.delete("new.org");
     eventSources[0].onmessage?.({ data: "removed" });

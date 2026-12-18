@@ -94,7 +94,10 @@ export function createPush({ directory, target, subject, readSources, plan, send
       const now = Date.now();
       const today = new Date(now);
       const snapshot = readSources();
-      const files = snapshot.files ?? [{ ...snapshot, path: "" }];
+      const files = snapshot.files ?? [
+        { path: "", content: snapshot.content, version: snapshot.version },
+        ...(snapshot.inboxSource ? [{ ...snapshot.inboxSource, path: "inbox.org" }] : []),
+      ];
       const version = JSON.stringify([today.toDateString(), files.map(f => [f.path, f.version])]);
       if (cache?.version !== version) cache = { version, items: plan(files, today) };
       for (const device of state.devices) {

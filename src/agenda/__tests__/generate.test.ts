@@ -1175,18 +1175,19 @@ describe("multi-day timestamps", () => {
   });
 });
 
-it("groups Inbox subtrees by location and excludes every state and date from the agenda", () => {
+it("derives Inbox membership from the root while projecting every heading independently", () => {
   const entries = parseOrg([
-    "** TODO First", "DEADLINE: <2026-04-07 Tue>", "**** Child", "<2026-04-06 Mon>",
-    "** DONE Second", "* Third", "*** WAITING Fourth", "SCHEDULED: <2026-04-05 Sun>",
+    "** Orphan", "* TODO First", "DEADLINE: <2026-04-07 Tue>", "**** Child", "<2026-04-06 Mon>",
+    "* DONE Second", "** Plain child", "* [#B] Third :home:", "*** WAITING Fourth", "SCHEDULED: <2026-04-05 Sun>",
+    "* TODO Undated", "* CANCELLED Gone", "* SOMEDAY Later", "* Event", "<2026-04-08 Wed>",
+    "* Plan", "SCHEDULED: <2026-04-09 Thu>", "* Due", "DEADLINE: <2026-04-10 Fri>",
     "* COMMENT Private", "** Hidden",
   ].join("\n"), "inbox.org");
-  expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([
-    ["First", "Child"], ["Second"], ["Third", "Fourth"],
-  ]);
-  expect(collectUndatedTasks(entries, APRIL_6)).toEqual([]);
-  expect(collectDeadlines(entries, APRIL_6)).toEqual([]);
-  expect(collectOverdueItems(entries, APRIL_6)).toEqual([]);
-  expect(generateWeek(entries, APRIL_6).flatMap(day => day.items)).toEqual([]);
-  expect(collectInboxItems(parseOrg("* Other", "notes.org"))).toEqual([]);
+  expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([["Third", "Fourth"]]);
+  expect(collectUndatedTasks(entries, APRIL_6).map(item => item.entry.title)).toContain("Undated");
+  expect(collectDeadlines(entries, APRIL_6).map(item => item.entry.title)).toEqual(["First", "Due"]);
+  expect(collectOverdueItems(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Fourth"]);
+  expect(generateWeek(entries, APRIL_6).flatMap(day => day.items.map(item => item.entry.title)))
+    .toEqual(["Child", "First", "Event", "Plan", "Due"]);
+  expect(collectInboxItems(parseOrg("* Other :inbox:", "notes.org"))).toEqual([]);
 });

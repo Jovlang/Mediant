@@ -34,6 +34,12 @@ Being GTD-native, however, does not mean enforcing GTD as a methodology. A thoug
 
 GTD is an underlying grammar for expressing commitments, not an administrative procedure imposed on the user. Its complexity belongs in the model, not in the daily routine.
 
+### Derive what can be derived
+
+Mediant should infer state from the information people have already provided. Capture, clarification and organisation are independent actions. They can happen together, weeks apart or never.
+
+The Inbox illustrates this principle. A top-level heading in `inbox.org` appears there while it has no task state, active timestamp or planning date. Removing the last of these properties brings it back. Filing the heading elsewhere keeps it out. The document already tells us everything we need without a separate processing flag.
+
 ## 4. Documents before task objects
 
 Life is not composed exclusively of discrete, actionable tasks.

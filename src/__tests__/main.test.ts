@@ -51,7 +51,7 @@ describe("main.ts integration", () => {
     expect(document.querySelectorAll(".item-title-text")).toHaveLength(3);
     click(".deadline-item .item-time");
     await flush();
-    const saved = localStorage.getItem("mediant-org-source")!;
+    const saved = localStorage.getItem("mediant-inbox.org")!;
     expect(saved).toContain("* DONE Concert\nSCHEDULED: <2026-04-20 Mon> DEADLINE: <2026-04-22 Wed>");
     expect(saved).toContain("<2026-04-24 Fri 19:00>");
     expect(document.querySelectorAll(".item-title-text")).toHaveLength(1);
@@ -386,7 +386,7 @@ describe("main.ts integration", () => {
     ordinal.dispatchEvent(new Event("change", { bubbles: true }));
     document.querySelector<HTMLElement>(".add-panel")!.click();
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toContain(
+    expect(localStorage.getItem("mediant-inbox.org")).toContain(
       "* Review\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:END:\n<2027-01-29 Fri 15:00-16:00>");
   });
 
@@ -440,7 +440,7 @@ describe("main.ts integration", () => {
     years.click();
     document.querySelector<HTMLElement>(".add-panel")!.click();
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toContain("* Birthday\n:PROPERTIES:\n:SHOW-YEARS: t\n:END:\n<2000-04-20 Thu +1y>");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Birthday\n:PROPERTIES:\n:SHOW-YEARS: t\n:END:\n<2000-04-20 Thu +1y>");
     expect(document.querySelector(".item-title-text")?.textContent).toBe("Birthday (26 years)");
   });
 
@@ -676,7 +676,7 @@ DEADLINE: <2027-01-03 sø.>
     await flush();
     expect(quickInput!.value).toBe("");
     expect(document.activeElement).toBe(quickInput);
-    expect(localStorage.getItem("mediant-org-source") ?? "").toContain(
+    expect(localStorage.getItem("mediant-inbox.org") ?? "").toContain(
       "* TODO Water plants\n",
     );
     expect(Array.from(document.querySelectorAll<HTMLElement>(".undated-item .item-title")).some(
@@ -686,7 +686,7 @@ DEADLINE: <2027-01-03 sø.>
     quickInput!.value = "TODO: Second task";
     quickInput!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
-    expect(localStorage.getItem("mediant-org-source") ?? "").toContain(
+    expect(localStorage.getItem("mediant-inbox.org") ?? "").toContain(
       "* TODO Water plants\n" +
       "* TODO Second task\n",
     );
@@ -1511,7 +1511,7 @@ DEADLINE: <2026-04-21 Tue>
     capture.value = "SOMEDAY: !! Read Shakespeare #books";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toContain("* SOMEDAY [#B] Read Shakespeare  :books:");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* SOMEDAY [#B] Read Shakespeare  :books:");
     expect(document.querySelector(".someday-section .item-title-text")?.textContent).toBe("Read Shakespeare");
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
@@ -1520,7 +1520,7 @@ DEADLINE: <2026-04-21 Tue>
     editor.value = "WAITING";
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toContain("* WAITING Insurance\n");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* WAITING Insurance\n");
     expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Feedback");
     expect(document.querySelector(".waiting-section")?.textContent).toContain("Insurance");
     expect(document.querySelector(".tasks-section")?.textContent).not.toContain("Insurance");
@@ -1529,7 +1529,7 @@ DEADLINE: <2026-04-21 Tue>
     capture.value = "NEXT: Send the invoice";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toContain("* NEXT Send the invoice\n");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* NEXT Send the invoice\n");
     expect([...document.querySelectorAll(".tasks-section .item-title-text")].map(el => el.textContent))
       .toEqual(["Send the invoice", "Call"]);
     const next = document.querySelector(".tasks-section [data-state='NEXT']")!;
@@ -1601,8 +1601,8 @@ DEADLINE: <2026-04-21 Tue>
     await waitFor(() => !!document.querySelector(".input-load-btn"));
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     click(".input-load-btn");
-    click(".inbox-link");
-    click(".inbox-row");
+    click(".documents-link");
+    click(".document-edit");
     expect(document.querySelector<HTMLInputElement>("#add-when")!.value).toBeTruthy();
     expect(document.querySelector<HTMLInputElement>("#add-sched")!.value).toBe("");
     expect(localStorage.getItem("mediant-inbox.org")).toBe(source);
@@ -1612,7 +1612,7 @@ DEADLINE: <2026-04-21 Tue>
   });
 
   it("captures, edits and processes whole Inbox items independently of agenda state", async () => {
-    localStorage.setItem("mediant-inbox.org", "* DONE Past\n<2026-04-20 Mon>\n** Nested\n");
+    localStorage.setItem("mediant-inbox.org", "* Past\n** TODO Nested\n");
     await import("../main.ts");
     await waitFor(() => !!document.querySelector(".input-load-btn"));
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
@@ -1651,7 +1651,7 @@ DEADLINE: <2026-04-21 Tue>
     click(".inbox-file");
     await flush();
     expect(localStorage.getItem("mediant-org-source")).toBe("* Call  :home:\n");
-    expect(localStorage.getItem("mediant-inbox.org")).toBe("* DONE Past\n<2026-04-20 Mon>\n** Nested\n");
+    expect(localStorage.getItem("mediant-inbox.org")).toBe("* Past\n** TODO Nested\n");
     click(".inbox-title");
     click(".add-delete-btn");
     click(".add-delete-btn");

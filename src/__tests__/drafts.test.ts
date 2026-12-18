@@ -32,6 +32,7 @@ async function stored(): Promise<Array<{ form: { title: string; deadline: string
   });
 }
 let source: string;
+let inbox: string;
 let target: string;
 let writes: string[];
 let save: (content: string) => Promise<Response>;
@@ -41,6 +42,7 @@ beforeEach(() => {
   vi.stubGlobal("EventSource", class {});
   localStorage.clear();
   source = "* Tasks\n** TODO Original\n** TODO Other\n";
+  inbox = "";
   target = "a";
   writes = [];
   save = async content => {
@@ -49,8 +51,12 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", vi.fn(async (_url: string, opts?: RequestInit) => {
     if (opts?.method === "PUT") {
-      const { content } = JSON.parse(String(opts.body));
+      const { content, path } = JSON.parse(String(opts.body));
       writes.push(content);
+      if (path === "inbox.org") {
+        inbox = content;
+        return Response.json({ version: "inbox-saved" });
+      }
       return save(content);
     }
     return Response.json({ content: source, version: "base" }, { headers: { "Mediant-Draft-Scope": target } });
@@ -87,7 +93,7 @@ it("restores the chosen parent and uses its document line endings", async () => 
   await boot();
   el(".add-item-btn").click();
   const location = el<HTMLSelectElement>("#inbox-destination");
-  location.selectedIndex = 1;
+  location.selectedIndex = 2;
   location.dispatchEvent(new Event("change", { bubbles: true }));
   type("#add-title", "Rehearsal");
   window.dispatchEvent(new Event("pagehide"));
@@ -95,7 +101,7 @@ it("restores the chosen parent and uses its document line endings", async () => 
   await boot();
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
   el(".draft-open").click();
-  expect(el<HTMLSelectElement>("#inbox-destination").selectedIndex).toBe(1);
+  expect(el<HTMLSelectElement>("#inbox-destination").selectedIndex).toBe(2);
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(source).toBe("* Project\r\n** Rehearsal\r\n* TODO Other\r\n"));
@@ -116,6 +122,7 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   target = "b";
   await boot();
   expect(document.querySelector(".draft-open")).toBeNull();
+  inbox = "";
   target = "a";
   await boot();
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
@@ -130,7 +137,7 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   el(".draft-actions button").click();
   await vi.waitFor(async () => expect(await stored()).toEqual([]));
   expect(writes).toHaveLength(1);
-  expect(source).toContain("* TODO New task");
+  expect(inbox).toContain("* TODO New task");
 });
 
 it("keeps the editor on a network failure and retries only on request", async () => {
@@ -192,9 +199,9 @@ it("restores the edited section after restart without exposing or replacing anot
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(el<HTMLDialogElement>("dialog").open).toBe(false));
-  expect(source).toContain(disk);
-  expect(source).toContain("* TODO My version");
-  expect(source).toContain("Keep me");
+  expect(source).toBe(disk);
+  expect(inbox).toContain("* TODO My version");
+  expect(inbox).toContain("Keep me");
   expect(source.match(/:ID: existing/g)).toHaveLength(1);
   expect(source.match(/TODO Child/g)).toHaveLength(1);
   expect(await stored()).toEqual([]);
@@ -266,7 +273,7 @@ it("restores a legacy event without applying its hidden task default", async () 
   expect(el<HTMLInputElement>("#add-when").value).toBe(draft.form.when);
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain("* Dentist\n<2027-02-12 Fri 12:00>"));
+  await vi.waitFor(() => expect(inbox).toContain("* Dentist\n<2027-02-12 Fri 12:00>"));
 });
 
 it("restores selected event weekdays and waits for explicit submission", async () => {
@@ -287,8 +294,8 @@ it("restores selected event weekdays and waits for explicit submission", async (
   expect(document.querySelectorAll('.repeat-days [aria-pressed="true"]')).toHaveLength(3);
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain(":RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR"));
-  expect(source).toContain("<2027-01-04 Mon 15:00>");
+  await vi.waitFor(() => expect(inbox).toContain(":RRULE: FREQ=WEEKLY;BYDAY=MO,WE,FR"));
+  expect(inbox).toContain("<2027-01-04 Mon 15:00>");
 });
 
 it("restores both repeat choices from a task draft without changing its storage format", async () => {
@@ -310,7 +317,7 @@ it("restores both repeat choices from a task draft without changing its storage 
   expect(el<HTMLSelectElement>("#add-dead-repeat-completion").value).toBe("++");
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain("DEADLINE: <2027-04-20 Tue ++2w>"));
+  await vi.waitFor(() => expect(inbox).toContain("DEADLINE: <2027-04-20 Tue ++2w>"));
 });
 
 it("restores a monthly deadline pattern and writes its first matching day", async () => {
@@ -332,5 +339,5 @@ it("restores a monthly deadline pattern and writes its first matching day", asyn
   expect(el<HTMLSelectElement>("#add-dead-repeat").value).toBe("position");
   expect(el<HTMLSelectElement>("#add-dead-repeat-completion").value).toBe("++");
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain("DEADLINE: <2027-01-29 Fri 15:00>\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:RRULE-MODE: skip"));
+  await vi.waitFor(() => expect(inbox).toContain("DEADLINE: <2027-01-29 Fri 15:00>\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:RRULE-MODE: skip"));
 });

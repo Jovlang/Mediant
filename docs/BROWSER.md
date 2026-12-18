@@ -4,7 +4,7 @@
 
 Mediant keeps local drafts while you type in quick capture or the add and edit panels. You can close an incomplete form and reopen it from **Unsaved draft** above the agenda. In static mode, load the agenda first. **Discard draft** removes the local copy. Changes already saved to the document stay in place.
 
-If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in quick capture. If the original file has changed, **Save a copy** appends a separate entry in the default capture file. Copies of Inbox items stay in the Inbox. It includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
+If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in quick capture. If the original file has changed, **Save a copy** appends a separate entry in `inbox.org`. The copy includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
 
 Drafts live in IndexedDB on this browser and device. They can include private text, incomplete fields, and the original and edited section. Server drafts are scoped to the served target and filename. Static mode uses the browser's local source for version comparison. Successful saves clear the corresponding draft unless newer input remains. Clearing website data removes local drafts.
 

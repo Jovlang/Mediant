@@ -9,7 +9,7 @@ In server mode, Mediant exposes the following endpoints on top of the static UI.
 | `POST` | `/api/refile` | Moves a subtree from the sibling Inbox | Moves a subtree between loaded files |
 | `GET` | `/api/events` | Streams source changes | Streams changes to files and directory membership |
 
-In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing `Mediant.org` or `inbox.org` with an empty version. In both modes, `version` is the lowercase hexadecimal SHA-256 digest of the file’s exact bytes, including any UTF-8 BOM and original line endings. An empty file has the SHA-256 digest of zero bytes. The empty string denotes a missing file. Send back the version from the last GET or successful PUT for that filename.
+In directory mode, `path` is the top-level filename and the legacy `inbox` field names the default filing destination `"Mediant.org"`. New captures default to `inbox.org`. A client can create a missing `Mediant.org` or `inbox.org` with an empty version. In both modes, `version` is the lowercase hexadecimal SHA-256 digest of the file’s exact bytes, including any UTF-8 BOM and original line endings. An empty file has the SHA-256 digest of zero bytes. The empty string denotes a missing file. Send back the version from the last GET or successful PUT for that filename.
 
 The server checks the current bytes on disk before saving. It stages changes beside the destination and atomically replaces the file, preserving its permission bits. This requires write access to the containing directory. An explicitly selected symlink keeps pointing to its target. Directory mode skips symlinks. Saving unchanged content leaves the file in place.
 
@@ -19,7 +19,7 @@ For moves within one file the browser uses a single versioned PUT. For a move be
 
 ## Read and save a file
 
-`GET /api/source` returns HTTP 200 with UTF-8 JSON and `Cache-Control: no-store`. Directory results contain regular files with a lowercase `.org` suffix, sorted by filename. The inbox name is present even when the file is absent from `files`.
+`GET /api/source` returns HTTP 200 with UTF-8 JSON and `Cache-Control: no-store`. Directory results contain regular files with a lowercase `.org` suffix, sorted by filename. The default filing destination is present even when the file is absent from `files`.
 
 Send the complete UTF-8 document as the JSON string `content` in `PUT /api/source`. The server writes the supplied text without parsing Org. For example, to append a heading to an existing file in directory mode from the same origin:
 
@@ -39,7 +39,7 @@ if (!save.ok) throw new Error(await save.text())
 const { version, combined } = await save.json()
 ```
 
-For a missing directory inbox, send `{"path":"Mediant.org","content":"* Tasks\n","version":""}`. In single-file mode omit `path`. The CLI creates a missing single-file target on startup.
+To create the Inbox in either mode, send `{"path":"inbox.org","content":"* Idea\n","version":""}`. In single-file mode GET includes an optional `inboxSource` with its own content and version. Omit `path` to save the selected file. The CLI creates a missing single-file target on startup.
 
 | Status | Response and client action |
 | --- | --- |

@@ -59,7 +59,7 @@ const documents = new Map<string, DocumentSource>();
 const renderDocuments = createDocumentReader();
 let refiling = false;
 let recoveryRequired = false;
-let captureFile = "";
+let archiveFile = "";
 let serverMode = false;
 let agendaLoaded = false;
 let activeWaitingFor: string | null = null;
@@ -269,7 +269,7 @@ async function submitQuickCapture(): Promise<void> {
   if (!text) return;
 
   const capture = parseQuickCapture(text);
-  const file = quickDraft?.file ?? (activeView === "inbox" ? INBOX : captureFile);
+  const file = INBOX;
   const src = sourceContent(file);
   const updated = capture ? appendQuickCapture(src, capture) : src;
   if (updated === src) {
@@ -365,7 +365,7 @@ function syncDetailsSection(detailsSection: HTMLElement, isTodo: boolean): void 
   detailsSection.dataset.detailKind = isTodo ? "task" : "event";
   const label = detailsSection.querySelector<HTMLElement>(".add-section-label");
   if (!label) return;
-  if (editingLine !== null && editingSourceFile === INBOX) label.textContent = t("inbox");
+  if (editingLine !== null && activeView === "inbox") label.textContent = t("inbox");
   else if (editingLine !== null) label.textContent = t("editHeading");
   else label.textContent = t("addLabel");
 }
@@ -434,7 +434,7 @@ function buildAddPanel(): void {
         t.parent === saved.parent && t.label === saved.label);
       return;
     }
-    const preferred = editingLine === null || editingSourceFile === INBOX ? captureFile : editingSourceFile;
+    const preferred = editingLine === null ? INBOX : editingSourceFile === INBOX ? archiveFile : editingSourceFile;
     destination.select.selectedIndex = targets.findIndex(t => t.file === preferred && t.parent === null);
   }
 
@@ -444,7 +444,7 @@ function buildAddPanel(): void {
 
   function captureDestination() {
     const selected = selectedDestination();
-    if (selected && ((selected.file === captureFile && selected.parent === null) ||
+    if (selected && ((selected.file === INBOX && selected.parent === null) ||
         targetSources.get(selected.file) === sourceContent(selected.file))) return selected;
     populateDestinations();
     destination.select.selectedIndex = -1;
@@ -838,7 +838,7 @@ function buildAddPanel(): void {
     if (!findEditingEntry() || !canLeavePanel()) return;
     const source = editingContent();
     if (panelDraft) drafts.remove(panelDraft.id);
-    void queueSourceSave(editingSourceFile, editingSourceFile === INBOX ? deleteSubtree(source, editingLine) : deleteOrgBlockInSource(source, editingLine));
+    void queueSourceSave(editingSourceFile, activeView === "inbox" ? deleteSubtree(source, editingLine) : deleteOrgBlockInSource(source, editingLine));
     closeInvalidatedEditPanel();
   });
   addPanelDeleteBtnEl = deleteBtn;
@@ -1898,7 +1898,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   syncPriorityStepper(refs.priorityGroup);
   refs.syncVisibility();
 
-  panelDraft = newDraft(captureFile, null);
+  panelDraft = newDraft(INBOX, null);
   recovering = false;
   updateDraftActions();
   initialCapture = JSON.stringify(panelSnapshot());
@@ -2417,7 +2417,7 @@ function rememberQuick(immediate = false) {
     if (immediate) drafts.flush();
     return;
   }
-  quickDraft ??= newDraft(activeView === "inbox" ? INBOX : captureFile, null);
+  quickDraft ??= newDraft(INBOX, null);
   if (drafts.volatile && quickCaptureErrorEl) quickCaptureErrorEl.textContent = t("draftVolatile");
   quickDraft.quick = text;
   quickDraft.updated = Date.now();
@@ -2529,7 +2529,7 @@ function updateDraftActions() {
   ].filter(Boolean).join(" ");
   const save = area.querySelector("button")!;
   const file = draft.line === null ? addPanelRefs!.selectedDestination()?.file
-    : copy && draft.file !== INBOX ? captureFile : draft.file;
+    : copy ? INBOX : draft.file;
   save.disabled = file !== undefined && sourceSaves.has(file);
   save.hidden = !recovering;
   save.textContent = t(copy ? "saveCopy" : draft.failed ? "retryDraft" : "save");
@@ -2551,7 +2551,7 @@ async function saveRecovered() {
   }
   const copy = needsCopy(draft);
   const destination = draft.line === null ? addPanelRefs!.captureDestination() : undefined;
-  const file = destination?.file ?? (copy && draft.file !== INBOX ? captureFile : draft.file);
+  const file = destination?.file ?? (copy ? INBOX : draft.file);
   if (sourceSaves.has(file)) return;
   let updated: string;
   if (draft.line === null) {
@@ -2567,9 +2567,7 @@ async function saveRecovered() {
       if (!entry) return;
       // A new heading must not claim the original's identifiers.
       const section = removeProperty(removeProperty(draft.working, entry, "ID"), entry, "CUSTOM_ID");
-      updated = file === INBOX
-        ? refileSubtree(section, 1, sourceContent(file), { kind: "move", parent: null }).destination
-        : appendAgendaItemToSource(sourceContent(file), section);
+      updated = appendAgendaItemToSource(sourceContent(file), section);
     } else {
       const restored = restoreSection(sourceContent(file), draft.line, draft.original, draft.working);
       if (restored === null) return;
@@ -2684,7 +2682,7 @@ function closeInvalidatedEditPanel(): void {
 function armDeleteBtn(): void {
   if (!addPanelDeleteBtnEl) return;
   addPanelDeleteBtnEl.classList.add("is-armed");
-  addPanelDeleteBtnEl.textContent = t(editingSourceFile === INBOX ? "deleteSubtree" : "tapAgainToDelete");
+  addPanelDeleteBtnEl.textContent = t(activeView === "inbox" ? "deleteSubtree" : "tapAgainToDelete");
   if (deleteArmedTimer !== null) clearTimeout(deleteArmedTimer);
   deleteArmedTimer = window.setTimeout(disarmDeleteBtn, 3000);
 }
@@ -3020,7 +3018,7 @@ async function probeServer(): Promise<boolean> {
     const snapshot = await readServerSources();
     if (!snapshot) return false;
     sources = snapshot.files;
-    captureFile = snapshot.inbox;
+    archiveFile = snapshot.inbox;
     serverMode = true;
     refreshEntries();
     return true;
@@ -3044,7 +3042,8 @@ function refileDestinations(): Destination[] {
     if (group) group.push(entry);
     else byFile.set(entry.sourceFile, [entry]);
   }
-  for (const file of new Set([captureFile, ...sources.keys()])) {
+  if (editingLine === null) targets.push({ file: INBOX, parent: null, label: t("inbox") + " › " + t("topLevel") });
+  for (const file of new Set([archiveFile, ...sources.keys()])) {
     if (file === INBOX) continue;
     const label = file || singleName || "Mediant.org";
     targets.push({ file, parent: null, label: label + " › " + t("topLevel") });
@@ -3193,7 +3192,7 @@ async function refreshServerSources(): Promise<void> {
       const before = new Map(sources);
       const snapshot = await readServerSources();
       if (!snapshot) return;
-      captureFile = snapshot.inbox;
+      archiveFile = snapshot.inbox;
 
       let changed = false;
       for (const file of new Set([...before.keys(), ...snapshot.files.keys()])) {

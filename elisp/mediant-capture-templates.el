@@ -1,4 +1,4 @@
-;;; mediant-capture-templates.el --- Org capture templates for Mediant.org -*- lexical-binding: t; -*-
+;;; mediant-capture-templates.el --- Org capture templates for inbox.org -*- lexical-binding: t; -*-
 
 ;; Author: Mediant
 ;; Version: 0.1.0
@@ -7,7 +7,7 @@
 
 ;;; Commentary:
 
-;; Registers org-capture templates that append top-level headings to Mediant.org.
+;; Registers org-capture templates that append top-level headings to inbox.org.
 ;;
 ;; Templates:
 ;;   t  Task                         — choose a status for an undated task
@@ -63,7 +63,7 @@ PROMPT overrides the default minibuffer prompt."
                       "\n:END:\n")))))
 
 (with-eval-after-load 'org-capture
-  (let ((mediant-file (expand-file-name "Mediant.org" org-directory)))
+  (let ((mediant-file (expand-file-name "inbox.org" org-directory)))
     (dolist (template
            `(("t" "Task" entry
               (file ,mediant-file)

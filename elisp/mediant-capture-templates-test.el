@@ -119,8 +119,8 @@
                          (funcall (cadr template)))))))))
 
 (ert-deftest mediant-capture-templates-test-file-path-uses-org-directory ()
-  "All templates resolve Mediant.org relative to org-directory."
-  (let ((expected (expand-file-name "Mediant.org" org-directory)))
+  "All templates resolve inbox.org relative to org-directory."
+  (let ((expected (expand-file-name "inbox.org" org-directory)))
     (dolist (key '("t" "d" "s" "b" "e" "w" "m" "y"))
       (let* ((tpl (assoc key org-capture-templates))
              (file (nth 1 (nth 3 tpl))))
