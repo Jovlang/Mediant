@@ -276,9 +276,9 @@ node server/cli.mjs ~/org/
 
 Open `http://localhost:4242`.
 
-Directory mode combines top-level regular Org files into one agenda, reserving `inbox.org` for unclarified items. New tasks and events go to `Mediant.org`. Existing entries are edited in their original files.
+Directory mode combines top-level regular Org files into one agenda, reserving `inbox.org` for unclarified items. New headings default to the top level of `Mediant.org`. Existing entries are edited in their original files.
 
-Single-file mode also reads and watches the sibling `inbox.org`. Files served from the same directory share this Inbox. Selecting `inbox.org` itself uses its sibling `Mediant.org` for tasks and events. Mediant creates the Inbox on first capture.
+Single-file mode also reads and watches the sibling `inbox.org`. Files served from the same directory share this Inbox. Selecting `inbox.org` itself uses its sibling `Mediant.org` for new headings. Mediant creates the Inbox on first capture.
 
 To build and launch in one command:
 
@@ -374,13 +374,13 @@ Scheduled dates and deadlines have independent meanings. A task can have both.
 
 ### Inbox
 
-Press `q`, type a thought and press Enter. Mediant saves an ordinary heading in `inbox.org` and leaves the field ready for another thought. Tags and priority are optional. Static mode keeps the same Org text in [browser storage](docs/BROWSER.md#local-storage).
+Open **Inbox**, press `q`, type a thought and press Enter. Mediant saves a top-level heading in `inbox.org` and leaves the field ready for another thought. Tags and priority are optional. Static mode keeps the same Org text in [browser storage](docs/BROWSER.md#local-storage).
 
 Open **Inbox** to see everything awaiting clarification. The count includes one item per visible root heading. Children appear beneath their parent. Even dated and completed headings stay here, outside the agenda and reminders, until moved. Org COMMENT subtrees stay hidden as elsewhere in Mediant.
 
 - Click anywhere on a row to edit or move that heading and its children. Close the editor to leave the item in place. Confirming deletion removes the selected heading and all its children.
-- Choose a task status or **Event**. For **Waiting**, you can enter a name or select a suggestion. An event uses its existing active dates or asks for a date. Valid edits autosave in the Inbox. Click **File** to move the subtree under **Tasks** or **Events**.
-- Choose **Move to…** to file a subtree unchanged at the root of a loaded document or under a heading. Directory mode offers all loaded agenda files.
+- Add or remove status, dates, tags and other details independently. Valid changes autosave in the Inbox.
+- Choose a **Location** and click **File** to move the heading. The default is the top level of the capture document.
 
 Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).
 
@@ -406,9 +406,13 @@ Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For e
 
 Press `a` or tap **Write** to start with an empty title field. Add a status, dates or other details as needed. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Close the panel to save. A title alone is enough.
 
-New tasks go under **Tasks**, dated headings without a status go under **Events**, and undated headings without a status go at the top level of the capture document.
+New headings go at the top level of `Mediant.org` by default. In single-file mode the selected file is the default. Choose another **Location** before closing to save under a parent or in another loaded document.
+
+For an existing heading in Agenda, Documents or Inbox, choose a **Location** and click **File** to move it with its children. Closing the panel without clicking **File** leaves an existing heading in place. You can move within the same document or between documents. The heading and its descendants are excluded from the list of possible parents.
 
 ### Quick capture
+
+Press `q` and Enter to capture at the top level. Agenda and Documents use the default capture document. Inbox uses `inbox.org`. Status and dates never change this choice.
 
 Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`, or press `a` to open the full editor. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 

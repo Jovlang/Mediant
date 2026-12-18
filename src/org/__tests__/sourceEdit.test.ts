@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appendAgendaItemToSource,
   appendOrgTextToSource,
-  appendOrgTextUnderHeading,
-  appendQuickCaptureToTasks,
+  appendQuickCapture, parseQuickCapture,
   deleteOrgBlockInSource,
   replaceOrgBlockInSource,
   setTaskStateInSource,
@@ -559,60 +558,27 @@ describe("appendOrgTextToSource", () => {
   });
 });
 
-describe("appendOrgTextUnderHeading", () => {
-  it("creates a top-level Tasks heading and appends TODOs as child entries", () => {
-    expect(appendOrgTextUnderHeading("", "Tasks", "* TODO New task")).toBe(
-      "* Tasks\n" +
-      "** TODO New task\n",
-    );
-  });
-
-  it("creates a top-level Events heading and appends events as child entries", () => {
-    expect(appendOrgTextUnderHeading("* Tasks\n** TODO Existing\n", "Events", "* Meeting\n<2026-04-24 Fri 10:00>")).toBe(
-      "* Tasks\n" +
-      "** TODO Existing\n" +
-      "* Events\n" +
-      "** Meeting\n" +
-      "<2026-04-24 Fri 10:00>\n",
-    );
-  });
-
-  it("appends before the next top-level heading", () => {
-    const source =
-      "* Tasks\n" +
-      "** TODO Existing\n" +
-      "\n" +
-      "* Events\n" +
-      "** Meeting\n";
-
-    expect(appendOrgTextUnderHeading(source, "Tasks", "* TODO Later")).toBe(
-      "* Tasks\n" +
-      "** TODO Existing\n\n" +
-      "** TODO Later\n" +
-      "* Events\n" +
-      "** Meeting\n",
-    );
-  });
-});
-
 describe("appendAgendaItemToSource", () => {
-  it("routes TODO entries to Tasks", () => {
+  it("appends tasks at the root", () => {
     expect(appendAgendaItemToSource("", "* TODO Follow up")).toBe(
-      "* Tasks\n" +
-      "** TODO Follow up\n",
+      "* TODO Follow up\n",
     );
   });
 
-  it("routes event entries to Events", () => {
+  it("appends events at the root", () => {
     expect(appendAgendaItemToSource("", "* Meeting\n<2026-04-24 Fri 10:00>")).toBe(
-      "* Events\n" +
-      "** Meeting\n" +
+      "* Meeting\n" +
       "<2026-04-24 Fri 10:00>\n",
     );
   });
 });
 
-describe("appendQuickCaptureToTasks", () => {
+function captureTask(source: string, raw: string) {
+  const capture = parseQuickCapture("TODO " + raw);
+  return capture ? appendQuickCapture(source, capture) : source;
+}
+
+describe("quick task capture", () => {
   it.each([
     ["! Send søknad :n :d 15.01", "NEXT [#C] Send søknad\nDEADLINE: <2027-01-15 Fri>"],
     ["!! Kjøp skjorte :s mon #shopping", "TODO [#B] Kjøp skjorte  :shopping:\nSCHEDULED: <2026-04-27 Mon>"],
@@ -624,7 +590,7 @@ describe("appendQuickCaptureToTasks", () => {
     ["Tannlege :a 28 apr 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
     ["Tannlege :a +6 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
   ])("captures %s using editor date shorthand", (input, expected) => {
-    expect(appendQuickCaptureToTasks("", input)).toBe(`* Tasks\n** ${expected}\n`);
+    expect(captureTask("", input)).toBe(`* ${expected}\n`);
   });
 
   it.each([
@@ -632,27 +598,27 @@ describe("appendQuickCaptureToTasks", () => {
     "Kjøp skjorte !! :s mon",
     "Kjøp skjorte :s mon !!",
   ])("keeps priority independent of marker position in %s", input => {
-    expect(appendQuickCaptureToTasks("", input)).toBe(
-      "* Tasks\n** TODO [#B] Kjøp skjorte\nSCHEDULED: <2026-04-27 Mon>\n",
+    expect(captureTask("", input)).toBe(
+      "* TODO [#B] Kjøp skjorte\nSCHEDULED: <2026-04-27 Mon>\n",
     );
   });
 
   it("combines inline states, priorities and tags while keeping contact text", () => {
-    expect(appendQuickCaptureToTasks("", "Permit reply :w Posten #work"))
-      .toContain("** WAITING Permit reply Posten  :work:");
-    expect(appendQuickCaptureToTasks("", "Prepare rehearsal :n #music !"))
-      .toContain("** NEXT [#C] Prepare rehearsal  :music:");
-    expect(appendQuickCaptureToTasks("", "Implement Elisp backend :m !!"))
-      .toContain("** SOMEDAY [#B] Implement Elisp backend");
+    expect(captureTask("", "Permit reply :w Posten #work"))
+      .toContain("* WAITING Permit reply Posten  :work:");
+    expect(captureTask("", "Prepare rehearsal :n #music !"))
+      .toContain("* NEXT [#C] Prepare rehearsal  :music:");
+    expect(captureTask("", "Implement Elisp backend :m !!"))
+      .toContain("* SOMEDAY [#B] Implement Elisp backend");
   });
 
   it("writes planning before active timestamps across the year boundary", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date(2026, 11, 31, 18));
-      const source = appendQuickCaptureToTasks("* Tasks\r\n",
+      const source = captureTask("* Tasks\r\n",
         "Piano rehearsal :a tomorrow 14:00 :n :d 15.01 :s mon #music");
-      expect(source).toBe("* Tasks\r\n** NEXT Piano rehearsal  :music:\r\n" +
+      expect(source).toBe("* Tasks\r\n* NEXT Piano rehearsal  :music:\r\n" +
         "SCHEDULED: <2027-01-04 Mon> DEADLINE: <2027-01-15 Fri>\r\n<2027-01-01 Fri 14:00>\r\n");
       expect(parseOrg(source)[1].planning).toHaveLength(2);
       expect(parseOrg(source)[1].timestamps).toHaveLength(1);
@@ -663,61 +629,29 @@ describe("appendQuickCaptureToTasks", () => {
 
   it.each(["Task :d 31.02", "Task :s", "Task :a tomorrow 25:00", "Task :d mon :d tue"])(
     "leaves source intact for invalid capture %s", text => {
-      expect(appendQuickCaptureToTasks("* Tasks", text)).toBe("* Tasks");
+      expect(captureTask("* Tasks", text)).toBe("* Tasks");
     });
 
-  it("creates a Tasks heading at the end of an empty source", () => {
-    expect(appendQuickCaptureToTasks("", "Buy milk")).toBe(
-      "* Tasks\n" +
-      "** TODO Buy milk\n",
-    );
-  });
-
-  it("appends to an existing Tasks subtree", () => {
-    const source =
-      "* Tasks\n" +
-      "** TODO Existing\n";
-
-    expect(appendQuickCaptureToTasks(source, "Call Ada")).toBe(
-      "* Tasks\n" +
-      "** TODO Existing\n" +
-      "** TODO Call Ada\n",
-    );
-  });
-
-  it("preserves following top-level headings", () => {
-    const source =
-      "* Tasks\n" +
-      "** TODO Existing\n" +
-      "\n" +
-      "* Projects\n" +
-      "** TODO Planned\n";
-
-    expect(appendQuickCaptureToTasks(source, "Quick task")).toBe(
-      "* Tasks\n" +
-      "** TODO Existing\n\n" +
-      "** TODO Quick task\n" +
-      "* Projects\n" +
-      "** TODO Planned\n",
-    );
+  it("appends after existing outlines without reusing their headings", () => {
+    const source = "* Tasks\n** TODO Existing\n* Projects\n** TODO Planned\n";
+    expect(captureTask(source, "Quick task")).toBe(source + "* TODO Quick task\n");
   });
 
   it("normalizes multiline heading text into a single safe heading", () => {
-    expect(appendQuickCaptureToTasks("* Tasks\n", "  First\n** Injected\r\n  Second  ")).toBe(
+    expect(captureTask("* Tasks\n", "  First\n** Injected\r\n  Second  ")).toBe(
       "* Tasks\n" +
-      "** TODO First ** Injected Second\n",
+      "* TODO First ** Injected Second\n",
     );
   });
 
   it("keeps captured Org-looking syntax as plain undated task text", () => {
-    const updated = appendQuickCaptureToTasks(
+    const updated = captureTask(
       "",
       "[#A] Ship <2026-04-20 Mon> [1/2] :work:",
     );
 
     expect(updated).toBe(
-      "* Tasks\n" +
-      "** TODO #A Ship (2026-04-20 Mon) (1/2) ;work;\n",
+      "* TODO #A Ship (2026-04-20 Mon) (1/2) ;work;\n",
     );
 
     const task = parseOrg(updated).find(entry => entry.todo === "TODO");
@@ -730,53 +664,53 @@ describe("appendQuickCaptureToTasks", () => {
 
   it("leaves the source unchanged for blank captures", () => {
     const source = "* Tasks\n";
-    expect(appendQuickCaptureToTasks(source, " \n\t ")).toBe(source);
+    expect(captureTask(source, " \n\t ")).toBe(source);
   });
 
   it("parses leading ! as [#C] priority", () => {
-    const updated = appendQuickCaptureToTasks("", "! Buy milk");
-    expect(updated).toBe("* Tasks\n** TODO [#C] Buy milk\n");
+    const updated = captureTask("", "! Buy milk");
+    expect(updated).toBe("* TODO [#C] Buy milk\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
     expect(task.priority).toBe("C");
     expect(task.title).toBe("Buy milk");
   });
 
   it("parses leading !! as [#B] priority", () => {
-    const updated = appendQuickCaptureToTasks("", "!! Buy milk");
-    expect(updated).toBe("* Tasks\n** TODO [#B] Buy milk\n");
+    const updated = captureTask("", "!! Buy milk");
+    expect(updated).toBe("* TODO [#B] Buy milk\n");
     expect(parseOrg(updated).find(e => e.todo === "TODO")!.priority).toBe("B");
   });
 
   it("parses leading !!! as [#A] priority", () => {
-    const updated = appendQuickCaptureToTasks("", "!!! Buy milk");
-    expect(updated).toBe("* Tasks\n** TODO [#A] Buy milk\n");
+    const updated = captureTask("", "!!! Buy milk");
+    expect(updated).toBe("* TODO [#A] Buy milk\n");
     expect(parseOrg(updated).find(e => e.todo === "TODO")!.priority).toBe("A");
   });
 
   it("does not treat !!!! as a priority marker", () => {
-    const updated = appendQuickCaptureToTasks("", "!!!! Buy milk");
-    expect(updated).toBe("* Tasks\n** TODO !!!! Buy milk\n");
+    const updated = captureTask("", "!!!! Buy milk");
+    expect(updated).toBe("* TODO !!!! Buy milk\n");
     expect(parseOrg(updated).find(e => e.todo === "TODO")!.priority).toBeNull();
   });
 
   it("parses trailing #tag as a real org tag", () => {
-    const updated = appendQuickCaptureToTasks("", "Buy milk #home");
-    expect(updated).toBe("* Tasks\n** TODO Buy milk  :home:\n");
+    const updated = captureTask("", "Buy milk #home");
+    expect(updated).toBe("* TODO Buy milk  :home:\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
     expect(task.localTags).toContain("home");
     expect(task.title).toBe("Buy milk");
   });
 
   it("parses multiple trailing #tags", () => {
-    const updated = appendQuickCaptureToTasks("", "Send report #work #urgent");
-    expect(updated).toBe("* Tasks\n** TODO Send report  :work:urgent:\n");
+    const updated = captureTask("", "Send report #work #urgent");
+    expect(updated).toBe("* TODO Send report  :work:urgent:\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
     expect(task.localTags).toEqual(["work", "urgent"]);
   });
 
   it("combines priority and tags", () => {
-    const updated = appendQuickCaptureToTasks("", "!!! Ship it #work #release");
-    expect(updated).toBe("* Tasks\n** TODO [#A] Ship it  :work:release:\n");
+    const updated = captureTask("", "!!! Ship it #work #release");
+    expect(updated).toBe("* TODO [#A] Ship it  :work:release:\n");
     const task = parseOrg(updated).find(e => e.todo === "TODO")!;
     expect(task.priority).toBe("A");
     expect(task.localTags).toEqual(["work", "release"]);
@@ -785,31 +719,31 @@ describe("appendQuickCaptureToTasks", () => {
 });
 
 it("keeps quick captures beginning with the Org COMMENT keyword visible", () => {
-  for (const text of ["COMMENT", "COMMENT on draft", "NEXT: !! COMMENT on draft #work"]) {
-    const source = appendQuickCaptureToTasks("", text);
-    expect(parseOrg(source)[1].title).toMatch(/^,COMMENT/);
+  for (const text of ["COMMENT", "COMMENT on draft", "!! COMMENT on draft #work :n"]) {
+    const source = captureTask("", text);
+    expect(parseOrg(source)[0].title).toMatch(/^,COMMENT/);
   }
-  expect(parseOrg(appendQuickCaptureToTasks("", "COMMENTARY"))[1].title).toBe("COMMENTARY");
+  expect(parseOrg(captureTask("", "COMMENTARY"))[0].title).toBe("COMMENTARY");
 });
 
 it("inserts directly after a BOM at EOF or before the first heading", () => {
   const bom = "\uFEFF";
   expect(appendOrgTextToSource(bom, "* First")).toBe(bom + "* First\n");
-  expect(appendQuickCaptureToTasks(bom, "First")).toBe(bom + "* Tasks\n** TODO First\n");
+  expect(captureTask(bom, "First")).toBe(bom + "* TODO First\n");
   const broken = "* Notes\r\n#+begin_src js";
-  expect(appendQuickCaptureToTasks(bom + broken, "First"))
-    .toBe(bom + "* Tasks\r\n** TODO First\r\n" + broken);
+  expect(captureTask(bom + broken, "First"))
+    .toBe(bom + "* TODO First\r\n" + broken);
   expect(appendOrgTextToSource(bom + "x", "* Next")).toBe(bom + "x\n* Next\n");
 });
 
 it("captures waiting names separately from titles, dates and tags", () => {
-  const capture = (text: string) => parseOrg(appendQuickCaptureToTasks("", text))[1];
+  const capture = (text: string) => parseOrg(captureTask("", text))[0];
   expect(capture("Refund :w=Janus")).toMatchObject({ todo: "WAITING", title: "Refund", waitingFor: "Janus" });
   expect(capture('Reply :w="Oslo kommune" #work :d 15.01')).toMatchObject({
     title: "Reply", waitingFor: "Oslo kommune", localTags: ["work"], planning: [{ kind: "deadline" }],
   });
   expect(capture("Reply :w Posten").title).toBe("Reply Posten");
   for (const text of ['Reply :w="Oslo', "Reply :w=", "Reply :w=A :w=B"]) {
-    expect(appendQuickCaptureToTasks("", text)).toBe("");
+    expect(captureTask("", text)).toBe("");
   }
 });

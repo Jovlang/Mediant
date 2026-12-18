@@ -14,7 +14,7 @@ import { TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
-  parseQuickCapture, appendQuickCapture, deleteSubtree, refileSubtree, type RefileAction,
+  parseQuickCapture, appendQuickCapture, deleteSubtree, moveWithinSource, refileSubtree, type RefileAction,
   deleteOrgBlockInSource,
   editEntryFields,
   formatCapture,
@@ -101,10 +101,9 @@ let addPanelEl: HTMLDialogElement | null = null;
 let addPanelDeleteBtnEl: HTMLButtonElement | null = null;
 let deleteArmedTimer: number | null = null;
 let editingLine: number | null = null;
-let clarificationType: "todo" | "event" | null = null;
+
 let editingSourceFile = "";
 let editingBaseDate: string | null = null;
-let editingLevel: number = 1;
 let editingPriority: "A" | "B" | "C" | null = null;
 type DateSlot = "when" | "scheduled" | "deadline";
 let editingSlot: DateSlot | null = null;
@@ -128,7 +127,9 @@ interface DateTimeInput {
 }
 
 interface AddPanelRefs {
-  typeGroup: HTMLElement;
+  populateDestinations: (saved?: Destination) => void;
+  selectedDestination: () => Destination | undefined;
+  captureDestination: () => Destination | undefined;
   priorityGroup: HTMLElement;
   titleInput: HTMLInputElement;
   waitingFor: HTMLInputElement;
@@ -268,7 +269,7 @@ async function submitQuickCapture(): Promise<void> {
   if (!text) return;
 
   const capture = parseQuickCapture(text);
-  const file = capture?.target === "inbox" ? INBOX : captureFile;
+  const file = quickDraft?.file ?? (activeView === "inbox" ? INBOX : captureFile);
   const src = sourceContent(file);
   const updated = capture ? appendQuickCapture(src, capture) : src;
   if (updated === src) {
@@ -364,8 +365,7 @@ function syncDetailsSection(detailsSection: HTMLElement, isTodo: boolean): void 
   detailsSection.dataset.detailKind = isTodo ? "task" : "event";
   const label = detailsSection.querySelector<HTMLElement>(".add-section-label");
   if (!label) return;
-  if (clarificationType) label.textContent = t("clarify");
-  else if (editingLine !== null && editingSourceFile === INBOX) label.textContent = t("inbox");
+  if (editingLine !== null && editingSourceFile === INBOX) label.textContent = t("inbox");
   else if (editingLine !== null) label.textContent = t("editHeading");
   else label.textContent = t("addLabel");
 }
@@ -413,27 +413,44 @@ function buildAddPanel(): void {
   const checklistSection = makePanelSection(t("sectionChecklist"), "checklist");
   form.appendChild(checklistSection);
 
-  // Filing actions belong to the Inbox only.
-  const typeGroup = makeRadioGroup(null, "add-type", [
-    { value: "todo", label: t("typeTodo"), checked: true },
-    { value: "event", label: t("typeEvent") },
-    { value: "move", label: t("moveTo") },
-  ]);
+  // Filing never changes the heading fields.
   const destination = makeSelect(t("moveTo"), "inbox-destination", []);
   destination.container.classList.add("inbox-destination");
-  detailsSection.appendChild(destination.container);
   let targets: Destination[] = [];
   const targetSources = new Map<string, string>();
-  function populateDestinations() {
+  function populateDestinations(saved?: Destination) {
     targets = refileDestinations();
     targetSources.clear();
     destination.select.replaceChildren();
-    for (const { file, label } of targets) {
+    for (const [index, { file, label }] of targets.entries()) {
       if (!targetSources.has(file)) targetSources.set(file, sourceContent(file));
       const option = document.createElement("option");
       option.textContent = label;
+      option.value = String(index);
       destination.select.append(option);
     }
+    if (saved) {
+      destination.select.selectedIndex = targets.findIndex(t => t.file === saved.file &&
+        t.parent === saved.parent && t.label === saved.label);
+      return;
+    }
+    const preferred = editingLine === null || editingSourceFile === INBOX ? captureFile : editingSourceFile;
+    destination.select.selectedIndex = targets.findIndex(t => t.file === preferred && t.parent === null);
+  }
+
+  function selectedDestination() {
+    return targets[destination.select.selectedIndex];
+  }
+
+  function captureDestination() {
+    const selected = selectedDestination();
+    if (selected && ((selected.file === captureFile && selected.parent === null) ||
+        targetSources.get(selected.file) === sourceContent(selected.file))) return selected;
+    populateDestinations();
+    destination.select.selectedIndex = -1;
+    alert(t("selectLocation"));
+    destination.select.focus();
+    return undefined;
   }
 
   // Title
@@ -603,14 +620,8 @@ function buildAddPanel(): void {
   metadataSummonRow.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn);
   metadataSection.appendChild(metadataSummonRow);
 
-  const typeRadios = typeGroup.container.querySelectorAll<HTMLInputElement>("input[name='add-type']");
   const syncVisibility = (): void => {
-    if (!clarificationType) typeGroup.container.remove();
-    else if (!typeGroup.container.parentElement) destination.container.before(typeGroup.container);
-    const kind = clarificationType && checkedRadioValue(typeGroup.container, "add-type", clarificationType);
-    const isTodo = clarificationType ? kind === "todo" : !!taskState.select.value;
-    const allowPlanning = !clarificationType || isTodo;
-    addPanelEl!.classList.toggle("is-moving", !!clarificationType && kind === "move");
+    const isTodo = !!taskState.select.value;
     const hasSchedDate = hasParsedDate(schedInput.input);
     const hasDeadDate = hasParsedDate(deadInput.input);
     const scheduledPattern = hasSchedDate && !!schedRepeatSelect.select.dataset.rule;
@@ -627,26 +638,25 @@ function buildAddPanel(): void {
     const hasRepeat = repeatSelect.select.value !== "";
     const hasSchedRepeat = schedRepeatSelect.select.value !== "";
     const hasDeadRepeat = deadRepeatSelect.select.value !== "";
-    const showSched = allowPlanning && !deadlinePattern && (hasSchedDate || revealedSched);
-    const showDead = allowPlanning && !scheduledPattern && (hasDeadDate || revealedDead);
-    const showWhen = revealedWhen || !!bindings.when || !!whenInput.input.value || kind === "event";
+    const showSched = !deadlinePattern && (hasSchedDate || revealedSched);
+    const showDead = !scheduledPattern && (hasDeadDate || revealedDead);
+    const showWhen = revealedWhen || !!bindings.when || !!whenInput.input.value;
     const showRepeat = showWhen && (hasRepeat || revealedRepeat);
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
     waitingFor.container.style.display = isTodo && taskState.select.value === "WAITING" ? "" : "none";
-    taskState.container.style.display = allowPlanning ? "" : "none";
-    whenSummonBtn.style.display = showWhen || clarificationType ? "none" : "";
+    whenSummonBtn.style.display = showWhen ? "none" : "";
     whenInput.container.style.display = showWhen ? "" : "none";
     yearsLabel.style.display = !isTodo && isAnnual(repeatValue(repeatSelect.select)) ? "" : "none";
     repeatSelect.container.style.display = showRepeat ? "" : "none";
     repeatSummonRow.style.display = showWhen && !showRepeat ? "" : "none";
     schedInput.container.style.display = showSched ? "" : "none";
-    schedSummonBtn.style.display = allowPlanning && !deadlinePattern && !showSched ? "" : "none";
+    schedSummonBtn.style.display = !deadlinePattern && !showSched ? "" : "none";
     schedRepeatSelect.container.style.display = showSchedRepeat ? "" : "none";
     schedRepeatSummonRow.style.display = showSched && !showSchedRepeat ? "" : "none";
     deadInput.container.style.display = showDead ? "" : "none";
-    deadSummonBtn.style.display = allowPlanning && !scheduledPattern && !showDead ? "" : "none";
+    deadSummonBtn.style.display = !scheduledPattern && !showDead ? "" : "none";
     deadRepeatSelect.container.style.display = showDeadRepeat ? "" : "none";
     deadRepeatSummonRow.style.display = showDead && !showDeadRepeat ? "" : "none";
     datesSummonRow.style.display = [whenSummonBtn, schedSummonBtn, deadSummonBtn, schedRepeatSummonRow, deadRepeatSummonRow].some(b => b.style.display === "") ? "" : "none";
@@ -661,33 +671,10 @@ function buildAddPanel(): void {
     etiketterSummonBtn.style.display = showTags ? "none" : "";
     prioritySummonBtn.style.display = showPriority ? "none" : "";
     metadataSummonRow.style.display = showDescription && showTags && showPriority ? "none" : "";
-    checkboxSection.style.display = allowPlanning ? "" : "none";
-    checklistSection.style.display = allowPlanning ? "" : "none";
     updateDateTimePreview(whenInput.input, whenInput.preview);
     updateDateTimePreview(schedInput.input, schedInput.preview);
     updateDateTimePreview(deadInput.input, deadInput.preview);
   };
-  typeRadios.forEach(r => r.addEventListener("change", () => {
-    if (!clarificationType || !r.checked) return;
-    // Validate the current editor before hiding any unfinished fields.
-    if (!panelOptions({ focusInvalid: true }) || hasInvalidDraft() || tagPicker.input.value.trim()) {
-      selectRadioValue(typeGroup.container, clarificationType);
-      if (tagPicker.input.value.trim()) tagPicker.focus();
-      return;
-    }
-    if (r.value === "move") {
-      populateDestinations();
-      syncVisibility();
-      return;
-    }
-    clarificationType = r.value === "todo" ? "todo" : "event";
-    syncVisibility();
-    // Start a fresh comparison so hidden dates are never removed or
-    // duplicated when changing between the task and event editors.
-    previousDraft = readPanelFields();
-    initialCapture = JSON.stringify(panelSnapshot());
-  }));
-
   titleInput.input.addEventListener("input", scheduleEditAutosave);
   repeatSelect.select.addEventListener("change", () => {
     syncVisibility();
@@ -863,33 +850,32 @@ function buildAddPanel(): void {
   fileButton.className = "inbox-file";
   fileButton.textContent = t("fileItem");
   fileButton.onclick = () => {
-    if (!clarificationType || recovering || editingLine === null) return;
-    if (recoveryRequired) return alert(t("moveError"));
-    const kind = checkedRadioValue(typeGroup.container, "add-type", "todo");
-    const line = editingLine;
-    let file = captureFile;
-    let action: RefileAction;
+    if (recovering) return;
     if (tagPicker.input.value.trim()) return tagPicker.focus();
-    if (kind === "move") {
-      const target = targets[destination.select.selectedIndex];
-      if (!target || targetSources.get(target.file) !== sourceContent(target.file)) {
-        populateDestinations();
-        alert(t("moveError"));
-        return;
-      }
-      file = target.file;
-      action = { kind: "move", parent: target.parent };
-    } else {
-      const opts = panelOptions({ focusInvalid: true });
-      if (!opts || hasInvalidDraft()) return;
-      if (kind === "event" && !opts.date) return whenInput.input.focus();
-      applyPanelEdits();
-      if (recovering || !findEditingEntry()) return;
-      action = kind === "event" ? { kind: "event" } : { kind: "task", state: opts.todoState ?? "TODO" };
+    if (!panelOptions({ focusInvalid: true }) || hasInvalidDraft()) return;
+    if (editingLine === null) return closeAddPanel();
+    if (recoveryRequired) return alert(t("moveError"));
+    applyPanelEdits();
+    if (recovering || !findEditingEntry()) return;
+    const line = editingLine;
+    const origin = editingSourceFile;
+    const selected = selectedDestination();
+    if (!selected) return;
+    const file = selected.file;
+    // Our own edits can shift later headings. Match the same outline
+    // position in the refreshed file, never a stale line number.
+    const index = targets.filter(t => t.file === file).indexOf(selected);
+    const target = refileDestinations().filter(t => t.file === file)[index];
+    if (!target || target.label !== selected.label ||
+        (file !== origin && targetSources.get(file) !== sourceContent(file))) {
+      populateDestinations();
+      alert(t("selectLocation"));
+      return;
     }
     closeInvalidatedEditPanel();
-    void moveFromInbox(line, file, action);
+    void moveHeading(origin, line, file, { kind: "move", parent: target.parent });
   };
+  form.appendChild(destination.container);
   btnRow.append(deleteBtn, fileButton);
   form.appendChild(btnRow);
 
@@ -899,7 +885,7 @@ function buildAddPanel(): void {
   document.body.append(addPanelEl);
 
   addPanelRefs = {
-    typeGroup: typeGroup.container,
+    populateDestinations, selectedDestination, captureDestination,
     priorityGroup: priorityGroup.container,
     titleInput: titleInput.input,
     waitingFor: waitingFor.input,
@@ -1264,40 +1250,6 @@ function makeTagPicker(label: string, id: string): TagPicker {
   };
 }
 
-function makeRadioGroup(label: string | null, name: string, options: { value: string; label: string; checked?: boolean }[]): { container: HTMLElement } {
-  const container = document.createElement("div");
-  container.className = "add-field";
-
-  if (label) {
-    const lbl = document.createElement("label");
-    lbl.className = "add-label";
-    lbl.textContent = label;
-    container.appendChild(lbl);
-  }
-
-  const group = document.createElement("div");
-  group.className = "add-radio-group";
-
-  for (const opt of options) {
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = name;
-    radio.value = opt.value;
-    radio.id = `${name}-${opt.value}`;
-    if (opt.checked) radio.checked = true;
-
-    const radioLabel = document.createElement("label");
-    radioLabel.htmlFor = radio.id;
-    radioLabel.textContent = opt.label;
-    radioLabel.className = "add-radio-label";
-
-    group.append(radio, radioLabel);
-  }
-
-  container.appendChild(group);
-  return { container };
-}
-
 function priorityToLevel(priority: "A" | "B" | "C" | null): number {
   if (priority === "A") return 3;
   if (priority === "B") return 2;
@@ -1373,18 +1325,6 @@ function makePriorityStepper(): { container: HTMLElement } {
   container.append(lbl, controls);
   syncPriorityStepper(container);
   return { container };
-}
-
-function selectRadioValue(container: HTMLElement, value: string): void {
-  const radios = container.querySelectorAll<HTMLInputElement>("input[type='radio']");
-  radios.forEach(radio => {
-    radio.checked = radio.value === value;
-  });
-}
-
-function checkedRadioValue(container: HTMLElement, name: string, fallback: string): string {
-  const radios = Array.from(container.querySelectorAll<HTMLInputElement>(`input[name='${name}']`));
-  return radios.find(radio => radio.checked)?.value ?? fallback;
 }
 
 function makeTextInput(label: string, id: string): { container: HTMLElement; input: HTMLInputElement } {
@@ -1533,7 +1473,6 @@ function isAnnual(repeat: string): boolean {
 
 interface BuildOrgOpts {
   showYears?: boolean;
-  level: number;
   heading: string;
   tags: string;
   waitingFor?: string;
@@ -1591,7 +1530,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
 function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   if (!addPanelRefs) return null;
   const refs = addPanelRefs;
-  const todoState = clarificationType === "event" ? undefined : TASK_STATES.find(state => state === refs.taskState.value);
+  const todoState = TASK_STATES.find(state => state === refs.taskState.value);
   const heading = refs.titleInput.value.trim();
   const entry = editingLine === null ? null : findEditingEntry();
   if (!heading && (!entry || visibleTitle(entry))) {
@@ -1613,10 +1552,9 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   };
 
   const checkboxItems = editingCheckboxItems.filter(ci => ci.sourceIndex !== undefined || ci.text.trim() !== "");
-  const empty = { date: "", time: "" };
-  const active = clarificationType === "todo" && !bindings.when ? empty : readDateTime(refs.when.input);
-  const scheduled = clarificationType === "event" ? empty : readDateTime(refs.sched.input);
-  const deadline = clarificationType === "event" ? empty : readDateTime(refs.dead.input);
+  const active = readDateTime(refs.when.input);
+  const scheduled = readDateTime(refs.sched.input);
+  const deadline = readDateTime(refs.dead.input);
   if (!active || !scheduled || !deadline) return null;
   const repeat = repeatValue(refs.repeatSelect);
   const event = eventRepeat(repeat, active.date, entry ? dateForSlot(entry, "when")?.rule?.raw : undefined);
@@ -1635,7 +1573,6 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     }
   }
   return {
-    level: editingLevel,
     heading,
     tags: tagsVal,
     waitingFor: refs.taskState.value === "WAITING" ? refs.waitingFor.value.trim() : undefined,
@@ -1930,7 +1867,6 @@ function openAddPanel(prefillDate: string | null = null): void {
   revealedDescription = false;
   editingLine = null;
   editingBaseDate = null;
-  editingLevel = 1;
   editingPriority = null;
   editingSlot = null;
   bindings = {};
@@ -1941,6 +1877,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   addPanelEl.classList.remove("has-occurrence");
 
   const refs = addPanelRefs;
+  refs.populateDestinations();
   refs.showYears.checked = false;
   refs.titleInput.value = "";
   refs.waitingFor.value = "";
@@ -1982,8 +1919,8 @@ function tsToDateTimeDisplay(ts: { date: string; startTime: string | null; endTi
 }
 
 function openEditPanel(sourceLine: number, sourceFile: string, {
-  baseDate = null, offset, draft, clarify = false,
-}: { baseDate?: string | null; offset?: number; draft?: Draft; clarify?: boolean } = {}): void {
+  baseDate = null, offset, draft,
+}: { baseDate?: string | null; offset?: number; draft?: Draft } = {}): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -2005,8 +1942,6 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
     : entries.find(e => e.sourceFile === sourceFile && e.sourceLineNumber === sourceLine);
   if (!entry) return;
 
-  clarificationType = clarify ? (entry.todo || !entry.timestamps.length ? "todo" : "event") : null;
-  addPanelEl.classList.toggle("is-clarifying", clarify);
   recovering = !!draft;
   const section = sections.get(sourceFile)?.get(sourceLine);
   panelDraft = draft ?? { ...newDraft(sourceFile, sourceLine), version: revision(sourceFile),
@@ -2021,7 +1956,6 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   for (const choice of choices) bindings[choice.slot] ??= choice.ts.seriesKey;
   if (clicked) bindings[clicked.slot] = clicked.ts.seriesKey;
   editingBaseDate = baseDate;
-  editingLevel = entry.level;
   editingPriority = entry.priority;
   addPanelEl.classList.add("is-editing");
   addPanelEl.classList.toggle("has-occurrence", baseDate !== null && !!(clicked?.ts.repeater || clicked?.ts.rule || clicked?.ts.taskRule));
@@ -2029,15 +1963,14 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
 
   const refs = addPanelRefs;
 
-  if (clarificationType) selectRadioValue(refs.typeGroup, clarificationType);
+  refs.populateDestinations();
 
   refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
   refs.waitingFor.value = entry.waitingFor ?? "";
   refs.taskState.disabled = !!entry.customStatus;
-  refs.taskState.options[0].hidden = clarify;
   refs.taskState.options[0].textContent = entry.customStatus ?? t("noStatus");
-  refs.taskState.value = entry.todo ?? (clarify ? "TODO" : "");
+  refs.taskState.value = entry.todo ?? "";
   refs.tagPicker.setTags([...entry.localTags]);
 
   syncPriorityStepper(refs.priorityGroup);
@@ -2389,6 +2322,7 @@ async function clearException(which: "override" | "note"): Promise<void> {
 function panelSnapshot() {
   const r = addPanelRefs!;
   return {
+    ...(editingLine === null && { destination: r.selectedDestination() }),
     independentDates: true,
     waitingFor: r.waitingFor.value,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
@@ -2483,7 +2417,7 @@ function rememberQuick(immediate = false) {
     if (immediate) drafts.flush();
     return;
   }
-  quickDraft ??= newDraft(captureFile, null);
+  quickDraft ??= newDraft(activeView === "inbox" ? INBOX : captureFile, null);
   if (drafts.volatile && quickCaptureErrorEl) quickCaptureErrorEl.textContent = t("draftVolatile");
   quickDraft.quick = text;
   quickDraft.updated = Date.now();
@@ -2502,6 +2436,7 @@ function canLeavePanel(): boolean {
 
 function restoreForm(form: PanelSnapshot) {
   const r = addPanelRefs!;
+  if (editingLine === null && form.destination) r.populateDestinations(form.destination);
   r.showYears.checked = form.showYears ?? false;
   r.titleInput.value = form.title;
   r.waitingFor.value = form.waitingFor ?? "";
@@ -2585,6 +2520,7 @@ function updateDraftActions() {
   const warning = drafts.volatile && draft && drafts.items.has(draft.id);
   area.hidden = !recovering && !warning;
   addPanelDeleteBtnEl!.hidden = recovering;
+  addPanelEl!.classList.toggle("is-recovering", recovering);
   if (!draft || area.hidden) return;
   const copy = needsCopy(draft);
   area.querySelector("span")!.textContent = [
@@ -2592,7 +2528,9 @@ function updateDraftActions() {
     recovering ? t(copy ? "draftConflict" : draft.failed ? "draftFailed" : "unsavedDraft") : "",
   ].filter(Boolean).join(" ");
   const save = area.querySelector("button")!;
-  save.disabled = sourceSaves.has(copy || draft.line === null ? captureFile : draft.file);
+  const file = draft.line === null ? addPanelRefs!.selectedDestination()?.file
+    : copy && draft.file !== INBOX ? captureFile : draft.file;
+  save.disabled = file !== undefined && sourceSaves.has(file);
   save.hidden = !recovering;
   save.textContent = t(copy ? "saveCopy" : draft.failed ? "retryDraft" : "save");
 }
@@ -2612,11 +2550,15 @@ async function saveRecovered() {
     return;
   }
   const copy = needsCopy(draft);
-  const file = draft.line === null || (copy && draft.file !== INBOX) ? captureFile : draft.file;
+  const destination = draft.line === null ? addPanelRefs!.captureDestination() : undefined;
+  const file = destination?.file ?? (copy && draft.file !== INBOX ? captureFile : draft.file);
   if (sourceSaves.has(file)) return;
   let updated: string;
   if (draft.line === null) {
-    updated = appendAgendaItemToSource(sourceContent(file), formatCapture(panelFields(opts), opts.level));
+    if (!destination) return;
+    const capture = captureAt(destination, opts);
+    if (capture === null) return;
+    updated = capture;
   } else {
     scheduleEditAutosave();
     if (!draft.working || !draft.original) return;
@@ -2695,14 +2637,28 @@ window.addEventListener("beforeunload", event => {
   }
 });
 
+function captureAt(target: Destination, opts: BuildOrgOpts): string | null {
+  const source = sourceContent(target.file);
+  const heading = formatCapture(panelFields(opts), 1);
+  try {
+    return appendAgendaItemToSource(source, heading, target.parent);
+  } catch {
+    alert(t("selectLocation"));
+    return null;
+  }
+}
+
 function closeAddPanel(): void {
   if (!addPanelEl) return;
   rememberPanel(true);
   if (editingLine === null && !recovering) {
     const opts = panelOptions({ focusInvalid: false });
     if (opts && !addPanelRefs!.tagPicker.input.value.trim()) {
-      const orgText = formatCapture(panelFields(opts), opts.level);
-      void queueSourceSave(captureFile, appendAgendaItemToSource(sourceContent(captureFile), orgText), panelDraft);
+      const target = addPanelRefs!.captureDestination();
+      if (!target) return;
+      const updated = captureAt(target, opts);
+      if (updated === null) return;
+      void queueSourceSave(target.file, updated, panelDraft);
     }
   }
   closeInvalidatedEditPanel();
@@ -2714,8 +2670,7 @@ function closeInvalidatedEditPanel(): void {
   disarmDeleteBtn();
   editingLine = null;
   editingBaseDate = null;
-  clarificationType = null;
-  addPanelEl.classList.remove("is-open", "is-clarifying", "is-moving");
+  addPanelEl.classList.remove("is-open");
   addPanelEl.classList.remove("is-editing");
   addPanelEl.classList.remove("has-occurrence");
   if (addPanelEl.open) addPanelEl.close();
@@ -3083,13 +3038,25 @@ function sourceHeaders() {
 
 function refileDestinations(): Destination[] {
   const targets: Destination[] = [];
+  const byFile = new Map<string, OrgEntry[]>();
+  for (const entry of entries) {
+    const group = byFile.get(entry.sourceFile);
+    if (group) group.push(entry);
+    else byFile.set(entry.sourceFile, [entry]);
+  }
   for (const file of new Set([captureFile, ...sources.keys()])) {
     if (file === INBOX) continue;
-    const label = file || t("agendaView");
-    targets.push({ file, parent: null, label });
+    const label = file || singleName || "Mediant.org";
+    targets.push({ file, parent: null, label: label + " › " + t("topLevel") });
+    let excludedLevel = 0;
     const parents: { level: number; title: string }[] = [];
-    for (const entry of entries) {
-      if (entry.sourceFile !== file) continue;
+    for (const entry of byFile.get(file) ?? []) {
+      if (file === editingSourceFile && entry.sourceLineNumber === editingLine) {
+        excludedLevel = entry.level;
+        continue;
+      }
+      if (excludedLevel && entry.level > excludedLevel) continue;
+      excludedLevel = 0;
       while (parents.length && parents.at(-1)!.level >= entry.level) parents.pop();
       parents.push({ level: entry.level, title: visibleTitle(entry) || entry.title || "…" });
       targets.push({ file, parent: entry.sourceLineNumber, label: [label, ...parents.map(p => p.title)].join(" › ") });
@@ -3098,19 +3065,24 @@ function refileDestinations(): Destination[] {
   return targets;
 }
 
-async function moveFromInbox(line: number, file: string, action: RefileAction) {
+async function moveHeading(origin: string, line: number, file: string, action: RefileAction) {
   if (refiling || file === INBOX) return;
   if (recoveryRequired) return alert(t("moveError"));
-  const source = sourceContent(INBOX);
+  const source = sourceContent(origin);
   const target = sourceContent(file);
   refiling = true;
   document.body.inert = true;
   try {
     // The rendered line numbers may include optimistic edits. Wait for both
     // queues and only use the acknowledged versions of these exact bytes.
-    const saved = await Promise.all([INBOX, file].map(f => sourceSaves.get(f)?.promise));
-    if (saved.includes(false) || sources.get(INBOX)?.content !== source || (sources.get(file)?.content ?? "") !== target) {
+    const saved = await Promise.all([origin, file].map(f => sourceSaves.get(f)?.promise));
+    if (saved.includes(false) || sources.get(origin)?.content !== source || (sources.get(file)?.content ?? "") !== target) {
       throw new Error("Source changed");
+    }
+    if (origin === file) {
+      const updated = moveWithinSource(source, line, action);
+      if (!await queueSourceSave(file, updated)) throw new Error("Move failed");
+      return;
     }
     let version = "", inboxVersion = "";
     let result: ReturnType<typeof refileSubtree>;
@@ -3118,7 +3090,7 @@ async function moveFromInbox(line: number, file: string, action: RefileAction) {
       const response = await fetch("/api/refile", {
         method: "POST", headers: sourceHeaders(),
         body: JSON.stringify({ path: file, version: sources.get(file)?.version ?? "",
-          inboxVersion: sources.get(INBOX)!.version, line, action }),
+          sourcePath: origin, sourceVersion: sources.get(origin)!.version, line, action }),
       });
       if (!response.ok) throw new Error("Refile failed");
       const committed = await response.json();
@@ -3132,7 +3104,7 @@ async function moveFromInbox(line: number, file: string, action: RefileAction) {
       if (exceedsLimit(result.destination)) throw new Error("Source exceeds the 4 MB limit.");
       await localWrite(() => {
         checkLocalSource(file, target);
-        checkLocalSource(INBOX, source);
+        checkLocalSource(origin, source);
         if (localStorage.getItem("mediant-refile")) throw new Error("Unresolved move");
         localStorage.setItem("mediant-refile", "pending");
         try {
@@ -3141,12 +3113,12 @@ async function moveFromInbox(line: number, file: string, action: RefileAction) {
           localStorage.removeItem("mediant-refile");
           throw error;
         }
-        localStorage.setItem(localKey(INBOX), result.inbox);
+        localStorage.setItem(localKey(origin), result.inbox);
         localStorage.removeItem("mediant-refile");
       });
     }
     sources.set(file, { content: result.destination, version });
-    sources.set(INBOX, { content: result.inbox, version: inboxVersion });
+    sources.set(origin, { content: result.inbox, version: inboxVersion });
   } catch {
     alert(t("moveError"));
     if (!serverMode) recoveryRequired = !!localStorage.getItem("mediant-refile");
@@ -3330,7 +3302,7 @@ function render(): void {
     if (activeView === "documents") {
       renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile));
     } else {
-      renderInbox(container, inboxItems, line => openEditPanel(line, INBOX, { clarify: true }));
+      renderInbox(container, inboxItems, line => openEditPanel(line, INBOX));
     }
     container.prepend(nav);
     renderDrafts();

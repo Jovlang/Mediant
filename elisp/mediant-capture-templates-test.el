@@ -80,13 +80,12 @@
                             keys)))
     (should (equal positions (sort (copy-sequence positions) #'<)))))
 
-(ert-deftest mediant-capture-templates-test-task-templates-target-tasks-heading ()
-  "All task templates target the Tasks headline."
-  (dolist (key '("t" "d" "s" "b"))
-    (let* ((tpl (assoc key org-capture-templates))
-           (target (nth 3 tpl)))
-      (should (eq 'file+headline (car target)))
-      (should (equal "Tasks" (nth 2 target))))))
+(ert-deftest mediant-capture-templates-test-top-level ()
+  "All templates append at the root of the file."
+  (dolist (key '("t" "d" "s" "b" "e" "w" "m" "y"))
+    (let ((target (nth 3 (assoc key org-capture-templates))))
+      (should (eq 'file (car target)))
+      (should (= 2 (length target))))))
 
 (ert-deftest mediant-capture-waiting-for ()
   (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "WAITING"))
@@ -118,14 +117,6 @@
           (should (equal (concat (format "* %s %%?\n" status)
                                  (when (cdr entry) (concat (cdr entry) "\n")))
                          (funcall (cadr template)))))))))
-
-(ert-deftest mediant-capture-templates-test-event-templates-target-events-heading ()
-  "Event templates e w m y target the Events headline."
-  (dolist (key '("e" "w" "m" "y"))
-    (let* ((tpl (assoc key org-capture-templates))
-           (target (nth 3 tpl)))
-      (should (eq 'file+headline (car target)))
-      (should (equal "Events" (nth 2 target))))))
 
 (ert-deftest mediant-capture-templates-test-file-path-uses-org-directory ()
   "All templates resolve Mediant.org relative to org-directory."

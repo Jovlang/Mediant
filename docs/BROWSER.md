@@ -14,7 +14,7 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 Mediant checks both documents before refiling. It saves the destination before removing the original. No filesystem operation can replace two independent files atomically. A lost reply can also leave a successful move unacknowledged. Reload and check both documents before retrying.
 
-If the server reports an interrupted move, stop writes and compare the two files. A private `.mediant-refile` file in the source directory records the destination, its before and after digests, the expected remaining Inbox digest and a base64 backup of the original Inbox bytes. Keep a backup, reconcile any duplicate or missing subtree, then remove the recovery file and reload. Further moves are blocked while the record exists.
+If the server reports an interrupted move, stop writes and compare the two files. A private `.mediant-refile` file in the source directory records both paths, the destination’s before and after digests, the expected remaining source digest and a base64 backup of the original source bytes. Older records without a source path refer to `inbox.org`. Keep a backup, reconcile any duplicate or missing subtree, then remove the recovery file and reload. Further moves are blocked while the record exists.
 
 In static mode, the browser checks both stored texts and serializes writes across tabs where Web Locks are available. Avoid simultaneous edits in browsers without Web Locks. If a move leaves a warning after reload, compare the two Org texts in local storage and reconcile them before clearing only the `mediant-refile` marker and reloading.
 

@@ -108,7 +108,7 @@ Click a calendar, deadline or overdue title to open the timestamp that produced 
 
 An unchanged document serializes to the original string, including indentation, mixed line endings, trailing spaces and the presence or absence of the final newline. Edits splice the current source at parser-owned UTF-16 ranges. An existing date stays inside its original sentence, list item or planning field. An edit to one series preserves neighboring timestamps even if their text is identical.
 
-Clear a date field in an existing entry to remove that date alone. A task without dates remains in the undated lists. An event without dates stays in the source and disappears from the agenda. **Delete** removes the heading and its own section, including planning, drawers and body text. Every descendant moves up one level, preserving relative nesting and source order. Tags and properties inherited from the removed heading are not copied to descendants. The add panel places tasks and dated entries under the true top-level Tasks or Events subtree and plain headings at the root.
+Clear a date field in an existing entry to remove that date alone. A task without dates remains in the undated lists. An event without dates stays in the source and disappears from the agenda. **Delete** removes the heading and its own section, including planning, drawers and body text. Every descendant moves up one level, preserving relative nesting and source order. Tags and properties inherited from the removed heading are not copied to descendants. New headings default to level one. Choosing a parent places the new heading one level below it, independently of status and dates.
 
 ## Compatibility limits
 

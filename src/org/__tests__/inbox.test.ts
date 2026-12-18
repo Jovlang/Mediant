@@ -1,24 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { appendQuickCapture, deleteSubtree, parseQuickCapture, refileSubtree } from "../sourceEdit.ts";
+import { appendQuickCapture, deleteSubtree, moveWithinSource, parseQuickCapture, refileSubtree } from "../sourceEdit.ts";
 import { plan } from "../../reminders.ts";
 
 describe("Inbox capture and refile", () => {
   it.each([
-    ["A question? !! #home", "inbox", "* [#B] A question?  :home:"],
-    ["TODO Reply", "Tasks", "** TODO Reply"],
-    ["TODO: Reply", "Tasks", "** TODO Reply"],
-    ["Reply :t", "Tasks", "** TODO Reply"],
-    [":t Reply :a tomorrow", "Tasks", "** TODO Reply"],
-    ["Visit :m", "Tasks", "** SOMEDAY Visit"],
-    ['Ask :w="A B"', "Tasks", "** WAITING Ask"],
-    ["Meeting :a tomorrow 10:00", "Events", "** Meeting"],
-    ["Attend :s tomorrow", "Tasks", "** TODO Attend"],
-    ["Pay :d tomorrow", "Tasks", "** TODO Pay"],
-    ["Day :n :a tomorrow", "Tasks", "** NEXT Day"],
-  ])("routes %s", (raw, target, expected) => {
+    ["A question? !! #home", "* [#B] A question?  :home:"],
+    ["TODO Reply", "* TODO Reply"],
+    ["TODO: Reply", "* TODO Reply"],
+    ["Reply :t", "* TODO Reply"],
+    [":t Reply :a tomorrow", "* TODO Reply"],
+    ["Visit :m", "* SOMEDAY Visit"],
+    ['Ask :w="A B"', "* WAITING Ask"],
+    ["Meeting :a tomorrow 10:00", "* Meeting"],
+    ["Attend :s tomorrow", "* TODO Attend"],
+    ["Pay :d tomorrow", "* TODO Pay"],
+    ["Day :n :a tomorrow", "* NEXT Day"],
+  ])("captures %s at the root", (raw, expected) => {
     const capture = parseQuickCapture(raw)!;
-    expect(capture.target).toBe(target);
     expect(appendQuickCapture("", capture)).toContain(expected + "\n");
+  });
+
+  it("moves in either direction within a file and rejects cycles", () => {
+    const source = "* A\n** TODO B\n*** C\n* D\n";
+    const move = (parent: number | null) => moveWithinSource(source, 2, { kind: "move", parent });
+    expect(move(4)).toBe("* A\n* D\n** TODO B\n*** C\n");
+    expect(move(null)).toBe("* A\n* D\n* TODO B\n** C\n");
+    expect(moveWithinSource(source, 4, { kind: "move", parent: 2 })).toBe("* A\n** TODO B\n*** C\n*** D\n");
+    expect(() => move(2)).toThrow();
+    expect(() => move(3)).toThrow();
   });
 
   const block = "* Idea  :one:two:\r\n:PROPERTIES:\r\n:ID: abc\r\n:X:  42\r\n:END:\r\n" +

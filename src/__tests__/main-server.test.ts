@@ -476,15 +476,15 @@ describe("main.ts server mode", () => {
     const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
     capture.value = "Quick capture";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await waitFor(() => files.get("inbox.org")?.content.includes("* Quick capture") === true);
-    expect(puts.at(-1)).toMatchObject({ path: "inbox.org", version: "" });
+    await waitFor(() => files.get("Mediant.org")?.content.includes("* Quick capture") === true);
+    expect(puts.at(-1)).toMatchObject({ path: "Mediant.org", version: "" });
 
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     document.querySelector<HTMLButtonElement>(".add-item-btn")!.click();
     titleInput.value = "Panel capture";
     panel.dispatchEvent(new Event("cancel", { cancelable: true }));
     await waitFor(() => files.get("Mediant.org")?.content.includes("* Panel capture\n") === true);
-    expect(files.get("inbox.org")?.content).toBe("* Quick capture\n");
+    expect(files.get("Mediant.org")?.content).toBe("* Quick capture\n* Panel capture\n");
 
     files.delete("new.org");
     eventSources[0].onmessage?.({ data: "removed" });
@@ -518,7 +518,6 @@ describe("main.ts server mode", () => {
     document.querySelector<HTMLElement>(".inbox-link")!.click();
     function move() {
       document.querySelector<HTMLElement>(".inbox-title")!.click();
-      document.querySelector<HTMLInputElement>("#add-type-move")!.click();
       const dest = document.querySelector<HTMLSelectElement>("#inbox-destination")!;
       dest.value = [...dest.options].find(o => o.textContent === "work.org › Project")!.value;
       document.querySelector<HTMLElement>(".inbox-file")!.click();
@@ -526,7 +525,7 @@ describe("main.ts server mode", () => {
     move();
     await waitFor(() => posts.length === 1 && !document.body.inert);
     expect(alert).toHaveBeenCalledOnce();
-    expect(posts).toEqual([{ path: "work.org", line: 1, version: "w1", inboxVersion: "i1", action: { kind: "move", parent: 1 } }]);
+    expect(posts).toEqual([{ sourcePath: "inbox.org", path: "work.org", line: 1, version: "w1", sourceVersion: "i1", action: { kind: "move", parent: 1 } }]);
     expect(document.querySelector(".inbox-title")?.textContent).toBe("Thought");
     move();
     await waitFor(() => document.querySelector(".inbox-title") === null);

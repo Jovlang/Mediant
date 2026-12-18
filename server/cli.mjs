@@ -305,9 +305,9 @@ function writeSource(file, bytes, expected, current) {
 // Keep a private recovery copy until both replacements have succeeded.
 // Never undo a write over a concurrent editor's changes. A leftover record
 // blocks retries and is surfaced on GET, including after a process restart.
-function commitRefile(file, current, bytes, inbox, remaining) {
-  const record = { destination: file, before: current.version, after: documentVersion(bytes),
-    inbox: inbox.bytes.toString("base64"), remaining: documentVersion(remaining) };
+function commitRefile(file, current, bytes, sourceFile, sourceDoc, remaining) {
+  const record = { source: sourceFile, destination: file, before: current.version, after: documentVersion(bytes),
+    inbox: sourceDoc.bytes.toString("base64"), remaining: documentVersion(remaining) };
   fs.writeFileSync(recoveryPath, JSON.stringify(record), { flag: "wx", mode: 0o600 });
   const saved = writeSource(file, bytes, current.version, current);
   if (saved.conflict) {
@@ -315,8 +315,8 @@ function commitRefile(file, current, bytes, inbox, remaining) {
     return null;
   }
   if (readDocument(file).version !== saved.version) return null;
-  const removed = writeSource(inboxPath, remaining, inbox.version, inbox);
-  if (removed.conflict || readDocument(file).version !== saved.version || readDocument(inboxPath).version !== removed.version) return null;
+  const removed = writeSource(sourceFile, remaining, sourceDoc.version, sourceDoc);
+  if (removed.conflict || readDocument(file).version !== saved.version || readDocument(sourceFile).version !== removed.version) return null;
   fs.unlinkSync(recoveryPath);
   return { version: saved.version, inboxVersion: removed.version };
 }
@@ -476,14 +476,25 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (refile) {
-        if (file === inboxPath || typeof payload.inboxVersion !== "string") {
+        const sourceVersion = payload.sourceVersion ?? payload.inboxVersion;
+        if (file === inboxPath || typeof sourceVersion !== "string") {
           res.writeHead(400).end("invalid refile");
           return;
         }
-        const inbox = readDocument(inboxPath);
-        if (!inbox.stat || inbox.version !== payload.inboxVersion ||
-            (current.stat && current.stat.dev === inbox.stat.dev && current.stat.ino === inbox.stat.ino)) {
-          res.writeHead(409).end("inbox changed or aliases destination");
+        let sourceFile = inboxPath;
+        if (payload.sourcePath !== undefined && payload.sourcePath !== "inbox.org") {
+          const name = payload.sourcePath;
+          if (!directoryMode || typeof name !== "string" || !name.endsWith(".org") ||
+              path.basename(name) !== name || name.includes("\0") || payload.action?.kind !== "move") {
+            res.writeHead(400).end("invalid source");
+            return;
+          }
+          sourceFile = path.join(sourceDir, name);
+        }
+        const sourceDoc = readDocument(sourceFile);
+        if (!sourceDoc.stat || sourceDoc.version !== sourceVersion ||
+            (current.stat && current.stat.dev === sourceDoc.stat.dev && current.stat.ino === sourceDoc.stat.ino)) {
+          res.writeHead(409).end("source changed or aliases destination");
           return;
         }
         if (fs.existsSync(recoveryPath)) {
@@ -493,7 +504,7 @@ const server = http.createServer(async (req, res) => {
         let result;
         try {
           const decode = bytes => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-          result = operations.refileSubtree(decode(inbox.bytes), payload.line, decode(current.bytes), payload.action);
+          result = operations.refileSubtree(decode(sourceDoc.bytes), payload.line, decode(current.bytes), payload.action);
         } catch {
           res.writeHead(400).end("invalid subtree or destination");
           return;
@@ -502,13 +513,13 @@ const server = http.createServer(async (req, res) => {
           res.writeHead(413).end("destination too large");
           return;
         }
-        const moved = commitRefile(file, current, Buffer.from(result.destination), inbox, Buffer.from(result.inbox));
+        const moved = commitRefile(file, current, Buffer.from(result.destination), sourceFile, sourceDoc, Buffer.from(result.inbox));
         if (!moved) {
           res.writeHead(409).end("refile conflict");
           return;
         }
         watchedVersions.set(file, moved.version);
-        watchedVersions.set(inboxPath, moved.inboxVersion);
+        watchedVersions.set(sourceFile, moved.inboxVersion);
         broadcastChange();
         res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ...moved, ...result }));
         return;

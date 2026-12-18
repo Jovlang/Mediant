@@ -126,7 +126,7 @@ describe("Documents", () => {
     change("task-state", "TODO");
     change("dead", "10/02/2027");
     el("dialog").dispatchEvent(new Event("cancel"));
-    const captured = "* Notes\n* Tasks\n** TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
+    const captured = "* Notes\n* TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured));
     add();
     expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
@@ -134,6 +134,33 @@ describe("Documents", () => {
     change("title", "Journal");
     el("dialog").dispatchEvent(new Event("cancel"));
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured + "* Journal\n"));
+  });
+
+  it("files from the agenda after a planning edit shifts the destination", async () => {
+    await loadStatic("* TODO Concert\n** Programme\n* Archive\n");
+    click(".item-title");
+    const destination = el<HTMLSelectElement>("#inbox-destination");
+    expect([...destination.options].map(option => option.textContent)).toEqual([
+      "Mediant.org › Top level", "Mediant.org › Archive",
+    ]);
+    destination.selectedIndex = 1;
+    change("dead", "10/02/2027");
+    click(".inbox-file");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(
+      "* Archive\n** TODO Concert\nDEADLINE: <2027-02-10 Wed>\n*** Programme\n"));
+  });
+
+  it("chooses a parent on creation and files the note back at the root from Documents", async () => {
+    await loadStatic("* Project\n* Other\n");
+    click(".add-item-btn");
+    change("title", "Notes");
+    el<HTMLSelectElement>("#inbox-destination").selectedIndex = 1;
+    el("dialog").dispatchEvent(new Event("cancel"));
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n** Notes\n* Other\n"));
+    click(".documents-link");
+    click('.document-edit[aria-label$="· Notes"]');
+    click(".inbox-file");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n* Other\n* Notes\n"));
   });
 
   it("switches views with 1–3 without intercepting typing or browser shortcuts", async () => {
@@ -198,7 +225,6 @@ describe("Documents", () => {
     await loadStatic("* Project\n** TODO Call\n* Archive\nOld notes\n");
     click(".inbox-link");
     click(".inbox-row");
-    click("#add-type-move");
     el<HTMLSelectElement>("#inbox-destination").selectedIndex = 1;
     click(".inbox-file");
     await vi.waitFor(() => expect(document.body.inert).toBe(false));

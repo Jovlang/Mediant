@@ -62,7 +62,7 @@ describe("source documents", () => {
     expect(doc.elements[4].parentItem?.number).toBe(4);
     expect(doc.elements[6].container?.parent?.name).toBe("quote");
     expect(parseOrg(source)[1].timestamps.map(ts => ts.origin?.context)).toEqual(["item"]);
-    expect(appendAgendaItemToSource(source, "* TODO Capture")).toBe(source.replace("* End", "** TODO Capture\n* End"));
+    expect(appendAgendaItemToSource(source, "* TODO Capture")).toBe(source + "\n* TODO Capture\n");
   });
 
   it("preserves object syntax that the agenda cannot interpret", () => {
@@ -130,8 +130,8 @@ describe("source documents", () => {
     const doc = parseDocument(src);
     expect(doc.unclosed.map(c => c.name)).toEqual(["example"]);
     const output = appendAgendaItemToSource(src, "* TODO Captured");
-    expect(output).toBe(src.replace("** TODO Real", "** TODO Captured\r\n** TODO Real"));
-    expect(parseOrg(output).map(e => e.title)).toEqual(["Tasks", "Captured", "Real"]);
+    expect(output).toBe("* TODO Captured\r\n" + src);
+    expect(parseOrg(output).map(e => e.title)).toEqual(["Captured", "Tasks", "Real"]);
   });
 
   it("preserves malformed and unsupported ranges on the same line", () => {
@@ -260,8 +260,8 @@ it("keeps a leading BOM outside first-line syntax and edit spans", () => {
 it("keeps panel captures and renamed subtrees visible with literal COMMENT titles", () => {
   const draft = { ...fields, title: "COMMENT plan", priority: "[#A]" };
   const captured = appendAgendaItemToSource("", formatCapture(draft, 1));
-  expect(captured).toContain("** TODO [#A] ,COMMENT plan");
-  expect(parseOrg(captured)[1].title).toBe(",COMMENT plan");
+  expect(captured).toBe("* TODO [#A] ,COMMENT plan\n");
+  expect(parseOrg(captured)[0].title).toBe(",COMMENT plan");
   const source = "* TODO Real\n** TODO Child";
   const renamed = editEntryFields(source, 1, draft, fields);
   expect(parseOrg(renamed).map(entry => entry.title)).toEqual([",COMMENT plan", "Child"]);

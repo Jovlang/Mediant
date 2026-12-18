@@ -82,6 +82,25 @@ it("recovers a pending demotion with an incomplete active date and keeps plannin
   ]));
 });
 
+it("restores the chosen parent and uses its document line endings", async () => {
+  source = "* Project\r\n* TODO Other\r\n";
+  await boot();
+  el(".add-item-btn").click();
+  const location = el<HTMLSelectElement>("#inbox-destination");
+  location.selectedIndex = 1;
+  location.dispatchEvent(new Event("change", { bubbles: true }));
+  type("#add-title", "Rehearsal");
+  window.dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(async () => expect(await stored()).toHaveLength(1));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLSelectElement>("#inbox-destination").selectedIndex).toBe(1);
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toBe("* Project\r\n** Rehearsal\r\n* TODO Other\r\n"));
+});
+
 it("persists incomplete capture during typing, flushes on pagehide and scopes it to the target", async () => {
   await boot();
   el(".add-item-btn").click();
@@ -111,7 +130,7 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   el(".draft-actions button").click();
   await vi.waitFor(async () => expect(await stored()).toEqual([]));
   expect(writes).toHaveLength(1);
-  expect(source).toContain("** TODO New task");
+  expect(source).toContain("* TODO New task");
 });
 
 it("keeps the editor on a network failure and retries only on request", async () => {
@@ -174,7 +193,7 @@ it("restores the edited section after restart without exposing or replacing anot
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(el<HTMLDialogElement>("dialog").open).toBe(false));
   expect(source).toContain(disk);
-  expect(source).toContain("** TODO My version");
+  expect(source).toContain("* TODO My version");
   expect(source).toContain("Keep me");
   expect(source.match(/:ID: existing/g)).toHaveLength(1);
   expect(source.match(/TODO Child/g)).toHaveLength(1);
@@ -247,7 +266,7 @@ it("restores a legacy event without applying its hidden task default", async () 
   expect(el<HTMLInputElement>("#add-when").value).toBe(draft.form.when);
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain("* Events\n** Dentist\n<2027-02-12 Fri 12:00>"));
+  await vi.waitFor(() => expect(source).toContain("* Dentist\n<2027-02-12 Fri 12:00>"));
 });
 
 it("restores selected event weekdays and waits for explicit submission", async () => {

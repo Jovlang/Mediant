@@ -571,54 +571,26 @@ function appendAt(doc: OrgDocument, at: number, text: string): string {
 export function appendOrgTextToSource(source: string, orgText: string): string {
   return appendAt(parseDocument(source), source.length, orgText);
 }
-export function appendOrgTextUnderHeading(source: string, heading: "Tasks" | "Events", orgText: string): string {
-  const child = parseDocument(orgText).headings[0];
-  if (!child) return source;
-  return appendChildUnderTopLevelHeading(source, heading, "**" + orgText.slice(child.line.start + child.level));
-}
-export function appendAgendaItemToSource(source: string, orgText: string): string {
+export function appendAgendaItemToSource(source: string, orgText: string, parentLine: number | null = null): string {
   const entry = parseDocument(orgText).headings[0];
-  if (entry && !entry.status && !entry.stamps.length) {
-    const doc = parseDocument(source);
-    const tail = doc.unclosed.find(c => c.open.start >= (doc.headings.at(-1)?.line.start ?? 0));
-    const at = tail ? doc.headings.filter(h => h.level === 1).at(-1)?.line.start ?? tail.open.start : source.length;
-    return appendAt(doc, at, "*" + orgText.slice(entry.line.start + entry.level));
-  }
-  const heading = entry?.status ? "Tasks" : "Events";
-  return appendOrgTextUnderHeading(source, heading, orgText);
-}
-function appendChildUnderTopLevelHeading(source: string, heading: string, child: string): string {
+  if (!entry) return source;
   const doc = parseDocument(source);
-  const parent = doc.headings.find(h => h.level === 1 && !h.status && slice(source, h.title) === heading);
-  const end = parent?.subtreeEnd ?? source.length;
+  const heading = orgText.slice(entry.line.start + entry.level);
+  if (parentLine !== null) {
+    const parent = atLine(doc, parentLine);
+    if (!parent || parent.commented || doc.unclosed.length) throw new Error("Invalid capture destination");
+    return appendAt(doc, parent.subtreeEnd, "*".repeat(parent.level + 1) + heading);
+  }
+  // A trailing unclosed block would swallow a new heading at EOF.
   const tail = doc.unclosed.find(c => c.open.start >= (doc.headings.at(-1)?.line.start ?? 0));
-  // An unterminated block at EOF would swallow the capture. Insert before
-  // the affected subtree when possible. Never add a closing marker for it.
-  if (end === source.length && tail) {
-    let owner = doc.headings.at(-1);
-    if (owner && parent && owner.line.start >= parent.line.start) {
-      while (owner.parent && owner.parent !== parent) owner = owner.parent;
-      if (owner.parent === parent) return appendAt(doc, owner.line.start, child);
-    }
-    while (owner?.parent) owner = owner.parent;
-    const at = owner?.line.start ?? doc.unclosed[0].open.start;
-    return appendAt(doc, at, "* " + heading + doc.eol + child);
-  }
-  return parent ? appendAt(doc, end, child) : appendAt(doc, end, "* " + heading + doc.eol + child);
+  const at = tail ? doc.headings.filter(h => h.level === 1).at(-1)?.line.start ?? tail.open.start : source.length;
+  return appendAt(doc, at, "*" + heading);
 }
-export function appendQuickCaptureToTasks(source: string, rawText: string): string {
-  const capture = parseQuickCapture(rawText, true);
-  return capture ? appendChildUnderTopLevelHeading(source, "Tasks", capture.text) : source;
-}
-
 export function appendQuickCapture(source: string, capture: NonNullable<ReturnType<typeof parseQuickCapture>>) {
-  if (capture.target !== "inbox") return appendChildUnderTopLevelHeading(source, capture.target, capture.text);
-  const doc = parseDocument(source);
-  if (doc.unclosed.length) return source;
-  return appendAt(doc, source.length, capture.text);
+  return appendAgendaItemToSource(source, capture.text);
 }
 
-export function parseQuickCapture(rawText: string, forceTask = false) {
+export function parseQuickCapture(rawText: string) {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
   let status = statusPrefix?.[1] ?? "";
@@ -667,9 +639,8 @@ export function parseQuickCapture(rawText: string, forceTask = false) {
   if (!heading) return null;
   const priorityStr = priority ? `[#${priority}] ` : "";
   const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
-  const task = forceTask || status || dates.has(":s") || dates.has(":d");
-  const target = task ? "Tasks" : dates.has(":a") ? "Events" : "inbox";
-  const prefix = task ? "** " + (status || "TODO") + " " : target === "Events" ? "** " : "* ";
+  const task = status || dates.has(":s") || dates.has(":d");
+  const prefix = task ? "* " + (status || "TODO") + " " : "* ";
   const lines = [`${prefix}${priorityStr}${heading}${tagsStr}`];
   const planning = [];
   if (dates.has(":s")) planning.push(`SCHEDULED: ${dates.get(":s")}`);
@@ -680,7 +651,7 @@ export function parseQuickCapture(rawText: string, forceTask = false) {
     lines.push(":PROPERTIES:", ":WAITING_FOR: " + waitingFor, ":END:");
   }
   if (dates.has(":a")) lines.push(dates.get(":a")!);
-  return { target, text: lines.join("\n") } as const;
+  return { text: lines.join("\n") } as const;
 }
 
 function sanitizeQuickCaptureHeading(rawText: string): string {
@@ -702,6 +673,26 @@ export type RefileAction =
 export function deleteSubtree(source: string, number: number) {
   const h = atLine(parseDocument(source), number);
   return h ? applyEdits(source, [{ start: h.line.start, end: h.subtreeEnd, text: "" }]) : source;
+}
+
+export function moveWithinSource(source: string, number: number, action: RefileAction) {
+  if (action.kind !== "move") throw new Error("Expected move");
+  const doc = parseDocument(source);
+  const root = atLine(doc, number);
+  if (!root) throw new Error("Invalid heading");
+  const remaining = applyEdits(source, [{ start: root.line.start, end: root.subtreeEnd, text: "" }]);
+  let parent = action.parent;
+  if (parent !== null) {
+    const target = atLine(doc, parent);
+    if (!target || target.commented) throw new Error("Invalid parent");
+    const offset = target.line.start;
+    if (offset >= root.line.start && offset < root.subtreeEnd) throw new Error("Cyclic move");
+    const start = offset < root.line.start ? offset : offset - (root.subtreeEnd - root.line.start);
+    const mapped = parseDocument(remaining).headings.find(h => h.line.start === start);
+    if (!mapped) throw new Error("Parent changed");
+    parent = mapped.line.number;
+  }
+  return refileSubtree(source, number, remaining, { kind: "move", parent }).destination;
 }
 
 /** Both outputs are calculated against the same pair of immutable snapshots. */

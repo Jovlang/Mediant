@@ -81,6 +81,25 @@ describe("server/cli.mjs", () => {
     expect(existsSync(path.join(dir, ".mediant-refile"))).toBe(false);
   });
 
+  it("files between ordinary documents only with a valid source name and both versions", async () => {
+    const server = await startServerInDirectory({
+      "a.org": "* TODO Concert\n<2027-02-12 Fri>\n** Music\n* Keep\n",
+      "b.org": "* Project\n",
+    });
+    const { files: [a, b] } = await (await fetch(server.url("/api/source"))).json();
+    const move = (sourcePath, sourceVersion) => fetch(server.url("/api/refile"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourcePath, sourceVersion, path: b.path, version: b.version,
+        line: 1, action: { kind: "move", parent: 1 } }),
+    });
+    expect((await move("../a.org", a.version)).status).toBe(400);
+    expect((await move(a.path, "stale")).status).toBe(409);
+    expect((await move(a.path, a.version)).status).toBe(200);
+    expect(await fs.readFile(path.join(server.dirPath, a.path), "utf8")).toBe("* Keep\n");
+    expect(await fs.readFile(path.join(server.dirPath, b.path), "utf8")).toBe(
+      "* Project\n** TODO Concert\n<2027-02-12 Fri>\n*** Music\n");
+  });
+
   it("detects an external inbox edit between replacements and flags the partial move", async () => {
     const preload = `
       import fs from "node:fs";

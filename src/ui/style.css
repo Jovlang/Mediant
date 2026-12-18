@@ -2001,62 +2001,6 @@ body:has(.add-panel[open]) {
   }
 }
 
-.add-radio-group {
-  display: flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-  gap: 0.15rem;
-  width: max-content;
-  padding: 0.15rem;
-  border: 1px solid color-mix(in srgb, var(--border) 24%, transparent);
-  border-radius: 0.6rem;
-  background: color-mix(in srgb, var(--bg-card) 66%, var(--bg-panel));
-}
-
-.add-radio-group input[type="radio"] {
-  display: none;
-}
-
-.add-radio-label {
-  min-height: 1.95rem;
-  padding: 0.35rem 0.72rem;
-  font-size: 0.8125rem;
-  border: 1px solid transparent;
-  border-radius: 0.45rem;
-  cursor: pointer;
-  color: var(--text-dim);
-  line-height: 1.2;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.add-radio-group input[type="radio"]:checked + .add-radio-label {
-  background: var(--bg-card);
-  border-color: color-mix(in srgb, var(--border-today) 24%, var(--border));
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-}
-
-.add-radio-group input[name="add-priority"][value=""]:checked + .add-radio-label {
-  background: color-mix(in srgb, var(--border) 45%, transparent);
-  border-color: color-mix(in srgb, var(--border) 72%, transparent);
-  color: var(--text-dim);
-}
-
-.add-radio-group input[value="A"]:checked + .add-radio-label {
-  background: #dc2626;
-  border-color: #dc2626;
-}
-
-.add-radio-group input[value="B"]:checked + .add-radio-label {
-  background: #d97706;
-  border-color: #d97706;
-}
-
-.add-radio-group input[value="C"]:checked + .add-radio-label {
-  background: #2563eb;
-  border-color: #2563eb;
-}
-
 .priority-stepper {
   display: inline-grid;
   grid-template-columns: 2.05rem minmax(4.85rem, auto) 2.05rem;
@@ -2651,12 +2595,12 @@ body:has(.add-panel[open]) {
 .inbox-row:is(:hover, :focus-visible) .inbox-title { color: var(--border-today); }
 .inbox-row small { color: var(--text-dim); font-size: .85rem; }
 .inbox-description { display: block; white-space: pre-wrap; font-size: .92rem; }
-.add-panel:not(.is-clarifying) .inbox-file,
-.add-panel:not(.is-moving) .inbox-destination,
-.add-panel.is-moving .add-form > .add-section:not(.add-section-details),
-.add-panel.is-moving .add-section-details > .add-field:not(:has(#add-type-move), .inbox-destination) {
+.add-panel.is-recovering .inbox-file,
+.add-panel.is-recovering.is-editing .inbox-destination {
   display: none;
 }
+.inbox-destination { margin-top: 1rem; }
+.inbox-destination select { max-width: 100%; }
 
 /* Document outline */
 .documents {

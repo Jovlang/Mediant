@@ -988,11 +988,11 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
   it.each(SUPPORTED_LOCALES)("accepts the quick capture examples in %s", locale => {
     setLocale(locale);
     const task = parseQuickCapture(t("helpTaskExample"));
-    expect(task?.target).toBe("Tasks");
+    expect(task?.text).toMatch(/^\* /);
     expect(task?.text).toContain("SCHEDULED:");
     expect(task?.text).toContain("DEADLINE:");
     const event = parseQuickCapture(t("helpEventExample"));
-    expect(event?.target).toBe("Events");
+    expect(event?.text).toMatch(/^\* /);
     expect(event?.text).toContain("12:00");
     expect(parseQuickCapture(t("helpWaitingExample"))?.text).toContain(":WAITING_FOR:");
   });

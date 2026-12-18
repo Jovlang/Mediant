@@ -7,8 +7,7 @@
 
 ;;; Commentary:
 
-;; Registers org-capture templates that append entries to the Tasks and
-;; Events sections of a Mediant.org file.
+;; Registers org-capture templates that append top-level headings to Mediant.org.
 ;;
 ;; Templates:
 ;;   t  Task                         — choose a status for an undated task
@@ -67,37 +66,37 @@ PROMPT overrides the default minibuffer prompt."
   (let ((mediant-file (expand-file-name "Mediant.org" org-directory)))
     (dolist (template
            `(("t" "Task" entry
-              (file+headline ,mediant-file "Tasks")
+              (file ,mediant-file)
               (function mediant--capture-task))
              ("d" "Task with deadline" entry
-              (file+headline ,mediant-file "Tasks")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (mediant--capture-task "DEADLINE"))))
              ("s" "Scheduled task" entry
-              (file+headline ,mediant-file "Tasks")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (mediant--capture-task "SCHEDULED"))))
              ;; Note: DEADLINE and SCHEDULED must be on the same line (separated
              ;; by a space), in that order, for Mediant (and Org agenda) to
              ;; parse them as planning info.
              ("b" "Scheduled task with deadline" entry
-              (file+headline ,mediant-file "Tasks")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (mediant--capture-task "DEADLINE" "SCHEDULED"))))
              ("e" "Event" entry
-              (file+headline ,mediant-file "Events")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp nil "Event: ") "\n"))))
              ("w" "Weekly event" entry
-              (file+headline ,mediant-file "Events")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1w" "Weekly: ") "\n"))))
              ("m" "Monthly event" entry
-              (file+headline ,mediant-file "Events")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1m" "Monthly: ") "\n"))))
              ("y" "Yearly event" entry
-              (file+headline ,mediant-file "Events")
+              (file ,mediant-file)
               (function ,(lambda ()
                            (concat "* %?\n" (mediant--read-timestamp "+1y" "Yearly: ") "\n"))))))
       (add-to-list 'org-capture-templates template t))))

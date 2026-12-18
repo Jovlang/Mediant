@@ -1,16 +1,21 @@
 # Server API
 
-In server mode, Mediant exposes three endpoints on top of the static UI.
+In server mode, Mediant exposes the following endpoints on top of the static UI.
 
 | Method | Path | Single-file target | Directory target |
 | ------ | ---- | ------------------ | ---------------- |
 | `GET` | `/api/source` | Returns `{ content, version }` | Returns `{ files: [{ path, content, version }], inbox }` |
 | `PUT` | `/api/source` | Saves `{ content, version }` | Saves one file using `{ path, content, version }` |
+| `POST` | `/api/refile` | Moves a subtree from the sibling Inbox | Moves a subtree between loaded files |
 | `GET` | `/api/events` | Streams source changes | Streams changes to files and directory membership |
 
-In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing inbox with an empty version. In both modes, `version` is the lowercase hexadecimal SHA-256 digest of the file’s exact bytes, including any UTF-8 BOM and original line endings. An empty file has the SHA-256 digest of zero bytes. The empty string denotes a missing file. Send back the version from the last GET or successful PUT for that filename.
+In directory mode, `path` is the top-level filename and `inbox` is `"Mediant.org"`. A client can create a missing `Mediant.org` or `inbox.org` with an empty version. In both modes, `version` is the lowercase hexadecimal SHA-256 digest of the file’s exact bytes, including any UTF-8 BOM and original line endings. An empty file has the SHA-256 digest of zero bytes. The empty string denotes a missing file. Send back the version from the last GET or successful PUT for that filename.
 
 The server checks the current bytes on disk before saving. It stages changes beside the destination and atomically replaces the file, preserving its permission bits. This requires write access to the containing directory. An explicitly selected symlink keeps pointing to its target. Directory mode skips symlinks. Saving unchanged content leaves the file in place.
+
+## Filing a subtree
+
+For moves within one file the browser uses a single versioned PUT. For a move between files, POST to `/api/refile` with `sourcePath` (defaults to `inbox.org`), `path` (destination), `line` (source heading), `action` such as `{"kind":"move","parent":null}` and both versions (`sourceVersion` and destination `version`). A parent is either a one-based heading line or `null` for the root. The legacy response fields `inboxVersion` and `inbox` refer to the source version and remaining text. The response includes the updated source and destination texts and versions. Check [interrupted moves](BROWSER.md#interrupted-moves) before retrying a partial write.
 
 ## Read and save a file
 
@@ -40,7 +45,7 @@ For a missing directory inbox, send `{"path":"Mediant.org","content":"* Tasks\n"
 | --- | --- |
 | 200 PUT | JSON `{ version, combined }`. Keep the returned version for the next save to that file. Both values are strings. |
 | 400 PUT | Plain text. Check JSON syntax, string fields and the directory filename. Paths must be basenames ending in `.org` without NUL characters. |
-| 404 PUT | `source file not found`. Only the inbox can be created in directory mode. Version comparison happens first. |
+| 404 PUT | `source file not found`. Only `Mediant.org` and `inbox.org` can be created in directory mode. Version comparison happens first. |
 | 409 PUT | JSON `{ version }` with the current disk version. Fetch the latest snapshot and reconcile edits before retrying. |
 | 500 GET or PUT | Plain text beginning with `read failed:` or `write failed:`. Check filesystem access. |
 

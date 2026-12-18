@@ -13,24 +13,24 @@ Choose a key, answer the prompts, then type the title at the cursor. Finish with
 
 For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING SOMEDAY | DONE CANCELLED` near the top of each relevant Org file. This is an optional Org setting. Mediant recognises the six keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
 
-The templates registered are:
+All templates append top-level headings to `Mediant.org`.
 
-| Key | Name                        | Target section | Planning |
-| --- | --------------------------- | -------------- | -------- |
-| `t` | Task                         | Tasks         | none |
-| `d` | Task with deadline           | Tasks         | `DEADLINE:` |
-| `s` | Scheduled task               | Tasks         | `SCHEDULED:` |
-| `b` | Scheduled task with deadline | Tasks         | `DEADLINE: … SCHEDULED:` |
-| `e` | Event                        | Events        | standalone active timestamp |
-| `w` | Weekly event                 | Events        | repeating timestamp (`+1w`) |
-| `m` | Monthly event                | Events        | repeating timestamp (`+1m`) |
-| `y` | Yearly event                 | Events        | repeating timestamp (`+1y`) |
+| Key | Name                        | Planning |
+| --- | --------------------------- | -------- |
+| `t` | Task                         | none |
+| `d` | Task with deadline           | `DEADLINE:` |
+| `s` | Scheduled task               | `SCHEDULED:` |
+| `b` | Scheduled task with deadline | `DEADLINE: … SCHEDULED:` |
+| `e` | Event                        | standalone active timestamp |
+| `w` | Weekly event                 | repeating timestamp (`+1w`) |
+| `m` | Monthly event                | repeating timestamp (`+1m`) |
+| `y` | Yearly event                 | repeating timestamp (`+1y`) |
 
 All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `NEXT`, `WAITING`, `SOMEDAY`, `DONE`, or `CANCELLED`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
 
-For `b`, enter the deadline first and the scheduled date second. Both planning fields share one line. Event templates skip the status prompt. Dates can include a start time and an optional end time. For example, a weekly event under `* Events` can look like this:
+For `b`, enter the deadline first and the scheduled date second. Both planning fields share one line. Event templates skip the status prompt. Dates can include a start time and an optional end time. This example shows a weekly event.
 
 ```org
-** Rehearsal
+* Rehearsal
 <2026-12-15 Tue 18:00-20:00 +1w>
 ```
