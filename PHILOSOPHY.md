@@ -120,6 +120,18 @@ For each combination, Mediant should define what appears in the agenda, when rem
 
 Users should be free to express the complexity of their lives without having to design the system that manages it.
 
+## 12. Complexity belongs where it originates
+
+A simple commitment should be simple to record. A complex commitment should be possible to describe accurately.
+
+A dentist's appointment on Tuesday may need only a title and a date.
+
+You can still be considering whether to apply to a music programme while already waiting for a reply from your singing teacher. The application deadline belongs with the decision to apply. A separate WAITING heading under it lets you track the reply. When the teacher answers, you can mark that heading DONE and leave the decision open.
+
+Familiar concepts can describe many situations. Each new combination should make sense to someone who already understands its parts.
+
+Mediant should never require users to simplify their intentions to accommodate the limitations of the application.
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
