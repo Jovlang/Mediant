@@ -19,8 +19,8 @@ describe("i18n", () => {
     expect(t("save")).toBe("Lagre");
     expect(t("delete")).toBe("Slett");
     expect(t("typeTodo")).toBe("Oppgave");
-    expect(t("summonWhen")).toBe("+ Dato");
-    expect(t("when")).toBe("Dato");
+    expect(t("summonWhen")).toBe("+ Skjer");
+    expect(t("when")).toBe("Skjer");
     expect(getLocale()).toBe("nb");
   });
 
