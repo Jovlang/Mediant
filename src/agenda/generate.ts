@@ -27,6 +27,7 @@ import {
   currentTaskOccurrence,
   closingEndpoint,
   formatYMD,
+  hasRemainingEvent,
   expandOccurrences,
   isDateOnly,
   toDate,
@@ -131,8 +132,8 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
     if (isClosedTask(entry.todo)) continue;
     for (const plan of entry.planning) {
       if (plan.kind !== "deadline") continue;
-      const occurrence = findNextOccurrence(entry, plan.timestamp, today);
-      if (occurrence === null) continue;
+      const occurrence = outstandingPlan(entry, plan.timestamp);
+      if (!occurrence || occurrence.date < today) continue;
       const daysUntil = diffCalendarDays(occurrence.date, today);
       results.push({
         entry,
@@ -165,8 +166,8 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
     if (entry.todo !== "NEXT" && entry.todo !== "TODO" && entry.todo !== "WAITING") continue;
 
     for (const plan of entry.planning) {
-      const occurrence = findLatestPastPlanningOccurrence(entry, plan.timestamp, today);
-      if (occurrence === null) continue;
+      const occurrence = outstandingPlan(entry, plan.timestamp);
+      if (!occurrence || occurrence.date >= today) continue;
       const daysOverdue = diffCalendarDays(today, occurrence.date);
       results.push({
         entry,
@@ -205,15 +206,17 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date): U
     if (entry.timestamps.length || entry.planning.length) {
       if (isClosedTask(entry.todo)) continue;
       // Past plans already have an overdue row, except for possibilities.
-      if (entry.planning.length && entry.todo !== "SOMEDAY") continue;
-      if (entry.planning.some(p => findNextOccurrence(entry, p.timestamp, today))) continue;
+      if (entry.planning.some(p => {
+        const plan = outstandingPlan(entry, p.timestamp);
+        return plan && (entry.todo !== "SOMEDAY" || plan.date >= today);
+      })) continue;
       if (entry.timestamps.some(ts => {
         if (!ts.repeater && !ts.rule) return (ts.endDate ?? ts.date) >= day;
         const until = ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil;
         if (!until) return true;
         const end = closingEndpoint(ts);
         const span = end ? diffCalendarDays(toDate(end), toDate(ts)) : 0;
-        return !!findNextOccurrence(entry, ts, addDays(today, -span));
+        return hasRemainingEvent(ts, addDays(today, -span), until, ts.exceptions ?? entry.exceptions);
       })) continue;
     }
     results.push({ entry, section: sections[entry.todo] });
@@ -249,14 +252,18 @@ function collectOccurrences(
   // Include earlier openings whose last day can still reach the window.
   const closing = closingEndpoint(ts);
   const span = closing ? diffCalendarDays(toDate(closing), toDate(ts)) : 0;
-  const occurrences = expandOccurrences(
-    ts,
-    ts.exceptions ?? entry.exceptions,
-    addDays(rangeStart, -span),
-    rangeEnd,
-    ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
-  );
+  const start = addDays(rangeStart, -span);
+  const planning = category === "scheduled" || category === "deadline";
+  let occurrences: OccurrenceInstance[];
+  if (planning && (ts.repeater || ts.taskRule)) {
+    occurrences = [];
+    outstandingPlan(entry, ts, occurrences);
+  } else {
+    occurrences = expandOccurrences(ts, ts.exceptions ?? entry.exceptions, start, rangeEnd,
+      ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil);
+  }
   for (const occ of occurrences) {
+    if (occ.date < start || occ.date > rangeEnd) continue;
     const first = diffCalendarDays(occ.date, rangeStart);
     const item = buildAgendaItem(entry, ts, category, occ);
     for (let i = Math.max(0, first); i <= first + span && i < days.length; i++) {
@@ -284,93 +291,15 @@ function collectOccurrences(
   }
 }
 
-const PLANNING_SEARCH_INITIAL_DAYS = 366;
-const PLANNING_SEARCH_MAX_DAYS = 366 * 20;
-
-function findNextOccurrence(
-  entry: OrgEntry,
-  ts: OrgTimestamp,
-  today: Date,
-): OccurrenceInstance | null {
-  if (ts.taskRule) {
-    const current = currentTaskOccurrence(ts);
-    return current && current.date >= today ? current : null;
+// Planning represents the stored obligation. Only an explicit skip exposes
+// its successor. Calendar events continue to expand over the visible range.
+function outstandingPlan(entry: OrgEntry, ts: OrgTimestamp, slots?: OccurrenceInstance[]) {
+  if (ts.repeater || ts.taskRule) {
+    const plan = ts.seriesUntil === undefined ? { ...ts, seriesUntil: entry.seriesUntil } : ts;
+    return currentTaskOccurrence(plan, slots, ts.exceptions ?? entry.exceptions);
   }
-  if (!ts.repeater && !ts.rule) {
-    const dueDate = toDate(ts);
-    return diffCalendarDays(dueDate, today) >= 0
-      ? { date: dueDate, startTime: ts.startTime, endTime: ts.endTime, baseDate: ts.date, baseStartMinutes: null, override: null, note: null }
-      : null;
-  }
-
-  let windowDays = PLANNING_SEARCH_INITIAL_DAYS;
-  while (windowDays <= PLANNING_SEARCH_MAX_DAYS) {
-    const rangeEnd = endOfDay(addDays(today, windowDays - 1));
-    const occurrences = expandOccurrences(
-      ts,
-      ts.exceptions ?? entry.exceptions,
-      today,
-      rangeEnd,
-      ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
-    );
-    const visible = occurrences.filter((occ) => occ.override?.kind !== "cancelled");
-    if (visible.length > 0) return earliestOccurrence(visible);
-    windowDays *= 2;
-  }
-
-  return null;
-}
-
-function findLatestPastPlanningOccurrence(
-  entry: OrgEntry,
-  ts: OrgTimestamp,
-  today: Date,
-): OccurrenceInstance | null {
-  if (ts.taskRule) {
-    const current = currentTaskOccurrence(ts);
-    return current && current.date < today ? current : null;
-  }
-  const yesterdayEnd = new Date(today.getTime() - 1);
-
-  if (!ts.repeater && !ts.rule) {
-    const dueDate = toDate(ts);
-    return diffCalendarDays(dueDate, today) < 0
-      ? { date: dueDate, startTime: ts.startTime, endTime: ts.endTime, baseDate: ts.date, baseStartMinutes: null, override: null, note: null }
-      : null;
-  }
-
-  let windowDays = PLANNING_SEARCH_INITIAL_DAYS;
-  while (windowDays <= PLANNING_SEARCH_MAX_DAYS) {
-    const rangeStart = addDays(today, -windowDays);
-    const occurrences = expandOccurrences(
-      ts,
-      ts.exceptions ?? entry.exceptions,
-      rangeStart,
-      yesterdayEnd,
-      ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil,
-    );
-    const visible = occurrences.filter((occ) => occ.override?.kind !== "cancelled");
-    if (visible.length > 0) return latestOccurrence(visible);
-    windowDays *= 2;
-  }
-
-  return null;
-}
-
-function earliestOccurrence(occurrences: readonly OccurrenceInstance[]): OccurrenceInstance {
-  let earliest = occurrences[0];
-  for (let i = 1; i < occurrences.length; i++) {
-    if (occurrences[i].date < earliest.date) earliest = occurrences[i];
-  }
-  return earliest;
-}
-
-function latestOccurrence(occurrences: readonly OccurrenceInstance[]): OccurrenceInstance {
-  let latest = occurrences[0];
-  for (let i = 1; i < occurrences.length; i++) {
-    if (occurrences[i].date > latest.date) latest = occurrences[i];
-  }
-  return latest;
+  return { date: toDate(ts), startTime: ts.startTime, endTime: ts.endTime, baseDate: ts.date,
+    baseStartMinutes: null, override: null, note: null };
 }
 
 function buildAgendaItem(
@@ -450,10 +379,6 @@ function addDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setDate(result.getDate() + days);
   return result;
-}
-
-function endOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 }
 
 /**

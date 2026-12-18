@@ -90,11 +90,11 @@ Meet <2026-04-21 9:00 +1w> and review <2026-04-23 Thu 14:30>.
 
 The numeric date is authoritative. Weekday names are optional. Times may use a one- or two-digit hour. Mediant validates calendar dates, clock values and the whole repeater before projecting a row. A malformed repeater cannot turn a repeating appointment into a one-off. Warnings such as `-2d` remain in the source. Browser reminder timing follows the notification setting.
 
-The supported recurrence units are days, weeks, months and years. Agenda display steps forward from the base for all three marks. On completion, `+` advances one interval, `++` advances to the next future slot, and `.+` starts from the current local date or time. Monthly stepping clamps to the target month's last day and continues from that day. A yearly step from February 29 into a common year lands on March 1.
+The supported recurrence units are days, weeks, months and years. Active timestamps outside planning expand across the calendar for all three marks, regardless of task status. Mediant Web projects just the outstanding slot of a repeating planning date plus any skipped slots leading up to it. An overdue slot stays outstanding until completion or an explicit skip. On completion of a repeating plan, `+` advances one interval, `++` advances to the next future slot, and `.+` starts from the current local date or time. Monthly stepping clamps to the target month's last day and continues from that day. A yearly step from February 29 into a common year lands on March 1.
 
 ### Timestamp ranges spanning days
 
-`<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows every day through the closing date, with a position such as (2/4) even when the opening falls outside the view. The range gets one reminder, an hour before the opening time or at 09:00 on the first day for an all-day event. The last row shows the closing time when present. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating range advances both dates together.
+`<2026-04-21 09:00>--<2026-04-24 16:00>` is one range. The calendar shows every day through the closing date, with a position such as (2/4) even when the opening falls outside the view. The range gets one reminder, an hour before the opening time or at 09:00 on the first day for an all-day event. The last row shows the closing time when present. The edit panel exposes **Range end** for an existing range. Editing a field preserves the other endpoint and its formatting. Completing a repeating planning range advances both endpoints together. Event ranges stay in place.
 
 ### Descriptions and checklists
 
@@ -104,11 +104,11 @@ The first direct `#+begin_src description` block provides the description field.
 
 Agenda and editor titles omit recognized active timestamps, including ranges and repeaters. Local title edits keep dates in place. When a rewrite spans an embedded date, the replacement text stays together before the affected dates in the same heading. The dates retain their order and spelling. Dates in code, verbatim text and other protected contexts stay visible.
 
-Click a calendar, deadline or overdue title to open the timestamp that produced that row. The editor shows each date in its own field, including dates outside the visible week. The clicked date appears first among dates of its kind. The title, status, tags, priority, description and checklist belong to the heading. Each date has its own time, repeat setting and optional range end. Occurrence controls apply to the clicked occurrence. The status selector changes the heading keyword. Completion from a repeating row advances that row's series.
+Click a calendar, deadline or overdue title to open the timestamp that produced that row. The editor shows each date in its own field, including dates outside the visible week. The clicked date appears first among dates of its kind. The title, status, tags, priority, description and checklist belong to the heading. Each date has its own time, repeat setting and optional range end. Occurrence controls apply to the clicked occurrence. The status selector changes the heading keyword. Completion from any row advances all repeating planning dates on the heading. If no planning series has a successor, completion sets DONE.
 
 An unchanged document serializes to the original string, including indentation, mixed line endings, trailing spaces and the presence or absence of the final newline. Edits splice the current source at parser-owned UTF-16 ranges. An existing date stays inside its original sentence, list item or planning field. An edit to one series preserves neighboring timestamps even if their text is identical.
 
-Clear a date field in an existing entry to remove that date alone. A task without dates remains in the undated lists. An event without dates stays in the source and disappears from the agenda. **Delete** removes the heading and its own section, including planning, drawers and body text. Every descendant moves up one level, preserving relative nesting and source order. Tags and properties inherited from the removed heading are not copied to descendants. Capture uses the true top-level Tasks or Events subtree.
+Clear a date field in an existing entry to remove that date alone. A task without dates remains in the undated lists. An event without dates stays in the source and disappears from the agenda. **Delete** removes the heading and its own section, including planning, drawers and body text. Every descendant moves up one level, preserving relative nesting and source order. Tags and properties inherited from the removed heading are not copied to descendants. The add panel places tasks and dated entries under the true top-level Tasks or Events subtree and plain headings at the root.
 
 ## Compatibility limits
 
@@ -135,7 +135,7 @@ SCHEDULED: <2026-04-20 Mon 09:00>
 :END:
 ```
 
-A bare `RRULE` on a task applies to exactly one `SCHEDULED` or `DEADLINE` timestamp. It uses the [event rule grammar](#advanced-event-recurrence). Tasks with both planning dates, a two-endpoint planning range or another repeating timestamp are outside this feature. An inline repeater takes precedence. Plain task timestamps and scoped event rules never start task recurrence.
+When planning is present, the bare `RRULE` belongs to the plan, regardless of status. It requires exactly one `SCHEDULED` or `DEADLINE` timestamp. It uses the [event rule grammar](#advanced-event-recurrence). A second planning date or a two-endpoint planning range prevents the rule from applying. A calendar event on the same heading may repeat independently. An inline repeater takes precedence. Plain task timestamps and scoped event rules never start task recurrence.
 
 The stored planning date is the first uncompleted base slot, even if edited by hand to a different weekday. The visual editor aligns new patterns to the first match on or after the entered date.
 
@@ -162,7 +162,7 @@ Plain Org displays the current planning date and completes the task normally. En
 
 The timestamp supplies the local start and optional time range. This event occurs on the last Friday of each month. Plain Org displays the original timestamp. Enable `mediant-org-agenda-mode` to see the series in Emacs.
 
-**Event ownership.** A bare `RRULE` requires exactly one supported active timestamp outside planning on the heading. With multiple timestamps, use the [same per-timestamp prefix as exceptions](#recurrence-exceptions). The final repeater component is empty. A scoped rule takes precedence over the bare key, including when invalid. For example, two identical timestamps can have different schedules.
+**Event ownership.** A bare event `RRULE` requires a single active timestamp and no planning dates. If you add planning to such an event in Mediant Web, the editor gives the event rule a timestamp prefix so it keeps its original meaning. In existing mixed headings, an unprefixed rule is interpreted as a planning rule. With multiple timestamps, use the [same per-timestamp prefix as exceptions](#recurrence-exceptions). The final repeater component is empty. A scoped rule takes precedence over the bare key, including when invalid. For example, two identical timestamps can have different schedules.
 
 ```org
 * Lessons
@@ -173,7 +173,7 @@ The timestamp supplies the local start and optional time range. This event occur
 Studio <2027-01-01 Fri 09:00> and library <2027-01-01 Fri 09:00>
 ```
 
-An inline Org repeater remains authoritative if both are present. Event rules do not expand planning dates, tasks or two-endpoint ranges. See [task completion](#advanced-task-recurrence) for planning dates. Duplicate definitions of the selected rule key, unsupported components, invalid values and repeated components invalidate the entire rule. The underlying Org timestamp retains its ordinary behavior. The editor preserves the property and disables repeat changes on a timestamp with an invalid or conflicting rule. Opening a document never converts its recurrence syntax.
+An inline Org repeater remains authoritative if both are present. Event rules apply to active timestamps on tasks as well as ordinary headings. Planning dates and two-endpoint ranges cannot be expanded by event rules. See [task completion](#advanced-task-recurrence) for planning dates. Duplicate definitions of the selected rule key, unsupported components, invalid values and repeated components invalidate the entire rule. The underlying Org timestamp retains its ordinary behavior. The editor preserves the property and disables repeat changes on a timestamp with an invalid or conflicting rule. Opening a document never converts its recurrence syntax.
 
 **Supported subset of [RFC 5545 §3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10).** Components are case insensitive and semicolon separated, in any order. Every rule requires one `FREQ`. Optional `INTERVAL` is a decimal integer from 1 to 2147483647, default 1. Each BY component accepts a nonempty comma-separated list. Values within a list are alternatives. Different lists must all match.
 

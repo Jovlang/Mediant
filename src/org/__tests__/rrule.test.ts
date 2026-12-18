@@ -19,10 +19,17 @@ describe("RRULE", () => {
     });
   }
 
-  it("keeps conflicting, unsupported, task and ambiguous rules inert", () => {
+  it("keeps an event rule on its calendar when task status changes", () => {
+    for (const status of ["TODO", "DONE", "SOMEDAY"]) {
+      const entries = parseOrg(event(":RRULE: FREQ=DAILY").replace("* ", "* " + status + " "));
+      expect(reminders(entries, date("2027-01-29"), 3)).toHaveLength(3);
+    }
+  });
+
+  it("keeps conflicting, unsupported and ambiguous rules inert", () => {
     const rule = ":RRULE: FREQ=DAILY";
     for (const source of [event(rule + ";UNTIL=20280101"), event(rule + "\n" + rule),
-      event(rule, "<2027-01-29 +1w>"), event(rule).replace("* ", "* TODO "),
+      event(rule, "<2027-01-29 +1w>"),
       event(rule, "<2027-01-29> <2027-02-01>")]) {
       expect(parseOrg(source)[0].timestamps.every(ts => !ts.rule)).toBe(true);
     }

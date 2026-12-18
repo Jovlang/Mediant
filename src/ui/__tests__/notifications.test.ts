@@ -28,6 +28,17 @@ describe("scheduleNotifications", () => {
     vi.stubGlobal("Notification", notificationMock);
   });
 
+  it.each([
+    ["", ["09:00", "12:00", "19:00"]],
+    ["WAITING ", ["09:00", "12:00", "19:00"]],
+    ["SOMEDAY ", ["19:00"]],
+    ["DONE ", ["19:00"]],
+    ["CANCELLED ", []],
+  ] as const)("selects reminders by date role for '%s'", (status, expected) => {
+    const entries = parseOrg("* " + status + "Concert\nSCHEDULED: <2027-02-12 09:00> DEADLINE: <2027-02-12 12:00>\n<2027-02-12 19:00>");
+    expect(reminders(entries, new Date(2027, 1, 12), 1).map(r => r.startTime)).toEqual(expected);
+  });
+
   it("shows a plain all-day event at 09:00 local time without a start-time message", async () => {
     vi.setSystemTime(new Date(2027, 2, 29, 8, 59));
     const { scheduleNotifications } = await import("../notifications.ts");

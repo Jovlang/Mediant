@@ -122,7 +122,7 @@ Clone this repository and add the following to your Emacs configuration:
 
 Org Agenda now interprets Mediant's calendar extensions, including advanced task and event recurrence, individual exceptions, occurrence notes, series cutoffs and anniversary counts.
 
-Completing an RRULE task advances its planning date and restores its active state when another occurrence exists.
+Completing an RRULE task advances its planning date and restores its active state when another occurrence exists. With the mode enabled, marking a task done leaves ordinary event repeaters in place. Emacs still uses Org’s own calendar projection and interval arithmetic for ordinary planning repeaters. Its agenda can show future planning dates that Mediant Web waits to show until completion.
 
 Changes are made in the source buffer. Save your Org file as usual.
 
@@ -345,7 +345,7 @@ Mediant sends a reminder one hour before each timed occurrence, including starts
 
 Reminders follow moved occurrences to their new date and time. `SHOW-YEARS` only changes the displayed title. It has no effect on which reminders are sent or when.
 
-Cancelled occurrences and closed tasks are excluded. Notifications follow the server's local time, independently of agenda filters.
+Skipped occurrences and cancelled headings are silent. **Done** and **Someday** suppress planning reminders. Their calendar events still receive reminders, as do timed dates on headings without a task status. Notifications follow the server's local time, independently of agenda filters.
 
 Anyone with access to the server can subscribe to reminders for its entire document source. Notification titles may appear on device lock screens.
 
@@ -402,7 +402,7 @@ Completing a task hides its planning dates when **Hide completed & skipped** is 
 
 Tap the pencil beside any heading in **Documents**. The agenda opens the same editor. Choose a task status to turn a note or event into a task, or choose **No status** to remove the task keyword. Changes save in place. The heading keeps its dates, checklist, properties and children. Custom task keywords declared in the file are displayed but cannot be changed in the panel.
 
-Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Existing recurrence rules remain in the source, though which rules apply still depends on the status and dates.
+Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Changing status leaves the recurrence rules in place.
 
 Press `a` to start with **Task**, **Event** or **Heading**. Switching presets keeps the dates you entered. New tasks go under **Tasks**, dated headings without a status go under **Events**, and undated headings without a status go at the top level of the capture document.
 
@@ -434,7 +434,21 @@ Ordinary text is enough. The shorthand is a convenience, not a requirement.
 
 ### Repeating tasks
 
-Choose a recurrence pattern and how the task behaves on completion:
+A repeating event appears on every matching calendar date. Completing the associated task leaves those dates alone. To make the work itself repeat, put the interval on **Scheduled** or **Deadline**.
+
+For example, this heading records weekly preparation on Sunday and a rehearsal every Monday.
+
+```org
+* TODO Choir
+SCHEDULED: <2027-01-31 Sun +1w>
+<2027-02-01 Mon 19:00 +1w>
+```
+
+Completing the task from either row moves the preparation to the following Sunday. The rehearsal stays on Monday. Mediant Web shows the outstanding planning date until you complete or skip it. A heading without task status can also carry a planning date, but has no completion button.
+
+If both planning dates repeat, completion advances each according to its own rule. A fixed date stays in place. Changing the status in the editor never advances a date.
+
+Choose how a repeating planning date advances on completion.
 
 - **Keep the rhythm** — advance to the next occurrence, even if it is in the past.
 - **Skip missed dates** — advance to the next future occurrence.

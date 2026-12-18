@@ -211,7 +211,7 @@ it("catches up within two minutes of the due time and drops stale reminders afte
 });
 
 it("rechecks an external edit before sending remaining reminders during a slow delivery", async () => {
-  content += "\n* TODO Other\n<2026-04-21 Tue 00:30>";
+  content += "\n* TODO Other\nSCHEDULED: <2026-04-21 Tue 00:30>";
   const send = vi.fn(async () => {
     content = content.replace("* TODO Other", "* DONE Other").replace("* Review", "* CANCELLED Review");
     await push.tick();
@@ -243,12 +243,12 @@ it("sends all-day openings at 09:00 on their effective day, independently of yea
   vi.setSystemTime(new Date(2026, 3, 21, 9));
   await push.tick();
   expect(send.mock.calls.map(call => JSON.parse(call[1]).title).sort())
-    .toEqual(["Annual", "First", "Moved", "Trip"]);
+    .toEqual(["Annual", "Closed", "First", "Moved", "Trip"]);
   content = content.replace("* Annual", "* Annual\n:PROPERTIES:\n:SHOW-YEARS: t\n:END:");
   await push.tick();
   vi.setSystemTime(new Date(2026, 3, 22, 9));
   await push.tick();
-  expect(send).toHaveBeenCalledTimes(4);
+  expect(send).toHaveBeenCalledTimes(5);
 });
 
 it("only reminds one hour before a timed range opens", () => {

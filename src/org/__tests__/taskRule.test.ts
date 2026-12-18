@@ -107,3 +107,16 @@ it("respects future skips and the exclusive cutoff even after moving past it", (
   expect(reminders(allSkipped, today, 30)).toEqual([]);
   expect(collectOverdueItems(allSkipped, new Date(2026, 4, 7))).toEqual([]);
 });
+
+it("isolates a planning rule and its exceptions from an inline event on the same day", () => {
+  const prefix = "M1-DEADLINE_2026-04-20_0900_1000__-";
+  const source = task(weekly, undefined, ":" + prefix + "EXCEPTION-2026-04-20: cancelled\n") +
+    "\n<2026-04-20 Mon 19:00 +1w>";
+  const entries = parseOrg(source);
+  expect(reminders(entries, new Date(2026, 3, 20), 8).map(r => [r.dateStr, r.startTime])).toEqual([
+    ["2026-04-20", "19:00"], ["2026-04-23", "09:00"], ["2026-04-27", "19:00"],
+  ]);
+  const saved = done(source);
+  expect(saved).toBe(source.replace("<2026-04-20 Mon 09", "<2026-05-04 Mon 09")
+    .replace(prefix, prefix.replace("04-20", "05-04")));
+});

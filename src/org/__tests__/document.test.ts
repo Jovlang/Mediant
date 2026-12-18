@@ -42,7 +42,7 @@ describe("source documents", () => {
     expect(toggleCheckboxInSource(source, line, 0)).toBe(source.replace("  + [ ] Yes", "  + [X] Yes"));
     const [ts] = entry.timestamps;
     const done = toggleDoneInSource(source, line, ts.offset);
-    expect(done).toBe(source.slice(0, ts.offset) + stamp.replace("21", "28"));
+    expect(done.replace(/^- State .*\n/m, "")).toBe(source.replace("TODO Real", "DONE Real"));
     const withNote = upsertProperty(source, entry, "EXCEPTION-NOTE-2026-04-21", "ready");
     expect(removeProperty(withNote, entry, "EXCEPTION-NOTE-2026-04-21")).toBe(source);
     expect(toggleDoneInSource(source, 2)).toBe(source);
@@ -212,7 +212,8 @@ describe("source documents", () => {
     const [a, b] = parseOrg(noted)[0].timestamps;
     expect(a.exceptions?.size).toBe(0);
     expect(b.exceptions?.size).toBe(1);
-    const advanced = toggleDoneInSource(noted, 1, a.offset);
+    const advanced = editEntryFields(noted, 1, { ...fields, when: a.raw.replace("21", "28") },
+      { ...fields, when: a.raw }, { when: a.offset });
     expect(parseOrg(advanced)[0].timestamps.map(t => [t.date, t.exceptions!.size])).toEqual([["2026-04-28", 0], ["2026-04-21", 1]]);
     const removed = editEntryFields(noted, 1, fields, { ...fields, when: a.raw }, { when: a.offset });
     expect(parseOrg(removed)[0].timestamps[0].exceptions?.get("2026-04-28")?.note).toBe("second");
@@ -237,9 +238,9 @@ describe("timestamp boundaries", () => {
   });
 
   const mixed = "* TODO Practice\nSCHEDULED: <2026-12-12 Sat +1w>\n<2026-12-13 Sun>";
-  it("completes a one-off row without advancing another date", () => {
+  it("advances the plan when completing from a one-off event row", () => {
     const completed = toggleDoneInSource(mixed, 1, mixed.lastIndexOf("<"));
-    expect(completed.replace(/^- State .*\n/m, "")).toBe(mixed.replace("TODO", "DONE"));
+    expect(completed).toBe(mixed.replace("12-12", "12-19"));
   });
 
   it("ignores stale offsets while retaining heading-wide completion without an offset", () => {

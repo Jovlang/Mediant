@@ -185,7 +185,7 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(original.replace("20 Mon", "22 Wed"));
   });
 
-  it("keeps frequency and completion independent for each inline task date", async () => {
+  it("preserves inline repeat markers without offering task completion on calendar events", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = () => localStorage.getItem("mediant-org-source")!;
     const original = "* TODO Øv\nA <2026-04-20 9:00 ++3w -2d> og B <2026-04-21 .+1m>";
@@ -201,25 +201,19 @@ describe("main.ts integration", () => {
       field.dispatchEvent(new Event("change", { bubbles: true }));
     };
     const frequency = select("add-repeat");
-    const completion = select("add-repeat-completion");
-    expect(frequency.selectedOptions[0].textContent).toBe("Hver 3. uke");
-    expect(completion.selectedOptions[0].textContent).toBe("Hopp over passerte datoer");
-    expect(select("edit-when-2-repeat-completion").value).toBe(".+");
+    expect(frequency.value).toBe("++3w");
+    expect(select("add-repeat-completion")).toBeNull();
+    expect(select("edit-when-2-repeat-completion")).toBeNull();
     await flush();
     expect(source()).toBe(original);
-    change("add-repeat-completion", ".+");
-    await flush();
-    expect(source()).toBe(original.replace("++3w", ".+3w"));
     change("add-repeat", "+2w");
-    change("edit-when-2-repeat-completion", "+");
+    change("edit-when-2-repeat", "+1m");
     await flush();
-    expect(source()).toBe(original.replace("++3w", ".+2w").replace(".+1m", "+1m"));
+    expect(source()).toBe(original.replace("++3w", "+2w").replace(".+1m", "+1m"));
     change("add-repeat", "");
-    expect(completion.parentElement!.style.display).toBe("none");
     await flush();
     expect(source()).toContain("A <2026-04-20 9:00 -2d>");
     change("add-repeat", "+1y");
-    expect(completion.value).toBe("+");
     await flush();
     expect(source()).toContain("A <2026-04-20 9:00 +1y -2d>");
   });
@@ -582,7 +576,7 @@ DEADLINE: <2027-01-03 sø.>
         "SCHEDULED: <2026-04-20 Mon>",
         "",
         "** TODO Rent",
-        "DEADLINE: <2026-04-01 Wed +1w>",
+        "DEADLINE: <2026-04-22 Wed +1w>",
         "",
         "** TODO [#B] Focus block :work:",
         "SCHEDULED: <2026-04-20 Mon 11:00>",

@@ -7,7 +7,7 @@ import { propertyEdits } from "./drawer.ts";
 import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
-import { interpretSection, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
+import { interpretSection, parseOrg, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
 import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):?(?:\\s|$)`);
@@ -106,6 +106,7 @@ function commitHeading(doc: OrgDocument, h: Section, edits: Edit[], onMap?: Pane
 
 export interface EntryFields {
   readonly rule?: string | null;
+  readonly eventRule?: string | null;
   readonly skipMissed?: boolean;
   readonly waitingFor?: string;
   readonly showYears?: boolean;
@@ -133,10 +134,14 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
   const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
-  if (fields.showYears || fields.rule || waitingFor) {
+  if (fields.showYears || fields.rule || fields.eventRule || waitingFor) {
     lines.push(":PROPERTIES:");
     if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
+    if (fields.eventRule && fields.when) {
+      const ts = parseOrg("* Event\n" + fields.when)[0].timestamps[0];
+      if (ts) lines.push(":" + (planning.length ? ts.seriesKey : "") + "RRULE: " + fields.eventRule);
+    }
     if (fields.rule) lines.push(":RRULE: " + fields.rule);
     if (fields.rule && fields.skipMissed) lines.push(":RRULE-MODE: skip");
     lines.push(":END:");
@@ -365,19 +370,23 @@ export function editEntryFields(source: string, number: number, next: EntryField
   }
   // Resolve property ownership *after* moving timestamps and migrating keys.
   // Apply drawer changes sequentially so two new keys share a single drawer.
-  // A status change can switch RRULE ownership. Leave existing drawer values
-  // intact until the panel has rebound its controls to the new projection.
-  const switching = !!before.status !== !!next.status;
-  const rules = h.status || switching ? [] : (target.dates ?? []).filter(d => d.rule !== undefined);
-  if (!switching && !h.status && next.rule !== undefined && (next.rule !== before.rule || (before.rule && !next.when))) {
-    rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.when ? next.rule : null });
-  }
+  const rules = (target.dates ?? []).filter(d => d.rule !== undefined);
   const properties = new Map<string, string | null>();
+  if (next.eventRule !== undefined && next.eventRule !== before.eventRule) {
+    rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.eventRule });
+  }
+  // Adding planning must not transfer an existing event pattern to the plan.
+  if (newPlanning.length) {
+    const bare = projectHeading(doc, h).timestamps.find(ts => ts.rule && ts.ruleKey === "RRULE");
+    if (bare && !rules.some(r => r.offset === bare.offset)) {
+      rules.push({ offset: bare.offset!, rule: bare.rule!.raw });
+    }
+  }
   if (next.status === "WAITING" && next.waitingFor !== undefined &&
       next.waitingFor.trim() !== (projectHeading(doc, h).waitingFor ?? "")) {
     properties.set("WAITING_FOR", next.waitingFor.trim() || null);
   }
-  if (!switching && h.status && next.rule !== undefined) {
+  if (next.rule !== undefined && (next.rule !== before.rule || next.skipMissed !== before.skipMissed)) {
     const prior = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
     if ((prior || next.rule) && prior?.taskRule?.raw !== next.rule)
       properties.set("RRULE", next.rule);
@@ -394,15 +403,15 @@ export function editEntryFields(source: string, number: number, next: EntryField
     const snapshot = parseDocument(updated);
     const section = atLine(snapshot, number);
     if (!section) break;
-    const stamps = projectHeading(snapshot, section).timestamps;
+    const { timestamps: stamps, planning } = projectHeading(snapshot, section);
     const current = stamps.find(ts => ts.offset === translate(change.offset)) ??
       (!prior && stamps.length === 1 ? stamps[0] : undefined);
     // commitHeading already drops scoped keys when their owner disappears.
     if (!current && prior?.ruleKey !== "RRULE") continue;
     if (!prior?.rule && !change.rule) continue;
-    const scoped = prior?.ruleKey ? prior.ruleKey !== "RRULE" : stamps.length > 1;
-    const key = scoped ? current!.seriesKey + "RRULE" : "RRULE";
-    properties.set(key, current ? change.rule ?? null : null);
+    const scoped = planning.length > 0 || stamps.length > 1 || prior?.hasScopedProperties;
+    if (prior?.ruleKey === "RRULE" && (!current || scoped) && !next.rule) properties.set("RRULE", null);
+    if (current) properties.set(scoped ? current.seriesKey + "RRULE" : "RRULE", change.rule ?? null);
   }
   for (const [key, value] of properties) {
     const snapshot = parseDocument(updated);
@@ -458,7 +467,8 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   const selected = offset === undefined ? undefined : h.stamps.find(s => s.start === offset);
   if (offset !== undefined && !selected) return source;
   if (isClosedTask(slice(source, h.status))) return applyEdits(source, [replace(h.status, "TODO")]);
-  const plan = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
+  const plans = projectHeading(doc, h).planning;
+  const plan = plans.find(p => p.timestamp.taskRule)?.timestamp;
   if (plan?.taskRule) {
     const stamp = h.stamps.find(s => s.start === plan.offset)!;
     const current = currentTaskOccurrence(plan);
@@ -469,15 +479,21 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
     return date ? commitHeading(doc, h, timestampEdits(stamp, { ...plan, date }))
       : changeTaskState(doc, h, "DONE", locale);
   }
-  const repeaters = (selected ? [selected] : h.stamps).filter(s => s.value.repeater);
+  // The clicked row validates the snapshot. Completion belongs to the
+  // heading, and only its planning dates can advance.
+  const repeaters = plans.map(p => p.timestamp).filter(ts => ts.repeater);
   if (!repeaters.length) return changeTaskState(doc, h, "DONE", locale);
   const edits = [];
-  for (const stamp of repeaters) {
-    const ts = stamp.value;
+  const now = new Date();
+  for (const ts of repeaters) {
+    const stamp = h.stamps.find(s => s.start === ts.offset)!;
+    const current = currentTaskOccurrence(ts);
+    if (!current) continue;
     const { mark, value, unit } = ts.repeater!;
-    const next = nextRepeaterDate(toDate(ts), ts.startTime, mark, value, unit, new Date());
+    const next = nextRepeaterDate(toDate({ ...ts, date: current.baseDate }), ts.startTime, mark, value, unit, now);
     if (!Number.isFinite(next.getTime()) || next.getFullYear() > 9999) return source;
-    const date = formatYMD(next);
+    const date = currentTaskOccurrence({ ...ts, date: formatYMD(next) })?.baseDate;
+    if (!date) continue;
     edits.push(...timestampEdits(stamp, { ...ts, date, startTime: ts.startTime && formatHHMM(next),
       endTime: ts.endTime && shiftEndTime(next, ts.startTime!, ts.endTime) }));
     if (ts.endDate) {
@@ -488,7 +504,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
       edits.push(...timestampEdits({ ...stamp, start: stamp.end - end.raw.length, value: end }, { ...end, date: formatYMD(shifted) }));
     }
   }
-  return commitHeading(doc, h, edits);
+  return edits.length ? commitHeading(doc, h, edits) : changeTaskState(doc, h, "DONE", locale);
 }
 function nextRepeaterDate(
   base: Date,

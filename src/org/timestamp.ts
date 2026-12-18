@@ -207,6 +207,7 @@ export function expandRecurrences(
   rangeStart: Date,
   rangeEnd: Date,
   seriesUntil: string | null = null,
+  limit = Infinity,
 ): Date[] {
   const baseDate = toDate(ts);
 
@@ -224,6 +225,7 @@ export function expandRecurrences(
       // The spring-forward gap has no such local occurrence.
       if (ts.startTime && formatHHMM(candidate) !== ts.startTime) continue;
       if (candidate >= rangeStart && candidate <= rangeEnd) results.push(candidate);
+      if (results.length >= limit) break;
     }
     return results;
   }
@@ -257,7 +259,7 @@ export function expandRecurrences(
   }
 
   // Collect occurrences within the range
-  while (candidate <= rangeEnd) {
+  while (candidate <= rangeEnd && results.length < limit) {
     if (untilDate !== null && candidate >= untilDate) break;
     results.push(new Date(candidate));
     candidate = stepDate(candidate, value, unit);
@@ -394,18 +396,43 @@ export function expandOccurrences(
   return results;
 }
 
+/** Test a finite event series without expanding its entire remaining lifetime.
+ * At most one slot per exception can be skipped or moved before the window.
+ * A move into the window may also originate before it. */
+export function hasRemainingEvent(ts: OrgTimestamp, start: Date, until: string,
+  exceptions: ReadonlyMap<string, RecurrenceException>): boolean {
+  const end = parseYMDWithTime(until, null);
+  for (const base of expandRecurrences(ts, start, end, until, exceptions.size + 1)) {
+    const key = formatYMD(base);
+    const occ = applyException(ts, base, key, exceptions.get(key) ?? null);
+    if (occ.override?.kind !== "cancelled" && occ.date >= start) return true;
+  }
+  for (const [key, exception] of exceptions) {
+    if (!exception.override || exception.override.kind === "cancelled" || key >= until) continue;
+    const base = parseYMDWithTime(key, ts.startTime);
+    if (base < start && applyException(ts, base, key, exception).date >= start &&
+      expandRecurrences(ts, base, base, until).length) return true;
+  }
+  return false;
+}
+
 // A cancelled task slot exposes its successor without completing the task.
 // Each iteration consumes one distinct cancellation, so the exception map
 // bounds the search even for a series without a cutoff.
 export function currentTaskOccurrence(ts: OrgTimestamp, slots?: OccurrenceInstance[],
   exceptions = ts.exceptions): OccurrenceInstance | null {
   let base: string | null = ts.date;
-  while (base) {
+  while (base && (!ts.seriesUntil || base < ts.seriesUntil)) {
     const occ = applyException(ts, parseYMDWithTime(base, ts.startTime), base, exceptions?.get(base) ?? null);
     slots?.push(occ);
     if (occ.override?.kind !== "cancelled") return occ;
-    if (!ts.taskRule) return null;
-    base = nextTaskDate(ts.taskRule, base, ts.startTime, { until: ts.seriesUntil });
+    if (ts.taskRule) {
+      base = nextTaskDate(ts.taskRule, base, ts.startTime, { until: ts.seriesUntil });
+    } else if (ts.repeater) {
+      const next = stepDate(parseYMDWithTime(base, ts.startTime), ts.repeater.value, ts.repeater.unit);
+      if (!Number.isFinite(next.getTime()) || next.getFullYear() > 9999) return null;
+      base = formatYMD(next);
+    } else return null;
   }
   return null;
 }

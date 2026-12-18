@@ -790,6 +790,12 @@ describe("collectOverdueItems", () => {
     expect(collectUndatedTasks(entries, APRIL_10)).toEqual([{ entry: entries[1], section: "someday" }]);
   });
 
+  it("keeps a distant remaining calendar slot out of the task list", () => {
+    const entries = parseOrg("* TODO Return\n:PROPERTIES:\n:SERIES-UNTIL: 2099-01-01\n:END:\n<2000-01-01 +60y>");
+    expect(collectUndatedTasks(entries, APRIL_10)).toEqual([]);
+    expect(collectUndatedTasks(entries, new Date(2060, 0, 2))).toHaveLength(1);
+  });
+
   it("respects moved events beyond the end of a series before returning to Waiting", () => {
     const entries = parseOrg("* WAITING Reply\n:PROPERTIES:\n:SERIES-UNTIL: 2026-04-08\n" +
       ":EXCEPTION-2026-04-07: reschedule 2026-04-10\n:END:\n<2026-04-07 +1w>");
@@ -963,14 +969,14 @@ describe("collectOverdueItems", () => {
     expect(items[0].daysOverdue).toBe(1);
   });
 
-  it("uses the latest past recurring occurrence", () => {
+  it("keeps the outstanding plan overdue until completed", () => {
     const entries = parseOrg("** TODO Water plants\nSCHEDULED: <2026-04-01 on. +1w>\n");
     const items = collectOverdueItems(entries, new Date(2026, 3, 10, 12, 0));
     expect(items).toHaveLength(1);
     expect(items[0].dueDate.getFullYear()).toBe(2026);
     expect(items[0].dueDate.getMonth()).toBe(3);
-    expect(items[0].dueDate.getDate()).toBe(8);
-    expect(items[0].daysOverdue).toBe(2);
+    expect(items[0].dueDate.getDate()).toBe(1);
+    expect(items[0].daysOverdue).toBe(9);
   });
 
   it("ignores cancelled recurring occurrences when finding overdue items", () => {
@@ -992,12 +998,12 @@ describe("collectOverdueItems", () => {
       "** TODO Water plants\n" +
       "SCHEDULED: <2026-04-01 on. +1w>\n" +
       ":PROPERTIES:\n" +
-      ":EXCEPTION-NOTE-2026-04-08: Check the balcony pots\n" +
+      ":EXCEPTION-NOTE-2026-04-01: Check the balcony pots\n" +
       ":END:\n",
     );
     const items = collectOverdueItems(entries, new Date(2026, 3, 10, 12, 0));
     expect(items).toHaveLength(1);
-    expect(items[0].baseDate).toBe("2026-04-08");
+    expect(items[0].baseDate).toBe("2026-04-01");
     expect(items[0].instanceNote).toBe("Check the balcony pots");
   });
 });
@@ -1027,21 +1033,24 @@ describe("collectDeadlines", () => {
     expect(items).toHaveLength(0);
   });
 
-  it("uses the next upcoming recurring deadline occurrence", () => {
+  it("does not manufacture future deadlines while a stored date is overdue", () => {
     const entries = parseOrg("** TODO Pay rent\nDEADLINE: <2026-04-01 on. +1w>\n");
-    const items = collectDeadlines(entries, new Date(2026, 3, 10, 9, 0));
-    expect(items).toHaveLength(1);
-    expect(items[0].dueDate.getFullYear()).toBe(2026);
-    expect(items[0].dueDate.getMonth()).toBe(3);
-    expect(items[0].dueDate.getDate()).toBe(15);
-    expect(items[0].daysUntil).toBe(5);
-    expect(items[0].baseDate).toBe("2026-04-15");
+    expect(collectDeadlines(entries, new Date(2026, 3, 10))).toEqual([]);
+    expect(generateAgenda(entries, APRIL_6, 30).flatMap(day => day.items)).toEqual([]);
+  });
+
+  it("projects one planning date and a calendar series with or without a task status", () => {
+    for (const status of ["", "TODO "]) {
+      const entries = parseOrg("* " + status + "Concert\nSCHEDULED: <2026-04-06 +1w>\n<2026-04-07 +1w>");
+      expect(generateAgenda(entries, APRIL_6, 16).flatMap(day => day.items.map(i => i.category)))
+        .toEqual(["scheduled", "all-day", "all-day", "all-day"]);
+    }
   });
 
   it("skips cancelled recurring deadline occurrences and finds the next one", () => {
     const entries = parseOrg(
       "** TODO Pay rent\n" +
-      "DEADLINE: <2026-04-01 on. +1w>\n" +
+      "DEADLINE: <2026-04-15 on. +1w>\n" +
       ":PROPERTIES:\n" +
       ":EXCEPTION-2026-04-15: cancelled\n" +
       ":END:\n",
@@ -1055,7 +1064,7 @@ describe("collectDeadlines", () => {
   it("uses rescheduled recurring deadline dates", () => {
     const entries = parseOrg(
       "** TODO Pay rent\n" +
-      "DEADLINE: <2026-04-01 on. +1w>\n" +
+      "DEADLINE: <2026-04-15 on. +1w>\n" +
       ":PROPERTIES:\n" +
       ":EXCEPTION-2026-04-15: reschedule 2026-04-18 09:30\n" +
       ":END:\n",
@@ -1072,7 +1081,7 @@ describe("collectDeadlines", () => {
   it("threads occurrence notes onto upcoming deadlines", () => {
     const entries = parseOrg(
       "** TODO Pay rent\n" +
-      "DEADLINE: <2026-04-01 on. +1w>\n" +
+      "DEADLINE: <2026-04-15 on. +1w>\n" +
       ":PROPERTIES:\n" +
       ":EXCEPTION-NOTE-2026-04-15: Confirm autopay\n" +
       ":END:\n",

@@ -252,9 +252,9 @@ describe("toggleDoneInSource", () => {
       '- State "CANCELLED"  from "DONE"       [2026-12-11 fr. 11:35]\r\n' + log));
   });
 
-  it("advances a repeating someday task while keeping its status", () => {
+  it("leaves a recurring event intact when its task is completed", () => {
     const source = "** SOMEDAY Read\n<2026-04-22 Wed +1w>\n";
-    expect(toggleDoneInSource(source, 1)).toBe("** SOMEDAY Read\n<2026-04-29 Wed +1w>\n");
+    expect(toggleDoneInSource(source, 1).replace(/^- State .*\n/m, "")).toBe(source.replace("SOMEDAY", "DONE"));
   });
 
   it("flips TODO to DONE without touching the rest of the block for non-repeating items", () => {
@@ -269,6 +269,22 @@ describe("toggleDoneInSource", () => {
       '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n' +
       "Body.\n",
     );
+  });
+
+  it("advances all repeating plans from any row without advancing the concert", () => {
+    const source = "* NEXT Concert\nSCHEDULED: <2026-04-20 Mon +1w> DEADLINE: <2026-04-21 Tue +1w>\n<2026-04-22 Wed +1w>";
+    for (const match of source.matchAll(/</g)) {
+      expect(toggleDoneInSource(source, 1, match.index)).toBe(source.replace("04-20", "04-27").replace("04-21", "04-28"));
+    }
+  });
+
+  it("advances past skipped plans using the original slot and stops at the exclusive cutoff", () => {
+    const source = "* TODO Practice\nSCHEDULED: <2026-04-01 Wed +1w>\n:PROPERTIES:\n" +
+      ":EXCEPTION-2026-04-01: cancelled\n:EXCEPTION-2026-04-08: shift +1d\n" +
+      ":EXCEPTION-2026-04-15: cancelled\n:SERIES-UNTIL: 2026-04-29\n:END:\n";
+    const last = toggleDoneInSource(source, 1);
+    expect(last).toBe(source.replace("<2026-04-01", "<2026-04-22"));
+    expect(toggleDoneInSource(last, 1)).toContain("* DONE Practice\nSCHEDULED: <2026-04-22 Wed +1w>");
   });
 
   it("advances + repeaters by exactly one interval and keeps TODO", () => {

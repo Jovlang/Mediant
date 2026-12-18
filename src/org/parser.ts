@@ -86,7 +86,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
   }
   const events = h.stamps.filter(s => s.context !== "scheduled" && s.context !== "deadline");
   const todo = TASK_STATES.find(state => h.status && state === text(h.status)) ?? null;
-  const singlePlan = !!todo && h.stamps.length - events.length === 1 && !events.some(s => s.value.repeater);
+  const planningCount = h.stamps.length - events.length;
   const counts = new Map<string, number>();
   for (const stamp of h.stamps) {
     const ts = stamp.value;
@@ -104,13 +104,15 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     // A bare key cannot be shared or chosen by source order. A scoped key
     // takes precedence even when malformed, so there is no partial fallback.
     const planned = stamp.context === "scheduled" || stamp.context === "deadline";
-    const eligible = !ts.endDate && (planned ? singlePlan : !h.status);
-    const key = planned ? "RRULE" : scoped?.has("RRULE") ? prefix + "RRULE" : events.length === 1 ? "RRULE" : undefined;
+    // Planning owns the bare key in a mixed heading. An event may have its
+    // own scoped rule, independently of whether the heading has a status.
+    const eligible = !ts.endDate && (!h.status || !!todo) && (!planned || planningCount === 1);
+    const key = planned ? "RRULE" : scoped?.has("RRULE") ? prefix + "RRULE" : !planningCount && events.length === 1 ? "RRULE" : undefined;
     const ruleKey = eligible && key && pairs.has(key) ? key : undefined;
     const rule = ruleKey && !duplicates.has(ruleKey) && !repeat ? parseRule(pairs.get(ruleKey)!) : null;
     const value = { ...ts, ...(ruleKey && { ruleKey }),
       ...(rule && (planned ? { taskRule: rule, skipMissed: pairs.get("RRULE-MODE")?.toLowerCase() === "skip" } : { rule })),
-      origin, seriesKey: prefix, hasScopedProperties: !!scoped, ...(planned && rule ? common : settings) };
+      origin, seriesKey: prefix, hasScopedProperties: !!scoped, ...settings };
     if (planned) planning.push({ kind: stamp.context, timestamp: value });
     else timestamps.push(value);
   }

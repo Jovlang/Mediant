@@ -305,16 +305,14 @@ function makeRepeatField(id: string, task: boolean) {
   }
   const field = makeSelect(t("repeat"), id, options);
   field.select.addEventListener("change", () => syncCompletion(field.select));
-  configureCompletion(field.select, task);
+  if (task) configureCompletion(field.select);
   return field;
 }
 
-// The primary date field is shared by events and inline task dates.
-function configureCompletion(select: HTMLSelectElement, task: boolean) {
+// Only planning dates advance on completion.
+function configureCompletion(select: HTMLSelectElement) {
   const container = select.parentElement!;
-  container.querySelector("label")!.textContent = t(task ? "howOften" : "repeat");
-  container.querySelector(".repeat-completion")?.remove();
-  if (!task) return;
+  container.querySelector("label")!.textContent = t("howOften");
   const completion = makeSelect(t("onCompletion"), select.id + "-completion", [
     { value: "+", label: t("keepRhythm") },
     { value: "++", label: t("skipDates") },
@@ -622,7 +620,8 @@ function buildAddPanel(): void {
     const scheduledPattern = hasSchedDate && !!schedRepeatSelect.select.dataset.rule;
     const deadlinePattern = hasDeadDate && !!deadRepeatSelect.select.dataset.rule;
     for (const [field, simpleOnly] of [
-      [repeatSelect.select, isTodo], [schedRepeatSelect.select, !isTodo || hasDeadDate], [deadRepeatSelect.select, !isTodo || hasSchedDate],
+      [repeatSelect.select, false], [schedRepeatSelect.select, hasDeadDate],
+      [deadRepeatSelect.select, hasSchedDate],
     ] as const) {
       for (const option of field.querySelectorAll<HTMLOptionElement>("option[data-pattern]")) {
         option.disabled = option.hidden = simpleOnly || field.dataset.simple === "true" ||
@@ -687,7 +686,6 @@ function buildAddPanel(): void {
         return;
       }
       clarificationType = r.value === "todo" ? "todo" : "event";
-      configureCompletion(repeatSelect.select, clarificationType === "todo");
       syncVisibility();
       // Start a fresh comparison so hidden dates are never removed or
       // duplicated when changing between the task and event editors.
@@ -1553,6 +1551,7 @@ interface BuildOrgOpts {
   todoState?: TaskState;
   priority?: "A" | "B" | "C" | null;
   rule?: string | null;
+  eventRule?: string | null;
   skipMissed?: boolean;
   date?: string;
   time?: string;
@@ -1592,7 +1591,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
   return { status: opts.todoState ?? "",
     title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
-    rule: opts.rule, skipMissed: opts.skipMissed,
+    rule: opts.rule, eventRule: opts.eventRule, skipMissed: opts.skipMissed,
     waitingFor: opts.waitingFor,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
@@ -1641,7 +1640,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   const dead = deadline.date ? repeatValue(refs.deadRepeatSelect) : "";
   const pattern = sched || dead;
   const rule = parseRule(pattern.replace(/^\+\+/, ""));
-  if (todoState && rule) {
+  if (rule) {
     if (scheduled.date && deadline.date) return null;
     const plan = scheduled.date ? scheduled : deadline;
     const old = entry?.planning[0]?.timestamp;
@@ -1660,7 +1659,8 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     priority: editingPriority,
     date: active.date, time: active.time, repeater: event.repeater,
     showYears: !todoState && isAnnual(repeat) ? refs.showYears.checked : entry?.showYears,
-    rule: rule?.raw ?? (active.date ? event.rule : null),
+    rule: rule?.raw ?? null,
+    eventRule: active.date ? event.rule : null,
     skipMissed: !!rule && pattern.startsWith("++"),
     schedDate: scheduled.date,
     schedTime: scheduled.time,
@@ -1886,15 +1886,7 @@ function applyPanelEdits(): void {
     editingBaseDate = null;
     addPanelEl.classList.remove("has-occurrence");
   }
-  if (!!entry.todo !== !!after.todo && !clarificationType) {
-    const refs = addPanelRefs!;
-    configureCompletion(refs.repeatSelect, !!after.todo);
-    resetRepeatFields(refs);
-    loadRepeatFields(after, refs);
-    clearExtraDates();
-    buildExtraDates(after);
-    refs.syncVisibility();
-  } else if (dateForSlot(entry, "when") && !bindings.when) addPanelRefs!.syncVisibility();
+  if (dateForSlot(entry, "when") && !bindings.when) addPanelRefs!.syncVisibility();
   const when = dateForSlot(after, "when");
   if (when && dateForSlot(entry, "when")?.raw !== when.raw) {
     const input = addPanelRefs!.when.input;
@@ -1980,7 +1972,6 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
   refs.tagPicker.setTags([]);
-  configureCompletion(refs.repeatSelect, false);
   resetRepeatFields(refs);
   rebuildCheckboxUI(refs.checkboxSection);
   selectRadioValue(refs.typeGroup, defaultType);
@@ -2075,7 +2066,6 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.when.input.value = "";
   refs.sched.input.value = "";
   refs.dead.input.value = "";
-  configureCompletion(refs.repeatSelect, type === "todo");
   resetRepeatFields(refs);
   clearExtraDates();
   disarmDeleteBtn();
@@ -2187,9 +2177,9 @@ function buildExtraDates(entry: OrgEntry) {
       }
       let repeat: HTMLSelectElement | undefined;
       if (index) {
-        const control = makeRepeatField(id + "-repeat", !!entry.todo);
+        const control = makeRepeatField(id + "-repeat", slot !== "when");
         repeat = control.select;
-        if (!entry.todo && !closing && entry.timestamps.includes(ts)) attachPatterns(repeat, field.input, scheduleEditAutosave);
+        if (!closing && entry.timestamps.includes(ts)) attachPatterns(repeat, field.input, scheduleEditAutosave);
         setRepeatValue(repeat, ts);
         repeat.addEventListener("change", scheduleEditAutosave);
         const summon = makeRepeatSummonRow(t("summonRepeat"), () => {
@@ -2210,7 +2200,7 @@ function buildExtraDates(entry: OrgEntry) {
 }
 
 function loadRepeatFields(entry: OrgEntry, refs: AddPanelRefs) {
-  const simple = entry.planning.length > 1 || entry.timestamps.some(ts => ts.repeater);
+  const simple = entry.planning.length > 1;
   refs.schedRepeatSelect.dataset.simple = refs.deadRepeatSelect.dataset.simple = String(simple);
   for (const [slot, select] of [["when", refs.repeatSelect], ["scheduled", refs.schedRepeatSelect],
     ["deadline", refs.deadRepeatSelect]] as const) {
@@ -2350,7 +2340,7 @@ function refreshOccurrenceSection(opts: { resetOccurrenceInput?: boolean } = {})
 function writeOccurrenceProperty(source: string, entry: OrgEntry, key: string, value: string | null) {
   const ts = selectedTimestamp(entry);
   if (!ts?.repeater && !ts?.rule && !ts?.taskRule) return source;
-  const scoped = !ts.taskRule && (entryDates(entry).filter(c => c.ts.repeater || c.ts.rule).length > 1 || ts.hasScopedProperties);
+  const scoped = ts.hasScopedProperties || entryDates(entry).filter(c => c.ts.repeater || c.ts.rule || c.ts.taskRule).length > 1;
   const property = (scoped ? ts.seriesKey : "") + key;
   if (value !== null) return upsertProperty(source, entry, property, value);
   // A scoped empty value masks a legacy heading-wide setting for this series.

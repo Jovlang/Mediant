@@ -72,6 +72,17 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(content(from)));
   });
 
+  it("keeps a concert rule on its event when adding status and a rehearsal date", async () => {
+    const rule = "FREQ=WEEKLY;BYDAY=MO,TH";
+    await loadStatic("* Concert\n:PROPERTIES:\n:RRULE: " + rule + "\n:END:\n<2027-02-01 Mon 19:00>");
+    click(".documents-link");
+    click(".document-edit");
+    change("task-state", "TODO");
+    change("sched", "30/01/2027");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(
+      "* TODO Concert\nSCHEDULED: <2027-01-30 Sat>\n:PROPERTIES:\n:M1-TEXT_2027-02-01_1900___-RRULE: " + rule + "\n:END:\n<2027-02-01 Mon 19:00>"));
+  });
+
   it("can remove both status and a date from a task without losing the note", async () => {
     await loadStatic("* TODO Practice\nProse <2027-02-01 Mon> stays.\n");
     click(".documents-link");

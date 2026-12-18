@@ -1,5 +1,6 @@
 import { generateAgenda } from "./agenda/generate.ts";
-import { isClosedTask, type OrgEntry } from "./org/model.ts";
+import { isClosedAppearance } from "./agenda/model.ts";
+import type { OrgEntry } from "./org/model.ts";
 import { formatYMD } from "./org/timestamp.ts";
 import { parseOrg } from "./org/parser.ts";
 
@@ -12,7 +13,8 @@ export function reminders(entries: OrgEntry[], today: Date, days: number) {
   const counts = new Map<string, number>();
   return generateAgenda(entries, today, days).flatMap(day => day.items.flatMap(item => {
     const { entry, startTime, date, skipped, baseDate } = item;
-    if (skipped || isClosedTask(entry.todo)) return [];
+    if (skipped || isClosedAppearance(item)) return [];
+    if (entry.todo === "SOMEDAY" && (item.category === "scheduled" || item.category === "deadline")) return [];
     if (item.range && item.range.day > 1) return [];
     if (!startTime && item.category !== "all-day") return [];
     const dateStr = formatYMD(date);
