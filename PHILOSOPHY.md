@@ -110,6 +110,16 @@ Diary sexp evaluation, including individual diary functions, is deliberately out
 
 A full calendar may emerge incrementally from this model, but the agenda remains an orientation tool first. Calendar interoperability is a legitimate reason to extend the model; implementing an entire calendar standard is not a goal in itself.
 
+## 11. Flexibility through composition
+
+Mediant provides a small set of well-defined concepts that can be combined freely. Each has a clear meaning, and their interactions follow predictable rules.
+
+Suppose you have a ticket to a concert and are later invited to perform. The same heading can now record when you plan to start rehearsing, when you need to be ready and when the concert takes place. Completing the preparations should leave the concert on your calendar.
+
+For each combination, Mediant should define what appears in the agenda, when reminders fire, what repeats and what marking a task done changes.
+
+Users should be free to express the complexity of their lives without having to design the system that manages it.
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
