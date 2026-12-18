@@ -81,6 +81,7 @@ export interface OrgEntry {
   readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly level: number;
+  readonly customStatus?: string;
   readonly todo: TodoState;
   readonly priority: Priority;
   readonly title: string;

@@ -102,10 +102,27 @@ describe("source documents", () => {
     const doc = parseDocument(src);
     expect(slice(src, doc.headings[0].status!)).toBe("OPEN");
     const [custom, plain] = parseOrg(src);
+    expect(custom.customStatus).toBe("OPEN");
     expect([custom.todo, custom.title, plain.title]).toEqual([null, "Real", "FAKE Example"]);
     expect(toggleDoneInSource(src, 5)).toBe(src);
     expect(editEntryFields(src, 5, { ...fields, status: "", title: "Renamed" }, { ...fields, status: "" }))
       .toBe(src.replace("* OPEN Real", "* OPEN Renamed"));
+  });
+
+  it("adds an active date to a task and changes status without moving or rewriting its contents", () => {
+    const original = "* TODO [#A] Real :tag:\r\nSCHEDULED: <2027-01-01 Fri>\r\n:PROPERTIES:\r\n:ID: one\r\n:END:\r\nNotes\r\n** Child";
+    const dated = { ...fields, when: stamp };
+    const output = editEntryFields(original, 1, dated, fields);
+    expect(output).toBe(original.replace("Notes", stamp + "\r\nNotes"));
+    const plain = { ...dated, status: "" };
+    const demoted = editEntryFields(output, 1, plain, dated);
+    expect(demoted).toBe(output.replace("TODO ", ""));
+    expect(editEntryFields(demoted, 1, dated, plain)).toBe(output);
+  });
+
+  it("appends an undated note at the root outside an unclosed literal", () => {
+    const src = "* Journal\r\n** Note\r\n#+begin_example\r\ntext";
+    expect(appendAgendaItemToSource(src, "* New")).toBe("* New\r\n" + src);
   });
 
   it("quarantines an unterminated literal and captures before its owning subtree", () => {

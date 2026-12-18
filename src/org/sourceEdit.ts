@@ -152,6 +152,7 @@ export function formatCapture(fields: EntryFields, level: number): string {
 }
 
 export interface PanelTarget {
+  readonly locale?: keyof typeof STATE_LOG_DAYS;
   readonly visibleTitle?: boolean;
   readonly when?: number;
   readonly scheduled?: number;
@@ -243,6 +244,9 @@ export function editEntryFields(source: string, number: number, next: EntryField
     const wanted = key === "title" ? escapeTitle(next.title) : next[key];
     const original = h[key];
     if (wanted === before[key] || wanted === value(doc, original)) continue;
+    if (key === "status" && target.locale && original && isClosedTask(wanted)) {
+      edits.push(stateLog(doc, h, wanted, target.locale));
+    }
     if (key === "title" && target.visibleTitle && h.stamps.some(s => s.context === "title")) {
       edits.push(...renameTitle(doc, h, wanted));
       continue;
@@ -266,10 +270,11 @@ export function editEntryFields(source: string, number: number, next: EntryField
   const changes = new Map((target.dates ?? []).map(change => [change.offset, change]));
   const newPlanning: string[] = [];
   for (const key of ["deadline", "scheduled", "when"] as const) {
+    // Legacy task block drafts do not own dates embedded in prose.
+    if (!previous && key === "when" && h.status && next.status && !next.when) continue;
     if (before[key] === next[key]) continue;
     const offset = target[key];
     const original = !previous && offset === undefined ? firstSlot(h, key) : h.stamps.find(s => s.start === offset);
-    if (key === "when" && h.status && next.status && offset === undefined) continue;
     if (original) {
       changes.set(original.start, { ...changes.get(original.start), offset: original.start, start: next[key] });
     } else if (next[key]) {
@@ -360,8 +365,11 @@ export function editEntryFields(source: string, number: number, next: EntryField
   }
   // Resolve property ownership *after* moving timestamps and migrating keys.
   // Apply drawer changes sequentially so two new keys share a single drawer.
-  const rules = h.status ? [] : (target.dates ?? []).filter(d => d.rule !== undefined);
-  if (!h.status && next.rule !== undefined && (next.rule !== before.rule || (before.rule && !next.when))) {
+  // A status change can switch RRULE ownership. Leave existing drawer values
+  // intact until the panel has rebound its controls to the new projection.
+  const switching = !!before.status !== !!next.status;
+  const rules = h.status || switching ? [] : (target.dates ?? []).filter(d => d.rule !== undefined);
+  if (!switching && !h.status && next.rule !== undefined && (next.rule !== before.rule || (before.rule && !next.when))) {
     rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.when ? next.rule : null });
   }
   const properties = new Map<string, string | null>();
@@ -369,7 +377,7 @@ export function editEntryFields(source: string, number: number, next: EntryField
       next.waitingFor.trim() !== (projectHeading(doc, h).waitingFor ?? "")) {
     properties.set("WAITING_FOR", next.waitingFor.trim() || null);
   }
-  if (h.status && next.rule !== undefined) {
+  if (!switching && h.status && next.rule !== undefined) {
     const prior = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
     if ((prior || next.rule) && prior?.taskRule?.raw !== next.rule)
       properties.set("RRULE", next.rule);
@@ -412,20 +420,23 @@ export function editEntryFields(source: string, number: number, next: EntryField
   return updated;
 }
 
+function stateLog(doc: OrgDocument, h: Section, state: string, locale: keyof typeof STATE_LOG_DAYS): Edit {
+  const previous = slice(doc.source, h.status!);
+  const now = new Date();
+  const day = STATE_LOG_DAYS[locale][now.getDay()];
+  const time = `[${formatYMD(now)} ${day} ${formatHHMM(now)}]`;
+  const column = (value: string) => `"${value}"`.padEnd(12);
+  const log = `- State ${column(state)} from ${column(previous)} ${time}`;
+  const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
+  return insertLines(doc, at, [log], h.line.eol || doc.eol);
+}
+
 function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale: keyof typeof STATE_LOG_DAYS): string {
   if (!h.status) return doc.source;
   const previous = slice(doc.source, h.status);
   if (previous === state || !TASK_STATES.some(s => s === previous)) return doc.source;
   const edits = [replace(h.status, state)];
-  if (isClosedTask(state)) {
-    const now = new Date();
-    const day = STATE_LOG_DAYS[locale][now.getDay()];
-    const time = `[${formatYMD(now)} ${day} ${formatHHMM(now)}]`;
-    const column = (value: string) => `"${value}"`.padEnd(12);
-    const log = `- State ${column(state)} from ${column(previous)} ${time}`;
-    const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
-    edits.push(insertLines(doc, at, [log], h.line.eol || doc.eol));
-  }
+  if (isClosedTask(state)) edits.push(stateLog(doc, h, state, locale));
   return applyEdits(doc.source, edits);
 }
 
@@ -550,7 +561,14 @@ export function appendOrgTextUnderHeading(source: string, heading: "Tasks" | "Ev
   return appendChildUnderTopLevelHeading(source, heading, "**" + orgText.slice(child.line.start + child.level));
 }
 export function appendAgendaItemToSource(source: string, orgText: string): string {
-  const heading = parseDocument(orgText).headings[0]?.status ? "Tasks" : "Events";
+  const entry = parseDocument(orgText).headings[0];
+  if (entry && !entry.status && !entry.stamps.length) {
+    const doc = parseDocument(source);
+    const tail = doc.unclosed.find(c => c.open.start >= (doc.headings.at(-1)?.line.start ?? 0));
+    const at = tail ? doc.headings.filter(h => h.level === 1).at(-1)?.line.start ?? tail.open.start : source.length;
+    return appendAt(doc, at, "*" + orgText.slice(entry.line.start + entry.level));
+  }
+  const heading = entry?.status ? "Tasks" : "Events";
   return appendOrgTextUnderHeading(source, heading, orgText);
 }
 function appendChildUnderTopLevelHeading(source: string, heading: string, child: string): string {

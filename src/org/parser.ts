@@ -118,7 +118,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",
     level: h.level, title: text(h.title), titleStart: h.title.start,
-    todo,
+    todo, ...(h.status && !todo && { customStatus: text(h.status) }),
     priority: h.priority ? text(h.priority)[2] as Priority : null,
     localTags, effectiveTags: [...effectiveTags], planning, timestamps,
     checkboxItems: h.boxes.map(box => ({ text: text(box.label), checked: text(box.marker).toUpperCase() === "X" })),
