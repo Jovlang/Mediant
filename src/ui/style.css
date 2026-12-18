@@ -2003,6 +2003,8 @@ body:has(.add-panel[open]) {
 
 .add-radio-group {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 0.15rem;
   width: max-content;
   padding: 0.15rem;
@@ -2649,6 +2651,7 @@ body:has(.add-panel[open]) {
 .inbox-row:is(:hover, :focus-visible) .inbox-title { color: var(--border-today); }
 .inbox-row small { color: var(--text-dim); font-size: .85rem; }
 .inbox-description { display: block; white-space: pre-wrap; font-size: .92rem; }
+.add-panel.is-clarifying label[for="add-type-heading"],
 .add-panel:not(.is-clarifying) :is(label[for="add-type-move"], .inbox-file),
 .add-panel:not(.is-moving) .inbox-destination,
 .add-panel.is-moving .add-form > .add-section:not(.add-section-details),

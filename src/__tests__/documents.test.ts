@@ -21,6 +21,106 @@ describe("Documents", () => {
     document.body.innerHTML = '<div id="agenda"></div>';
   });
 
+  function change(id: string, value: string) {
+    const field = el<HTMLInputElement | HTMLSelectElement>("#add-" + id);
+    field.value = value;
+    field.dispatchEvent(new Event(id === "task-state" ? "change" : "input", { bubbles: true }));
+  }
+
+  it("promotes and demotes a plain heading in place, keeping all three date roles", async () => {
+    const tail = ":PROPERTIES:\n:ID: keep\n:END:\n";
+    const body = "Prose\n- [ ] Music\n** Child\n";
+    await loadStatic("* Concert :music:\n" + tail + body);
+    click(".documents-link");
+    click(".document-file > .document-section > .document-edit");
+    expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
+    change("task-state", "TODO");
+    click("#add-when-summon");
+    expect(el("#add-when").closest<HTMLElement>(".add-field")!.style.display).toBe("");
+    change("when", "12/02/2027 19:00");
+    change("sched", "01/02/2027");
+    change("dead", "10/02/2027");
+    const text = "Concert :music:\nDEADLINE: <2027-02-10 Wed> SCHEDULED: <2027-02-01 Mon>\n" +
+      tail + "<2027-02-12 Fri 19:00>\n" + body;
+    const saved = () => localStorage.getItem("mediant-org-source");
+    await vi.waitFor(() => expect(saved()).toBe("* TODO " + text));
+    change("task-state", "");
+    await vi.waitFor(() => expect(saved()).toBe("* " + text));
+    el("dialog").dispatchEvent(new Event("cancel"));
+    click(".document-file > .document-section > .document-edit");
+    expect(el<HTMLInputElement>("#add-sched").value).toBe("01/02/2027");
+    expect(el<HTMLInputElement>("#add-dead").value).toBe("10/02/2027");
+    expect(el<HTMLInputElement>("#add-when").value).toBe("12/02/2027 19:00");
+    change("task-state", "NEXT");
+    change("title", "Recital");
+    await vi.waitFor(() => expect(saved()).toBe("* NEXT " + text.replace("Concert", "Recital")));
+  });
+
+  it.each([
+    ["", "TODO", "Prose <2027-02-01 Mon 19:00> stays."],
+    ["TODO", "", "SCHEDULED: <2027-02-01 Mon>"],
+  ])("preserves rule source when changing status from '%s' to '%s'", async (from, to, date) => {
+    const drawer = ":PROPERTIES:\n:RRULE: FREQ=WEEKLY;BYDAY=MO,TH\n:END:\n";
+    const content = (state: string) => "* " + (state ? state + " " : "") + "Practice\n" +
+      (from ? date + "\n" + drawer : drawer + date);
+    await loadStatic(content(from));
+    click(".documents-link");
+    click(".document-edit");
+    change("task-state", to);
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(content(to)));
+    change("task-state", from);
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(content(from)));
+  });
+
+  it("can remove both status and a date from a task without losing the note", async () => {
+    await loadStatic("* TODO Practice\nProse <2027-02-01 Mon> stays.\n");
+    click(".documents-link");
+    click(".document-edit");
+    change("task-state", "");
+    change("when", "");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Practice\nProse  stays.\n"));
+  });
+
+  it("keeps the agenda editor open after demotion and logs the next status change to DONE", async () => {
+    await loadStatic("* TODO Practice\n");
+    click(".item-title");
+    change("task-state", "");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Practice\n"));
+    expect(el<HTMLDialogElement>("dialog").open).toBe(true);
+    change("task-state", "NEXT");
+    change("task-state", "DONE");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toMatch(
+      /^\* DONE Practice\n- State "DONE" +from "NEXT" +\[/));
+  });
+
+  it("keeps custom status keywords while editing ordinary fields", async () => {
+    await loadStatic("#+TODO: OPEN | FILED\n* OPEN Note\n");
+    click(".documents-link");
+    click(".document-edit");
+    expect(el<HTMLSelectElement>("#add-task-state").disabled).toBe(true);
+    change("title", "Memo");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("#+TODO: OPEN | FILED\n* OPEN Memo\n"));
+  });
+
+  it("keeps the active date when changing capture presets and supports a plain root heading", async () => {
+    await loadStatic("* Notes\n");
+    const add = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    add();
+    click("#add-type-event");
+    change("title", "Concert");
+    change("when", "12/02/2027 19:00");
+    click("#add-type-todo");
+    change("dead", "10/02/2027");
+    el("dialog").dispatchEvent(new Event("cancel"));
+    const captured = "* Notes\n* Tasks\n** TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured));
+    add();
+    click("#add-type-heading");
+    change("title", "Journal");
+    el("dialog").dispatchEvent(new Event("cancel"));
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured + "* Journal\n"));
+  });
+
   it("switches views with 1–3 without intercepting typing or browser shortcuts", async () => {
     await loadStatic("* TODO Plan");
     const press = (key: string, target = document.body, ctrlKey = false) =>
@@ -73,7 +173,7 @@ describe("Documents", () => {
     expect(all("pre").some(n => n.textContent?.includes("| Oslo | 2 |"))).toBe(true);
     expect(roots[0].textContent).toContain('* Literal\r\n<img onerror="alert(1)">');
     expect(el(".documents img")).toBeNull();
-    expect(el(".document-edit")).toBeNull();
+    expect(all(".document-edit")).toHaveLength(4);
     expect(el(".documents").textContent).not.toContain("Hidden");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });

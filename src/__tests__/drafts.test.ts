@@ -56,6 +56,31 @@ beforeEach(() => {
   }));
 });
 
+it("recovers a pending demotion with an incomplete active date and keeps planning independent", async () => {
+  source = "* TODO Concert\nSCHEDULED: <2027-02-01 Mon>\n<2027-02-12 Fri>\n* TODO Other\n";
+  await boot();
+  el(".documents-link").click();
+  el(".document-edit").click();
+  type("#add-when", "12/");
+  const status = el<HTMLSelectElement>("#add-task-state");
+  status.value = "";
+  status.dispatchEvent(new Event("change", { bubbles: true }));
+  window.dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(async () => expect(await stored()).toHaveLength(1));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
+  expect(el<HTMLInputElement>("#add-when").value).toBe("12/");
+  expect(el<HTMLInputElement>("#add-sched").value).toBe("01/02/2027");
+  type("#add-when", "12/02/2027 19:00");
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(writes).toEqual([
+    "* Concert\nSCHEDULED: <2027-02-01 Mon>\n<2027-02-12 Fri 19:00>\n* TODO Other\n",
+  ]));
+});
+
 it("persists incomplete capture during typing, flushes on pagehide and scopes it to the target", async () => {
   await boot();
   el(".add-item-btn").click();

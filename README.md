@@ -390,7 +390,15 @@ Open **Documents** to read the loaded Org files in their original order within e
 
 Press `s` or tap the magnifying glass to search headings and body text across all loaded documents. Search ignores case. All words must appear in the same section, in any order. Matching branches open automatically and the matching text is highlighted. Clear the field or press Escape to restore your previous folds.
 
-Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tap the pencil beside a task or event to use the existing editor. Other notes are read-only. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
+Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
+
+### Editing headings
+
+Tap the pencil beside any heading in **Documents**. The agenda opens the same editor. Choose a task status to turn a note or event into a task, or choose **No status** to remove the task keyword. Changes save in place. The heading keeps its dates, checklist, properties and children. Custom task keywords declared in the file are displayed but cannot be changed in the panel.
+
+Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Existing recurrence rules remain in the source, though which rules apply still depends on the status and dates.
+
+Press `a` to start with **Task**, **Event** or **Heading**. Switching presets keeps the dates you entered. New tasks go under **Tasks**, dated headings without a status go under **Events**, and undated headings without a status go at the top level of the capture document.
 
 ### Quick capture
 
@@ -441,7 +449,7 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 | `1` / `2` / `3` | Agenda / Inbox / Documents |
 | `q` | Quick capture |
 | `s` | Open or focus search in Agenda or Documents |
-| `a` | Add task or event |
+| `a` | Add a task, event or heading |
 | `t` | Today |
 | `n` / `p` | Next / previous period |
 | `m` | Toggle 30-day view |

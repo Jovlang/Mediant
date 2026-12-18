@@ -97,7 +97,7 @@ function editButton(entry: OrgEntry, edit: (entry: OrgEntry) => void) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "document-edit";
-  button.title = t(entry.todo ? "editTask" : "editEvent");
+  button.title = t("editHeading");
   button.setAttribute("aria-label", button.title + " · " + entry.title);
   button.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>';
   button.onclick = () => edit(entry);
@@ -160,9 +160,7 @@ export function createDocumentReader() {
           summary.append(tags);
         }
         section.append(node);
-        if (entry.todo || entry.timestamps.length || entry.planning.length) {
-          section.append(editButton(entry, edit));
-        }
+        section.append(editButton(entry, edit));
         parent.append(section);
         parents.set(h, node);
         const end = (doc.headings[index + 1]?.line.number ?? doc.elements.length + 1) - 1;

@@ -1200,7 +1200,7 @@ DEADLINE: <2027-01-03 sø.>
     expect(document.querySelector(".quick-capture-overlay.is-open")).toBeNull();
   });
 
-  it("locks type in edit mode and preserves event checklist source", async () => {
+  it("shows the shared checklist in the event editor and preserves its source", async () => {
     const serverSource = [
       "* Workshop [1/2] :work:",
       "<2026-04-20 Mon 13:00>",
@@ -1240,7 +1240,7 @@ DEADLINE: <2027-01-03 sø.>
     expect(document.querySelector(".add-panel .te-header")).toBeNull();
     expect(document.querySelector<HTMLInputElement>("input[name='add-type']:checked")?.value).toBe("event");
     expect((document.querySelector<HTMLInputElement>("input[name='add-type']")?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
-    expect((document.querySelector<HTMLElement>(".edit-checkboxes") as HTMLElement | null)?.style.display).toBe("none");
+    expect((document.querySelector<HTMLElement>(".edit-checkboxes") as HTMLElement | null)?.style.display).toBe("");
 
     const titleInput = document.querySelector<HTMLInputElement>("#add-title");
     expect(titleInput).not.toBeNull();
