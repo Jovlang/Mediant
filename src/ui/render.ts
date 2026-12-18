@@ -266,7 +266,6 @@ function renderHeader(
     const addBtn = el("button", "add-item-fab add-item-btn");
     addBtn.textContent = t("addLabel");
     addBtn.dataset.action = "add";
-    addBtn.setAttribute("aria-label", t("addAria"));
     document.body.appendChild(addBtn);
   }
 }

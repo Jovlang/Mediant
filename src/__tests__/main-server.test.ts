@@ -189,7 +189,7 @@ describe("main.ts server mode", () => {
     await waitFor(() => putCalls.length >= 3);
 
     expect(putCalls[2].path).toBeUndefined();
-    expect(putCalls[2].content).toContain("** TODO Inbox new");
+    expect(putCalls[2].content).toContain("\n* Inbox new\n");
     expect(putCalls[2].content).toContain("** TODO Inbox task");
   });
 
@@ -483,7 +483,7 @@ describe("main.ts server mode", () => {
     document.querySelector<HTMLButtonElement>(".add-item-btn")!.click();
     titleInput.value = "Panel capture";
     panel.dispatchEvent(new Event("cancel", { cancelable: true }));
-    await waitFor(() => files.get("Mediant.org")?.content.includes("** TODO Panel capture") === true);
+    await waitFor(() => files.get("Mediant.org")?.content.includes("* Panel capture\n") === true);
     expect(files.get("inbox.org")?.content).toBe("* Quick capture\n");
 
     files.delete("new.org");

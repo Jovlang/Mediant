@@ -367,7 +367,7 @@ function syncDetailsSection(detailsSection: HTMLElement, isTodo: boolean): void 
   if (clarificationType) label.textContent = t("clarify");
   else if (editingLine !== null && editingSourceFile === INBOX) label.textContent = t("inbox");
   else if (editingLine !== null) label.textContent = t("editHeading");
-  else label.textContent = t(isTodo ? "sectionTaskDetails" : "sectionEventDetails");
+  else label.textContent = t("addLabel");
 }
 
 function buildAddPanel(): void {
@@ -401,7 +401,7 @@ function buildAddPanel(): void {
   form.addEventListener("input", () => rememberPanel());
   form.addEventListener("change", () => rememberPanel());
 
-  const detailsSection = makePanelSection(t("sectionTaskDetails"), "details");
+  const detailsSection = makePanelSection(t("addLabel"), "details");
   form.appendChild(detailsSection);
 
   const datesSection = makePanelSection(t("sectionDates"), "dates");
@@ -413,14 +413,12 @@ function buildAddPanel(): void {
   const checklistSection = makePanelSection(t("sectionChecklist"), "checklist");
   form.appendChild(checklistSection);
 
-  // Type toggle
+  // Filing actions belong to the Inbox only.
   const typeGroup = makeRadioGroup(null, "add-type", [
     { value: "todo", label: t("typeTodo"), checked: true },
     { value: "event", label: t("typeEvent") },
-    { value: "heading", label: t("typeHeading") },
     { value: "move", label: t("moveTo") },
   ]);
-  detailsSection.appendChild(typeGroup.container);
   const destination = makeSelect(t("moveTo"), "inbox-destination", []);
   destination.container.classList.add("inbox-destination");
   detailsSection.appendChild(destination.container);
@@ -454,9 +452,6 @@ function buildAddPanel(): void {
   });
   waitingFor.input.addEventListener("input", scheduleEditAutosave);
   taskState.select.addEventListener("change", () => {
-    if (editingLine === null) {
-      selectRadioValue(typeGroup.container, taskState.select.value ? "todo" : whenInput.input.value ? "event" : "heading");
-    }
     syncVisibility();
     scheduleEditAutosave();
   });
@@ -608,10 +603,11 @@ function buildAddPanel(): void {
   metadataSummonRow.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn);
   metadataSection.appendChild(metadataSummonRow);
 
-  // Only Inbox filing has mutually exclusive actions. Capture presets seed the same fields.
   const typeRadios = typeGroup.container.querySelectorAll<HTMLInputElement>("input[name='add-type']");
   const syncVisibility = (): void => {
-    const kind = checkedRadioValue(typeGroup.container, "add-type", "event");
+    if (!clarificationType) typeGroup.container.remove();
+    else if (!typeGroup.container.parentElement) destination.container.before(typeGroup.container);
+    const kind = clarificationType && checkedRadioValue(typeGroup.container, "add-type", clarificationType);
     const isTodo = clarificationType ? kind === "todo" : !!taskState.select.value;
     const allowPlanning = !clarificationType || isTodo;
     addPanelEl!.classList.toggle("is-moving", !!clarificationType && kind === "move");
@@ -633,8 +629,7 @@ function buildAddPanel(): void {
     const hasDeadRepeat = deadRepeatSelect.select.value !== "";
     const showSched = allowPlanning && !deadlinePattern && (hasSchedDate || revealedSched);
     const showDead = allowPlanning && !scheduledPattern && (hasDeadDate || revealedDead);
-    const showWhen = revealedWhen || !!bindings.when || !!whenInput.input.value ||
-      (kind === "event" && (editingLine === null || !!clarificationType));
+    const showWhen = revealedWhen || !!bindings.when || !!whenInput.input.value || kind === "event";
     const showRepeat = showWhen && (hasRepeat || revealedRepeat);
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
@@ -673,30 +668,24 @@ function buildAddPanel(): void {
     updateDateTimePreview(deadInput.input, deadInput.preview);
   };
   typeRadios.forEach(r => r.addEventListener("change", () => {
-    if (clarificationType) {
-      // Validate the current editor before hiding any unfinished fields.
-      if (!panelOptions({ focusInvalid: true }) || hasInvalidDraft() || tagPicker.input.value.trim()) {
-        selectRadioValue(typeGroup.container, clarificationType);
-        if (tagPicker.input.value.trim()) tagPicker.focus();
-        return;
-      }
-      if (r.value === "move") {
-        populateDestinations();
-        syncVisibility();
-        return;
-      }
-      clarificationType = r.value === "todo" ? "todo" : "event";
-      syncVisibility();
-      // Start a fresh comparison so hidden dates are never removed or
-      // duplicated when changing between the task and event editors.
-      previousDraft = readPanelFields();
-      initialCapture = JSON.stringify(panelSnapshot());
+    if (!clarificationType || !r.checked) return;
+    // Validate the current editor before hiding any unfinished fields.
+    if (!panelOptions({ focusInvalid: true }) || hasInvalidDraft() || tagPicker.input.value.trim()) {
+      selectRadioValue(typeGroup.container, clarificationType);
+      if (tagPicker.input.value.trim()) tagPicker.focus();
       return;
     }
-    if (!r.checked) return;
-    taskState.select.value = r.value === "todo" ? taskState.select.value || "TODO" : "";
+    if (r.value === "move") {
+      populateDestinations();
+      syncVisibility();
+      return;
+    }
+    clarificationType = r.value === "todo" ? "todo" : "event";
     syncVisibility();
-    scheduleEditAutosave();
+    // Start a fresh comparison so hidden dates are never removed or
+    // duplicated when changing between the task and event editors.
+    previousDraft = readPanelFields();
+    initialCapture = JSON.stringify(panelSnapshot());
   }));
 
   titleInput.input.addEventListener("input", scheduleEditAutosave);
@@ -1629,11 +1618,6 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   const scheduled = clarificationType === "event" ? empty : readDateTime(refs.sched.input);
   const deadline = clarificationType === "event" ? empty : readDateTime(refs.dead.input);
   if (!active || !scheduled || !deadline) return null;
-  if (editingLine === null && !todoState && !active.date && !scheduled.date && !deadline.date &&
-      checkedRadioValue(refs.typeGroup, "add-type", "todo") === "event") {
-    if (opts.focusInvalid) refs.when.input.focus();
-    return null;
-  }
   const repeat = repeatValue(refs.repeatSelect);
   const event = eventRepeat(repeat, active.date, entry ? dateForSlot(entry, "when")?.rule?.raw : undefined);
   const sched = scheduled.date ? repeatValue(refs.schedRepeatSelect) : "";
@@ -1928,11 +1912,11 @@ async function toggleCheckbox(parentSourceLine: number, index: number, sourceFil
   await queueSourceSave(sourceFile, toggleCheckboxInSource(sourceContent(sourceFile), parentSourceLine, index));
 }
 
-function openAddPanel(prefillDate: string | null = null, prefillTitle: string | null = null, defaultType: "todo" | "event" | "heading" = "todo"): void {
+function openAddPanel(prefillDate: string | null = null): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
-  revealedWhen = false;
+  revealedWhen = !!prefillDate;
   revealedSched = false;
   revealedDead = false;
   revealedTags = false;
@@ -1958,12 +1942,12 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
 
   const refs = addPanelRefs;
   refs.showYears.checked = false;
-  refs.titleInput.value = prefillTitle ?? "";
+  refs.titleInput.value = "";
   refs.waitingFor.value = "";
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
-  refs.taskState.value = defaultType === "todo" ? "TODO" : "";
+  refs.taskState.value = "";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -1974,8 +1958,6 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   refs.tagPicker.setTags([]);
   resetRepeatFields(refs);
   rebuildCheckboxUI(refs.checkboxSection);
-  selectRadioValue(refs.typeGroup, defaultType);
-  refs.typeGroup.style.display = "";
   syncPriorityStepper(refs.priorityGroup);
   refs.syncVisibility();
 
@@ -1983,10 +1965,9 @@ function openAddPanel(prefillDate: string | null = null, prefillTitle: string | 
   recovering = false;
   updateDraftActions();
   initialCapture = JSON.stringify(panelSnapshot());
-  refs.titleInput.setAttribute("autofocus", "");
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
-  refs.titleInput.removeAttribute("autofocus");
+  refs.titleInput.focus();
 }
 
 function tsToTimeDisplay(ts: { startTime: string | null; endTime: string | null }): string {
@@ -2024,8 +2005,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
     : entries.find(e => e.sourceFile === sourceFile && e.sourceLineNumber === sourceLine);
   if (!entry) return;
 
-  const type = entry.todo || (clarify && !entry.timestamps.length) ? "todo" : "event";
-  clarificationType = clarify ? type : null;
+  clarificationType = clarify ? (entry.todo || !entry.timestamps.length ? "todo" : "event") : null;
   addPanelEl.classList.toggle("is-clarifying", clarify);
   recovering = !!draft;
   const section = sections.get(sourceFile)?.get(sourceLine);
@@ -2049,8 +2029,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
 
   const refs = addPanelRefs;
 
-  selectRadioValue(refs.typeGroup, type);
-  refs.typeGroup.style.display = clarify ? "" : "none";
+  if (clarificationType) selectRadioValue(refs.typeGroup, clarificationType);
 
   refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
@@ -2409,11 +2388,8 @@ async function clearException(which: "override" | "note"): Promise<void> {
 // so reopening an edit never replaces the live agenda or sends a request.
 function panelSnapshot() {
   const r = addPanelRefs!;
-  const preset = checkedRadioValue(r.typeGroup, "add-type", "todo");
-  const type: "todo" | "event" | "heading" = clarificationType ?? (preset === "todo" || preset === "heading" ? preset : "event");
   return {
     independentDates: true,
-    type,
     waitingFor: r.waitingFor.value,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
@@ -2430,7 +2406,8 @@ function panelSnapshot() {
   };
 }
 
-type PanelSnapshot = ReturnType<typeof panelSnapshot>;
+// Only older drafts store a capture preset.
+type PanelSnapshot = ReturnType<typeof panelSnapshot> & { type?: "todo" | "event" | "heading" };
 interface Draft extends DraftRecord {
   file: string;
   line: number | null;
@@ -2584,7 +2561,7 @@ function openDraft(draft: Draft) {
     quickCaptureInputEl!.value = draft.quick;
     openQuickCapture();
   } else if (draft.form) {
-    if (draft.line === null) openAddPanel(null, null, draft.form.type);
+    if (draft.line === null) openAddPanel();
     else openEditPanel(1, draft.file, { baseDate: draft.form.base, offset: draft.offset, draft });
     panelDraft = draft;
     recovering = true;
@@ -3430,9 +3407,9 @@ function setupNavigation(): void {
     if (action === "prev" || action === "next" || action === "today") {
       navigateWeek(action);
     } else if (action === "add" && !addPanelEl?.open) {
-      openAddPanel(null);
+      openAddPanel();
     } else if (action === "add-on-date") {
-      openAddPanel(btn.dataset.date ?? null, null, "event");
+      openAddPanel(btn.dataset.date ?? null);
     } else if (action === "toggle-hide-tags") {
       toggleHideTags();
     } else if (action === "toggle-hide-empty-days") {

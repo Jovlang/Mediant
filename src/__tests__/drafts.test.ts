@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { DraftStore } from "../ui/drafts.ts";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -85,6 +86,9 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   await boot();
   el(".add-item-btn").click();
   type("#add-title", "New task");
+  const state = el<HTMLSelectElement>("#add-task-state");
+  state.value = "TODO";
+  state.dispatchEvent(new Event("change", { bubbles: true }));
   type("#add-dead", "31/0");
   await vi.waitFor(async () => expect((await stored())[0]?.form.deadline).toBe("31/0"));
   type("#add-description", "unfinished ");
@@ -223,6 +227,27 @@ it("reports unavailable durable storage and keeps an in-memory draft", async () 
   el(".draft-open").click();
   expect(el<HTMLInputElement>("#add-sched").value).toBe("11/");
   expect(writes).toEqual([]);
+});
+
+it("restores a legacy event without applying its hidden task default", async () => {
+  const draft = {
+    id: "legacy", scope: "server:a", file: "", line: null, updated: Date.now(),
+    form: { type: "event", status: "TODO", title: "Dentist", when: "12/02/2027 12:00",
+      scheduled: "", deadline: "", priority: null, description: "", tags: [], tagQuery: "",
+      checklist: [], repeat: ["", "", ""], dates: [] },
+  };
+  const store = new DraftStore<typeof draft>(() => {});
+  store.open(draft.scope);
+  store.put(draft, true);
+  await vi.waitFor(() => expect(store.unsettled).toBe(false));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
+  expect(el<HTMLInputElement>("#add-when").value).toBe(draft.form.when);
+  expect(writes).toEqual([]);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toContain("* Events\n** Dentist\n<2027-02-12 Fri 12:00>"));
 });
 
 it("restores selected event weekdays and waits for explicit submission", async () => {

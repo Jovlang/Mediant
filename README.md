@@ -404,7 +404,9 @@ Tap the pencil beside any heading in **Documents**. The agenda opens the same ed
 
 Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Changing status leaves the recurrence rules in place.
 
-Press `a` to start with **Task**, **Event** or **Heading**. Switching presets keeps the dates you entered. New tasks go under **Tasks**, dated headings without a status go under **Events**, and undated headings without a status go at the top level of the capture document.
+Press `a` or tap **Write** to start with an empty title field. Add a status, dates or other details as needed. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Close the panel to save. A title alone is enough.
+
+New tasks go under **Tasks**, dated headings without a status go under **Events**, and undated headings without a status go at the top level of the capture document.
 
 ### Quick capture
 
@@ -470,7 +472,7 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 | `1` / `2` / `3` | Agenda / Inbox / Documents |
 | `q` | Quick capture |
 | `s` | Open or focus search in Agenda or Documents |
-| `a` | Add a task, event or heading |
+| `a` | Write |
 | `t` | Today |
 | `n` / `p` | Next / previous period |
 | `m` | Toggle 30-day view |

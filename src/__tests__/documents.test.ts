@@ -113,20 +113,24 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("#+TODO: OPEN | FILED\n* OPEN Memo\n"));
   });
 
-  it("keeps the active date when changing capture presets and supports a plain root heading", async () => {
+  it("starts with the title and only adds dates or status on request", async () => {
     await loadStatic("* Notes\n");
     const add = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
     add();
-    click("#add-type-event");
+    expect(document.activeElement).toBe(el("#add-title"));
+    expect(el("#add-type-event")).toBeNull();
+    expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
+    click("#add-when-summon");
     change("title", "Concert");
     change("when", "12/02/2027 19:00");
-    click("#add-type-todo");
+    change("task-state", "TODO");
     change("dead", "10/02/2027");
     el("dialog").dispatchEvent(new Event("cancel"));
     const captured = "* Notes\n* Tasks\n** TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured));
     add();
-    click("#add-type-heading");
+    expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
+    expect(el<HTMLInputElement>("#add-when").value).toBe("");
     change("title", "Journal");
     el("dialog").dispatchEvent(new Event("cancel"));
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(captured + "* Journal\n"));
@@ -239,7 +243,7 @@ describe("Documents", () => {
     ]);
     expect(el(".document-status").textContent).toBe("Må gjøres");
     click(".document-edit");
-    expect(el<HTMLInputElement>("#add-type-event").checked).toBe(true);
+    expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
     expect(el<HTMLInputElement>("#add-title").value).toBe("Conference");
     el("dialog").dispatchEvent(new Event("cancel"));
     expect(fetchMock).toHaveBeenCalledTimes(1);

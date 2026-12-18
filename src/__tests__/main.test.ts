@@ -801,7 +801,7 @@ DEADLINE: <2027-01-03 sø.>
     await waitFor(() => document.querySelector(".add-panel.is-open") !== null);
     expect(document.querySelector(".add-panel .te-header")).toBeNull();
     expect(document.querySelector<HTMLInputElement>("#add-title")?.value).toBe("");
-    expect(document.querySelector<HTMLInputElement>("input[name='add-type']:checked")?.value).toBe("todo");
+    expect(document.querySelector("input[name='add-type']")).toBeNull();
     expect(document.querySelector<HTMLElement>(".priority-stepper-field")?.classList.contains("is-empty")).toBe(true);
     expect(document.querySelector<HTMLButtonElement>(".priority-stepper-dec")?.disabled).toBe(true);
     const priorityInc = document.querySelector<HTMLButtonElement>(".priority-stepper-inc");
@@ -816,7 +816,6 @@ DEADLINE: <2027-01-03 sø.>
     const priorityDec = document.querySelector<HTMLButtonElement>(".priority-stepper-dec");
     priorityDec!.click();
     expect(document.querySelector<HTMLElement>(".priority-stepper-value")?.textContent).toBe("!!");
-    expect((document.querySelector<HTMLInputElement>("input[name='add-type']")?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("");
     expect((document.querySelector<HTMLInputElement>("#add-when")?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
     expect((document.querySelector<HTMLInputElement>("#add-sched")?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
     expect((document.querySelector<HTMLElement>(".edit-checkboxes") as HTMLElement | null)?.style.display).toBe("");
@@ -830,8 +829,10 @@ DEADLINE: <2027-01-03 sø.>
     wednesdayHeader!.click();
     await waitFor(() => document.querySelector(".add-panel.is-open") !== null);
     expect(document.querySelector(".add-panel .te-header")).toBeNull();
-    expect(document.querySelector<HTMLInputElement>("input[name='add-type']:checked")?.value).toBe("event");
+    expect(document.querySelector("input[name='add-type']")).toBeNull();
     const whenInput = document.querySelector<HTMLInputElement>("#add-when");
+    expect(document.activeElement).toBe(document.querySelector("#add-title"));
+    expect(document.querySelector<HTMLSelectElement>("#add-task-state")?.value).toBe("");
     expect(whenInput?.value).toBe("22/04/2026");
     expect(whenInput?.closest(".add-field")?.querySelector<HTMLElement>(".datetime-preview")?.textContent).toBe("Wed 22 Apr 2026");
     whenInput!.value = "søn";
@@ -876,8 +877,7 @@ DEADLINE: <2027-01-03 sø.>
     const checkboxSection = document.querySelector<HTMLElement>(".edit-checkboxes");
     expect(document.querySelector(".add-panel .te-header")).toBeNull();
     expect(titleInput?.value).toBe("Yoga");
-    expect(document.querySelector<HTMLInputElement>("input[name='add-type']:checked")?.value).toBe("todo");
-    expect((document.querySelector<HTMLInputElement>("input[name='add-type']")?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
+    expect(document.querySelector("input[name='add-type']")).toBeNull();
     expect(tagInput).not.toBeNull();
     expect(schedInput?.value).toBe("21/04/2026 17:00");
     expect(schedPreview?.textContent).toBe("Tue 21 Apr 2026, 17:00");
@@ -1258,8 +1258,7 @@ DEADLINE: <2027-01-03 sø.>
     await waitFor(() => document.querySelector(".add-panel.is-open") !== null);
 
     expect(document.querySelector(".add-panel .te-header")).toBeNull();
-    expect(document.querySelector<HTMLInputElement>("input[name='add-type']:checked")?.value).toBe("event");
-    expect((document.querySelector<HTMLInputElement>("input[name='add-type']")?.closest(".add-field") as HTMLElement | null)?.style.display).toBe("none");
+    expect(document.querySelector("input[name='add-type']")).toBeNull();
     expect((document.querySelector<HTMLElement>(".edit-checkboxes") as HTMLElement | null)?.style.display).toBe("");
 
     const titleInput = document.querySelector<HTMLInputElement>("#add-title");
