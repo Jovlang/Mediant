@@ -638,12 +638,16 @@ MARKER and PAIRS supply the original timestamp and its scoped properties."
         (while (re-search-forward "^[ \t]*:\\(?:M[0-9]+-[^:\n]+-\\)?RRULE:" nil t)
           (unless (org-before-first-heading-p)
             (org-back-to-heading t)
-            (unless (or (org-get-todo-state) (org-in-commented-heading-p) (org-in-archived-heading-p)
-                        (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]"))
+            (unless (or (org-in-commented-heading-p) (org-in-archived-heading-p)
+                        (and (org-get-todo-state)
+                             (not (member (org-get-todo-state) '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE" "CANCELLED")))))
               (save-restriction
                 (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
                 (let* ((tree (org-element-parse-buffer))
                        (pairs (mediant-org-agenda--drawer-pairs tree))
+                       (plan (org-element-map tree 'planning #'identity nil t))
+                       (planned (or (org-element-property :scheduled plan)
+                                    (org-element-property :deadline plan)))
                        (stamps (org-element-map tree 'timestamp
                                  (lambda (s)
                                    (and (memq (org-element-property :type s) '(active active-range))
@@ -653,7 +657,7 @@ MARKER and PAIRS supply the original timestamp and its scoped properties."
                            (pos (org-element-property :begin stamp))
                            (scope (mediant-org-agenda--scope-at tree pos))
                            (key (concat scope "RRULE"))
-                           (name (cond ((assoc key pairs) key) ((= 1 (length stamps)) "RRULE")))
+                           (name (cond ((assoc key pairs) key) ((and (not planned) (= 1 (length stamps))) "RRULE")))
                            (value (cdr (assoc name pairs)))
                            (rule (and value (mediant-org-agenda--parse-rule value))))
                       (when (and rule (= 1 (cl-count name pairs :key #'car :test #'equal))
@@ -875,7 +879,9 @@ Only called when `org-agenda-show-all-dates' is nil."
                (string-prefix-p "<" raw) (not (string-match-p ">--<" raw))
                (mediant-org-agenda--valid-date-p (substring raw 1 11))
                (not (org-element-property :repeater-type stamp)))
-      (let* ((until (and mediant-org-agenda-enable-series-until
+      (let* ((scope (mediant-org-agenda--scope-at tree (org-element-property :begin stamp)))
+             (pairs (mediant-org-agenda--scoped-pairs pairs scope))
+             (until (and mediant-org-agenda-enable-series-until
                          (mediant-org-agenda-read-series-until nil pairs)))
              (exceptions (and mediant-org-agenda-enable-exceptions
                               (mediant-org-agenda-read-exceptions nil pairs)))
@@ -884,7 +890,7 @@ Only called when `org-agenda-show-all-dates' is nil."
         (when (eq (plist-get (plist-get ex :override) :kind) 'cancelled)
           (setq base (mediant-org-agenda--next-task-day rule stamp nil until base exceptions)
                 ex (and base (cdr (assoc (mediant-org-agenda--abs-to-iso base) exceptions)))))
-        (list :stamp stamp :kind (if scheduled 'scheduled 'deadline)
+        (list :stamp stamp :scope scope :kind (if scheduled 'scheduled 'deadline)
               :rule rule :until until :exceptions exceptions :base base :exception ex
               :skip (equal (downcase (or (cdr (assoc "RRULE-MODE" pairs)) "")) "skip"))))))
 
@@ -954,12 +960,11 @@ Keep native warning and overdue calculations and point back to the source."
       (save-excursion
         (goto-char (point-min))
         (let ((case-fold-search t))
-          (while (re-search-forward "^[ \t]*:EXCEPTION-\\(?:NOTE-\\)?[0-9-]+:" nil t)
+          (while (re-search-forward "^[ \t]*:\\(?:M[0-9]+-[^:\n]+-\\)?EXCEPTION-\\(?:NOTE-\\)?[0-9-]+:" nil t)
             (unless (org-before-first-heading-p)
               (org-back-to-heading t)
               (when (and (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]")
-                         (not (org-in-commented-heading-p)) (not (org-in-archived-heading-p))
-                         (not (org-get-repeat)))
+                         (not (org-in-commented-heading-p)) (not (org-in-archived-heading-p)))
                 (save-restriction
                   (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
                   (when-let* ((plan (mediant-org-agenda--task-plan))
@@ -984,10 +989,33 @@ Keep native warning and overdue calculations and point back to the source."
   "Collect deadlines with task exceptions using FN and ARGS."
   (apply #'mediant-org-agenda--planning-items 'deadline fn args))
 
+(defun mediant-org-agenda--repeat-plans (repeat done)
+  "Limit Org's REPEAT operation to planning timestamps when marking DONE."
+  (cond
+   ((not (member org-last-state '("TODO" "NEXT" "WAITING" "SOMEDAY")))
+    (funcall repeat done))
+   ((equal done "CANCELLED") nil)
+   ((not (equal done "DONE")) (funcall repeat done))
+   (t
+    ;; Org scans every active timestamp twice, first to decide whether to
+    ;; reopen the task and then to advance it.  Protect calendar events in
+    ;; both passes, and keep a fixed schedule alongside a repeating deadline.
+    (let ((timestamp (symbol-function 'org-at-timestamp-p))
+          (remove-keyword (symbol-function 'org-remove-timestamp-with-keyword))
+          (org-todo-repeat-to-state t))
+      (cl-letf (((symbol-function 'org-at-timestamp-p)
+                 (lambda (&optional type)
+                   (and (or (not (eq type 'agenda)) (save-match-data (org-at-planning-p)))
+                        (funcall timestamp type))))
+                ((symbol-function 'org-remove-timestamp-with-keyword)
+                 (lambda (keyword &rest args)
+                   (unless (equal keyword org-scheduled-string)
+                     (apply remove-keyword keyword args)))))
+        (funcall repeat done))))))
+
 (defun mediant-org-agenda--advance-task (done)
   "Advance a single planning date when Org changes an active task to DONE."
   (when (and (equal done "DONE") (member org-last-state '("TODO" "NEXT" "WAITING" "SOMEDAY"))
-             (not (org-get-repeat))
              (save-excursion
                (org-back-to-heading t)
                (re-search-forward "^[ \t]*:RRULE:" (save-excursion (outline-next-heading) (point)) t)))
@@ -1006,6 +1034,22 @@ Keep native warning and overdue calculations and point back to the source."
           (insert (mediant-org-agenda--abs-to-iso next))
           (when (looking-at "[ \t]+\\([[:alpha:].]+\\)")
             (replace-match (calendar-day-name (calendar-gregorian-from-absolute next) t) t t nil 1))
+          ;; A scoped planning key includes the stored base date.
+          (when-let* ((scope (plist-get plan :scope))
+                      (new-scope (replace-regexp-in-string
+                                  (regexp-quote (substring (org-element-property :raw-value stamp) 1 11))
+                                  (mediant-org-agenda--abs-to-iso next) scope)))
+            (let ((locations (make-hash-table :test 'equal)))
+              (mediant-org-agenda--drawer-pairs (org-element-parse-buffer) locations)
+              (maphash
+               (lambda (key markers)
+                 (when (string-prefix-p scope key)
+                   (save-excursion
+                     (goto-char (car markers))
+                     (beginning-of-line)
+                     (when (looking-at (concat "[ \t]*:\\(" (regexp-quote scope) "\\)"))
+                       (replace-match new-scope t t nil 1)))))
+               locations)))
           (org-back-to-heading t)
           (let ((org-log-done nil) (org-todo-log-states nil))
             (org-todo org-last-state)
@@ -1015,29 +1059,30 @@ Keep native warning and overdue calculations and point back to the source."
 
 (defun mediant-org-agenda--property-key (name tree pairs pos value)
   "Resolve NAME at POS in TREE using PAIRS, checking ownership for VALUE."
-  (let* ((task (or (org-get-todo-state)
-                   (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]")))
-         (rule (equal name "RRULE"))
+  (let* ((rule (equal name "RRULE"))
          (series (mediant-org-agenda--series tree))
+         (plans (cl-remove-if-not
+                 (lambda (item) (member (nth 1 item) '("scheduled" "deadline"))) series))
+         (pointed (cl-find-if
+                   (lambda (item)
+                     (let* ((stamp (car item))
+                            (begin (org-element-property :begin stamp)))
+                       (and (<= begin pos)
+                            (< pos (+ begin (length (org-element-property :raw-value stamp)))))))
+                   series))
+         ;; From the heading, a bare rule belongs to planning.  At the
+         ;; event timestamp, read or write only its own scoped rule.
+         (task (and plans (or (not pointed) (memq pointed plans))))
          (eligible
-          (cl-remove-if-not
-           (lambda (item)
-             (pcase-let ((`(,stamp ,kind ,scope) item))
-               (if rule
-                   (let ((planning (member kind '("scheduled" "deadline"))))
-                     (if task planning (not planning)))
-                 (or (org-element-property :repeater-type stamp)
-                     (assoc (concat scope "RRULE") pairs)))))
-           series))
-         (selected
-          (if (cdr eligible)
-              (cl-find-if (lambda (item)
-                            (let* ((stamp (car item))
-                                   (begin (org-element-property :begin stamp)))
-                              (and (<= begin pos)
-                                   (< pos (+ begin (length (org-element-property :raw-value stamp)))))))
-                          eligible)
-            (car eligible)))
+          (if rule
+              (if task plans (cl-set-difference series plans))
+            (cl-remove-if-not
+             (lambda (item)
+               (or (org-element-property :repeater-type (car item))
+                   (assoc (concat (nth 2 item) "RRULE") pairs)
+                   (and (memq item plans) (assoc "RRULE" pairs))))
+             series)))
+         (selected (if (cdr eligible) (and (memq pointed eligible) pointed) (car eligible)))
          (scope (nth 2 selected)))
     (cond
      ((and value (equal name "RRULE-MODE")
@@ -1053,11 +1098,10 @@ Keep native warning and overdue calculations and point back to the source."
       (user-error "Place point on the timestamp to edit"))
      ((and rule value
            (or (org-element-property :repeater-type (car selected))
-               (string-match-p ">--<" (org-element-property :raw-value (car selected)))
-               (and task (cl-some (lambda (item) (org-element-property :repeater-type (car item))) series))))
+               (string-match-p ">--<" (org-element-property :raw-value (car selected)))))
       (user-error "Choose a single date without an inline repeater"))
      ((and rule task) name)
-     ((and scope (or (cdr eligible)
+     ((and scope (or (cdr eligible) (and rule plans)
                      (if rule (assoc (concat scope name) pairs)
                        (cl-some (lambda (p) (string-prefix-p scope (car p))) pairs))))
       (concat scope name))
@@ -1339,11 +1383,13 @@ edit the rule text directly.  Empty text removes the rule."
       (progn
         (advice-add 'org-agenda-get-scheduled :around #'mediant-org-agenda--scheduled)
         (advice-add 'org-agenda-get-deadlines :around #'mediant-org-agenda--deadlines)
+        (advice-add 'org-auto-repeat-maybe :around #'mediant-org-agenda--repeat-plans)
         (advice-add 'org-auto-repeat-maybe :after #'mediant-org-agenda--advance-task)
         (advice-add 'org-agenda-get-timestamps :filter-return #'mediant-org-agenda--add-rules)
         (add-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply))
     (advice-remove 'org-agenda-get-scheduled #'mediant-org-agenda--scheduled)
     (advice-remove 'org-agenda-get-deadlines #'mediant-org-agenda--deadlines)
+    (advice-remove 'org-auto-repeat-maybe #'mediant-org-agenda--repeat-plans)
     (advice-remove 'org-auto-repeat-maybe #'mediant-org-agenda--advance-task)
     (advice-remove 'org-agenda-get-timestamps #'mediant-org-agenda--add-rules)
     (remove-hook 'org-agenda-finalize-hook #'mediant-org-agenda-apply)))

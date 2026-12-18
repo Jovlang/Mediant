@@ -327,8 +327,58 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
                   (mediant-org-agenda-test--active-event "Duplicate" ":RRULE: FREQ=DAILY\n:RRULE: FREQ=DAILY\n" "<2027-01-01>")
                   (mediant-org-agenda-test--active-event "Ambiguous" ":RRULE: FREQ=DAILY\n" "<2027-01-01> and <2027-01-03>")))
          (text (mediant-org-agenda-test--agenda-text source "2027-01-02" 1)))
-    (dolist (title '("Task" "Conflict" "Invalid" "Duplicate" "Ambiguous"))
+    (should (string-match-p "Task" text))
+    (dolist (title '("Conflict" "Invalid" "Duplicate" "Ambiguous"))
       (should-not (string-match-p title text)))))
+
+(ert-deftest mediant-org-agenda-completion-keeps-events ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (dolist (plan '("" "SCHEDULED: <2027-01-01 Fri> DEADLINE: <2027-01-02 Sat +1w>\n"))
+          (with-temp-buffer
+            (insert "* TODO Concert\n" plan "<2027-01-03 Sun +1w>\n")
+            (org-mode)
+            (goto-char 1)
+            (org-todo "DONE")
+            (should (string-match-p (regexp-quote "<2027-01-03 Sun +1w>") (buffer-string)))
+            (if (equal plan "")
+                (should (equal "DONE" (org-get-todo-state)))
+              (should (equal "TODO" (org-get-todo-state)))
+              (should (string-match-p "SCHEDULED: <2027-01-01 Fri> DEADLINE: <2027-01-09" (buffer-string)))))))
+    (mediant-org-agenda-mode -1)))
+
+(ert-deftest mediant-properties-mixed-planning-and-event-rules ()
+  (with-temp-buffer
+    (insert "* TODO Concert\nSCHEDULED: <2027-01-01 Fri>\n<2027-01-02 Sat 19:00>\n")
+    (org-mode)
+    (goto-char 1)
+    (mediant-set-rrule "FREQ=WEEKLY;BYDAY=FR")
+    (search-forward "19:00")
+    (should-not (mediant-property-get "RRULE"))
+    (mediant-set-rrule "FREQ=WEEKLY;BYDAY=SA")
+    (should (equal (mediant-property-get "RRULE") "FREQ=WEEKLY;BYDAY=SA"))
+    (should (string-match-p ":M1-TEXT_2027-01-02_1900___-RRULE:" (buffer-string)))
+    (goto-char 1)
+    (should (equal (mediant-property-get "RRULE") "FREQ=WEEKLY;BYDAY=FR"))))
+
+(ert-deftest mediant-org-agenda-mixed-repeaters ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (with-temp-buffer
+          (insert "* TODO Concert\nSCHEDULED: <2027-01-01 Fri>\n:PROPERTIES:\n"
+                  ":RRULE: FREQ=WEEKLY;BYDAY=FR\n"
+                  ":M1-SCHEDULED_2027-01-01____-EXCEPTION-2027-01-01: cancelled\n"
+                  ":END:\n<2027-01-01 Fri 19:00 +1w>\n")
+          (org-mode)
+          (goto-char 1)
+          (org-todo "DONE")
+          (should (equal "TODO" (org-get-todo-state)))
+          (should (string-match-p "SCHEDULED: <2027-01-15" (buffer-string)))
+          (should (string-match-p ":M1-SCHEDULED_2027-01-15____-EXCEPTION-2027-01-01:" (buffer-string)))
+          (should (string-match-p (regexp-quote "<2027-01-01 Fri 19:00 +1w>") (buffer-string)))))
+    (mediant-org-agenda-mode -1)))
 
 (ert-deftest mediant-org-agenda-task-rules ()
   (unwind-protect

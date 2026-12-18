@@ -35,6 +35,32 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("keeps the concert visible after completing a quick capture with all three dates", async () => {
+    localStorage.setItem("mediant-org-source", "* Tasks\n");
+    localStorage.setItem("mediant-hide-completed", "true");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
+    const input = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    input.value = "Concert :t :s 20/04/2026 :d 22/04/2026 :a 24/04/2026 19:00";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+    click(".quick-capture-overlay");
+    expect(document.querySelectorAll(".item-title-text")).toHaveLength(3);
+    click(".deadline-item .item-time");
+    await flush();
+    const saved = localStorage.getItem("mediant-org-source")!;
+    expect(saved).toContain("** DONE Concert\nSCHEDULED: <2026-04-20 Mon> DEADLINE: <2026-04-22 Wed>");
+    expect(saved).toContain("<2026-04-24 Fri 19:00>");
+    expect(document.querySelectorAll(".item-title-text")).toHaveLength(1);
+    expect(document.querySelector(".timed-item")?.textContent).toContain("19:00");
+    click(".timed-item .item-title");
+    expect(document.querySelector<HTMLSelectElement>("#add-task-state")?.value).toBe("DONE");
+    expect(document.querySelector<HTMLInputElement>("#add-when")?.value).toBe("24/04/2026 19:00");
+  });
+
   it("edits a local waiting name and preserves unrelated properties", async () => {
     const source = "* WAITING Refund\n:PROPERTIES:\n:ID: keep\n:END:\n* DONE Old\n:PROPERTIES:\n:WAITING_FOR: Janus\n:END:";
     localStorage.setItem("mediant-org-source", source);
