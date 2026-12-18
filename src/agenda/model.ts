@@ -48,6 +48,12 @@ export interface AgendaItem {
   readonly skipped: boolean;
 }
 
+/** Completing work leaves the event in place. Cancellation covers the whole heading. */
+export function isClosedAppearance(item: AgendaItem): boolean {
+  return item.entry.todo === "CANCELLED" || (item.entry.todo === "DONE" &&
+    (item.category === "scheduled" || item.category === "deadline"));
+}
+
 /**
  * All agenda items for a single calendar day.
  */
@@ -73,21 +79,21 @@ export interface DeadlineItem {
 }
 
 /**
- * An open task that is past a planning date or its last plain date.
+ * An open commitment that is past a planning date.
  * Shown in the "Overdue" section at the top of the agenda.
  */
 export interface OverdueItem {
   readonly entry: OrgEntry;
   readonly dueDate: Date;
   readonly daysOverdue: number;
-  readonly kind: "deadline" | "scheduled" | "timestamp";
+  readonly kind: "deadline" | "scheduled";
   readonly sourceTimestamp: OrgTimestamp;
   readonly baseDate: string | null;
   readonly instanceNote: string | null;
 }
 
 /**
- * A task without a standalone timestamp, scheduled date, or deadline.
+ * A task without a current or future date or an overdue commitment.
  */
 export interface UndatedTaskItem {
   readonly entry: OrgEntry;

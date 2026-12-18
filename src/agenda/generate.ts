@@ -26,6 +26,7 @@ import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 import {
   currentTaskOccurrence,
   closingEndpoint,
+  formatYMD,
   expandOccurrences,
   isDateOnly,
   toDate,
@@ -119,7 +120,7 @@ export function generateWeek(entries: OrgEntry[], startDate: Date): AgendaWeek {
 /**
  * Collect all upcoming deadlines from entries, relative to a reference date.
  * Returns deadlines sorted by due date (soonest first).
- * Only includes open tasks where daysUntil >= 0 (today or future).
+ * Includes informational deadlines and possibilities until their date passes.
  */
 export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): DeadlineItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
@@ -127,10 +128,10 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
 
   for (const entry of entries) {
     if (entry.sourceFile === INBOX) continue;
-    if (entry.todo === null || isClosedTask(entry.todo)) continue;
+    if (isClosedTask(entry.todo)) continue;
     for (const plan of entry.planning) {
       if (plan.kind !== "deadline") continue;
-      const occurrence = findNextPlanningOccurrence(entry, plan.timestamp, today);
+      const occurrence = findNextOccurrence(entry, plan.timestamp, today);
       if (occurrence === null) continue;
       const daysUntil = diffCalendarDays(occurrence.date, today);
       results.push({
@@ -151,7 +152,7 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
 }
 
 /**
- * Collect past planning dates and open tasks whose plain dates have all passed.
+ * Collect missed planning dates for commitments.
  * Returns items sorted by most overdue first (highest daysOverdue).
  * Only includes open tasks where daysOverdue > 0.
  */
@@ -161,18 +162,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 
   for (const entry of entries) {
     if (entry.sourceFile === INBOX) continue;
-    if (entry.todo === null || isClosedTask(entry.todo)) continue;
-
-    if (!entry.planning.length && entry.timestamps.length && !entry.timestamps.some(ts => ts.repeater)) {
-      const latest = entry.timestamps.reduce((a, b) => (a.endDate ?? a.date) >= (b.endDate ?? b.date) ? a : b);
-      const dueDate = toDate(closingEndpoint(latest) ?? latest);
-      if (dueDate < today) {
-        results.push({
-          entry, dueDate, daysOverdue: diffCalendarDays(today, dueDate),
-          kind: "timestamp", sourceTimestamp: latest, baseDate: null, instanceNote: null,
-        });
-      }
-    }
+    if (entry.todo !== "NEXT" && entry.todo !== "TODO" && entry.todo !== "WAITING") continue;
 
     for (const plan of entry.planning) {
       const occurrence = findLatestPastPlanningOccurrence(entry, plan.timestamp, today);
@@ -202,14 +192,30 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
  * Collect undated tasks for the Tasks, Waiting, and Someday sections. Keep source
  * order within each group, with NEXT tasks first and closed tasks last.
  */
-export function collectUndatedTasks(entries: OrgEntry[]): UndatedTaskItem[] {
+export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date): UndatedTaskItem[] {
+  const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const day = formatYMD(today);
   const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", CANCELLED: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
   const order = { NEXT: 0, TODO: 1, WAITING: 1, SOMEDAY: 1, DONE: 2, CANCELLED: 3 };
   const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
     if (entry.sourceFile === INBOX) continue;
-    if (entry.todo === null || entry.timestamps.length > 0 || entry.planning.length > 0) continue;
+    if (!entry.todo) continue;
+    if (entry.timestamps.length || entry.planning.length) {
+      if (isClosedTask(entry.todo)) continue;
+      // Past plans already have an overdue row, except for possibilities.
+      if (entry.planning.length && entry.todo !== "SOMEDAY") continue;
+      if (entry.planning.some(p => findNextOccurrence(entry, p.timestamp, today))) continue;
+      if (entry.timestamps.some(ts => {
+        if (!ts.repeater && !ts.rule) return (ts.endDate ?? ts.date) >= day;
+        const until = ts.seriesUntil === undefined ? entry.seriesUntil : ts.seriesUntil;
+        if (!until) return true;
+        const end = closingEndpoint(ts);
+        const span = end ? diffCalendarDays(toDate(end), toDate(ts)) : 0;
+        return !!findNextOccurrence(entry, ts, addDays(today, -span));
+      })) continue;
+    }
     results.push({ entry, section: sections[entry.todo] });
   }
 
@@ -281,7 +287,7 @@ function collectOccurrences(
 const PLANNING_SEARCH_INITIAL_DAYS = 366;
 const PLANNING_SEARCH_MAX_DAYS = 366 * 20;
 
-function findNextPlanningOccurrence(
+function findNextOccurrence(
   entry: OrgEntry,
   ts: OrgTimestamp,
   today: Date,
@@ -290,7 +296,7 @@ function findNextPlanningOccurrence(
     const current = currentTaskOccurrence(ts);
     return current && current.date >= today ? current : null;
   }
-  if (!ts.repeater) {
+  if (!ts.repeater && !ts.rule) {
     const dueDate = toDate(ts);
     return diffCalendarDays(dueDate, today) >= 0
       ? { date: dueDate, startTime: ts.startTime, endTime: ts.endTime, baseDate: ts.date, baseStartMinutes: null, override: null, note: null }
@@ -326,7 +332,7 @@ function findLatestPastPlanningOccurrence(
   }
   const yesterdayEnd = new Date(today.getTime() - 1);
 
-  if (!ts.repeater) {
+  if (!ts.repeater && !ts.rule) {
     const dueDate = toDate(ts);
     return diffCalendarDays(dueDate, today) < 0
       ? { date: dueDate, startTime: ts.startTime, endTime: ts.endTime, baseDate: ts.date, baseStartMinutes: null, override: null, note: null }

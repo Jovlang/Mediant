@@ -392,6 +392,12 @@ Press `s` or tap the magnifying glass to search headings and body text across al
 
 Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
 
+### Dates and task lists
+
+Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **To do** and **Waiting** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. When the last event or range passes, open tasks without planning dates return to their task list. **Someday** also returns to its list after its planning dates pass.
+
+Completing a task hides its planning dates when **Hide completed & skipped** is on. Its events remain visible. For example, finishing the preparations for a concert leaves the performance on the calendar. **Cancelled** applies to the whole heading, including its events.
+
 ### Editing headings
 
 Tap the pencil beside any heading in **Documents**. The agenda opens the same editor. Choose a task status to turn a note or event into a task, or choose **No status** to remove the task keyword. Changes save in place. The heading keeps its dates, checklist, properties and children. Custom task keywords declared in the file are displayed but cannot be changed in the panel.

@@ -45,7 +45,7 @@ describe("renderAgenda", () => {
     document.body.append(container);
     const date = new Date(2026, 3, 20);
     const anniversary = { ...makeItem({ date, title: "Opening" }), elapsedYears: 12 };
-    const closed = makeItem({ date, entry: makeEntry({ title: "12 years ago", todo: "DONE" }) });
+    const closed = makeItem({ date, category: "scheduled", entry: makeEntry({ title: "12 years ago", todo: "DONE" }) });
     const draw = (items: AgendaItem[]) => renderAgenda(container, makeWeek([items]), [], [], [], date, {
       hideCompletedAndSkipped: true,
     });
@@ -513,7 +513,10 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     });
 
     const titles = Array.from(container.querySelectorAll<HTMLElement>(".days-card .item-title")).map((el) => el.textContent);
-    expect(titles).toEqual(["Open task"]);
+    expect(titles).toEqual(["Open task", "Finished"]);
+    const concert = container.querySelectorAll(".days-card .item-title")[1];
+    expect(concert.closest(".item-done")).toBeNull();
+    expect(concert.closest(".timed-item")?.querySelector(".item-state")).toBeNull();
 
     const somedayTitles = Array.from(container.querySelectorAll<HTMLElement>(".tasks-section .item-title")).map((el) => el.textContent);
     expect(somedayTitles).toEqual(["Pending idea"]);
@@ -871,6 +874,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
         }),
         makeItem({
           title: "Finished",
+          category: "scheduled",
           date: new Date(2026, 3, 20, 10, 0),
           entry: makeEntry({ title: "Finished", todo: "DONE", sourceLineNumber: 42 }),
           sourceLineNumber: 42,

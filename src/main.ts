@@ -3374,7 +3374,7 @@ function render(): void {
   const week = generateAgenda(entries, currentStart, dayCount);
   const deadlines = collectDeadlines(entries, today).filter(d => d.daysUntil <= MONTH_AHEAD_DAYS);
   const overdue = collectOverdueItems(entries, today);
-  const undated = collectUndatedTasks(entries);
+  const undated = collectUndatedTasks(entries, today);
   const filteredWeek = filterWeekByTags(week);
   const filteredDeadlines = filterByTags(deadlines);
   const filteredOverdue = filterByTags(overdue);

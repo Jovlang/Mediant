@@ -7,6 +7,7 @@ import { visibleTitle } from "../org/title.ts";
  * No parsing or date logic here — that belongs to earlier stages.
  */
 
+import { isClosedAppearance } from "../agenda/model.ts";
 import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, UndatedTaskItem } from "../agenda/model.ts";
 import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
@@ -177,7 +178,7 @@ function renderSections(
   const visibleDays = calendarWeek.map(day => ({
     date: day.date,
     items: day.items.filter(item => matches(item)
-      && (!hideCompleted || !isClosedTask(item.entry.todo))
+      && (!hideCompleted || !isClosedAppearance(item))
       && (!hideSkipped || !item.skipped)),
   })).filter(day => day.items.length > 0 || (!words.length && !options.hideEmptyDays));
   if (visibleDays.length > 0) {
@@ -756,12 +757,12 @@ function renderItem(
   showTime?: "always" | "optional",
 ): HTMLElement {
   const row = el("div", className);
-  if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
+  if (isClosedAppearance(item)) row.classList.add("item-done");
   if (item.skipped) row.classList.add("item-skipped");
 
   const badges = badge ? (Array.isArray(badge) ? badge : [badge]) : [];
   const hasTime = showTime === "always" || (showTime === "optional" && item.startTime !== null);
-  const stateBadge = badges.find((el) => el.classList.contains("item-state"))
+  const stateBadge = item.entry.todo === "DONE" && !isClosedAppearance(item) ? null : badges.find((el) => el.classList.contains("item-state"))
     ?? (item.entry.todo ? renderStateTextBadge(item.entry) : null);
 
   if (item.skipped && item.sourceTimestamp.taskRule && stateBadge) {
@@ -871,7 +872,7 @@ function moveDirection(item: AgendaItem): "earlier" | "later" {
 
 function renderItemForCategory(item: AgendaItem): HTMLElement {
   if (item.category === "all-day") {
-    return renderItem(item, "allday-item", item.entry.todo ? renderStateTextBadge(item.entry) : undefined);
+    return renderItem(item, "allday-item");
   }
   if (item.category === "timed") return renderItem(item, "timed-item", undefined, "always");
   if (item.category === "scheduled") {

@@ -767,7 +767,7 @@ describe("collectOverdueItems", () => {
   // Reference date: April 10, 2026
   const APRIL_10 = new Date(2026, 3, 10);
 
-  it("keeps open tasks overdue after their last plain date or range ends", () => {
+  it("returns open tasks to their lists after the last event or range ends", () => {
     const entries = parseOrg([
       "* TODO Lost <2026-04-05>",
       "* NEXT Range", "<2026-04-01>--<2026-04-09> <2026-04-03>",
@@ -778,9 +778,23 @@ describe("collectOverdueItems", () => {
       "* TODO Repeats <2026-04-01 +1w>",
       "* TODO Planned <2026-04-01>", "DEADLINE: <2026-04-15>",
     ].join("\n"));
-    const items = collectOverdueItems(entries, APRIL_10);
-    expect(items.map(item => [item.kind, item.daysOverdue])).toEqual([["timestamp", 5], ["timestamp", 1]]);
-    expect(items[1].sourceTimestamp).toBe(entries[1].timestamps[0]);
+    expect(collectOverdueItems(entries, APRIL_10)).toEqual([]);
+    expect(collectUndatedTasks(entries, APRIL_10).map(item => item.entry)).toEqual([entries[1], entries[0]]);
+  });
+
+  it("distinguishes informational deadlines, possibilities and commitments", () => {
+    const entries = parseOrg(["", "SOMEDAY ", "WAITING ", "NEXT ", "TODO ", "DONE ", "CANCELLED "]
+      .map(status => "* " + status + "Application\nDEADLINE: <2026-04-09>").join("\n"));
+    expect(collectDeadlines(entries, APRIL_6).map(i => i.entry.todo)).toEqual([null, "SOMEDAY", "WAITING", "NEXT", "TODO"]);
+    expect(collectOverdueItems(entries, APRIL_10).map(i => i.entry.todo)).toEqual(["WAITING", "NEXT", "TODO"]);
+    expect(collectUndatedTasks(entries, APRIL_10)).toEqual([{ entry: entries[1], section: "someday" }]);
+  });
+
+  it("respects moved events beyond the end of a series before returning to Waiting", () => {
+    const entries = parseOrg("* WAITING Reply\n:PROPERTIES:\n:SERIES-UNTIL: 2026-04-08\n" +
+      ":EXCEPTION-2026-04-07: reschedule 2026-04-10\n:END:\n<2026-04-07 +1w>");
+    expect(collectUndatedTasks(entries, APRIL_10)).toEqual([]);
+    expect(collectUndatedTasks(entries, new Date(2026, 3, 11))).toEqual([{ entry: entries[0], section: "waiting" }]);
   });
 
   it("returns TODO items past their deadline", () => {
@@ -1080,7 +1094,7 @@ describe("collectUndatedTasks", () => {
       "** TODO baz\n",
     );
 
-    expect(collectUndatedTasks(entries).map(item => item.entry.title)).toEqual([
+    expect(collectUndatedTasks(entries, APRIL_6).map(item => item.entry.title)).toEqual([
       "foo",
       "bar",
       "baz",
@@ -1098,7 +1112,7 @@ describe("collectUndatedTasks", () => {
       "** NEXT next second\n",
     );
 
-    expect(collectUndatedTasks(entries).map(item => item.entry.title)).toEqual([
+    expect(collectUndatedTasks(entries, APRIL_6).map(item => item.entry.title)).toEqual([
       "next first",
       "next second",
       "todo first",
@@ -1124,7 +1138,7 @@ it("uses status for undated sections and dates for calendar and deadline placeme
     "** Plain heading",
   ].join("\n"));
 
-  expect(collectUndatedTasks(entries).map(({ entry, section }) => [entry.title, section])).toEqual([
+  expect(collectUndatedTasks(entries, APRIL_6).map(({ entry, section }) => [entry.title, section])).toEqual([
     ["Action", "tasks"], ["Idea", "someday"], ["Reply", "waiting"],
   ]);
   expect(collectDeadlines(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Permit"]);
@@ -1161,7 +1175,7 @@ it("groups Inbox subtrees by location and excludes every state and date from the
   expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([
     ["First", "Child"], ["Second"], ["Third", "Fourth"],
   ]);
-  expect(collectUndatedTasks(entries)).toEqual([]);
+  expect(collectUndatedTasks(entries, APRIL_6)).toEqual([]);
   expect(collectDeadlines(entries, APRIL_6)).toEqual([]);
   expect(collectOverdueItems(entries, APRIL_6)).toEqual([]);
   expect(generateWeek(entries, APRIL_6).flatMap(day => day.items)).toEqual([]);
