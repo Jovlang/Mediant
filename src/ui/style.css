@@ -1166,7 +1166,9 @@ body {
 
 /* ── Checkbox list ───────────────────────────────────────────────── */
 
-.item-title.is-editing {
+.item-title.is-editing > .item-title-text {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   background: var(--bg-state);
   box-shadow: 0 0 0 3px var(--bg-state);
   border-radius: 3px;
