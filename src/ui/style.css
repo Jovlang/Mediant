@@ -2404,13 +2404,12 @@ body:has(.add-panel[open]) {
 .field-summon-btn {
   padding: 0.22rem 0.65rem;
   background: transparent;
-  color: var(--text-dim);
+  color: color-mix(in srgb, var(--text-dim) 70%, var(--text));
   border: 1px solid transparent;
   border-radius: 0.45rem;
   font-size: 0.78rem;
   font-family: inherit;
   cursor: pointer;
-  opacity: 0.72;
   transition: opacity 110ms ease, border-color 110ms ease, color 110ms ease, background 110ms ease;
 }
 
@@ -2708,10 +2707,40 @@ body:has(.add-panel[open]) {
   padding: 0.7rem;
 }
 
-.summon-status, .summon-location, .edit-checkbox-add.field-summon-btn {
+.summon-status {
   align-self: flex-start;
 }
 
 .add-panel.is-recovering.is-editing .summon-location {
+  display: none;
+}
+
+.more-options summary {
+  width: fit-content;
+  list-style: none;
+}
+
+.more-options summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-options summary::before {
+  content: "•••";
+  margin-inline-end: 0.4rem;
+}
+
+.more-options[open] summary {
+  color: var(--text);
+  margin-bottom: 0.35rem;
+}
+
+.edit-checkboxes:empty,
+.edit-checkboxes:not(:empty) ~ .more-options .summon-checklist {
+  display: none;
+}
+
+/* Once all fields are visible, there is nothing left to disclose. */
+.edit-checkboxes:not(:empty) ~ .more-options:not(:has(button:not([hidden], .summon-checklist))),
+.add-panel.is-recovering.is-editing .edit-checkboxes:not(:empty) ~ .more-options:not(:has(button:not([hidden], .summon-checklist, .summon-location))) {
   display: none;
 }

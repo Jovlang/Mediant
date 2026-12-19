@@ -805,12 +805,21 @@ DEADLINE: <2027-01-03 sø.>
     expect(document.querySelector(".inbox-file")?.textContent).toBe("Save");
     const location = document.querySelector<HTMLElement>(".inbox-destination")!;
     expect(location.style.display).toBe("none");
-    document.querySelector<HTMLButtonElement>(".summon-location")!.click();
+    const more = document.querySelector<HTMLDetailsElement>(".more-options")!;
+    expect(more.open).toBe(false);
+    expect(more.contains(document.querySelector(".summon-status"))).toBe(false);
+    expect(Array.from(more.querySelectorAll("button"), b => b.textContent)).toEqual([
+      "+ Description", "+ Tags", "+ Priority", "+ Checklist", "+ Location",
+    ]);
+    more.open = true;
+    more.querySelector<HTMLButtonElement>(".summon-location")!.click();
     expect(location.style.display).toBe("");
     document.querySelector<HTMLButtonElement>(".summon-status")!.click();
     expect(document.activeElement).toBe(document.querySelector("#add-task-state"));
     expect(document.querySelector(".edit-checkboxes h2")).toBeNull();
-    document.querySelector<HTMLButtonElement>(".edit-checkbox-add")!.click();
+    more.querySelector<HTMLButtonElement>(".summon-checklist")!.click();
+    more.open = false;
+    expect(more.contains(document.querySelector(".edit-checkbox-text"))).toBe(false);
     expect(document.querySelector(".edit-checkboxes h2")?.textContent).toBe("Checklist");
     expect(document.activeElement).toBe(document.querySelector(".edit-checkbox-text"));
     expect(document.querySelector("input[name='add-type']")).toBeNull();
@@ -889,6 +898,8 @@ DEADLINE: <2027-01-03 sø.>
     const checkboxSection = document.querySelector<HTMLElement>(".edit-checkboxes");
     expect(document.querySelector(".add-panel .te-header")).toBeNull();
     expect(titleInput?.value).toBe("Yoga");
+    expect(document.querySelector<HTMLDetailsElement>(".more-options")?.open).toBe(false);
+    expect(checkboxSection?.closest("details")).toBeNull();
     expect(document.querySelector("input[name='add-type']")).toBeNull();
     expect(tagInput).not.toBeNull();
     expect(schedInput?.value).toBe("21/04/2026 17:00");

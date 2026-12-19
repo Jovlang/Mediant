@@ -380,7 +380,7 @@ Press `q` in any view, type a thought and press Enter. Mediant saves a top-level
 
 - Add a status or date to the root and it leaves the view. Remove the last status and date and it returns. These edits save in place.
 - Every heading in the file follows the usual agenda and reminder rules. For example, a dated child can appear in the calendar while its parent remains in Inbox.
-- To organise a subtree, open **+ Location**, choose a destination and click **Move**. The default destination is `Mediant.org` or the selected file in single-file mode. A heading filed elsewhere stays out of Inbox even if you clear its status and dates.
+- To organise a subtree, open **More options** → **+ Location**, choose a destination and click **Move**. The default destination is `Mediant.org` or the selected file in single-file mode. A heading filed elsewhere stays out of Inbox even if you clear its status and dates.
 - Confirming deletion in the Inbox view removes the selected heading and all its children.
 
 Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).
@@ -405,11 +405,11 @@ Tap the pencil beside any heading in **Documents**. The agenda opens the same ed
 
 Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Changing status leaves the recurrence rules in place.
 
-Press `a` or tap **Write** to start with an empty title field. Use **+ Status** to make it a task or **+ Checklist** to write the first checklist item. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Click **Save** or close the panel to save. A title alone is enough.
+Press `a` or tap **Write** to start with an empty title field. Use **+ Status** to make it a task. Open **More options** to add a description, tags, priority or a checklist. Existing fields stay visible when you collapse the options. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Click **Save** or close the panel to save. A title alone is enough.
 
-New headings go at the top level of `inbox.org` by default. Use **+ Location** before saving to save under a parent or in another loaded document.
+New headings go at the top level of `inbox.org` by default. Use **More options** → **+ Location** before saving to save under a parent or in another loaded document.
 
-For an existing heading in Agenda, Documents or Inbox, open **+ Location**, choose a destination and click **Move** to move it with its children. Closing the panel without clicking **Move** leaves an existing heading in place. You can move within the same document or between documents. The heading and its descendants are excluded from the list of possible parents.
+For an existing heading in Agenda, Documents or Inbox, open **More options** → **+ Location**, choose a destination and click **Move** to move it with its children. Closing the panel without clicking **Move** leaves an existing heading in place. You can move within the same document or between documents. The heading and its descendants are excluded from the list of possible parents.
 
 ### Quick capture
 

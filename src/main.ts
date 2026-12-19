@@ -157,7 +157,7 @@ interface AddPanelRefs {
   bodyTextarea: HTMLTextAreaElement;
   clearOverrideBtn: HTMLButtonElement;
   datesSummonRow: HTMLElement;
-  metadataSummonRow: HTMLElement;
+  moreOptions: HTMLDetailsElement;
   repeatSummonRow: HTMLElement;
   schedRepeatSummonRow: HTMLElement;
   deadRepeatSummonRow: HTMLElement;
@@ -411,7 +411,14 @@ function buildAddPanel(): void {
   const metadataSection = document.createElement("div");
   metadataSection.className = "add-section add-section-metadata";
   form.appendChild(metadataSection);
-
+  const moreOptions = document.createElement("details");
+  moreOptions.className = "more-options";
+  const summary = document.createElement("summary");
+  summary.className = "field-summon-btn";
+  summary.textContent = t("moreOptions");
+  const optionButtons = document.createElement("div");
+  optionButtons.className = "field-summon-row";
+  moreOptions.append(summary, optionButtons);
 
   // Filing never changes the heading fields.
   const destination = makeSelect(t("moveTo"), "inbox-destination", []);
@@ -648,10 +655,15 @@ function buildAddPanel(): void {
     syncVisibility();
   });
 
-  const metadataSummonRow = document.createElement("div");
-  metadataSummonRow.className = "field-summon-row";
-  metadataSummonRow.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn);
-  metadataSection.appendChild(metadataSummonRow);
+  const checkboxSection = document.createElement("div");
+  checkboxSection.className = "add-field edit-checkboxes";
+  const checklistButton = document.createElement("button");
+  checklistButton.type = "button";
+  checklistButton.className = "field-summon-btn summon-checklist";
+  checklistButton.textContent = "+ " + t("sectionChecklist");
+  checklistButton.onclick = () => addChecklistItem(checkboxSection);
+  optionButtons.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn, checklistButton, locationButton);
+  form.append(checkboxSection, destination.container, moreOptions);
 
   const syncVisibility = (): void => {
     const isTodo = !!taskState.select.value;
@@ -701,10 +713,10 @@ function buildAddPanel(): void {
     tagPicker.container.style.display = showTags ? "" : "none";
     priorityGroup.container.style.display = showPriority ? "" : "none";
     descriptionWrapper.style.display = showDescription ? "" : "none";
-    descriptionSummonBtn.style.display = showDescription ? "none" : "";
-    etiketterSummonBtn.style.display = showTags ? "none" : "";
-    prioritySummonBtn.style.display = showPriority ? "none" : "";
-    metadataSummonRow.style.display = showDescription && showTags && showPriority ? "none" : "";
+    descriptionSummonBtn.hidden = showDescription;
+    etiketterSummonBtn.hidden = showTags;
+    prioritySummonBtn.hidden = showPriority;
+    metadataSection.style.display = showDescription || showTags || showPriority ? "" : "none";
     updateDateTimePreview(whenInput.input, whenInput.preview);
     updateDateTimePreview(schedInput.input, schedInput.preview);
     updateDateTimePreview(deadInput.input, deadInput.preview);
@@ -724,10 +736,6 @@ function buildAddPanel(): void {
   });
   tagPicker.onChange(scheduleEditAutosave);
 
-  // Checkbox section
-  const checkboxSection = document.createElement("div");
-  checkboxSection.className = "add-field edit-checkboxes";
-  form.appendChild(checkboxSection);
   syncVisibility();
 
   const occurrenceMeta = document.createElement("div");
@@ -909,7 +917,6 @@ function buildAddPanel(): void {
     closeInvalidatedEditPanel();
     void moveHeading(origin, line, file, { kind: "move", parent: target.parent });
   };
-  form.append(locationButton, destination.container);
   btnRow.append(deleteBtn, fileButton);
   form.appendChild(btnRow);
 
@@ -946,7 +953,7 @@ function buildAddPanel(): void {
     bodyTextarea,
     clearOverrideBtn,
     datesSummonRow,
-    metadataSummonRow,
+    moreOptions,
     repeatSummonRow,
     schedRepeatSummonRow,
     deadRepeatSummonRow,
@@ -964,15 +971,20 @@ function buildAddPanel(): void {
  * editingCheckboxItems. Each item gets a checkbox, editable text, and
  * a remove button. An "Add subtask" button at the bottom appends new items.
  */
+function addChecklistItem(container: HTMLElement): void {
+  editingCheckboxItems.push({ text: "", checked: false });
+  rebuildCheckboxUI(container);
+  container.querySelector<HTMLInputElement>(".edit-checkbox-row:last-of-type .edit-checkbox-text")?.focus();
+}
+
 function rebuildCheckboxUI(container: HTMLElement): void {
   container.innerHTML = "";
 
-  if (editingCheckboxItems.length) {
-    const heading = document.createElement("h2");
-    heading.className = "add-section-title";
-    heading.textContent = t("sectionChecklist");
-    container.appendChild(heading);
-  }
+  if (!editingCheckboxItems.length) return;
+  const heading = document.createElement("h2");
+  heading.className = "add-section-title";
+  heading.textContent = t("sectionChecklist");
+  container.appendChild(heading);
 
   for (let ci = 0; ci < editingCheckboxItems.length; ci++) {
     const item = editingCheckboxItems[ci];
@@ -1039,15 +1051,8 @@ function rebuildCheckboxUI(container: HTMLElement): void {
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "edit-checkbox-add";
-  addBtn.textContent = editingCheckboxItems.length ? t("addSubtask") : "+ " + t("sectionChecklist");
-  if (!editingCheckboxItems.length) addBtn.classList.add("field-summon-btn");
-  addBtn.addEventListener("click", () => {
-    editingCheckboxItems.push({ text: "", checked: false });
-    rebuildCheckboxUI(container);
-    // Focus the new item's text
-    const rows = container.querySelectorAll<HTMLElement>(".edit-checkbox-text");
-    rows[rows.length - 1]?.focus();
-  });
+  addBtn.textContent = t("addSubtask");
+  addBtn.onclick = () => addChecklistItem(container);
   container.appendChild(addBtn);
 
 }
@@ -1915,6 +1920,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   addPanelEl.classList.remove("has-occurrence");
 
   const refs = addPanelRefs;
+  refs.moreOptions.open = false;
   refs.populateDestinations();
   refs.showYears.checked = false;
   refs.titleInput.value = "";
@@ -2002,6 +2008,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
 
   const refs = addPanelRefs;
 
+  refs.moreOptions.open = false;
   refs.populateDestinations();
 
   refs.showYears.checked = !!entry.showYears;
