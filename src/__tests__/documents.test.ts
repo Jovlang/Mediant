@@ -332,7 +332,7 @@ describe("Documents", () => {
     expect(el(".item-title").textContent).toContain("Call Ada");
   });
 
-  it("formats recurring plans, events, priorities and read-only checklists", async () => {
+  it("formats recurring plans, events, priorities and checklists", async () => {
     const source = [
       "* TODO [#C] Pack", "SCHEDULED: <2026-12-20 Sun +1w>",
       "- [X] Wool", "  - [ ] Lamp", "- [-] Gifts", "* Christmas", "<2026-12-24 Thu +1y>",
@@ -349,9 +349,21 @@ describe("Documents", () => {
     const boxes = all(".document-prose input") as HTMLInputElement[];
     expect(boxes.map(b => b.checked)).toEqual([true, false, false]);
     expect(boxes[2].indeterminate).toBe(true);
-    expect(boxes.every(b => b.disabled)).toBe(true);
     expect(el(".document-prose").textContent).toContain("Lamp");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
+  it("toggles nested checklist labels in Documents and shares edits with the agenda", async () => {
+    const source = "* Project\n** TODO Pack\n- [X] Wool\n  - [ ] Lamp\n";
+    await loadStatic(source);
+    click(".documents-link");
+    all(".document-prose label")[1].click();
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("[ ]", "[X]")));
+    click(".agenda-link");
+    expect(all(".checkbox-checked")).toHaveLength(2);
+    click(".documents-link");
+    all(".document-prose input")[1].click();
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(source));
   });
 
   it("shows the single-file basename and opens the existing event editor for an off-agenda date", async () => {

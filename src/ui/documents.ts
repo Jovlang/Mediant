@@ -45,7 +45,7 @@ function standaloneDates(doc: OrgDocument, heading: Heading, entry: OrgEntry) {
 // where a drawer or literal block ends, including heading-like text inside.
 function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end: number, heading?: Heading, entry?: OrgEntry) {
   const dates = heading?.stamps.length && entry ? standaloneDates(doc, heading, entry) : undefined;
-  const boxes = new Map(heading?.boxes.map(box => [box.line, box]));
+  const boxes = new Map(heading?.boxes.map((box, index) => [box.line, { box, index }]));
   let prose: (string | HTMLElement)[] = [];
   function flush() {
     while (prose.length && prose.at(-1) === "") prose.pop();
@@ -61,12 +61,16 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
   }
   for (let i = start; i < end; i++) {
     const { kind, line, container } = doc.elements[i];
-    const box = boxes.get(line);
-    if (box) {
+    const item = boxes.get(line);
+    if (item && entry) {
+      const { box, index } = item;
       const row = document.createElement("label");
       const input = document.createElement("input");
       input.type = "checkbox";
-      input.disabled = true;
+      input.dataset.action = "toggle-checkbox";
+      input.dataset.line = String(entry.sourceLineNumber);
+      input.dataset.sourceFile = entry.sourceFile;
+      input.dataset.checkboxIndex = String(index);
       const marker = slice(doc.source, box.marker);
       input.checked = marker.toUpperCase() === "X";
       input.indeterminate = marker === "-";
