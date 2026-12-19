@@ -45,9 +45,10 @@ describe("main.ts integration", () => {
     const toggle = ".waiting-section .checkbox-list button";
     expect(get(toggle).textContent).toBe("1 av 2 fullført");
     get(toggle).click();
+    expect(document.querySelector(".add-panel[open]")).toBeNull();
     expect(get(".waiting-section .checkbox-list-items").hidden).toBe(true);
     expect(get(".days-card .checkbox-list-items").hidden).toBe(false);
-    get(".waiting-section .item-title").click();
+    get(".waiting-section .undated-item").click();
     expect(get(".add-section-details .add-section-label").textContent).toBe("Rediger");
     const field = get("#add-title") as HTMLInputElement;
     field.value = "Weekly Review";
@@ -83,7 +84,7 @@ describe("main.ts integration", () => {
     expect(saved).toContain("<2026-04-24 Fri 19:00>");
     expect(document.querySelectorAll(".item-title-text")).toHaveLength(1);
     expect(document.querySelector(".timed-item")?.textContent).toContain("19:00");
-    click(".timed-item .item-title");
+    click(".timed-item");
     expect(document.querySelector<HTMLSelectElement>("#add-task-state")?.value).toBe("DONE");
     expect(document.querySelector<HTMLInputElement>("#add-when")?.value).toBe("24/04/2026 19:00");
   });

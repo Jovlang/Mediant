@@ -3473,7 +3473,10 @@ function setupNavigation(): void {
     closeSettingsMenusForClick(e.target);
 
     const targetEl = e.target instanceof HTMLElement ? e.target : null;
-    const btn = targetEl?.closest<HTMLElement>("[data-action]");
+    const btn = targetEl?.closest<HTMLElement>("[data-action]")
+      ?? (!targetEl?.closest("button, a, input, select, textarea")
+        ? targetEl?.closest(".agenda-row")?.querySelector<HTMLElement>(".item-title")
+        : null);
     if (!btn) return;
     const action = btn.dataset.action;
     if (!action) return;

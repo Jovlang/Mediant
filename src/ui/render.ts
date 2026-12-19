@@ -569,7 +569,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
   const section = el("section", "temporal-gravity-section");
 
   for (const item of overdue) {
-    const row = el("div", "overdue-item");
+    const row = el("div", "overdue-item agenda-row");
     if (item.kind === "deadline") row.classList.add("is-deadline");
     const time = el("span", "item-time");
     time.textContent = `-${item.daysOverdue}d`;
@@ -590,7 +590,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
   }
 
   for (const dl of deadlines) {
-    const row = el("div", "deadline-item");
+    const row = el("div", "deadline-item agenda-row");
     row.classList.add(getDeadlineUrgencyClass(dl.daysUntil));
     if (isClosedTask(dl.entry.todo)) row.classList.add("item-done");
     const time = el("span", "item-time");
@@ -663,7 +663,7 @@ function renderUndatedTaskSection(
   return section;
 
   function appendTask(item: UndatedTaskItem) {
-    const row = el("div", "undated-item");
+    const row = el("div", "undated-item agenda-row");
     if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
     const state = renderStateBadge(item.entry, "TODO");
     const title = renderTitle(item.entry, "list");
@@ -756,7 +756,7 @@ function renderItem(
   badge?: HTMLElement | HTMLElement[],
   showTime?: "always" | "optional",
 ): HTMLElement {
-  const row = el("div", className);
+  const row = el("div", className + " agenda-row");
   if (isClosedAppearance(item)) row.classList.add("item-done");
   if (item.skipped) row.classList.add("item-skipped");
 

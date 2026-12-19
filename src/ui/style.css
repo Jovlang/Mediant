@@ -2405,7 +2405,7 @@ body:has(.add-panel[open]) {
 
 /* ── Edit button ───────────────────────────────────────────────────── */
 
-.item-title[data-action="edit"] {
+.agenda-row {
   cursor: pointer;
 }
 
@@ -2413,7 +2413,7 @@ body:has(.add-panel[open]) {
   text-decoration: none;
 }
 
-.item-title[data-action="edit"]:hover .item-title-text {
+.agenda-row:hover:not(:has(button:hover, [data-action]:not(.item-title):hover)) .item-title-text {
   text-decoration: underline;
   text-decoration-color: var(--text-dim);
 }
