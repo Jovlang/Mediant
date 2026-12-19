@@ -311,7 +311,7 @@ describe("active timestamps", () => {
       "** Event\nMeet at <2026-04-07 ti. 15:00> sharp.\n",
     );
     expect(entries[0].timestamps).toHaveLength(1);
-    expect(entries[0].body).toBe("");
+    expect(entries[0].body).toBe("Meet at <2026-04-07 ti. 15:00> sharp.");
   });
 });
 
@@ -325,7 +325,7 @@ describe("skipped constructs", () => {
 
   it("ignores comment lines inside an entry", () => {
     const entries = parseOrg("** Entry\n# This is a comment\nOther line.\n");
-    expect(entries[0].body).toBe("");
+    expect(entries[0].body).toBe("Other line.");
   });
 
   it("planning line only uses first timestamp", () => {
@@ -340,16 +340,16 @@ describe("skipped constructs", () => {
 // ── Body text ────────────────────────────────────────────────────────
 
 describe("body text", () => {
-  it("empty body when no description block", () => {
+  it("empty body without prose or a description block", () => {
     const entries = parseOrg("** Just a heading\n");
     expect(entries[0].body).toBe("");
   });
 
-  it("raw lines outside a block are ignored", () => {
+  it("reads ordinary prose across lines", () => {
     const entries = parseOrg(
       "** Event\nFirst line.\nSecond line.\n",
     );
-    expect(entries[0].body).toBe("");
+    expect(entries[0].body).toBe("First line.\nSecond line.");
   });
 
   it("planning lines and timestamps are not affected by unrecognized lines", () => {

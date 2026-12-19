@@ -1,7 +1,7 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
 import { parseDateTime } from "../dateInput.ts";
 import { DAY_ABBREVS_EN, STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
-import { description, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
+import { description, headingDescription, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
 import { propertyEdits } from "./drawer.ts";
 import { titleParts } from "./title.ts";
@@ -147,16 +147,22 @@ export function formatCapture(fields: EntryFields, level: number): string {
     lines.push(":END:");
   }
   if (fields.when) lines.push(fields.when);
-  if (fields.body) {
-    lines.push("#+begin_src description");
-    for (const line of fields.body.split("\n")) lines.push(formatDescriptionLine(line));
-    lines.push("#+end_src");
-  }
+  if (fields.body) lines.push(...descriptionLines(fields.body));
   for (const box of fields.boxes) lines.push("- [" + (box.checked ? "X" : " ") + "] " + box.text);
   return lines.join("\n");
 }
 
+// Keep literal input that would create other Org elements safe and editable.
+function descriptionLines(body: string): string[] {
+  body = body.replace(/^\n+|\n+$/g, "");
+  const lines = body.split("\n");
+  const probe = parseDocument("* Entry\n" + body);
+  if (probe.headings[0].prose && headingDescription(probe, probe.headings[0]) === body) return lines;
+  return ["#+begin_src description", ...lines.map(formatDescriptionLine), "#+end_src"];
+}
+
 export interface PanelTarget {
+  readonly preserveOmittedProse?: boolean;
   readonly locale?: keyof typeof STATE_LOG_DAYS;
   readonly visibleTitle?: boolean;
   readonly when?: number;
@@ -178,7 +184,7 @@ function sourceFields(doc: OrgDocument, h: Section): EntryFields {
   return {
     title: field(h.title), status: field(h.status), priority: field(h.priority), tags: field(h.tags),
     when: firstSlot(h, "when")?.value.raw ?? "", scheduled: firstSlot(h, "scheduled")?.value.raw ?? "",
-    deadline: firstSlot(h, "deadline")?.value.raw ?? "", body: description(doc, h.descriptions[0]),
+    deadline: firstSlot(h, "deadline")?.value.raw ?? "", body: headingDescription(doc, h),
     boxes: h.boxes.map(b => ({ text: field(b.label), checked: field(b.marker).toUpperCase() === "X" })),
   };
 }
@@ -187,7 +193,8 @@ function sourceFields(doc: OrgDocument, h: Section): EntryFields {
 export function replaceOrgBlockInSource(source: string, number: number, draft: string): string {
   const form = parseDocument(draft);
   if (form.headings.length !== 1) return source;
-  return editEntryFields(source, number, sourceFields(form, interpretSection(form, form.headings[0])));
+  const fields = sourceFields(form, interpretSection(form, form.headings[0]));
+  return editEntryFields(source, number, fields, undefined, { preserveOmittedProse: true });
 }
 
 // Restrict a text edit to the changed substring. Embedded timestamp offsets
@@ -276,7 +283,11 @@ export function editEntryFields(source: string, number: number, next: EntryField
   const newPlanning: string[] = [];
   for (const key of ["deadline", "scheduled", "when"] as const) {
     // Legacy task block drafts do not own dates embedded in prose.
-    if (!previous && key === "when" && h.status && next.status && !next.when) continue;
+    if (!previous && key === "when") {
+      const stamp = firstSlot(h, key);
+      if (stamp && h.prose && stamp.start >= h.prose.first.start && stamp.end <= h.prose.last.contentEnd) continue;
+      if (h.status && next.status && !next.when) continue;
+    }
     if (before[key] === next[key]) continue;
     const offset = target[key];
     const original = !previous && offset === undefined ? firstSlot(h, key) : h.stamps.find(s => s.start === offset);
@@ -323,9 +334,11 @@ export function editEntryFields(source: string, number: number, next: EntryField
   }
 
   const desc = h.descriptions[0];
-  if (next.body !== before.body && (!desc || desc.close)) {
-    const lines = next.body.split("\n").map(formatDescriptionLine);
+  // Older string drafts omit handwritten notes even when renaming a heading.
+  const omitted = target.preserveOmittedProse && h.prose && !next.body;
+  if (!omitted && next.body !== before.body && (!desc || desc.close)) {
     if (desc && next.body) {
+      const lines = next.body.split("\n").map(formatDescriptionLine);
       const separator = desc.open.eol || eol;
       const body = { start: desc.open.end, end: desc.close!.start };
       // Leave unedited description lines in their original spelling.
@@ -347,7 +360,17 @@ export function editEntryFields(source: string, number: number, next: EntryField
       edits.push({ start: original[prefix]?.line.start ?? body.end,
         end: original[original.length - suffix]?.line.start ?? body.end, text: replacement.join("") });
     } else if (desc) edits.push(removeLines(doc, desc.open, desc.close!));
-    else edits.push(insertLines(doc, bodyEnd, ["#+begin_src description", ...lines, "#+end_src"], eol));
+    else if (h.prose) {
+      const { first, last } = h.prose;
+      if (!next.body) edits.push(removeLines(doc, first, last));
+      else edits.push(textChange(source, { start: first.start, end: last.contentEnd },
+        descriptionLines(next.body).join(first.eol || eol)));
+    } else if (next.body) {
+      const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
+      const date = h.stamps.find(s => s.line.start === at && s.context === "text");
+      const position = date ? date.line.end : at;
+      edits.push(insertLines(doc, position, descriptionLines(next.body), eol));
+    }
   }
 
   if (next.status || !previous) {

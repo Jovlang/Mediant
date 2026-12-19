@@ -56,6 +56,7 @@ export interface Heading {
   readonly stamps: readonly StampSyntax[];
   readonly boxes: readonly Box[];
   readonly drawers: readonly Container[];
+  readonly prose?: { readonly first: Line; readonly last: Line };
   readonly descriptions: readonly Container[];
   readonly planningEnd: number;
   readonly sectionEnd: number;
@@ -354,6 +355,31 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
   for (const region of regions) scanRegion(source, lines, region, objects);
   for (const heading of headings) heading.stamps.sort((a, b) => a.start - b.start);
   objects.sort((a, b) => a.start - b.start);
+  // Standalone dates delimit prose. Inline dates remain part of the text.
+  const dates = new Map<Line, OrgObject[]>();
+  for (const obj of objects) {
+    if (!["active", "inactive", "diary"].includes(obj.kind)) continue;
+    const row = dates.get(obj.line) ?? [];
+    row.push(obj);
+    dates.set(obj.line, row);
+  }
+  for (const heading of headings) {
+    if (heading.descriptions.length) continue;
+    for (let i = heading.line.number; i < elements.length; i++) {
+      const { kind, line, container, parentItem, footnote } = elements[i];
+      if (line.start >= heading.sectionEnd) break;
+      if (kind === "blank") continue;
+      const row = dates.get(line);
+      const standalone = row && row.every((date, j) =>
+        !source.slice(row[j - 1]?.end ?? line.start, date.start).trim()) &&
+        !source.slice(row.at(-1)!.end, line.contentEnd).trim();
+      if (kind !== "paragraph" || container || parentItem || footnote || standalone) {
+        if (heading.prose) break;
+        continue;
+      }
+      heading.prose = { first: heading.prose?.first ?? line, last: line };
+    }
+  }
   return { source, elements, headings, fileTags: [...fileTags], objects, unclosed: unclosed.concat(frames), eol: lines.find(line => line.eol)?.eol || "\n" };
 }
 
@@ -383,4 +409,9 @@ export function description(doc: OrgDocument, container?: Container): string {
   return doc.source.slice(container.open.end, container.close?.start ?? doc.source.length)
     .replace(/(?:\r\n|[\r\n])$/, "").split(/\r\n|[\r\n]/)
     .map(line => line.replace(/^  /, "").replace(/^,/, "")).join("\n");
+}
+
+export function headingDescription(doc: OrgDocument, h: Heading): string {
+  if (!h.prose) return description(doc, h.descriptions[0]);
+  return doc.source.slice(h.prose.first.start, h.prose.last.contentEnd).replace(/\r\n?/g, "\n");
 }

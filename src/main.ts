@@ -1779,7 +1779,10 @@ function applyPanelEdits(): void {
     const input = addPanelRefs!.when.input;
     if (fields.when === previousDraft.when) input.value = tsToDateTimeDisplay(when);
   }
-  // An inline date can also appear in the editable title or checklist label.
+  // Date controls can change the text of an inline timestamp.
+  if (fields.body === previousDraft.body && entry.body !== after.body) {
+    addPanelRefs!.bodyTextarea.value = after.body;
+  }
   const title = visibleTitle(after);
   if (addPanelRefs!.titleInput.value.trim() !== title) addPanelRefs!.titleInput.value = title;
   boxes.forEach((b, i) => {

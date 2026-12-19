@@ -62,6 +62,7 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     await vi.waitFor(() => expect(localStorage.getItem(storage)).toContain("<2026-04-25 Sat 14:00>"));
     input("#edit-range-end", "25/04/2026 16:00");
     await vi.waitFor(() => expect(localStorage.getItem(storage)).toContain("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>\r\n"));
+    expect(el<HTMLTextAreaElement>("#add-description").value).toBe("Later <2026-04-20 Mon 10:00>--<2026-04-25 Sat 16:00>");
     expect(el<HTMLInputElement>("#edit-when-3").value).toBe("20/04/2026 10:00");
     expect(el(".add-delete-btn").textContent).toBe("Delete");
     input("#edit-when-3", "");

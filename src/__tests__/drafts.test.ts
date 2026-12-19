@@ -238,7 +238,7 @@ it("restores a partial edit and saves only the corrected section on explicit con
   expect(writes).toEqual([]);
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(el<HTMLDialogElement>("dialog").open).toBe(false));
-  expect(source).toBe("* Tasks\n** TODO Revised\nDEADLINE: <2027-01-11 Mon>\n#+begin_src description\n  Notes\n#+end_src\n** TODO Other\n");
+  expect(source).toBe("* Tasks\n** TODO Revised\nDEADLINE: <2027-01-11 Mon>\nNotes\n** TODO Other\n");
   expect(await stored()).toEqual([]);
 });
 

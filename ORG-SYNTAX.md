@@ -98,7 +98,11 @@ The supported recurrence units are days, weeks, months and years. Active timesta
 
 ### Descriptions and checklists
 
-The first direct `#+begin_src description` block provides the description field. Mediant's two-space indentation and single comma escape allow literal block-marker lines and leading commas to round-trip. Additional blocks remain in place. Checklist edits address the original item and its marker or label. The binary agenda control displays a partial checkbox as unchecked and changes it only on an explicit toggle.
+Mediant reads and edits the first run of ordinary prose in a heading’s own section. Blank lines between paragraphs are included. Standalone timestamps, lists, tables, drawers, comments and other structured elements separate runs. Later prose and child sections stay in place. Active timestamps embedded in prose still appear in the agenda.
+
+New descriptions use ordinary prose. If the input would become another Org element (for example, a heading or checklist), Mediant wraps it in a literal description block. The first direct `#+begin_src description` block takes precedence over prose and is edited in place. Mediant's two-space indentation and single comma escape allow literal block-marker lines and leading commas to round-trip. Additional blocks remain in place.
+
+Checklist edits address the original item and its marker or label. The binary agenda control displays a partial checkbox as unchecked and changes it only on an explicit toggle.
 
 ### Source editing
 

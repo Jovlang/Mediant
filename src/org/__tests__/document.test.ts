@@ -268,3 +268,32 @@ it("keeps panel captures and renamed subtrees visible with literal COMMENT title
   expect(editEntryFields(renamed, 1, { ...draft, title: ",COMMENT plan" })).toBe(renamed);
   expect(formatCapture({ ...fields, status: "", title: "COMMENT" }, 1)).toBe("* ,COMMENT");
 });
+
+describe("prose descriptions", () => {
+  it("edits only the first direct prose region, preserving blank lines and surrounding structure", () => {
+    const prefix = "* TODO Real\r\n:PROPERTIES:\r\n:X: y\r\n:END:\r\n" + stamp +
+      "\r\n- Item\r\n  continuation\r\n| table |\r\n#+begin_quote\r\nquote\r\n#+end_quote\r\n";
+    const suffix = "\r\n\r\n# break\r\nLater notes\r\n** Child\r\nChild notes";
+    const source = prefix + "First\r\n\r\nSecond" + suffix;
+    const body = parseOrg(source)[0].body;
+    expect(body).toBe("First\n\nSecond");
+    expect(editEntryFields(source, 1, { ...fields, body: "New\nline" }, { ...fields, body }))
+      .toBe(prefix + "New\r\nline" + suffix);
+    expect(editEntryFields(source, 1, fields, { ...fields, body })).toBe(prefix + suffix.slice(2));
+  });
+
+  it("captures prose with active inline dates and protects literal structure", () => {
+    const body = "Meet at " + stamp + ".\n\nBring notes.";
+    const source = formatCapture({ ...fields, body }, 1);
+    expect(source).toBe("* TODO Real\n" + body);
+    expect(parseOrg(source)[0].timestamps).toHaveLength(1);
+    const literal = "* Another heading\n- [ ] Literal";
+    expect(parseOrg(formatCapture({ ...fields, body: literal }, 1)).map(e => e.body)).toEqual([literal]);
+  });
+
+  it("prefers and edits a legacy block without touching nearby prose", () => {
+    const source = "* TODO Real\nNotes\n#+begin_src description\n  Old\n#+end_src\nMore";
+    expect(parseOrg(source)[0].body).toBe("Old");
+    expect(editEntryFields(source, 1, { ...fields, body: "New" })).toBe(source.replace("Old", "New"));
+  });
+});
