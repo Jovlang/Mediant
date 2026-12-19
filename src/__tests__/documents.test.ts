@@ -366,6 +366,24 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(source));
   });
 
+  it("localizes combined planning and state history without consuming notes", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = [
+      "* DONE Ekstra ladekabler", "DEADLINE: <2026-12-20 søn> SCHEDULED: <2026-12-18 fre>",
+      '- State "DONE"       from "TODO"       [2026-12-18 fr. 16:24]', "", "Hentes i Loholt allé",
+      "* Other", "SCHEDULED: <2026-12-18 fre> keep this",
+    ].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(all(".document-planning").map(n => n.textContent)).toEqual([
+      "Frist 20. desember 2026 · Planlagt 18. desember 2026",
+      "Må gjøres → Ferdig · 18. desember 2026 16:24",
+      "SCHEDULED: <2026-12-18 fre> keep this",
+    ]);
+    expect(el(".document-prose").textContent).toBe("Hentes i Loholt allé");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("shows the single-file basename and opens the existing event editor for an off-agenda date", async () => {
     const source = "* Conference\n<2035-12-22 Sat 12:00-13:00>\n* TODO Travel\nDEADLINE: <2035-12-21 Fri>";
     localStorage.setItem("mediant-locale", "nb");

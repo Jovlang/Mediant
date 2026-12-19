@@ -1,10 +1,10 @@
 import { attachDocumentSearch } from "./documentSearch.ts";
 import { formatDayMonth } from "../dateLabels.ts";
 import { priorityMarks } from "./render.ts";
-import { closingEndpoint, toDate, type OrgTimestamp } from "../org/timestamp.ts";
+import { closingEndpoint, readTimestamp, toDate, type OrgTimestamp } from "../org/timestamp.ts";
 import { repeatLabel, t, taskStateLabel } from "../i18n.ts";
 import { description, slice, type Heading, type OrgDocument } from "../org/document.ts";
-import type { OrgEntry } from "../org/model.ts";
+import { TASK_STATES, type OrgEntry } from "../org/model.ts";
 
 export interface DocumentSource {
   readonly doc: OrgDocument;
@@ -24,19 +24,41 @@ function endpointLabel(ts: OrgTimestamp) {
   return [formatDayMonth(date), date.getFullYear(), time].filter(Boolean).join(" ");
 }
 
-// Leave inline prose and compound lines intact.
+function stateChangeLabel(text: string) {
+  const match = /^\s*- State\s+"([^"]+)"\s+from\s+"([^"]+)"\s+\[([^\]]+)\]\s*$/.exec(text);
+  if (!match) return;
+  const [, next, previous, time] = match;
+  const timestamp = readTimestamp("<" + time + ">");
+  if (!timestamp || timestamp.repeater || timestamp.endTime) return;
+  function label(value: string) {
+    const state = TASK_STATES.find(s => s === value);
+    return state ? taskStateLabel(state) : value;
+  }
+  return label(previous) + " → " + label(next) + " · " + endpointLabel(timestamp);
+}
+
+// Only format lines fully accounted for by supported fields.
 function standaloneDates(doc: OrgDocument, heading: Heading, entry: OrgEntry) {
   const labels = new Map<number, string>();
   const dates = [...entry.timestamps, ...entry.planning.map(p => p.timestamp)];
   const byOffset = new Map(dates.map(ts => [ts.offset, ts]));
+  let cursor = 0;
+  let parts: string[] = [];
   for (const stamp of heading.stamps) {
+    const { line, field } = stamp;
+    if (cursor <= line.start) {
+      cursor = line.start;
+      parts = [];
+    }
     const ts = byOffset.get(stamp.start);
-    if (!ts || stamp.line.text.trim() !== slice(doc.source, stamp.field)) continue;
+    if (!ts || doc.source.slice(cursor, field.start).trim()) continue;
     const end = closingEndpoint(ts);
     const prefix = stamp.context === "deadline" ? t("deadlineField") : stamp.context === "scheduled" ? t("scheduled") : "";
     const range = endpointLabel(ts) + (end ? " – " + endpointLabel(end) : "");
     const repeat = ts.repeater ? " · " + repeatLabel(ts.repeater) : "";
-    labels.set(stamp.line.number, (prefix ? prefix + " " : "") + range + repeat);
+    parts.push((prefix ? prefix + " " : "") + range + repeat);
+    cursor = field.end;
+    if (!doc.source.slice(cursor, line.contentEnd).trim()) labels.set(line.number, parts.join(" · "));
   }
   return labels;
 }
@@ -79,7 +101,7 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
       prose.push(row);
       continue;
     }
-    const date = dates?.get(line.number);
+    const date = dates?.get(line.number) ?? (kind === "item" ? stateChangeLabel(line.text) : undefined);
     if (date) {
       flush();
       textBlock(parent, "planning", date);
