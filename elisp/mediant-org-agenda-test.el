@@ -362,6 +362,82 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
     (goto-char 1)
     (should (equal (mediant-property-get "RRULE") "FREQ=WEEKLY;BYDAY=FR"))))
 
+(ert-deftest mediant-checklists-on-advancement ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (dolist (plan '("SCHEDULED: <2026-12-20 Sun 09:00 +1w>"
+                        "DEADLINE: <2026-12-20 Sun>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY\n:END:"))
+          (with-temp-buffer
+            (insert "* TODO Review [1/2]\n" plan "\n- [-] Inbox [50%]\n  - [x] Mail\n  - [ ] Files\n- [X] Calendar\n"
+                    "#+begin_src text\n- [X] example\n#+end_src\n** TODO Child [1/1]\n- [X] Child\n")
+            (org-mode)
+            (goto-char 1)
+            (org-todo "DONE")
+            (should (search-forward "2026-12-27" nil t))
+            (goto-char 1)
+            (should (search-forward "TODO Review [0/2]" nil t))
+            (should (search-forward "- [ ] Inbox [0%]\n  - [ ] Mail\n  - [ ] Files\n- [ ] Calendar" nil t))
+            (should (search-forward "- [X] example\n#+end_src\n** TODO Child [1/1]\n- [X] Child" nil t)))))
+    (mediant-org-agenda-mode -1)))
+
+(ert-deftest mediant-checklists-on-skip ()
+  (dolist (plan '("SCHEDULED: <2026-12-20 Sun +1w>"
+                  "DEADLINE: <2026-12-20 Sun>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY\n:END:"))
+    (with-temp-buffer
+      (insert "* TODO Review [100%]\n" plan "\n<2026-12-20 Sun 09:00 +1w>\n- [X] Mail\n")
+      (org-mode)
+      (goto-char 1)
+      (search-forward "09:00")
+      (mediant-set-exception "2026-12-20" "cancelled")
+      (goto-char 1)
+      (search-forward "2026-12-20")
+      (mediant-set-exception "2027-01-03" "cancelled")
+      (should (string-match-p (regexp-quote "- [X] Mail") (buffer-string)))
+      (mediant-set-exception "2026-12-20" "cancelled")
+      (should (string-match-p (regexp-quote "Review [0%]") (buffer-string)))
+      (search-forward "- [ ] Mail")
+      (replace-match "- [X] Mail" t t)
+      (goto-char 1)
+      (search-forward "2026-12-20")
+      (mediant-set-exception "2026-12-27" "cancelled")
+      (should (search-forward "- [ ] Mail" nil t)))))
+
+(ert-deftest mediant-checklists-preserve-progress-on-restore-and-cancellation ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (with-temp-buffer
+          (insert "#+TODO: TODO NEXT | DONE CANCELLED\n"
+                  "* TODO Review [1/1]\nSCHEDULED: <2026-12-20 Sun +1w>\n"
+                  ":PROPERTIES:\n:EXCEPTION-2026-12-20: cancelled\n:END:\n- [X] Mail\n")
+          (org-mode)
+          (goto-char 1)
+          (forward-line)
+          (mediant-set-exception "2026-12-20" nil)
+          (org-todo "NEXT")
+          (org-schedule nil "2026-12-21")
+          (org-todo "CANCELLED")
+          (goto-char 1)
+          (should (search-forward "CANCELLED Review [1/1]" nil t))
+          (should (search-forward "2026-12-21" nil t))
+          (should (search-forward "- [X] Mail" nil t))))
+    (mediant-org-agenda-mode -1)))
+
+(ert-deftest mediant-checklists-without-advancement ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (dolist (plan '("" "<2026-12-20 Sun +1w>"
+                        "DEADLINE: <2026-12-20 Sun>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY\n:SERIES-UNTIL: 2026-12-27\n:END:"))
+          (with-temp-buffer
+            (insert "* TODO Review [1/1]\n" plan "\n- [X] Mail\n")
+            (org-mode)
+            (goto-char 1)
+            (org-todo "DONE")
+            (should (search-forward "- [X] Mail" nil t)))))
+    (mediant-org-agenda-mode -1)))
+
 (ert-deftest mediant-org-agenda-mixed-repeaters ()
   (unwind-protect
       (progn

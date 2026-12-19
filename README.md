@@ -124,6 +124,8 @@ Org Agenda now interprets Mediant's calendar extensions, including advanced task
 
 Completing an RRULE task advances its planning date and restores its active state when another occurrence exists. With the mode enabled, marking a task done leaves ordinary event repeaters in place. Emacs still uses Org’s own calendar projection and interval arithmetic for ordinary planning repeaters. Its agenda can show future planning dates that Mediant Web waits to show until completion.
 
+When completion advances a scheduled date or deadline, the mode clears the task’s checkboxes and updates progress counters. Choosing **Skip** in `mediant-set-exception` for the current task occurrence does the same. Nested lists reset with their parent task. Child headings keep their progress. Skipping a calendar event or a future task occurrence leaves the current checklist intact.
+
 Changes are made in the source buffer. Save your Org file as usual.
 
 ### Interactive commands
