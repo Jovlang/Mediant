@@ -332,6 +332,27 @@ describe("Documents", () => {
     expect(el(".item-title").textContent).toContain("Call Ada");
   });
 
+  it("formats recurring plans, events, priorities and read-only checklists", async () => {
+    const source = [
+      "* TODO [#C] Pack", "SCHEDULED: <2026-12-20 Sun +1w>",
+      "- [X] Wool", "  - [ ] Lamp", "- [-] Gifts", "* Christmas", "<2026-12-24 Thu +1y>",
+      "* Trip", "<2026-12-25 Fri>--<2026-12-27 Sun>",
+    ].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(all(".document-planning").map(n => n.textContent)).toEqual([
+      "Scheduled 20 December 2026 · Every week", "24 December 2026 · Every year",
+      "25 December 2026 – 27 December 2026",
+    ]);
+    expect(el(".documents .priority-C").textContent).toBe("!");
+    const boxes = all(".document-prose input") as HTMLInputElement[];
+    expect(boxes.map(b => b.checked)).toEqual([true, false, false]);
+    expect(boxes[2].indeterminate).toBe(true);
+    expect(boxes.every(b => b.disabled)).toBe(true);
+    expect(el(".document-prose").textContent).toContain("Lamp");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("shows the single-file basename and opens the existing event editor for an off-agenda date", async () => {
     const source = "* Conference\n<2035-12-22 Sat 12:00-13:00>\n* TODO Travel\nDEADLINE: <2035-12-21 Fri>";
     localStorage.setItem("mediant-locale", "nb");

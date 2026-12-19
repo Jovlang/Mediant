@@ -946,7 +946,7 @@ function renderTitle(entry: OrgEntry, years?: number): HTMLElement {
   return title;
 }
 
-function priorityMarks(priority: "A" | "B" | "C"): string {
+export function priorityMarks(priority: "A" | "B" | "C"): string {
   if (priority === "A") return "!!!";
   if (priority === "B") return "!!";
   return "!";

@@ -2617,6 +2617,9 @@ body:has(.add-panel[open]) {
 }
 .document-title { font-size: 1.2rem; font-weight: 650; }
 .document-prose { white-space: pre-wrap; line-height: 1.65; }
+.document-prose input { margin: 0; vertical-align: middle; width: .9em; height: .9em; }
+.document-prose label:has(input:checked) { color: var(--text-done); }
+.documents .item-priority { cursor: inherit; pointer-events: none; }
 .document-literal {
   padding: .7rem;
   overflow-x: auto;

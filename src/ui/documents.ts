@@ -1,7 +1,8 @@
 import { attachDocumentSearch } from "./documentSearch.ts";
 import { formatDayMonth } from "../dateLabels.ts";
-import { toDate } from "../org/timestamp.ts";
-import { t, taskStateLabel } from "../i18n.ts";
+import { priorityMarks } from "./render.ts";
+import { closingEndpoint, toDate, type OrgTimestamp } from "../org/timestamp.ts";
+import { repeatLabel, t, taskStateLabel } from "../i18n.ts";
 import { description, slice, type Heading, type OrgDocument } from "../org/document.ts";
 import type { OrgEntry } from "../org/model.ts";
 
@@ -17,19 +18,25 @@ function textBlock(parent: HTMLElement, kind: string, text: string) {
   parent.append(block);
 }
 
-// Only replace a whole, standalone date. Keep compound planning lines,
-// ranges, inline prose and recurrence syntax readable in their original form.
+function endpointLabel(ts: OrgTimestamp) {
+  const date = toDate(ts);
+  const time = [ts.startTime, ts.endTime].filter(Boolean).join("–");
+  return [formatDayMonth(date), date.getFullYear(), time].filter(Boolean).join(" ");
+}
+
+// Leave inline prose and compound lines intact.
 function standaloneDates(doc: OrgDocument, heading: Heading, entry: OrgEntry) {
   const labels = new Map<number, string>();
   const dates = [...entry.timestamps, ...entry.planning.map(p => p.timestamp)];
   const byOffset = new Map(dates.map(ts => [ts.offset, ts]));
   for (const stamp of heading.stamps) {
     const ts = byOffset.get(stamp.start);
-    if (!ts || ts.repeater || ts.endDate || stamp.line.text.trim() !== slice(doc.source, stamp.field)) continue;
-    const date = toDate(ts);
+    if (!ts || stamp.line.text.trim() !== slice(doc.source, stamp.field)) continue;
+    const end = closingEndpoint(ts);
     const prefix = stamp.context === "deadline" ? t("deadlineField") : stamp.context === "scheduled" ? t("scheduled") : "";
-    const time = [ts.startTime, ts.endTime].filter(Boolean).join("–");
-    labels.set(stamp.line.number, [prefix, formatDayMonth(date), date.getFullYear(), time].filter(Boolean).join(" "));
+    const range = endpointLabel(ts) + (end ? " – " + endpointLabel(end) : "");
+    const repeat = ts.repeater ? " · " + repeatLabel(ts.repeater) : "";
+    labels.set(stamp.line.number, (prefix ? prefix + " " : "") + range + repeat);
   }
   return labels;
 }
@@ -38,14 +45,36 @@ function standaloneDates(doc: OrgDocument, heading: Heading, entry: OrgEntry) {
 // where a drawer or literal block ends, including heading-like text inside.
 function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end: number, heading?: Heading, entry?: OrgEntry) {
   const dates = heading?.stamps.length && entry ? standaloneDates(doc, heading, entry) : undefined;
-  let prose: string[] = [];
+  const boxes = new Map(heading?.boxes.map(box => [box.line, box]));
+  let prose: (string | HTMLElement)[] = [];
   function flush() {
-    while (prose.length && !prose.at(-1)!.trim()) prose.pop();
-    if (prose.length) textBlock(parent, "prose", prose.join("\n"));
+    while (prose.length && prose.at(-1) === "") prose.pop();
+    if (!prose.length) return;
+    const block = document.createElement("div");
+    block.className = "document-prose";
+    prose.forEach((part, index) => {
+      if (index) block.append("\n");
+      block.append(part);
+    });
+    parent.append(block);
     prose = [];
   }
   for (let i = start; i < end; i++) {
     const { kind, line, container } = doc.elements[i];
+    const box = boxes.get(line);
+    if (box) {
+      const row = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.disabled = true;
+      const marker = slice(doc.source, box.marker);
+      input.checked = marker.toUpperCase() === "X";
+      input.indeterminate = marker === "-";
+      const prefix = doc.source.slice(line.start, box.marker.start - 1).replace(/^([ \t]*)[-+*][ \t]+/, "$1");
+      row.append(prefix, input, " ", slice(doc.source, box.label));
+      prose.push(row);
+      continue;
+    }
     const date = dates?.get(line.number);
     if (date) {
       flush();
@@ -87,7 +116,7 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
       flush();
       textBlock(parent, "planning", line.text);
     } else if (prose.length || kind !== "blank") {
-      prose.push(line.text);
+      prose.push(kind === "blank" ? "" : line.text);
     }
   }
   flush();
@@ -145,9 +174,15 @@ export function createDocumentReader() {
         const parent = h.parent ? parents.get(h.parent)! : fileNode;
         const section = document.createElement("section");
         section.className = "document-section";
-        const label = [h.priority && slice(doc.source, h.priority), entry.title].filter(Boolean).join(" ");
-        const node = fold(JSON.stringify([file, index]), label || "…", true);
+        const node = fold(JSON.stringify([file, index]), entry.title || "…", true);
         const summary = node.querySelector("summary")!;
+        if (entry.priority) {
+          const priority = document.createElement("span");
+          priority.className = "item-priority priority-" + entry.priority;
+          priority.title = t("priority") + " " + entry.priority;
+          priority.textContent = priorityMarks(entry.priority);
+          summary.prepend(priority, " ");
+        }
         if (h.status) {
           const status = document.createElement("span");
           status.className = "document-status";
