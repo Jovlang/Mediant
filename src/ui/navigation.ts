@@ -21,10 +21,10 @@ export function viewNavigation(count: number, active: View, navigate: (view: Vie
   const quick = document.createElement("button");
   quick.type = "button";
   quick.className = "inbox-capture";
-  quick.setAttribute("aria-label", t("quickTaskCapture"));
+  quick.setAttribute("aria-label", t("addLabel"));
   quick.textContent = "+ ";
   const label = document.createElement("span");
-  label.textContent = t("quickTaskCapture");
+  label.textContent = t("addLabel");
   quick.append(label);
   quick.onclick = capture;
   nav.append(quick);

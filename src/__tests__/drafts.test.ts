@@ -210,15 +210,15 @@ it("restores the edited section after restart without exposing or replacing anot
 it("keeps a recovered quick capture local until Enter", async () => {
   await boot();
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
-  type(".quick-capture-input", "NEXT Draft title");
-  el(".quick-capture-overlay").click();
-  await vi.waitFor(async () => expect((await stored())[0]?.quick).toBe("NEXT Draft title"));
+  type("#add-title", "NEXT Draft title");
+  el(".add-panel").dispatchEvent(new Event("cancel"));
+  await vi.waitFor(async () => expect((await stored())[0]?.form.title).toBe("NEXT Draft title"));
   await boot();
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
   el(".draft-open").click();
-  expect(el<HTMLInputElement>(".quick-capture-input").value).toBe("NEXT Draft title");
+  expect(el<HTMLInputElement>("#add-title").value).toBe("NEXT Draft title");
   expect(writes).toEqual([]);
-  el(".quick-capture-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
   await vi.waitFor(async () => expect(await stored()).toEqual([]));
   expect(writes).toHaveLength(1);
 });
@@ -340,4 +340,119 @@ it("restores a monthly deadline pattern and writes its first matching day", asyn
   expect(el<HTMLSelectElement>("#add-dead-repeat-completion").value).toBe("++");
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(inbox).toContain("DEADLINE: <2027-01-29 Fri 15:00>\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n:RRULE-MODE: skip"));
+});
+
+it("queues ten captures without waiting for the first PUT or reopening the panel", async () => {
+  await boot();
+  let release!: (response: Response) => void;
+  const put = vi.fn()
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { release = resolve; }))
+    .mockImplementation(() => Promise.resolve(Response.json({ version: "second" })));
+  vi.stubGlobal("fetch", put);
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+  const title = el<HTMLInputElement>("#add-title");
+  const dialog = el<HTMLDialogElement>("dialog");
+  const close = vi.spyOn(dialog, "close");
+  let expected = "";
+  for (let i = 1; i <= 10; i++) {
+    type("#add-title", "Thought " + i);
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expected += "* Thought " + i + "\n";
+    expect(title.value).toBe("");
+    expect(document.activeElement).toBe(title);
+    expect(dialog.open).toBe(true);
+  }
+  expect(close).not.toHaveBeenCalled();
+  expect(put).toHaveBeenCalledTimes(1);
+  type("#add-title", "Still typing");
+  release(Response.json({ version: "first" }));
+  await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(put.mock.calls[1][1].body)).toEqual({ path: "inbox.org", content: expected, version: "first" });
+  expect(title.value).toBe("Still typing");
+  title.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  expect(dialog.open).toBe(false);
+  await vi.waitFor(async () => expect((await stored()).map(d => d.form.title)).toEqual(["Still typing"]));
+});
+
+it("offers only the unacknowledged capture when the next queued save fails", async () => {
+  await boot();
+  const put = vi.fn().mockResolvedValueOnce(Response.json({ version: "first" }))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }));
+  vi.stubGlobal("fetch", put);
+  el(".add-item-btn").click();
+  for (const title of ["First", "Second"]) {
+    type("#add-title", title);
+    el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  }
+  await vi.waitFor(() => expect(el(".draft-open").textContent).toContain("Second"));
+  await vi.waitFor(async () => expect((await stored()).map(d => d.form.title)).toEqual(["Second"]));
+});
+
+it("previews shorthand below the focused title, then hands off to editable fields", async () => {
+  await boot();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+  const title = el<HTMLInputElement>("#add-title");
+  const raw = "Concert !! :s 02/02/2027 :d 05/02/2027 :a 06/02/2027 18:00 #music";
+  type("#add-title", raw);
+  expect(document.activeElement).toBe(title);
+  expect(title.value).toBe(raw);
+  expect(el<HTMLSelectElement>("#add-task-state").value).toBe("TODO");
+  expect(el<HTMLInputElement>("#add-when").value).toBe("06/02/2027 18:00");
+  expect(el<HTMLInputElement>("#add-sched").value).toBe("02/02/2027");
+  expect(el<HTMLInputElement>("#add-dead").value).toBe("05/02/2027");
+  type("#add-title", "Concert");
+  expect(el<HTMLInputElement>("#add-sched").value).toBe("");
+  expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
+  type("#add-title", raw);
+  el("#add-dead").focus();
+  expect(title.value).toBe("Concert");
+  type("#add-dead", "04/02/2027");
+  title.focus();
+  title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(writes).toEqual(["* TODO [#B] Concert :music:\nDEADLINE: <2027-02-04 Thu> SCHEDULED: <2027-02-02 Tue>\n<2027-02-06 Sat 18:00>\n"]);
+});
+
+it("keeps shorthand literal when editing an existing heading", async () => {
+  await boot();
+  el(".item-title").click();
+  type("#add-title", "Literal :n #tag :d 31.02");
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(el<HTMLDialogElement>("dialog").open).toBe(true);
+  el("dialog").dispatchEvent(new Event("cancel"));
+  expect(writes).toEqual(["* Tasks\n** TODO Literal :n #tag :d 31.02\n** TODO Other\n"]);
+});
+
+it("recovers incomplete shorthand and retains fields added before correcting it", async () => {
+  await boot();
+  el(".add-item-btn").click();
+  type("#add-title", "Send :n :d 31.02");
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(el(".capture-error").textContent).toBeTruthy();
+  el("#add-when").focus();
+  type("#add-when", "01/02/2027");
+  el("dialog").dispatchEvent(new Event("cancel"));
+  expect(writes).toEqual([]);
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-title").value).toBe("Send :n :d 31.02");
+  type("#add-title", "Send :n :d 28/02/2027");
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(writes).toEqual(["* NEXT Send\nDEADLINE: <2027-02-28 Sun>\n<2027-02-01 Mon>\n"]);
+});
+
+it("opens drafts from the old quick input in the shared panel without submitting", async () => {
+  const draft = { id: "old-quick", scope: "server:a", file: "inbox.org", line: null,
+    updated: Date.now(), quick: 'Reply :w="Anna Smith" #work' };
+  const store = new DraftStore<typeof draft>(() => {});
+  store.open(draft.scope);
+  store.put(draft, true);
+  await vi.waitFor(() => expect(store.unsettled).toBe(false));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-title").value).toBe(draft.quick);
+  expect(el<HTMLInputElement>("#add-waiting-for").value).toBe("Anna Smith");
+  expect(writes).toEqual([]);
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(writes).toEqual(["* WAITING Reply :work:\n:PROPERTIES:\n:WAITING_FOR: Anna Smith\n:END:\n"]);
+  await vi.waitFor(async () => expect(await stored()).toEqual([]));
 });

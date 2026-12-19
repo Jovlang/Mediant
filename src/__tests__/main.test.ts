@@ -43,16 +43,16 @@ describe("main.ts integration", () => {
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     click(".input-load-btn");
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
-    const input = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    const input = document.querySelector<HTMLInputElement>("#add-title")!;
     input.value = "Concert :t :s 20/04/2026 :d 22/04/2026 :a 24/04/2026 19:00";
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await flush();
-    click(".quick-capture-overlay");
+    click(".add-panel");
     expect(document.querySelectorAll(".item-title-text")).toHaveLength(3);
     click(".deadline-item .item-time");
     await flush();
     const saved = localStorage.getItem("mediant-inbox.org")!;
-    expect(saved).toContain("* DONE Concert\nSCHEDULED: <2026-04-20 Mon> DEADLINE: <2026-04-22 Wed>");
+    expect(saved).toContain("* DONE Concert\nDEADLINE: <2026-04-22 Wed> SCHEDULED: <2026-04-20 Mon>");
     expect(saved).toContain("<2026-04-24 Fri 19:00>");
     expect(document.querySelectorAll(".item-title-text")).toHaveLength(1);
     expect(document.querySelector(".timed-item")?.textContent).toContain("19:00");
@@ -110,7 +110,7 @@ describe("main.ts integration", () => {
     expect(texts(".item-title")).toHaveLength(7);
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
-    const input = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    const input = document.querySelector<HTMLInputElement>("#add-title")!;
     input.value = "Call :w=z";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(texts('#quick-waiting-names [role="option"]')).toEqual(["Zoe"]);
@@ -665,10 +665,10 @@ DEADLINE: <2027-01-03 sø.>
     expect(document.querySelector(".temporal-gravity-section .item-time[data-action='toggle-done']")).not.toBeNull();
 
     keydownHandler!(makeKeydownEvent("q", document.body));
-    await waitFor(() => document.querySelector(".quick-capture-overlay.is-open") !== null);
-    const quickInput = document.querySelector<HTMLInputElement>(".quick-capture-input");
+    await waitFor(() => document.querySelector(".add-panel.is-open") !== null);
+    const quickInput = document.querySelector<HTMLInputElement>("#add-title");
     expect(quickInput).not.toBeNull();
-    expect(quickInput?.placeholder).toBe("Quick capture");
+    expect(quickInput?.placeholder).toBe("What’s on your mind?");
     expect(document.activeElement).toBe(quickInput);
 
     quickInput!.value = "TODO: Water plants";
@@ -690,15 +690,15 @@ DEADLINE: <2027-01-03 sø.>
       "* TODO Water plants\n" +
       "* TODO Second task\n",
     );
-    document.querySelector<HTMLElement>(".quick-capture-overlay")!.click();
+    document.querySelector<HTMLElement>(".add-panel")!.click();
     await flush();
-    expect(document.querySelector(".quick-capture-overlay.is-open")).toBeNull();
+    expect(document.querySelector(".add-panel.is-open")).toBeNull();
 
     keydownHandler!(makeKeydownEvent("q", document.body));
-    await waitFor(() => document.querySelector(".quick-capture-overlay.is-open") !== null);
+    await waitFor(() => document.querySelector(".add-panel.is-open") !== null);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await flush();
-    expect(document.querySelector(".quick-capture-overlay.is-open")).toBeNull();
+    expect(document.querySelector(".add-panel.is-open")).toBeNull();
 
     const workTag = document.querySelector<HTMLElement>(".tag[data-tag='work']");
     expect(workTag).not.toBeNull();
@@ -1240,7 +1240,7 @@ DEADLINE: <2027-01-03 sø.>
     await flush();
     expect(document.querySelector<HTMLElement>(".nav-week-date")?.textContent).toBe("20–26 Apr");
     expect(document.querySelector(".add-panel.is-open")).not.toBeNull();
-    expect(document.querySelector(".quick-capture-overlay.is-open")).toBeNull();
+    expect(document.activeElement).toBe(typingTitleInput);
   });
 
   it("shows the shared checklist in the event editor and preserves its source", async () => {
@@ -1525,24 +1525,24 @@ DEADLINE: <2026-04-21 Tue>
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
     expect(visibleTitles()).toEqual(["Permit", "Appointment", "Call", "Feedback"]);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
-    const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    const capture = document.querySelector<HTMLInputElement>("#add-title")!;
     capture.value = "Submit application :n :d 31.02";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await flush();
     expect(capture.value).toBe("Submit application :n :d 31.02");
-    expect(document.querySelector(".quick-capture-error")?.textContent).toBeTruthy();
+    expect(document.querySelector(".capture-error")?.textContent).toBeTruthy();
     expect(localStorage.getItem("mediant-org-source")).not.toContain("Submit application");
     capture.value = "SOMEDAY: !! Read Shakespeare #books";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
-    expect(localStorage.getItem("mediant-inbox.org")).toContain("* SOMEDAY [#B] Read Shakespeare  :books:");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* SOMEDAY [#B] Read Shakespeare :books:");
     expect(document.querySelector(".someday-section .item-title-text")?.textContent).toBe("Read Shakespeare");
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
     document.querySelector<HTMLButtonElement>(".add-item-fab")!.click();
     document.querySelector<HTMLInputElement>("#add-title")!.value = "Insurance";
     editor.value = "WAITING";
-    document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
+    document.querySelector("dialog")!.click();
     await flush();
     expect(localStorage.getItem("mediant-inbox.org")).toContain("* WAITING Insurance\n");
     expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Feedback");
@@ -1644,9 +1644,9 @@ DEADLINE: <2026-04-21 Tue>
     expect(document.querySelector(".inbox-link")?.textContent).toBe("Inbox · 1");
     expect(document.querySelector("#agenda")?.textContent).not.toContain("Past");
     click(".view-nav .inbox-capture");
-    const quick = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    const quick = document.querySelector<HTMLInputElement>("#add-title")!;
     expect(document.activeElement).toBe(quick);
-    click(".quick-capture-overlay");
+    click(".add-panel");
     click(".inbox-link");
     expect(document.querySelectorAll(".inbox-title")).toHaveLength(2);
     expect(document.querySelector("#agenda h1")).toBeNull();
@@ -1661,20 +1661,20 @@ DEADLINE: <2026-04-21 Tue>
     quick.value = "Maybe #home";
     quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await flush();
-    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Maybe  :home:\n");
-    click(".quick-capture-overlay");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Maybe :home:\n");
+    click(".add-panel");
     click("article:last-child .inbox-title");
     const title = document.querySelector<HTMLInputElement>("#add-title")!;
     title.value = "Call";
     title.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
-    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Call  :home:");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Call :home:");
     click("article:last-child small");
     expect(document.querySelector<HTMLSelectElement>("#add-task-state")!.value).toBe("");
     click(".inbox-file");
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toBe("* Call  :home:\n");
+    expect(localStorage.getItem("mediant-org-source")).toBe("* Call :home:\n");
     expect(localStorage.getItem("mediant-inbox.org")).toBe("* Past\n** TODO Nested\n");
     click(".inbox-title");
     click(".add-delete-btn");

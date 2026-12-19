@@ -185,7 +185,7 @@ describe("main.ts server mode", () => {
     titleInput!.value = "Inbox new";
     const panel = document.querySelector<HTMLDialogElement>(".add-panel");
     expect(panel).not.toBeNull();
-    panel!.dispatchEvent(new Event("cancel", { cancelable: true }));
+    panel!.click();
     await waitFor(() => putCalls.length >= 3);
 
     expect(putCalls[2]).toEqual({ path: "inbox.org", version: "", content: "* Inbox new\n" });
@@ -471,7 +471,7 @@ describe("main.ts server mode", () => {
     const panel = document.querySelector<HTMLDialogElement>(".add-panel")!;
     panel.dispatchEvent(new Event("cancel", { cancelable: true }));
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
-    const capture = document.querySelector<HTMLInputElement>(".quick-capture-input")!;
+    const capture = document.querySelector<HTMLInputElement>("#add-title")!;
     capture.value = "Quick capture";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await waitFor(() => files.get("inbox.org")?.content.includes("* Quick capture") === true);
@@ -480,7 +480,7 @@ describe("main.ts server mode", () => {
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     document.querySelector<HTMLButtonElement>(".add-item-btn")!.click();
     titleInput.value = "Panel capture";
-    panel.dispatchEvent(new Event("cancel", { cancelable: true }));
+    panel.click();
     await waitFor(() => files.get("inbox.org")?.content.includes("* Panel capture\n") === true);
     expect(files.get("inbox.org")?.content).toBe("* Quick capture\n* Panel capture\n");
 

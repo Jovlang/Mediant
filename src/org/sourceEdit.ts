@@ -590,14 +590,15 @@ export function appendQuickCapture(source: string, capture: NonNullable<ReturnTy
   return appendAgendaItemToSource(source, capture.text);
 }
 
-export function parseQuickCapture(rawText: string) {
+export function captureFields(rawText: string) {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
   let status = statusPrefix?.[1] ?? "";
-  let priority = "";
+  let priority: "A" | "B" | "C" | null = null;
   const tags: string[] = [];
   const title: string[] = [];
-  const dates = new Map<string, string>();
+  const dates = new Map<string, { date: string; time: string }>();
+  let incomplete = false;
   let waitingFor: string | undefined;
   const words = text.slice(statusPrefix?.[0].length ?? 0).match(/:w="(?:[^"\\]|\\.)*"(?=\s|$)|\S+/g) ?? [];
   const states = new Map([[":n", "NEXT"], [":t", "TODO"], [":w", "WAITING"], [":m", "SOMEDAY"]]);
@@ -606,14 +607,14 @@ export function parseQuickCapture(rawText: string) {
     const word = words[i];
     const state = states.get(word);
     if (word.startsWith(":w=")) {
-      if (waitingFor) return null;
+      if (waitingFor) incomplete = true;
       const name = word.slice(3);
       try {
         waitingFor = (name.startsWith('"') ? JSON.parse(name) as string : name).trim();
       } catch {
-        return null;
+        incomplete = true;
       }
-      if (!waitingFor || /[\r\n]/.test(waitingFor)) return null;
+      if (!waitingFor || /[\r\n]/.test(waitingFor)) incomplete = true;
       status = "WAITING";
     } else if (state) {
       status = state;
@@ -622,21 +623,35 @@ export function parseQuickCapture(rawText: string) {
     } else if (/^#[\p{L}0-9_@]+$/u.test(word)) {
       tags.push(word.slice(1));
     } else if (/^:[sda]$/.test(word)) {
-      if (dates.has(word)) return null;
+      if (dates.has(word)) incomplete = true;
       // Consume the date and optional time up to the next capture marker.
       const start = i + 1;
       while (i + 1 < words.length && !/^([:#!])/.test(words[i + 1])) i++;
       const parsed = parseDateTime(words.slice(start, i + 1).join(" "));
-      if (!parsed?.date) return null;
-      const day = DAY_ABBREVS_EN[new Date(parsed.date + "T00:00:00").getDay()];
-      dates.set(word, `<${parsed.date} ${day}${parsed.time ? " " + parsed.time : ""}>`);
+      if (!parsed?.date) incomplete = true;
+      else dates.set(word, parsed);
     } else {
       title.push(word);
     }
   }
+  const shorthand = !!statusPrefix || words.length !== title.length;
+  const heading = shorthand ? sanitizeQuickCaptureHeading(title.join(" ")) : text;
+  return {
+    heading, shorthand, status, priority, tags, waitingFor, dates,
+    valid: !!heading && !incomplete && (!waitingFor || status === "WAITING"),
+  };
+}
 
-  const heading = escapeTitle(sanitizeQuickCaptureHeading(title.join(" ")));
-  if (!heading) return null;
+export function parseQuickCapture(rawText: string) {
+  const fields = captureFields(rawText);
+  if (!fields.valid) return null;
+  const { status, priority, tags, waitingFor } = fields;
+  const heading = escapeTitle(fields.shorthand ? fields.heading : sanitizeQuickCaptureHeading(fields.heading));
+  const dates = new Map<string, string>();
+  for (const [key, parsed] of fields.dates) {
+    const day = DAY_ABBREVS_EN[new Date(parsed.date + "T00:00:00").getDay()];
+    dates.set(key, `<${parsed.date} ${day}${parsed.time ? " " + parsed.time : ""}>`);
+  }
   const priorityStr = priority ? `[#${priority}] ` : "";
   const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
   const task = status || dates.has(":s") || dates.has(":d");

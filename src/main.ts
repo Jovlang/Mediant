@@ -14,7 +14,7 @@ import { TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
-  parseQuickCapture, appendQuickCapture, deleteSubtree, moveWithinSource, refileSubtree, type RefileAction,
+  captureFields, deleteSubtree, moveWithinSource, refileSubtree, type RefileAction,
   deleteOrgBlockInSource,
   editEntryFields,
   formatCapture,
@@ -73,10 +73,6 @@ let hideCompletedAndSkipped = localStorage.getItem("mediant-hide-completed") ===
 let monthAhead = localStorage.getItem("mediant-month-ahead") === "true";
 let hideDeadlines = localStorage.getItem("mediant-hide-deadlines") === "true";
 
-let quickCaptureOverlayEl: HTMLElement | null = null;
-let quickCaptureInputEl: HTMLInputElement | null = null;
-let quickCaptureErrorEl: HTMLElement | null = null;
-let quickCaptureLastFocusEl: HTMLElement | null = null;
 
 function waitingNames(): string[] {
   const names = new Map<string, string>();
@@ -131,6 +127,7 @@ interface AddPanelRefs {
   selectedDestination: () => Destination | undefined;
   captureDestination: () => Destination | undefined;
   priorityGroup: HTMLElement;
+  captureError: HTMLElement;
   titleInput: HTMLInputElement;
   waitingFor: HTMLInputElement;
   taskState: HTMLSelectElement;
@@ -195,107 +192,6 @@ let reloadPromise: Promise<void> | null = null;
 let reloadRequested = false;
 
 let closeWaitingSuggestions: () => void;
-
-function buildQuickCaptureOverlay(): void {
-  quickCaptureOverlayEl = document.createElement("div");
-  quickCaptureOverlayEl.className = "quick-capture-overlay";
-  quickCaptureOverlayEl.addEventListener("click", (e) => {
-    if (e.target === e.currentTarget) closeQuickCapture();
-  });
-
-  const box = document.createElement("div");
-  box.className = "quick-capture-box";
-
-  quickCaptureInputEl = document.createElement("input");
-  quickCaptureInputEl.type = "text";
-  quickCaptureInputEl.className = "quick-capture-input";
-  box.append(quickCaptureInputEl);
-  closeWaitingSuggestions = attachWaitingSuggestions(quickCaptureInputEl, waitingNames);
-  quickCaptureInputEl.addEventListener("input", () => rememberQuick());
-  quickCaptureInputEl.placeholder = t("quickTaskCapture");
-  quickCaptureInputEl.autocomplete = "off";
-  quickCaptureInputEl.spellcheck = true;
-  quickCaptureInputEl.setAttribute("aria-label", t("quickTaskCapture"));
-  quickCaptureInputEl.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || e.isComposing) return;
-    if (e.key === "Enter") {
-      e.preventDefault();
-      void submitQuickCapture();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      closeQuickCapture();
-    }
-  });
-
-  quickCaptureErrorEl = document.createElement("div");
-  quickCaptureErrorEl.className = "quick-capture-error";
-  quickCaptureErrorEl.setAttribute("role", "status");
-
-  box.append(quickCaptureErrorEl);
-  quickCaptureOverlayEl.appendChild(box);
-  document.body.appendChild(quickCaptureOverlayEl);
-}
-
-function openQuickCapture(): void {
-  if (!quickCaptureOverlayEl || !quickCaptureInputEl || addPanelEl?.open || !agendaLoaded) return;
-  const active = document.activeElement;
-  quickCaptureLastFocusEl = active instanceof HTMLElement && !quickCaptureOverlayEl.contains(active) ? active : null;
-  if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
-  quickCaptureOverlayEl.classList.add("is-open");
-  quickCaptureInputEl.focus();
-  quickCaptureInputEl.select();
-}
-
-function closeQuickCapture(): void {
-  if (!quickCaptureOverlayEl || !quickCaptureInputEl) return;
-  rememberQuick(true);
-  quickDraft = undefined;
-  renderDrafts();
-  quickCaptureOverlayEl.classList.remove("is-open");
-  quickCaptureInputEl.value = "";
-  closeWaitingSuggestions();
-  if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
-  const target = quickCaptureLastFocusEl;
-  quickCaptureLastFocusEl = null;
-  if (target?.isConnected) target.focus();
-}
-
-function isQuickCaptureOpen(): boolean {
-  return quickCaptureOverlayEl?.classList.contains("is-open") ?? false;
-}
-
-async function submitQuickCapture(): Promise<void> {
-  if (!quickCaptureInputEl || quickCaptureInputEl.readOnly) return;
-  const text = quickCaptureInputEl.value.trim();
-  if (!text) return;
-
-  const capture = parseQuickCapture(text);
-  const file = INBOX;
-  const src = sourceContent(file);
-  const updated = capture ? appendQuickCapture(src, capture) : src;
-  if (updated === src) {
-    if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = t("invalidCapture");
-    return;
-  }
-
-  rememberQuick(true);
-  const draft = quickDraft;
-  quickCaptureInputEl.readOnly = true;
-  if (quickCaptureErrorEl) quickCaptureErrorEl.textContent = "";
-  try {
-    const saved = await queueSourceSave(file, updated, draft);
-    if (draft !== quickDraft) return;
-    if (saved) {
-      quickDraft = undefined;
-      quickCaptureInputEl.value = "";
-      closeWaitingSuggestions();
-    } else if (quickCaptureErrorEl) {
-      quickCaptureErrorEl.textContent = t("couldNotSaveTask");
-    }
-  } finally {
-    quickCaptureInputEl.readOnly = false;
-  }
-}
 
 function makeRepeatField(id: string, task: boolean) {
   const options = [{ value: "", label: t("repeatNone") }];
@@ -398,12 +294,12 @@ function buildAddPanel(): void {
   saveDraft.type = "button";
   saveDraft.onclick = () => void saveRecovered();
   actions.append(message, saveDraft);
-  form.append(actions, occurrenceSection);
+  form.append(occurrenceSection);
   form.addEventListener("input", () => rememberPanel());
   form.addEventListener("change", () => rememberPanel());
 
   const detailsSection = makePanelSection(t("addLabel"), "details");
-  form.appendChild(detailsSection);
+  form.append(detailsSection, actions);
 
   const datesSection = makePanelSection(t("sectionDates"), "dates");
   form.appendChild(datesSection);
@@ -481,6 +377,24 @@ function buildAddPanel(): void {
   titleInput.input.placeholder = t("titlePlaceholder");
   titleInput.input.setAttribute("aria-label", t("title"));
   detailsSection.appendChild(titleInput.input);
+  const captureError = document.createElement("div");
+  captureError.className = "capture-error";
+  captureError.setAttribute("role", "alert");
+  detailsSection.append(captureError);
+  closeWaitingSuggestions = attachWaitingSuggestions(titleInput.input, waitingNames, () => editingLine === null);
+  titleInput.input.addEventListener("keydown", event => {
+    if (editingLine !== null || event.defaultPrevented || event.isComposing || event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) submitCapture();
+  });
+  // Some browsers do not focus buttons when clicked.
+  function transferTitle(event: Event) {
+    if (editingLine === null && event.target !== titleInput.input) commitShorthand();
+  }
+  form.addEventListener("focusin", transferTitle);
+  form.addEventListener("click", event => {
+    if ((event.target as Element).closest("button, summary")) transferTitle(event);
+  }, true);
 
   const taskState = makeSelect(t("taskStatus"), "add-task-state",
     [{ value: "", label: t("noStatus") }, ...TASK_STATES.map(value => ({ value, label: taskStateLabel(value) }))]);
@@ -721,7 +635,11 @@ function buildAddPanel(): void {
     updateDateTimePreview(schedInput.input, schedInput.preview);
     updateDateTimePreview(deadInput.input, deadInput.preview);
   };
-  titleInput.input.addEventListener("input", scheduleEditAutosave);
+  titleInput.input.addEventListener("input", () => {
+    if (editingLine !== null) return scheduleEditAutosave();
+    captureError.textContent = "";
+    previewShorthand();
+  });
   repeatSelect.select.addEventListener("change", () => {
     syncVisibility();
     scheduleEditAutosave();
@@ -921,13 +839,14 @@ function buildAddPanel(): void {
   form.appendChild(btnRow);
 
   addPanelEl.appendChild(form);
-  addPanelEl.addEventListener("cancel", (e) => { e.preventDefault(); closeAddPanel(); });
+  addPanelEl.addEventListener("cancel", cancelPanel);
   addPanelEl.addEventListener("click", (e) => { if (e.target === addPanelEl) closeAddPanel(); });
   document.body.append(addPanelEl);
 
   addPanelRefs = {
     populateDestinations, selectedDestination, captureDestination,
     priorityGroup: priorityGroup.container,
+    captureError,
     titleInput: titleInput.input,
     waitingFor: waitingFor.input,
     taskState: taskState.select,
@@ -1573,7 +1492,14 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   if (!addPanelRefs) return null;
   const refs = addPanelRefs;
   const todoState = TASK_STATES.find(state => state === refs.taskState.value);
-  const heading = refs.titleInput.value.trim();
+  const heading = editingLine === null && shorthand ? shorthand.heading : refs.titleInput.value.trim();
+  if (editingLine === null && shorthand && !shorthand.valid) {
+    if (opts.focusInvalid) {
+      refs.captureError.textContent = t("invalidCapture");
+      refs.titleInput.focus();
+    }
+    return null;
+  }
   const entry = editingLine === null ? null : findEditingEntry();
   if (!heading && (!entry || visibleTitle(entry))) {
     if (opts.focusInvalid) refs.titleInput.focus();
@@ -1723,6 +1649,9 @@ async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean
       const updated = save.pending;
       save.pending = null;
       save.inFlight = updated;
+      // A capture has its own draft per Enter. Later captures may be queued
+      // while this write is in flight, and must survive if the next PUT fails.
+      const captures = [...save.drafts].filter(draft => draft.line === null);
       if (!await persistSource(file, updated, save)) {
         if (sourceSaves.get(file) === save) {
           invalidateSourceSave(file, false);
@@ -1732,11 +1661,17 @@ async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean
       }
       if (sourceSaves.get(file) !== save) return false;
       save.inFlight = null;
+      for (const capture of captures) {
+        if (capture.submitted && capture.submitted !== JSON.stringify(capture.form)) continue;
+        save.drafts.delete(capture);
+        drafts.remove(capture.id);
+      }
       // A newer queued version includes the earlier edits. Only acknowledge
       // the final version, and never clear an incomplete form on a late PUT.
       const earlier = save.pending !== null ? parseDocument(updated) : null;
       for (const draft of save.drafts) {
-        if (draft.line !== null && draft.file === file && !draft.copying) {
+        if (draft.line === null) continue;
+        if (draft.file === file && !draft.copying) {
           const h = earlier?.headings.find(h => h.line.number === draft.line);
           const section = earlier ? h && { start: h.line.start, end: h.sectionEnd }
             : sections.get(file)?.get(draft.line);
@@ -1891,6 +1826,78 @@ async function toggleCheckbox(parentSourceLine: number, index: number, sourceFil
   await queueSourceSave(sourceFile, toggleCheckboxInSource(sourceContent(sourceFile), parentSourceLine, index));
 }
 
+// Only the fields controlled by shorthand need a baseline. Removing a marker
+// restores the date picked in the calendar or a value entered by hand.
+function captureBaseline() {
+  const r = addPanelRefs!;
+  return {
+    status: r.taskState.value, waitingFor: r.waitingFor.value, priority: editingPriority,
+    tags: r.tagPicker.getTags(), when: r.when.input.value,
+    sched: r.sched.input.value, dead: r.dead.input.value,
+  };
+}
+let previewedTitle = "";
+let shorthandBase: ReturnType<typeof captureBaseline> | undefined;
+let shorthand: ReturnType<typeof captureFields> | undefined;
+
+function resetShorthand() {
+  previewedTitle = addPanelRefs!.titleInput.value;
+  shorthandBase = undefined;
+  shorthand = undefined;
+  closeWaitingSuggestions();
+  addPanelRefs!.captureError.textContent = "";
+}
+
+function previewShorthand() {
+  const r = addPanelRefs!;
+  previewedTitle = r.titleInput.value;
+  const fields = captureFields(previewedTitle);
+  if (!fields.shorthand && !shorthandBase) return;
+  const base = shorthandBase ?? captureBaseline();
+  shorthandBase = fields.shorthand ? base : undefined;
+  shorthand = fields.shorthand ? fields : undefined;
+  const planned = fields.dates.has(":s") || fields.dates.has(":d");
+  r.taskState.value = fields.status || base.status || (planned ? "TODO" : "");
+  r.waitingFor.value = fields.waitingFor ?? base.waitingFor;
+  const priority = fields.priority ?? base.priority;
+  if (priority !== editingPriority) {
+    editingPriority = priority;
+    syncPriorityStepper(r.priorityGroup);
+  }
+  const tags = [...new Set([...base.tags, ...fields.tags])];
+  if (tags.join(",") !== r.tagPicker.getTags().join(",")) {
+    const query = r.tagPicker.input.value;
+    r.tagPicker.setTags(tags);
+    r.tagPicker.input.value = query;
+  }
+  for (const [slot, marker] of [["when", ":a"], ["sched", ":s"], ["dead", ":d"]] as const) {
+    const date = fields.dates.get(marker);
+    r[slot].input.value = date ? [isoToDisplayDate(date.date), date.time].filter(Boolean).join(" ") : base[slot];
+  }
+  r.syncVisibility();
+}
+
+function commitShorthand() {
+  if (!shorthand?.valid) return;
+  addPanelRefs!.titleInput.value = shorthand.heading;
+  resetShorthand();
+  rememberPanel();
+}
+
+function submitCapture() {
+  const r = addPanelRefs!;
+  if (!r.titleInput.value.trim() || (panelDraft && pendingDraft(panelDraft))) return;
+  if (r.titleInput.value !== previewedTitle) previewShorthand();
+  const opts = panelOptions({ focusInvalid: true });
+  if (!opts || hasInvalidDraft()) return;
+  if (r.tagPicker.input.value.trim()) return r.tagPicker.focus();
+  rememberPanel(true);
+  if (!queueCapture(opts)) return;
+  // The queue owns the submitted draft. Start a fresh one without closing
+  // the dialog or waiting for disk/network acknowledgement.
+  openAddPanel();
+}
+
 function openAddPanel(prefillDate: string | null = null): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
@@ -1924,6 +1931,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   refs.populateDestinations();
   refs.showYears.checked = false;
   refs.titleInput.value = "";
+  resetShorthand();
   refs.waitingFor.value = "";
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
@@ -1949,6 +1957,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
   refs.titleInput.focus();
+  refs.titleInput.closest(".add-form")!.scrollTop = 0;
 }
 
 function tsToTimeDisplay(ts: { startTime: string | null; endTime: string | null }): string {
@@ -2013,6 +2022,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
 
   refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
+  resetShorthand();
   refs.waitingFor.value = entry.waitingFor ?? "";
   refs.taskState.disabled = !!entry.customStatus;
   refs.taskState.options[0].textContent = entry.customStatus ?? t("noStatus");
@@ -2368,7 +2378,7 @@ async function clearException(which: "override" | "note"): Promise<void> {
 function panelSnapshot() {
   const r = addPanelRefs!;
   return {
-    ...(editingLine === null && { destination: r.selectedDestination() }),
+    ...(editingLine === null && { destination: r.selectedDestination(), shorthandBase: shorthandBase && { ...shorthandBase } }),
     independentDates: true,
     waitingFor: r.waitingFor.value,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
@@ -2406,7 +2416,6 @@ interface Draft extends DraftRecord {
 let scope = "static";
 const drafts = new DraftStore<Draft>(renderDrafts);
 let panelDraft: Draft | undefined;
-let quickDraft: Draft | undefined;
 let recovering = false;
 let initialCapture = "";
 
@@ -2426,6 +2435,18 @@ function editingContent() {
 
 function rememberPanel(immediate = false) {
   if (!addPanelEl?.open || !panelDraft || !addPanelEl.isConnected) return;
+  // An unfinished marker keeps the raw title editable. Preserve fields the
+  // user filled in elsewhere while that marker could not yet be transferred.
+  if (shorthandBase && shorthand && !shorthand.valid) {
+    const current = captureBaseline();
+    if (!shorthand.status && !shorthand.dates.has(":s") && !shorthand.dates.has(":d")) shorthandBase.status = current.status;
+    if (!shorthand.waitingFor) shorthandBase.waitingFor = current.waitingFor;
+    if (!shorthand.priority) shorthandBase.priority = current.priority;
+    if (!shorthand.tags.length) shorthandBase.tags = current.tags;
+    if (!shorthand.dates.has(":a")) shorthandBase.when = current.when;
+    if (!shorthand.dates.has(":s")) shorthandBase.sched = current.sched;
+    if (!shorthand.dates.has(":d")) shorthandBase.dead = current.dead;
+  }
   const form = panelSnapshot();
   const draft = panelDraft;
   const serialized = JSON.stringify(form);
@@ -2451,25 +2472,6 @@ function rememberPanel(immediate = false) {
   updateDraftActions();
 }
 
-function rememberQuick(immediate = false) {
-  if (!isQuickCaptureOpen() || !quickCaptureInputEl?.isConnected || quickCaptureInputEl.readOnly) return;
-  const text = quickCaptureInputEl.value;
-  if (!text) {
-    if (quickDraft) drafts.remove(quickDraft.id);
-    quickDraft = undefined;
-    return;
-  }
-  if (quickDraft?.quick === text) {
-    if (immediate) drafts.flush();
-    return;
-  }
-  quickDraft ??= newDraft(INBOX, null);
-  if (drafts.volatile && quickCaptureErrorEl) quickCaptureErrorEl.textContent = t("draftVolatile");
-  quickDraft.quick = text;
-  quickDraft.updated = Date.now();
-  drafts.put(quickDraft, immediate);
-}
-
 function hasInvalidDraft(): boolean {
   const move = addPanelRefs!.occurrenceInput.value;
   if (editingBaseDate && move.trim() && !parseOccurrenceOverrideInput(move, editingBaseDate)) return true;
@@ -2485,6 +2487,7 @@ function restoreForm(form: PanelSnapshot) {
   if (editingLine === null && form.destination) r.populateDestinations(form.destination);
   r.showYears.checked = form.showYears ?? false;
   r.titleInput.value = form.title;
+  previewedTitle = form.title;
   r.waitingFor.value = form.waitingFor ?? "";
   // Earlier event drafts carried a hidden default TODO and mapped planning to When.
   const legacyEvent = !form.independentDates && form.type === "event";
@@ -2536,17 +2539,25 @@ function restoreForm(form: PanelSnapshot) {
 }
 
 function openDraft(draft: Draft) {
-  if (addPanelEl?.open || isQuickCaptureOpen()) return;
+  if (addPanelEl?.open) return;
   if (draft.quick !== undefined) {
-    quickDraft = draft;
-    quickCaptureInputEl!.value = draft.quick;
-    openQuickCapture();
+    openAddPanel();
+    panelDraft = draft;
+    recovering = true;
+    addPanelRefs!.titleInput.value = draft.quick;
+    delete draft.quick;
+    previewShorthand();
+    rememberPanel(true);
   } else if (draft.form) {
     if (draft.line === null) openAddPanel();
     else openEditPanel(1, draft.file, { baseDate: draft.form.base, offset: draft.offset, draft });
     panelDraft = draft;
     recovering = true;
     restoreForm(draft.form);
+    if (draft.form.shorthandBase) {
+      shorthandBase = draft.form.shorthandBase;
+      previewShorthand();
+    }
     updateDraftActions();
   }
   renderDrafts();
@@ -2644,7 +2655,7 @@ function renderDrafts() {
   tray.className = "drafts";
   const items = [...drafts.items.values()].sort((a, b) => b.updated - a.updated);
   for (const draft of items) {
-    if (draft === panelDraft || draft === quickDraft || pendingDraft(draft)) continue;
+    if (draft === panelDraft || pendingDraft(draft)) continue;
     const row = document.createElement("div");
     const open = document.createElement("button");
     open.className = "draft-open";
@@ -2666,7 +2677,6 @@ function renderDrafts() {
 
 function flushDrafts() {
   rememberPanel();
-  rememberQuick();
   drafts.flush();
 }
 document.addEventListener("visibilitychange", () => {
@@ -2692,18 +2702,27 @@ function captureAt(target: Destination, opts: BuildOrgOpts): string | null {
   }
 }
 
+function queueCapture(opts: BuildOrgOpts): boolean {
+  const target = addPanelRefs!.captureDestination();
+  if (!target) return false;
+  const updated = captureAt(target, opts);
+  if (updated === null) return false;
+  void queueSourceSave(target.file, updated, panelDraft);
+  return true;
+}
+
+function cancelPanel(event: Event) {
+  event.preventDefault();
+  rememberPanel(true);
+  closeInvalidatedEditPanel();
+}
+
 function closeAddPanel(): void {
   if (!addPanelEl) return;
   rememberPanel(true);
   if (editingLine === null && !recovering) {
     const opts = panelOptions({ focusInvalid: false });
-    if (opts && !addPanelRefs!.tagPicker.input.value.trim()) {
-      const target = addPanelRefs!.captureDestination();
-      if (!target) return;
-      const updated = captureAt(target, opts);
-      if (updated === null) return;
-      void queueSourceSave(target.file, updated, panelDraft);
-    }
+    if (opts && !addPanelRefs!.tagPicker.input.value.trim() && !queueCapture(opts)) return;
   }
   closeInvalidatedEditPanel();
 }
@@ -2841,7 +2860,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return Boolean(el.closest("input, textarea, select, [contenteditable='true']"));
 }
 
-type ShortcutAction = View | "next" | "prev" | "today" | "add" | "quick-capture" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
+type ShortcutAction = View | "next" | "prev" | "today" | "add" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
 
 const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   1: "agenda",
@@ -2851,7 +2870,7 @@ const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   p: "prev",
   t: "today",
   a: "add",
-  q: "quick-capture",
+  q: "add",
   s: "search",
   h: "hide-empty-days",
   d: "hide-completed",
@@ -2868,16 +2887,15 @@ function getShortcutAction(e: KeyboardEvent): ShortcutAction | null {
 
 async function init(): Promise<void> {
   buildAddPanel();
-  buildQuickCaptureOverlay();
   setupNavigation();
   startClockTicker();
 
   document.addEventListener("keydown", (e) => {
-    if (refiling) return;
+    if (refiling || !addPanelEl?.isConnected) return;
     if (e.key === "Escape") {
-      if (e.defaultPrevented || e.isComposing || addPanelEl?.open) return;
-      if (isQuickCaptureOpen()) closeQuickCapture();
-      else if (document.getElementById("agenda-search")) {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (addPanelEl?.open) return cancelPanel(e);
+      if (document.getElementById("agenda-search")) {
         e.preventDefault();
         closeSearch();
       }
@@ -2892,13 +2910,13 @@ async function init(): Promise<void> {
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
     if (action === "agenda" || action === "inbox" || action === "documents") {
-      if (!agendaLoaded || !addPanelEl?.isConnected || addPanelEl.open || isQuickCaptureOpen() || e.isComposing || e.defaultPrevented) return;
+      if (!agendaLoaded || addPanelEl.open || e.isComposing || e.defaultPrevented) return;
       e.preventDefault();
       navigateView(action);
       return;
     }
     const canSearch = action === "search" && activeView !== "inbox";
-    if (activeView !== "agenda" && !canSearch && action !== "quick-capture" && action !== "add") return;
+    if (activeView !== "agenda" && !canSearch && action !== "add") return;
     if (action === "next") {
       e.preventDefault();
       navigateWeek("next");
@@ -2908,13 +2926,10 @@ async function init(): Promise<void> {
     } else if (action === "today") {
       e.preventDefault();
       navigateWeek("today");
-    } else if (action === "add" && !addPanelEl?.open) {
+    } else if (action === "add" && agendaLoaded && !addPanelEl.open) {
       e.preventDefault();
       openAddPanel();
-    } else if (action === "quick-capture") {
-      e.preventDefault();
-      openQuickCapture();
-    } else if (canSearch && agendaLoaded && !addPanelEl?.open && !isQuickCaptureOpen()) {
+    } else if (canSearch && agendaLoaded && !addPanelEl?.open) {
       e.preventDefault();
       const input = document.getElementById("agenda-search");
       if (input) input.focus();
@@ -3341,7 +3356,7 @@ function render(): void {
   if (!container) return;
 
   agendaLoaded = true;
-  const nav = viewNavigation(inboxItems.length, activeView, navigateView, openQuickCapture);
+  const nav = viewNavigation(inboxItems.length, activeView, navigateView, () => openAddPanel());
   if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
   if (activeView !== "agenda") {
     if (activeView === "documents") {
@@ -3423,7 +3438,7 @@ function setupNavigation(): void {
 
     if (action === "prev" || action === "next" || action === "today") {
       navigateWeek(action);
-    } else if (action === "add" && !addPanelEl?.open) {
+    } else if (action === "add" && agendaLoaded && !addPanelEl.open) {
       openAddPanel();
     } else if (action === "add-on-date") {
       openAddPanel(btn.dataset.date ?? null);

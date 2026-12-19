@@ -36,7 +36,7 @@ const messages = {
     helpPeriod: "Previous / next period",
     helpRange: "Switch between 7 and 30 days",
     helpClear: "Clear filters",
-    helpCapture: "Press q, type a title and press Enter to save. Esc closes quick capture. Inbox shows captures without a status or date. A status, :s or :d creates a task. Use :a alone for an event.",
+    helpCapture: "Press q or a. Enter in the title saves and starts another entry. Esc keeps an unsaved draft. Inbox shows captures without a status or date. A status, :s or :d creates a task. Use :a alone for an event.",
     helpDates: "Put dates after the title. Use 15/04 for 15 April or +1 for tomorrow. Add a time if needed.",
     helpTaskExample: "Send report ! :s +1 :d +3 #work",
     helpEventExample: "Lunch :a +1 12:00",
@@ -207,7 +207,6 @@ const messages = {
     quickTaskCapture: "Quick capture",
     moveError: "Check both files before retrying. The move may be incomplete.",
     invalidCapture: "Check the title and dates.",
-    couldNotSaveTask: "Could not save capture.",
 
     // Input screen
     someday: "Someday",
@@ -259,7 +258,7 @@ const messages = {
     helpPeriod: "Forrige / neste periode",
     helpRange: "Bytt mellom 7 og 30 dager",
     helpClear: "Nullstill filtre",
-    helpCapture: "Trykk q, skriv en tittel og trykk Enter for å lagre. Esc lukker hurtigregistreringen. Innboks viser registreringer uten status eller dato. En status, :s eller :d gir en oppgave. Bruk :a alene for en hendelse.",
+    helpCapture: "Trykk q eller a. Enter i tittelfeltet lagrer og gjør klart for neste oppføring. Esc avbryter og beholder et utkast. Innboks viser registreringer uten status eller dato. En status, :s eller :d gir en oppgave. Bruk :a alene for en hendelse.",
     helpDates: "Sett datoen etter tittelen. Skriv 15/04 for 15. april eller +1 for i morgen. Legg til klokkeslett ved behov.",
     helpTaskExample: "Send rapport ! :s +1 :d +3 #jobb",
     helpEventExample: "Lunsj :a +1 12:00",
@@ -421,7 +420,6 @@ const messages = {
     quickTaskCapture: "Hurtigregistrering",
     moveError: "Kontroller begge filene før du prøver igjen. Flyttingen kan være ufullstendig.",
     invalidCapture: "Sjekk tittelen og datoene.",
-    couldNotSaveTask: "Kunne ikke lagre.",
 
     someday: "Når jeg har lyst",
     taskStatus: "Oppgavestatus",
@@ -471,7 +469,7 @@ const messages = {
     helpPeriod: "Periodo precedente / successivo",
     helpRange: "Passa da 7 a 30 giorni e viceversa",
     helpClear: "Azzera i filtri",
-    helpCapture: "Premi q, scrivi un titolo e premi Invio per salvare. Esc chiude l’acquisizione rapida. In arrivo mostra le voci senza stato né data. Uno stato, :s o :d crea un’attività. Usa solo :a per un evento.",
+    helpCapture: "Premi q o a. Invio nel titolo salva e prepara una nuova voce. Esc conserva una bozza. In arrivo mostra le voci senza stato né data. Uno stato, :s o :d crea un’attività. Usa solo :a per un evento.",
     helpDates: "Inserisci la data dopo il titolo. Scrivi 15/04 per il 15 aprile o +1 per domani. Puoi aggiungere un orario.",
     helpTaskExample: "Inviare rapporto ! :s +1 :d +3 #lavoro",
     helpEventExample: "Pranzo :a +1 12:00",
@@ -633,7 +631,6 @@ const messages = {
     quickTaskCapture: "Acquisizione rapida",
     moveError: "Controlla entrambi i file prima di riprovare. Lo spostamento potrebbe essere incompleto.",
     invalidCapture: "Controlla il titolo e le date.",
-    couldNotSaveTask: "Impossibile salvare.",
 
     someday: "Un giorno",
     taskStatus: "Stato attività",
@@ -683,7 +680,7 @@ const messages = {
     helpPeriod: "Vorheriger / nächster Zeitraum",
     helpRange: "Zwischen 7 und 30 Tagen wechseln",
     helpClear: "Filter zurücksetzen",
-    helpCapture: "Drücke q, gib einen Titel ein und speichere mit Enter. Esc schließt die Schnellerfassung. Der Eingang zeigt Einträge ohne Status und ohne Datum. Ein Status, :s oder :d erstellt eine Aufgabe. Verwende :a allein für einen Termin.",
+    helpCapture: "Drücke q oder a. Enter im Titelfeld speichert und beginnt einen neuen Eintrag. Esc behält einen Entwurf. Der Eingang zeigt Einträge ohne Status und ohne Datum. Ein Status, :s oder :d erstellt eine Aufgabe. Verwende :a allein für einen Termin.",
     helpDates: "Schreibe das Datum nach dem Titel. 15/04 steht für den 15. April und +1 für morgen. Du kannst eine Uhrzeit hinzufügen.",
     helpTaskExample: "Bericht senden ! :s +1 :d +3 #Arbeit",
     helpEventExample: "Mittagessen :a +1 12:00",
@@ -845,7 +842,6 @@ const messages = {
     quickTaskCapture: "Schnellerfassung",
     moveError: "Prüfe beide Dateien vor einem erneuten Versuch. Das Verschieben ist möglicherweise unvollständig.",
     invalidCapture: "Titel und Datumsangaben prüfen.",
-    couldNotSaveTask: "Speichern fehlgeschlagen.",
 
     someday: "Irgendwann",
     taskStatus: "Aufgabenstatus",

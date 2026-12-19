@@ -405,7 +405,7 @@ Tap the pencil beside any heading in **Documents**. The agenda opens the same ed
 
 Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Changing status leaves the recurrence rules in place.
 
-Press `a` or tap **Write** to start with an empty title field. Use **+ Status** to make it a task. Open **More options** to add a description, tags, priority or a checklist. Existing fields stay visible when you collapse the options. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Click **Save** or close the panel to save. A title alone is enough.
+Press `a` or tap **Write** to start with an empty title field. Use **+ Status** to make it a task. Open **More options** to add a description, tags, priority or a checklist. Existing fields stay visible when you collapse the options. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Click **Save** or click outside the panel to save a valid new entry. A title alone is enough.
 
 New headings go at the top level of `inbox.org` by default. Use **More options** → **+ Location** before saving to save under a parent or in another loaded document.
 
@@ -413,9 +413,11 @@ For an existing heading in Agenda, Documents or Inbox, open **More options** →
 
 ### Quick capture
 
-Quick capture always appends to `inbox.org`, regardless of view, status or dates.
+Press `q` or `a` in any view to open the same **Write** panel. Type ordinary text or use shorthand in the title. The fields below update as you type. When you move to another control, recognized shorthand moves out of the title and into the fields. Editing an existing heading leaves its title literal.
 
-Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`, or press `a` to open the full editor. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
+Press **Enter** in the title to save and start another entry immediately. Each new entry defaults to the top level of `inbox.org`. Press **Escape** to cancel a new entry and keep your input as a local draft. Escape closes an existing entry with its autosaved edits intact.
+
+Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 
 Use `!` for priority C, `!!` for B and `!!!` for A.
 
@@ -475,9 +477,8 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 | Key | Action |
 | --- | --- |
 | `1` / `2` / `3` | Agenda / Inbox / Documents |
-| `q` | Quick capture |
+| `q` / `a` | Write with optional shorthand |
 | `s` | Open or focus search in Agenda or Documents |
-| `a` | Write |
 | `t` | Today |
 | `n` / `p` | Next / previous period |
 | `m` | Toggle 30-day view |

@@ -485,7 +485,7 @@ function openHelp(trigger: HTMLElement): void {
 
   section(t("shortcuts"), [
     ["1 / 2 / 3", [t("agendaView"), t("inbox"), t("documents")].join(" / ")],
-    ["q", t("quickTaskCapture")], ["a", t("addLabel")], ["s", t("helpSearch")],
+    ["q / a", t("addLabel")], ["s", t("helpSearch")],
     ["t", t("today")], ["p / n", t("helpPeriod")], ["m", t("helpRange")],
     ["h", t("hideEmptyDays")], ["d", t("hideCompletedAndSkipped")],
     ["u", t("hideDeadlines")], ["x", t("helpClear")],

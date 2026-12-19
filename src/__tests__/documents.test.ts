@@ -125,25 +125,25 @@ describe("Documents", () => {
     change("when", "12/02/2027 19:00");
     change("task-state", "TODO");
     change("dead", "10/02/2027");
-    el("dialog").dispatchEvent(new Event("cancel"));
+    click("dialog");
     const captured = "* TODO Concert\nDEADLINE: <2027-02-10 Wed>\n<2027-02-12 Fri 19:00>\n";
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(captured));
     add();
     expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
     expect(el<HTMLInputElement>("#add-when").value).toBe("");
     change("title", "Journal");
-    el("dialog").dispatchEvent(new Event("cancel"));
+    click("dialog");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(captured + "* Journal\n"));
   });
 
   it("clarifies a capture in place and returns it to Inbox until filed", async () => {
     await loadStatic("* Archive\n");
     click(".inbox-capture");
-    const quick = el<HTMLInputElement>(".quick-capture-input");
+    const quick = el<HTMLInputElement>("#add-title");
     quick.value = "Concert #music";
     quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await vi.waitFor(() => expect(el(".inbox-link").textContent).toBe("Inbox · 1"));
-    click(".quick-capture-overlay");
+    click(".add-panel");
     click(".inbox-link");
     click(".inbox-row");
     change("task-state", "TODO");
@@ -163,7 +163,7 @@ describe("Documents", () => {
     click(".inbox-row");
     click(".inbox-file");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(""));
-    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert  :music:");
+    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert :music:");
     expect(el(".inbox-link").textContent).toBe("Inbox · 0");
   });
 
@@ -186,7 +186,7 @@ describe("Documents", () => {
     click(".add-item-btn");
     change("title", "Notes");
     el<HTMLSelectElement>("#inbox-destination").selectedIndex = 2;
-    el("dialog").dispatchEvent(new Event("cancel"));
+    click("dialog");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n** Notes\n* Other\n"));
     click(".documents-link");
     click('.document-edit[aria-label$="· Notes"]');

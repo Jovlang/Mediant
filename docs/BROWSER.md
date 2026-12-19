@@ -2,9 +2,9 @@
 
 ## Unsaved changes
 
-Mediant keeps local drafts while you type in quick capture or the add and edit panels. You can close an incomplete form and reopen it from **Unsaved draft** above the agenda. In static mode, load the agenda first. **Discard draft** removes the local copy. Changes already saved to the document stay in place.
+Mediant keeps local drafts while you type in the editor. Press Escape to leave a new entry as a draft, including any unfinished shorthand. You can close an incomplete form and reopen it from **Unsaved draft** above the agenda. In static mode, load the agenda first. **Discard draft** removes the local copy. Changes already saved to the document stay in place.
 
-If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in quick capture. If the original file has changed, **Save a copy** appends a separate entry in `inbox.org`. The copy includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
+If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in the title of a new entry. If the original file has changed, **Save a copy** appends a separate entry in `inbox.org`. The copy includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
 
 Drafts live in IndexedDB on this browser and device. They can include private text, incomplete fields, and the original and edited section. Server drafts are scoped to the served target and filename. Static mode uses the browser's local source for version comparison. Successful saves clear the corresponding draft unless newer input remains. Clearing website data removes local drafts.
 
@@ -24,7 +24,7 @@ In the add and edit panels, use the calendar button at the right of a date field
 
 On desktop the calendar starts on Monday and follows the agenda language. Select a month or type a year to jump directly. The arrow keys move by day or week, Page Up and Page Down move by month, Enter selects the focused date, and Escape closes the calendar without changing the field. Touch devices use their native date picker.
 
-Quick capture and the add and edit fields accept a few shorthand forms:
+Title shorthand and the date fields accept a few shorthand forms:
 
 | Input        | Meaning                          |
 | ------------ | -------------------------------- |

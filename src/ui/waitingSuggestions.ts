@@ -1,6 +1,6 @@
 import { t } from "../i18n.ts";
 
-export function attachWaitingSuggestions(input: HTMLInputElement, names: () => string[]) {
+export function attachWaitingSuggestions(input: HTMLInputElement, names: () => string[], enabled: () => boolean = () => true) {
   const list = document.createElement("div");
   list.id = "quick-waiting-names";
   list.hidden = true;
@@ -30,6 +30,7 @@ export function attachWaitingSuggestions(input: HTMLInputElement, names: () => s
 
   input.addEventListener("input", () => {
     close();
+    if (!enabled()) return;
     const match = input.value.match(/(?:^|\s):w=("[^"]*|[^\s"]*)$/);
     if (!match || input.selectionStart !== input.value.length) return;
     const query = match[1].replace(/^"/, "").toLowerCase();
