@@ -2546,7 +2546,6 @@ body:has(.add-panel[open]) {
   display: none;
 }
 .inbox-destination { margin-top: 1rem; }
-.inbox-destination select { max-width: 100%; }
 
 /* Document outline */
 .documents {
@@ -2699,4 +2698,75 @@ body:has(.add-panel[open]) {
 .edit-checkboxes:not(:empty) ~ .more-options:not(:has(button:not([hidden], .summon-checklist))),
 .add-panel.is-recovering.is-editing .edit-checkboxes:not(:empty) ~ .more-options:not(:has(button:not([hidden], .summon-checklist, .summon-location))) {
   display: none;
+}
+
+#inbox-destination {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.destination-picker {
+  margin: auto;
+  width: min(28rem, 94vw);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: var(--panel-shadow);
+}
+.destination-picker::backdrop { background: rgb(0 0 0 / 30%); }
+.destination-picker div:has(> button) { display: flex; align-items: stretch; }
+.destination-picker > div:first-child { padding: .65rem; border-bottom: 1px solid var(--border); }
+.destination-picker input { flex: 1; min-width: 0; font-size: 1rem; }
+.destination-picker button {
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 1.4rem;
+  border: 0;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.destination-results {
+  max-height: min(55dvh, 26rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .4rem;
+}
+.destination-results > div { border-radius: .55rem; }
+.destination-results .active, .destination-picker button:hover { background: var(--bg-state); }
+.destination-results .destination-choice {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: .95rem;
+  font-weight: 600;
+  color: var(--text);
+  padding: .55rem .75rem;
+}
+.destination-choice, .destination-choice small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.destination-choice small {
+  display: block;
+  margin-top: .15rem;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+@media (max-width: 600px) {
+  .destination-picker { margin-top: 5dvh; }
+  .destination-picker button { min-width: 3rem; min-height: 3rem; }
+}
+.destination-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

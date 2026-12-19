@@ -167,14 +167,57 @@ describe("Documents", () => {
     expect(el(".inbox-link").textContent).toBe("Inbox · 0");
   });
 
+  it("searches across branches and chooses duplicate titles without submitting the editor", async () => {
+    const source = "* TODO Move me\n* Choir\n** North\n*** Repertoire\n** South\n*** Repertoire\n";
+    await loadStatic(source);
+    click(".item-title");
+    click(".summon-location");
+    const search = el<HTMLInputElement>("#add-destination-search");
+    const key = (key: string) => search.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    change("destination-search", "rptr CHOIR med.org");
+    expect(all(".destination-choice small").map(n => n.textContent)).toEqual([
+      "Mediant.org › Choir › North", "Mediant.org › Choir › South",
+    ]);
+    key("ArrowDown");
+    key("ArrowUp");
+    expect(el(".destination-results .active").textContent).toContain("North");
+    key("ArrowDown");
+    key("Enter");
+    expect(document.activeElement).toBe(el("#inbox-destination"));
+    expect(el("#inbox-destination").textContent).toContain("South");
+    click("#inbox-destination");
+    expect(el(".destination-choice").textContent).toContain("South");
+    change("destination-search", "North");
+    key("Escape");
+    expect(el("#inbox-destination").textContent).toContain("South");
+    expect(el<HTMLDialogElement>(".add-panel").open).toBe(true);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+    click(".inbox-file");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(
+      source.slice(source.indexOf("* Choir")) + "**** TODO Move me\n"));
+  });
+
+  it("keeps large outlines collapsed and pages broad matches without losing deep results", async () => {
+    await loadStatic(Array.from({ length: 2000 }, (_, i) => "* Project " + i + "\n").join(""));
+    click(".add-item-btn");
+    click(".summon-location");
+    expect(all(".destination-choice")).toHaveLength(2);
+    change("destination-search", "project");
+    expect(all(".destination-choice")).toHaveLength(50);
+    change("destination-search", "project 1999");
+    expect(el(".destination-choice").firstChild?.textContent).toBe("Project 1999");
+  });
+
   it("files from the agenda after a planning edit shifts the destination", async () => {
     await loadStatic("* TODO Concert\n** Programme\n* Archive\n");
     click(".item-title");
-    const destination = el<HTMLSelectElement>("#inbox-destination");
-    expect([...destination.options].map(option => option.textContent)).toEqual([
-      "Mediant.org › Top level", "Mediant.org › Archive",
-    ]);
-    destination.selectedIndex = 1;
+    click(".summon-location");
+    expect(document.activeElement).toBe(el("#add-destination-search"));
+    expect(all(".destination-choice")).toHaveLength(1);
+    click(".destination-results button:last-child");
+    expect(all(".destination-choice").map(b => b.firstChild?.textContent)).toEqual(["Archive"]);
+    click(".destination-choice");
+    expect(localStorage.getItem("mediant-org-source")).toContain("* TODO Concert");
     change("dead", "10/02/2027");
     click(".inbox-file");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(
@@ -185,7 +228,9 @@ describe("Documents", () => {
     await loadStatic("* Project\n* Other\n");
     click(".add-item-btn");
     change("title", "Notes");
-    el<HTMLSelectElement>("#inbox-destination").selectedIndex = 2;
+    click(".summon-location");
+    change("destination-search", "prjt");
+    click(".destination-choice");
     click("dialog");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n** Notes\n* Other\n"));
     click(".documents-link");
@@ -256,7 +301,9 @@ describe("Documents", () => {
     await loadStatic("* Project\n** TODO Call\n* Archive\nOld notes\n");
     click(".inbox-link");
     click(".inbox-row");
-    el<HTMLSelectElement>("#inbox-destination").selectedIndex = 1;
+    click(".summon-location");
+    change("destination-search", "prjt");
+    click(".destination-choice");
     click(".inbox-file");
     await vi.waitFor(() => expect(document.body.inert).toBe(false));
     click(".documents-link");

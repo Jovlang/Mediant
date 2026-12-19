@@ -409,6 +409,8 @@ Press `a` or tap **Write** to start with an empty title field. Use **+ Status** 
 
 New headings go at the top level of `inbox.org` by default. Use **More options** → **+ Location** before saving to save under a parent or in another loaded document.
 
+The location picker shows recent choices from this session, then the current document and other available documents. Use **›** to browse a document or heading. Type parts of a filename, ancestor or heading in any order to search across all documents. For example, `musikk rptr` can find **Repertoar** under **Musikk.org**. Use ↑ and ↓ to highlight a result, Enter to choose it or Escape to return without changing the location.
+
 For an existing heading in Agenda, Documents or Inbox, open **More options** → **+ Location**, choose a destination and click **Move** to move it with its children. Closing the panel without clicking **Move** leaves an existing heading in place. You can move within the same document or between documents. The heading and its descendants are excluded from the list of possible parents.
 
 ### Quick capture

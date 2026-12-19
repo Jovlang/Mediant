@@ -516,8 +516,11 @@ describe("main.ts server mode", () => {
     document.querySelector<HTMLElement>(".inbox-link")!.click();
     function move() {
       document.querySelector<HTMLElement>(".inbox-title")!.click();
-      const dest = document.querySelector<HTMLSelectElement>("#inbox-destination")!;
-      dest.value = [...dest.options].find(o => o.textContent === "work.org › Project")!.value;
+      document.querySelector<HTMLElement>(".summon-location")!.click();
+      const search = document.querySelector<HTMLInputElement>("#add-destination-search")!;
+      search.value = "work project";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector<HTMLElement>(".destination-choice")!.click();
       document.querySelector<HTMLElement>(".inbox-file")!.click();
     }
     move();

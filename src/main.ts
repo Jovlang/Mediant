@@ -1,3 +1,4 @@
+import { createDestinationPicker, type Target } from "./ui/destinationPicker.ts";
 import { attachWaitingSuggestions } from "./ui/waitingSuggestions.ts";
 import { attachCalendar, closeCalendar } from "./ui/datePicker.ts";
 import { attachPatterns, repeatValue, restoreRepeat, syncCompletion } from "./ui/repeat.ts";
@@ -317,8 +318,7 @@ function buildAddPanel(): void {
   moreOptions.append(summary, optionButtons);
 
   // Filing never changes the heading fields.
-  const destination = makeSelect(t("moveTo"), "inbox-destination", []);
-  destination.container.classList.add("inbox-destination");
+  const destination = createDestinationPicker(() => rememberPanel());
   const locationButton = document.createElement("button");
   locationButton.type = "button";
   locationButton.className = "field-summon-btn summon-location";
@@ -330,34 +330,23 @@ function buildAddPanel(): void {
   }
   locationButton.onclick = () => {
     showLocation(true);
-    destination.select.focus();
+    destination.open();
   };
-  let targets: Destination[] = [];
   const targetSources = new Map<string, string>();
   function populateDestinations(saved?: Destination) {
     fileButton.textContent = editingLine === null ? t("save") : t("fileItem");
     showLocation(!!saved && (saved.file !== INBOX || saved.parent !== null));
-    targets = refileDestinations();
+    const targets = refileDestinations();
     targetSources.clear();
-    destination.select.replaceChildren();
-    for (const [index, { file, label }] of targets.entries()) {
+    for (const { file } of targets) {
       if (!targetSources.has(file)) targetSources.set(file, sourceContent(file));
-      const option = document.createElement("option");
-      option.textContent = label;
-      option.value = String(index);
-      destination.select.append(option);
-    }
-    if (saved) {
-      destination.select.selectedIndex = targets.findIndex(t => t.file === saved.file &&
-        t.parent === saved.parent && t.label === saved.label);
-      return;
     }
     const preferred = editingLine === null ? INBOX : editingSourceFile === INBOX ? archiveFile : editingSourceFile;
-    destination.select.selectedIndex = targets.findIndex(t => t.file === preferred && t.parent === null);
+    destination.reset(targets, preferred, saved);
   }
 
   function selectedDestination() {
-    return targets[destination.select.selectedIndex];
+    return destination.selected();
   }
 
   function captureDestination() {
@@ -366,9 +355,9 @@ function buildAddPanel(): void {
         targetSources.get(selected.file) === sourceContent(selected.file))) return selected;
     populateDestinations();
     showLocation(true);
-    destination.select.selectedIndex = -1;
+    destination.display();
     alert(t("selectLocation"));
-    destination.select.focus();
+    destination.open();
     return undefined;
   }
 
@@ -823,7 +812,7 @@ function buildAddPanel(): void {
     const file = selected.file;
     // Our own edits can shift later headings. Match the same outline
     // position in the refreshed file, never a stale line number.
-    const index = targets.filter(t => t.file === file).indexOf(selected);
+    const index = destination.outlineIndex();
     const target = refileDestinations().filter(t => t.file === file)[index];
     if (!target || target.label !== selected.label ||
         (file !== origin && targetSources.get(file) !== sourceContent(file))) {
@@ -2736,6 +2725,7 @@ function closeInvalidatedEditPanel(): void {
   addPanelEl.classList.remove("is-open");
   addPanelEl.classList.remove("is-editing");
   addPanelEl.classList.remove("has-occurrence");
+  addPanelEl.querySelector<HTMLDialogElement>(".destination-picker[open]")?.close();
   if (addPanelEl.open) addPanelEl.close();
   panelDraft = undefined;
   recovering = false;
@@ -3095,21 +3085,22 @@ function sourceHeaders() {
   };
 }
 
-function refileDestinations(): Destination[] {
-  const targets: Destination[] = [];
+function refileDestinations(): Target[] {
+  const targets: Target[] = [];
   const byFile = new Map<string, OrgEntry[]>();
   for (const entry of entries) {
     const group = byFile.get(entry.sourceFile);
     if (group) group.push(entry);
     else byFile.set(entry.sourceFile, [entry]);
   }
-  if (editingLine === null) targets.push({ file: INBOX, parent: null, label: t("inbox") + " › " + t("topLevel") });
+  if (editingLine === null) targets.push({ file: INBOX, parent: null, ancestor: null, title: INBOX, context: t("topLevel"), label: t("inbox") + " › " + t("topLevel") });
   for (const file of new Set([archiveFile, ...sources.keys()])) {
     if (file === INBOX) continue;
     const label = file || singleName || "Mediant.org";
-    targets.push({ file, parent: null, label: label + " › " + t("topLevel") });
+    const root = targets.length;
+    targets.push({ file, parent: null, ancestor: null, title: label, context: t("topLevel"), label: label + " › " + t("topLevel") });
     let excludedLevel = 0;
-    const parents: { level: number; title: string }[] = [];
+    const parents: { level: number; index: number }[] = [];
     for (const entry of byFile.get(file) ?? []) {
       if (file === editingSourceFile && entry.sourceLineNumber === editingLine) {
         excludedLevel = entry.level;
@@ -3118,8 +3109,11 @@ function refileDestinations(): Destination[] {
       if (excludedLevel && entry.level > excludedLevel) continue;
       excludedLevel = 0;
       while (parents.length && parents.at(-1)!.level >= entry.level) parents.pop();
-      parents.push({ level: entry.level, title: visibleTitle(entry) || entry.title || "…" });
-      targets.push({ file, parent: entry.sourceLineNumber, label: [label, ...parents.map(p => p.title)].join(" › ") });
+      const ancestor = parents.at(-1)?.index ?? root;
+      const context = ancestor === root ? label : targets[ancestor].label;
+      const title = visibleTitle(entry) || entry.title || "…";
+      parents.push({ level: entry.level, index: targets.length });
+      targets.push({ file, parent: entry.sourceLineNumber, ancestor, title, context, label: context + " › " + title });
     }
   }
   return targets;

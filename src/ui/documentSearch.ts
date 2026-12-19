@@ -50,7 +50,7 @@ export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list
   const undo: (() => void)[] = [];
   function update() {
     const query = header.querySelector<HTMLInputElement>("input")?.value ?? "";
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchTerms(query);
     const searching = !!words.length;
     for (const restore of undo) restore();
     undo.length = 0;
@@ -85,4 +85,8 @@ export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list
   const toggle = createSearchToggle(header, update, t("searchDocuments"));
   nav.insertBefore(toggle, nav.querySelector(".inbox-capture"));
   update();
+}
+
+export function searchTerms(query: string) {
+  return query.toLowerCase().split(/\s+/).filter(Boolean);
 }
