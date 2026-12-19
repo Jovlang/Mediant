@@ -11,7 +11,7 @@ import { projectEntries } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
 import { configurePush, pushConfigured } from "./ui/push.ts";
-import { TASK_STATES } from "./org/model.ts";
+import { isClosedTask, TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
@@ -22,9 +22,9 @@ import {
   restoreSection,
   type EntryFields,
   toggleCheckboxInSource,
-  toggleDoneInSource,
+  resetTaskChecklist, toggleDoneInSource,
 } from "./org/sourceEdit.ts";
-import { type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
+import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { viewNavigation, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
@@ -2314,10 +2314,31 @@ async function toggleOccurrenceSkipped(): Promise<void> {
   const entry = findEditingEntry();
   if (!entry) return;
   const baseSource = editingContent();
-  const updated = addPanelRefs.skipCheckbox.checked
-    ? writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, "cancelled")
-    : writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, null);
-  await savePanelSource(updated);
+  const skip = addPanelRefs.skipCheckbox.checked;
+  let updated = writeOccurrenceProperty(baseSource, entry, `EXCEPTION-${editingBaseDate}`, skip ? "cancelled" : null);
+  const ts = selectedTimestamp(entry);
+  const reset = skip && updated !== baseSource && entry.checkboxItems.length > 0 && entry.todo && !isClosedTask(entry.todo)
+    && ts && entry.planning.some(p => p.timestamp === ts)
+    && currentTaskOccurrence(ts)?.baseDate === editingBaseDate;
+  if (reset) updated = resetTaskChecklist(updated, editingLine);
+  const saving = savePanelSource(updated);
+  if (reset && addPanelRefs) {
+    const after = findEditingEntry();
+    if (after) {
+      if (addPanelRefs.titleInput.value === visibleTitle(entry)) addPanelRefs.titleInput.value = visibleTitle(after);
+      for (const box of editingCheckboxItems) {
+        if (box.sourceIndex === undefined) continue;
+        const item = after.checkboxItems[box.sourceIndex];
+        if (!item) continue;
+        box.checked = item.checked;
+        if (box.text === entry.checkboxItems[box.sourceIndex].text) box.text = item.text;
+      }
+      rebuildCheckboxUI(addPanelRefs.checkboxSection);
+      if (previousDraft) previousDraft = { ...previousDraft, title: visibleTitle(after), boxes: after.checkboxItems };
+      rememberPanel();
+    }
+  }
+  await saving;
   refreshOccurrenceSection({ resetOccurrenceInput: true });
 }
 

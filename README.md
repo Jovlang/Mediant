@@ -452,6 +452,8 @@ Ordinary text is enough. The shorthand is a convenience, not a requirement.
 
 A repeating event appears on every matching calendar date. Completing the associated task leaves those dates alone. To make the work itself repeat, put the interval on **Scheduled** or **Deadline**.
 
+When you complete a task and its plan advances, or skip the current task occurrence, Mediant clears checked and partially checked boxes in the same save. It resets nested lists and updates progress counters, leaving child headings alone. Changing a status or date manually, completing a one-off task, or skipping a calendar event keeps your checkmarks.
+
 For example, this heading records weekly preparation on Sunday and a rehearsal every Monday.
 
 ```org

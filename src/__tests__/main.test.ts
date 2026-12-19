@@ -341,6 +341,32 @@ describe("main.ts integration", () => {
     expect(source()).toContain("A <2026-04-20 Mon 09:00 +1w>");
   });
 
+  it("resets a skipped plan in storage and the open editor, leaving event skips alone", async () => {
+    localStorage.setItem("mediant-org-source", "* TODO Review [1/1]\nSCHEDULED: <2026-04-20 Mon 10:00 +1w>\n<2026-04-20 Mon 09:00 +1w>\n- [X] Mail");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    for (const index of [0, 1]) {
+      document.querySelectorAll<HTMLElement>(".item-title-text")[index].click();
+      document.querySelector<HTMLInputElement>(".occurrence-toggle-checkbox")!.click();
+      await flush();
+      const source = localStorage.getItem("mediant-org-source")!;
+      expect(source).toContain("EXCEPTION-2026-04-20: cancelled");
+      expect(source).toContain(index ? "Review [0/1]" : "Review [1/1]");
+      expect(source).toContain(index ? "- [ ] Mail" : "- [X] Mail");
+      expect(document.querySelector(".edit-checkbox-row .checkbox-icon")?.getAttribute("aria-checked")).toBe(String(!index));
+      if (index) {
+        const label = document.querySelector<HTMLInputElement>(".edit-checkbox-text")!;
+        label.value = "Inbox";
+        label.dispatchEvent(new Event("input", { bubbles: true }));
+        await flush();
+        expect(localStorage.getItem("mediant-org-source")).toContain("- [ ] Inbox");
+      }
+      document.querySelector<HTMLElement>(".add-panel")!.click();
+      await flush();
+    }
+  });
+
   it("edits a planned task pattern, completion mode, exceptions and cutoff", async () => {
     const source = () => localStorage.getItem("mediant-org-source")!;
     localStorage.setItem("mediant-org-source", "* TODO Plants\nSCHEDULED: <2026-04-20 Mon 10:00 .+1w>\nBody");

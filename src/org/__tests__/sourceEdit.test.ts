@@ -770,3 +770,24 @@ it("keeps marker-like names intact when choosing a waiting suggestion", () => {
     expect(waitingCompletion("Ask :w City " + marker)).toBeNull();
   }
 });
+
+describe("checklists on task advancement", () => {
+  it("resets nested markers and statistics only in the advancing section", () => {
+    const untouched = "\n#+begin_src text\n- [X] example\n#+end_src\n** TODO Child [1/1]\n- [X] child";
+    const source = "* TODO Review [2/2] ~[90%]~ :gtd:\nSCHEDULED: <2026-12-20 Sun 09:00 +1w>\n- [-] Inbox [50%]\n  - [x] Mail\n  - [ ] Files\n- [X] Calendar" + untouched;
+    expect(toggleDoneInSource(source, 1)).toBe(
+      "* TODO Review [0/2] ~[90%]~ :gtd:\nSCHEDULED: <2026-12-27 Sun 09:00 +1w>\n- [ ] Inbox [0%]\n  - [ ] Mail\n  - [ ] Files\n- [ ] Calendar" + untouched);
+    for (const state of ["DONE", "CANCELLED"] as const)
+      expect(setTaskStateInSource(source, 1, state)).toContain("- [-] Inbox [50%]\n  - [x] Mail");
+  });
+
+  it("resets on a task rule, but preserves the last run at cutoff", () => {
+    const source = "* NEXT Review [100%]\nDEADLINE: <2026-12-20 Sun>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY\n:END:\n- [X] Mail";
+    expect(toggleDoneInSource(source, 1)).toBe(source.replace("20 Sun", "27 Sun").replace("100%", "0%").replace("[X]", "[ ]"));
+    expect(toggleDoneInSource(source.replace(":END:", ":SERIES-UNTIL: 2026-12-27\n:END:"), 1)).toContain("- [X] Mail");
+  });
+
+  it.each(["", "<2026-12-20 Sun +1w>\n"])("preserves a one-off task checklist with event %s", event => {
+    expect(toggleDoneInSource("* TODO Review [1/1]\n" + event + "- [X] Mail", 1)).toContain("- [X] Mail");
+  });
+});

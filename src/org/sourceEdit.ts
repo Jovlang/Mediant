@@ -483,6 +483,34 @@ export function toggleCheckboxInSource(source: string, number: number, index: nu
   return box ? applyEdits(source, [replace(box.marker, slice(source, box.marker).toUpperCase() === "X" ? " " : "X")]) : source;
 }
 
+function checklistReset(doc: OrgDocument, h: Section): Edit[] {
+  const edits: Edit[] = [];
+  if (!h.boxes.length) return edits;
+  const totals = new Map<number, number>();
+  for (const { marker, line } of h.boxes) {
+    if (slice(doc.source, marker) !== " ") edits.push(replace(marker, " "));
+    const parent = doc.elements[line.number - 1].parentItem ?? h.line;
+    totals.set(parent.number, (totals.get(parent.number) ?? 0) + 1);
+  }
+  // Statistics belong to the heading or the list item containing the sublist.
+  for (const [number, count] of totals) {
+    const line = doc.elements[number - 1].line;
+    const field = number === h.line.number ? h.title : line;
+    for (const match of slice(doc.source, field).matchAll(/\[(?:\d*\/\d*|\d*%)\]/g)) {
+      const start = field.start + match.index;
+      if (doc.objects.some(o => o.start <= start && start < o.end)) continue;
+      edits.push({ start, end: start + match[0].length, text: match[0].includes("%") ? "[0%]" : `[0/${count}]` });
+    }
+  }
+  return edits;
+}
+
+export function resetTaskChecklist(source: string, number: number): string {
+  const doc = parseDocument(source);
+  const h = atLine(doc, number);
+  return h ? commitHeading(doc, h, checklistReset(doc, h)) : source;
+}
+
 export function toggleDoneInSource(source: string, number: number, offset?: number, locale: keyof typeof STATE_LOG_DAYS = "en"): string {
   const doc = parseDocument(source);
   const h = atLine(doc, number);
@@ -499,7 +527,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
       skipThrough: plan.skipMissed ? new Date() : undefined, until: plan.seriesUntil,
     });
     const date = candidate && currentTaskOccurrence({ ...plan, date: candidate })?.baseDate;
-    return date ? commitHeading(doc, h, timestampEdits(stamp, { ...plan, date }))
+    return date ? commitHeading(doc, h, [...timestampEdits(stamp, { ...plan, date }), ...checklistReset(doc, h)])
       : changeTaskState(doc, h, "DONE", locale);
   }
   // The clicked row validates the snapshot. Completion belongs to the
@@ -527,7 +555,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
       edits.push(...timestampEdits({ ...stamp, start: stamp.end - end.raw.length, value: end }, { ...end, date: formatYMD(shifted) }));
     }
   }
-  return edits.length ? commitHeading(doc, h, edits) : changeTaskState(doc, h, "DONE", locale);
+  return edits.length ? commitHeading(doc, h, [...edits, ...checklistReset(doc, h)]) : changeTaskState(doc, h, "DONE", locale);
 }
 function nextRepeaterDate(
   base: Date,
