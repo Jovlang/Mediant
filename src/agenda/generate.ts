@@ -191,7 +191,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 }
 
 /**
- * Collect undated tasks for the Tasks, Waiting, and Someday sections. Keep source
+ * Waiting includes every WAITING heading, even when dated. Keep source
  * order within each group, with NEXT tasks first and closed tasks last.
  */
 export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date): UndatedTaskItem[] {
@@ -203,7 +203,7 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date): U
 
   for (const entry of entries) {
     if (!entry.todo) continue;
-    if (entry.timestamps.length || entry.planning.length) {
+    if (entry.todo !== "WAITING" && (entry.timestamps.length || entry.planning.length)) {
       if (isClosedTask(entry.todo)) continue;
       // Past plans already have an overdue row, except for possibilities.
       if (entry.planning.some(p => {

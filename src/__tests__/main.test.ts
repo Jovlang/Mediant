@@ -97,17 +97,17 @@ describe("main.ts integration", () => {
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     const texts = (selector: string) => [...document.querySelectorAll(selector)].map(el => el.textContent);
     click(".input-load-btn");
-    expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other"]);
+    expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other", "Due", "Today"]);
     click(".waiting-group-toggle");
     expect(texts(".waiting-group")).toEqual(["Anna Smith", "Zoe", "Ikke angitt"]);
     expect(localStorage.getItem("mediant-group-waiting")).toBe("true");
     click(".deadline-item .waiting-name");
-    expect(texts(".item-title")).toEqual(["Due", "First", "Second"]);
+    expect(texts(".item-title")).toEqual(["Due", "First", "Second", "Due"]);
     click(".waiting-filter");
     click(".days-card .waiting-name");
-    expect(texts(".item-title")).toEqual(["Today", "Other"]);
+    expect(texts(".item-title")).toEqual(["Today", "Other", "Today"]);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
-    expect(texts(".item-title")).toHaveLength(7);
+    expect(texts(".item-title")).toHaveLength(9);
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
     const input = document.querySelector<HTMLInputElement>("#add-title")!;
@@ -1524,7 +1524,8 @@ DEADLINE: <2026-04-21 Tue>
     const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state")!;
     filter.value = "WAITING";
     filter.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(visibleTitles()).toEqual(["Permit"]);
+    expect(visibleTitles()).toEqual(["Permit", "Permit"]);
+    expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Permit");
 
     document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
     const editor = document.querySelector<HTMLSelectElement>("#add-task-state")!;

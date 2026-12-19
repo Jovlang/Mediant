@@ -93,7 +93,7 @@ export interface OverdueItem {
 }
 
 /**
- * A task without a current or future date or an overdue commitment.
+ * A task list row. Waiting includes dated tasks as well as undated ones.
  */
 export interface UndatedTaskItem {
   readonly entry: OrgEntry;
