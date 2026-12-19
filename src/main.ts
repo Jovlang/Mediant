@@ -173,6 +173,7 @@ let addPanelRefs: AddPanelRefs | null = null;
 let revealedWhen = false;
 let revealedSched = false;
 let revealedDead = false;
+let revealedStatus = false;
 let revealedTags = false;
 let revealedPriority = false;
 let revealedRepeat = false;
@@ -329,7 +330,7 @@ function hasParsedDate(input: HTMLInputElement): boolean {
   return Boolean(parseDateTime(input.value.trim())?.date);
 }
 
-function makePanelSection(title: string, icon: "occurrence" | "details" | "dates" | "metadata" | "checklist"): HTMLElement {
+function makePanelSection(title: string, icon: "occurrence" | "details" | "dates"): HTMLElement {
   const section = document.createElement("section");
   section.className = `add-section add-section-${icon}`;
 
@@ -407,18 +408,32 @@ function buildAddPanel(): void {
   const datesSection = makePanelSection(t("sectionDates"), "dates");
   form.appendChild(datesSection);
 
-  const metadataSection = makePanelSection(t("sectionMetadata"), "metadata");
+  const metadataSection = document.createElement("div");
+  metadataSection.className = "add-section add-section-metadata";
   form.appendChild(metadataSection);
 
-  const checklistSection = makePanelSection(t("sectionChecklist"), "checklist");
-  form.appendChild(checklistSection);
 
   // Filing never changes the heading fields.
   const destination = makeSelect(t("moveTo"), "inbox-destination", []);
   destination.container.classList.add("inbox-destination");
+  const locationButton = document.createElement("button");
+  locationButton.type = "button";
+  locationButton.className = "field-summon-btn summon-location";
+  locationButton.textContent = "+ " + t("moveTo");
+  function showLocation(visible: boolean) {
+    locationButton.hidden = visible;
+    destination.container.style.display = visible ? "" : "none";
+    fileButton.hidden = editingLine !== null && !visible;
+  }
+  locationButton.onclick = () => {
+    showLocation(true);
+    destination.select.focus();
+  };
   let targets: Destination[] = [];
   const targetSources = new Map<string, string>();
   function populateDestinations(saved?: Destination) {
+    fileButton.textContent = editingLine === null ? t("save") : t("fileItem");
+    showLocation(!!saved && (saved.file !== INBOX || saved.parent !== null));
     targets = refileDestinations();
     targetSources.clear();
     destination.select.replaceChildren();
@@ -447,6 +462,7 @@ function buildAddPanel(): void {
     if (selected && ((selected.file === INBOX && selected.parent === null) ||
         targetSources.get(selected.file) === sourceContent(selected.file))) return selected;
     populateDestinations();
+    showLocation(true);
     destination.select.selectedIndex = -1;
     alert(t("selectLocation"));
     destination.select.focus();
@@ -455,7 +471,9 @@ function buildAddPanel(): void {
 
   // Title
   const titleInput = makeTextInput(t("title"), "add-title");
-  detailsSection.appendChild(titleInput.container);
+  titleInput.input.placeholder = t("titlePlaceholder");
+  titleInput.input.setAttribute("aria-label", t("title"));
+  detailsSection.appendChild(titleInput.input);
 
   const taskState = makeSelect(t("taskStatus"), "add-task-state",
     [{ value: "", label: t("noStatus") }, ...TASK_STATES.map(value => ({ value, label: taskStateLabel(value) }))]);
@@ -468,11 +486,26 @@ function buildAddPanel(): void {
     names.replaceChildren(...waitingNames().map(name => Object.assign(document.createElement("option"), { value: name })));
   });
   waitingFor.input.addEventListener("input", scheduleEditAutosave);
-  taskState.select.addEventListener("change", () => {
+  const statusButton = document.createElement("button");
+  statusButton.type = "button";
+  statusButton.className = "field-summon-btn summon-status";
+  statusButton.textContent = t("summonStatus");
+  function showStatus(visible: boolean) {
+    statusButton.hidden = visible;
+    taskState.container.style.display = visible ? "" : "none";
+  }
+  statusButton.onclick = () => {
+    revealedStatus = true;
     syncVisibility();
+    taskState.select.focus();
+  };
+  taskState.select.addEventListener("change", () => {
+    revealedStatus = false;
+    syncVisibility();
+    if (!taskState.select.value) statusButton.focus();
     scheduleEditAutosave();
   });
-  detailsSection.append(taskState.container, waitingFor.container);
+  detailsSection.append(statusButton, taskState.container, waitingFor.container);
 
   // Active date, independent of planning and status.
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -622,6 +655,7 @@ function buildAddPanel(): void {
 
   const syncVisibility = (): void => {
     const isTodo = !!taskState.select.value;
+    showStatus(isTodo || taskState.select.disabled || revealedStatus);
     const hasSchedDate = hasParsedDate(schedInput.input);
     const hasDeadDate = hasParsedDate(deadInput.input);
     const scheduledPattern = hasSchedDate && !!schedRepeatSelect.select.dataset.rule;
@@ -693,7 +727,7 @@ function buildAddPanel(): void {
   // Checkbox section
   const checkboxSection = document.createElement("div");
   checkboxSection.className = "add-field edit-checkboxes";
-  checklistSection.appendChild(checkboxSection);
+  form.appendChild(checkboxSection);
   syncVisibility();
 
   const occurrenceMeta = document.createElement("div");
@@ -848,7 +882,6 @@ function buildAddPanel(): void {
   const fileButton = document.createElement("button");
   fileButton.type = "button";
   fileButton.className = "inbox-file";
-  fileButton.textContent = t("fileItem");
   fileButton.onclick = () => {
     if (recovering) return;
     if (tagPicker.input.value.trim()) return tagPicker.focus();
@@ -869,13 +902,14 @@ function buildAddPanel(): void {
     if (!target || target.label !== selected.label ||
         (file !== origin && targetSources.get(file) !== sourceContent(file))) {
       populateDestinations();
+      showLocation(true);
       alert(t("selectLocation"));
       return;
     }
     closeInvalidatedEditPanel();
     void moveHeading(origin, line, file, { kind: "move", parent: target.parent });
   };
-  form.appendChild(destination.container);
+  form.append(locationButton, destination.container);
   btnRow.append(deleteBtn, fileButton);
   form.appendChild(btnRow);
 
@@ -933,10 +967,12 @@ function buildAddPanel(): void {
 function rebuildCheckboxUI(container: HTMLElement): void {
   container.innerHTML = "";
 
-  const lbl = document.createElement("label");
-  lbl.className = "add-label";
-  lbl.textContent = t("checklist");
-  container.appendChild(lbl);
+  if (editingCheckboxItems.length) {
+    const heading = document.createElement("h2");
+    heading.className = "add-section-title";
+    heading.textContent = t("sectionChecklist");
+    container.appendChild(heading);
+  }
 
   for (let ci = 0; ci < editingCheckboxItems.length; ci++) {
     const item = editingCheckboxItems[ci];
@@ -1003,7 +1039,8 @@ function rebuildCheckboxUI(container: HTMLElement): void {
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "edit-checkbox-add";
-  addBtn.textContent = t("addSubtask");
+  addBtn.textContent = editingCheckboxItems.length ? t("addSubtask") : "+ " + t("sectionChecklist");
+  if (!editingCheckboxItems.length) addBtn.classList.add("field-summon-btn");
   addBtn.addEventListener("click", () => {
     editingCheckboxItems.push({ text: "", checked: false });
     rebuildCheckboxUI(container);
@@ -1856,6 +1893,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   revealedWhen = !!prefillDate;
   revealedSched = false;
   revealedDead = false;
+  revealedStatus = false;
   revealedTags = false;
   revealedPriority = false;
   revealedRepeat = false;
@@ -1927,6 +1965,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   revealedWhen = false;
   revealedSched = false;
   revealedDead = false;
+  revealedStatus = false;
   revealedTags = false;
   revealedPriority = false;
   revealedRepeat = false;

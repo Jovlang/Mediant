@@ -1553,7 +1553,7 @@ body:has(.add-panel[open]) {
   padding: 1rem 1rem 1.65rem;
   display: flex;
   flex-direction: column;
-  gap: 1.45rem;
+  gap: 0.65rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   transition: opacity 0.15s ease 0.2s;
@@ -1634,13 +1634,7 @@ body:has(.add-panel[open]) {
   content: "◷";
 }
 
-.add-section-metadata .add-section-icon::before {
-  content: "#";
-}
 
-.add-section-checklist .add-section-icon::before {
-  content: "✓";
-}
 
 .add-field {
   display: flex;
@@ -2086,9 +2080,6 @@ body:has(.add-panel[open]) {
   gap: 0.22rem;
 }
 
-.edit-checkboxes > .add-label {
-  display: none;
-}
 
 .edit-checkbox-row {
   display: flex;
@@ -2709,4 +2700,18 @@ body:has(.add-panel[open]) {
 @media (max-width: 22rem) {
   .view-nav:has(.search-toggle) button { padding-inline: .2rem; font-size: .8rem; }
   .view-nav:has(.search-toggle) .inbox-capture { font-size: 1.15rem; }
+}
+
+#add-title {
+  font-size: 1.25rem;
+  font-weight: 500;
+  padding: 0.7rem;
+}
+
+.summon-status, .summon-location, .edit-checkbox-add.field-summon-btn {
+  align-self: flex-start;
+}
+
+.add-panel.is-recovering.is-editing .summon-location {
+  display: none;
 }
