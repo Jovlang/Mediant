@@ -12,13 +12,7 @@ function match(text: string, word: string) {
   if (text === word) return 0;
   if (text.startsWith(word)) return 1;
   if (text.includes(word)) return 2;
-  let pos = 0;
-  for (const char of word) {
-    const next = text.indexOf(char, pos);
-    if (next < 0) return Infinity;
-    pos = next + char.length;
-  }
-  return 4;
+  return Infinity;
 }
 
 function button(text: string, label: string, action: () => void) {

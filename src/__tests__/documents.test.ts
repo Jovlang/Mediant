@@ -174,7 +174,9 @@ describe("Documents", () => {
     click(".summon-location");
     const search = el<HTMLInputElement>("#add-destination-search");
     const key = (key: string) => search.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-    change("destination-search", "rptr CHOIR med.org");
+    change("destination-search", "rptr");
+    expect(all(".destination-choice")).toHaveLength(0);
+    change("destination-search", "eper CHOIR iant.org");
     expect(all(".destination-choice small").map(n => n.textContent)).toEqual([
       "Mediant.org › Choir › North", "Mediant.org › Choir › South",
     ]);
@@ -229,7 +231,7 @@ describe("Documents", () => {
     click(".add-item-btn");
     change("title", "Notes");
     click(".summon-location");
-    change("destination-search", "prjt");
+    change("destination-search", "roje");
     click(".destination-choice");
     click("dialog");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n** Notes\n* Other\n"));
@@ -302,7 +304,7 @@ describe("Documents", () => {
     click(".inbox-link");
     click(".inbox-row");
     click(".summon-location");
-    change("destination-search", "prjt");
+    change("destination-search", "roje");
     click(".destination-choice");
     click(".inbox-file");
     await vi.waitFor(() => expect(document.body.inert).toBe(false));
