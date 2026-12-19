@@ -590,6 +590,36 @@ export function appendQuickCapture(source: string, capture: NonNullable<ReturnTy
   return appendAgendaItemToSource(source, capture.text);
 }
 
+const CAPTURE_STATES = new Map([[":n", "NEXT"], [":t", "TODO"], [":m", "SOMEDAY"]]);
+
+function captureMarker(word: string) {
+  if (CAPTURE_STATES.has(word)) return "state";
+  if (word.startsWith(":w=")) return "legacyWaiting";
+  if (word === ":w" || /^:[sda]$/.test(word)) return "property";
+  if (/^!{1,3}$/.test(word)) return "priority";
+  if (/^#[\p{L}0-9_@]+$/u.test(word)) return "tag";
+  return null;
+}
+
+function captureWords(text: string) {
+  // A quoted legacy name is one token, even if it contains markers.
+  return Array.from(text.matchAll(/:w="(?:[^"\\]|\\.)*"(?=\s|$)|\S+/g),
+    match => ({ word: match[0], start: match.index, marker: captureMarker(match[0]) }));
+}
+
+export function waitingCompletion(text: string) {
+  const legacy = text.match(/(?:^|\s):w=("[^"]*|[^\s"]*)$/);
+  if (legacy) return { start: text.length - legacy[1].length - 3, query: legacy[1].replace(/^"/, ""), legacy: true };
+  const last = captureWords(text).reverse().find(token => token.marker);
+  if (last?.word !== ":w" || last.start + 2 === text.length) return null;
+  return { start: last.start, query: text.slice(last.start + 2).trimStart(), legacy: false };
+}
+
+export function waitingExpression(name: string, legacy: boolean) {
+  if (!legacy && !captureWords(name).some(token => token.marker)) return ":w " + name;
+  return ":w=" + (/[\s"]/.test(name) ? JSON.stringify(name) : name);
+}
+
 export function captureFields(rawText: string) {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
@@ -600,36 +630,43 @@ export function captureFields(rawText: string) {
   const dates = new Map<string, { date: string; time: string }>();
   let incomplete = false;
   let waitingFor: string | undefined;
-  const words = text.slice(statusPrefix?.[0].length ?? 0).match(/:w="(?:[^"\\]|\\.)*"(?=\s|$)|\S+/g) ?? [];
-  const states = new Map([[":n", "NEXT"], [":t", "TODO"], [":w", "WAITING"], [":m", "SOMEDAY"]]);
+  const rest = text.slice(statusPrefix?.[0].length ?? 0);
+  const words = captureWords(rest);
+  let inlineState = false;
 
   for (let i = 0; i < words.length; i++) {
-    const word = words[i];
-    const state = states.get(word);
-    if (word.startsWith(":w=")) {
-      if (waitingFor) incomplete = true;
+    const { word, start, marker } = words[i];
+    if (marker === "state" || marker === "legacyWaiting" || word === ":w") {
+      if (inlineState) incomplete = true;
+      inlineState = true;
+    }
+    if (marker === "legacyWaiting") {
       const name = word.slice(3);
       try {
         waitingFor = (name.startsWith('"') ? JSON.parse(name) as string : name).trim();
       } catch {
         incomplete = true;
       }
-      if (!waitingFor || /[\r\n]/.test(waitingFor)) incomplete = true;
+      if (!waitingFor) incomplete = true;
       status = "WAITING";
-    } else if (state) {
-      status = state;
-    } else if (/^!{1,3}$/.test(word)) {
+    } else if (marker === "state") {
+      status = CAPTURE_STATES.get(word)!;
+    } else if (marker === "priority") {
+      if (priority) incomplete = true;
       priority = word === "!" ? "C" : word === "!!" ? "B" : "A";
-    } else if (/^#[\p{L}0-9_@]+$/u.test(word)) {
+    } else if (marker === "tag") {
       tags.push(word.slice(1));
-    } else if (/^:[sda]$/.test(word)) {
-      if (dates.has(word)) incomplete = true;
-      // Consume the date and optional time up to the next capture marker.
-      const start = i + 1;
-      while (i + 1 < words.length && !/^([:#!])/.test(words[i + 1])) i++;
-      const parsed = parseDateTime(words.slice(start, i + 1).join(" "));
-      if (!parsed?.date) incomplete = true;
-      else dates.set(word, parsed);
+    } else if (marker === "property") {
+      while (words[i + 1]?.marker === null) i++;
+      const value = rest.slice(start + word.length, words[i + 1]?.start).trim();
+      if (word === ":w") {
+        status = "WAITING";
+        waitingFor = value || undefined;
+      } else {
+        const parsed = parseDateTime(value);
+        if (!parsed?.date || dates.has(word)) incomplete = true;
+        else dates.set(word, parsed);
+      }
     } else {
       title.push(word);
     }
@@ -638,7 +675,7 @@ export function captureFields(rawText: string) {
   const heading = shorthand ? sanitizeQuickCaptureHeading(title.join(" ")) : text;
   return {
     heading, shorthand, status, priority, tags, waitingFor, dates,
-    valid: !!heading && !incomplete && (!waitingFor || status === "WAITING"),
+    valid: !!heading && !incomplete && !/[\r\n]/.test(waitingFor ?? ""),
   };
 }
 

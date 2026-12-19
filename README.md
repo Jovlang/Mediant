@@ -421,14 +421,16 @@ Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. 
 
 Use `!` for priority C, `!!` for B and `!!!` for A.
 
-Quick capture supports optional shorthand:
+**Title first, properties afterwards.** Each property extends to the next recognised marker or the end of the input.
+
+Markers must be separate words. Tags and priorities also end a value. For example, in `Permit reply :w Oslo kommune :d mon #work`, the name is `Oslo kommune`, the deadline is Monday and the tag is `work`.
 
 ```text
 Buy groceries #home
 Prepare rehearsal :n #music
 Permit reply :w Posten #work
-Refund :w=TanExpress
-Permit reply :w="Oslo kommune" #work
+Refund :w
+Permit reply :w Oslo kommune :d mon #work
 Learn Italian :m
 Submit application :n :d 15.01
 Piano rehearsal :a tomorrow 14:00
@@ -436,7 +438,7 @@ Send report ! :s mon :d fri #work
 Concert :t :s 01/02/2027 :d 10/02/2027 :a 12/02/2027 19:00
 ```
 
-Use `:w=` to choose or type who you are waiting for. Click a suggestion or use the arrow keys and Enter to insert it. Mediant quotes names containing spaces automatically when selected. When typing a name with spaces yourself, include the quotes. Plain `:w` leaves the following words in the title. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
+Use `:w` alone for Waiting or follow it with a name, including spaces. Click a suggestion or use the arrow keys and Enter to insert it. The older forms `:w=Posten` and `:w="Oslo kommune"` still work. Use the quoted form if a name contains a marker such as `#42`. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
 
 Click a name to filter the whole agenda. Click it again or press `x` to clear the selection. In Waiting, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
 

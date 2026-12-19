@@ -456,3 +456,19 @@ it("opens drafts from the old quick input in the shared panel without submitting
   expect(writes).toEqual(["* WAITING Reply :work:\n:PROPERTIES:\n:WAITING_FOR: Anna Smith\n:END:\n"]);
   await vi.waitFor(async () => expect(await stored()).toEqual([]));
 });
+
+it("keeps a waiting name and incomplete deadline verbatim until corrected", async () => {
+  await boot();
+  el(".add-item-btn").click();
+  const raw = "Reply :w Oslo kommune :d";
+  type("#add-title", raw);
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(el<HTMLInputElement>("#add-title").value).toBe(raw);
+  el("dialog").click();
+  expect(writes).toEqual([]);
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-title").value).toBe(raw);
+  type("#add-title", raw + " 01/02/2027 #work");
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(writes).toEqual(["* WAITING Reply :work:\nDEADLINE: <2027-02-01 Mon>\n:PROPERTIES:\n:WAITING_FOR: Oslo kommune\n:END:\n"]);
+});

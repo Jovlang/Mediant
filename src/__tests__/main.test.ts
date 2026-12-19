@@ -129,6 +129,20 @@ describe("main.ts integration", () => {
     input.dispatchEvent(new Event("input"));
     click('#quick-waiting-names [role="option"]');
     expect(input.value).toBe('Call :w="Anna Smith"');
+    input.value = "Call :w Anna S";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(texts('#quick-waiting-names [role="option"]')).toEqual(["Anna Smith"]);
+    key("ArrowDown");
+    key("Enter");
+    expect(input.value).toBe("Call :w Anna Smith");
+    expect(document.activeElement).toBe(input);
+    expect(document.querySelector<HTMLInputElement>("#add-waiting-for")?.value).toBe("Anna Smith");
+    input.value += " :d mon #work";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    key("Enter");
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")).toContain(
+      "* WAITING Call :work:\nDEADLINE: <2026-04-27 man>\n:PROPERTIES:\n:WAITING_FOR: Anna Smith\n:END:");
   });
 
   it("opens the calendar on the typed date and keeps the time range, preview and existing repetition", async () => {

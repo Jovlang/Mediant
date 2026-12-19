@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appendAgendaItemToSource,
   appendOrgTextToSource,
-  appendQuickCapture, parseQuickCapture,
+  appendQuickCapture, parseQuickCapture, waitingExpression, waitingCompletion,
   deleteOrgBlockInSource,
   replaceOrgBlockInSource,
   setTaskStateInSource,
@@ -583,7 +583,7 @@ describe("quick task capture", () => {
     ["! Send søknad :n :d 15.01", "NEXT [#C] Send søknad\nDEADLINE: <2027-01-15 Fri>"],
     ["!! Kjøp skjorte :s mon #shopping", "TODO [#B] Kjøp skjorte  :shopping:\nSCHEDULED: <2026-04-27 Mon>"],
     ["Øve sang :n #music", "NEXT Øve sang  :music:"],
-    ["Spania-solariebrillene :w Posten", "WAITING Spania-solariebrillene Posten"],
+    ["Spania-solariebrillene :w Posten", "WAITING Spania-solariebrillene\n:PROPERTIES:\n:WAITING_FOR: Posten\n:END:"],
     ["Elisp backend :m", "SOMEDAY Elisp backend"],
     ["Tannlege :a tue 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
     ["Tannlege :a tir 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
@@ -605,7 +605,7 @@ describe("quick task capture", () => {
 
   it("combines inline states, priorities and tags while keeping contact text", () => {
     expect(captureTask("", "Permit reply :w Posten #work"))
-      .toContain("* WAITING Permit reply Posten  :work:");
+      .toContain("* WAITING Permit reply  :work:\n:PROPERTIES:\n:WAITING_FOR: Posten");
     expect(captureTask("", "Prepare rehearsal :n #music !"))
       .toContain("* NEXT [#C] Prepare rehearsal  :music:");
     expect(captureTask("", "Implement Elisp backend :m !!"))
@@ -742,8 +742,31 @@ it("captures waiting names separately from titles, dates and tags", () => {
   expect(capture('Reply :w="Oslo kommune" #work :d 15.01')).toMatchObject({
     title: "Reply", waitingFor: "Oslo kommune", localTags: ["work"], planning: [{ kind: "deadline" }],
   });
-  expect(capture("Reply :w Posten").title).toBe("Reply Posten");
-  for (const text of ['Reply :w="Oslo', "Reply :w=", "Reply :w=A :w=B"]) {
+  expect(capture("Reply :w Posten")).toMatchObject({ title: "Reply", waitingFor: "Posten" });
+  expect(capture("Svar på søknad :w Oslo kommune :d man #jobb")).toMatchObject({
+    title: "Svar på søknad", waitingFor: "Oslo kommune", localTags: ["jobb"],
+    planning: [{ kind: "deadline", timestamp: { date: "2026-04-27" } }],
+  });
+  expect(capture("Reply :w #work")).toMatchObject({ todo: "WAITING", waitingFor: undefined, localTags: ["work"] });
+  expect(capture("Reply :w")).toMatchObject({ todo: "WAITING", title: "Reply" });
+  expect(capture("Reply :w Team:d #A-B :unknown !important :deadline !! #work")).toMatchObject({
+    waitingFor: "Team:d #A-B :unknown !important :deadline", priority: "B", localTags: ["work"],
+  });
+  expect(capture("Reply :w Oslo kommune #work")).toMatchObject({ waitingFor: "Oslo kommune", localTags: ["work"] });
+  expect(capture("Reply :s mon :w Oslo kommune !!!")).toMatchObject({ waitingFor: "Oslo kommune", priority: "A" });
+  for (const text of ['Reply :w="Oslo', "Reply :w=", "Reply :w=A :w=B", "Reply :w A :w B",
+    "Reply :w A :n", "Reply :w A :d", "Reply :d mon :unknown", "Reply :w A :d 31.02", "Reply :w A !! !"]) {
     expect(captureTask("", text)).toBe("");
+  }
+});
+
+it("keeps marker-like names intact when choosing a waiting suggestion", () => {
+  for (const name of ["Anna Smith", "Team #42", "Group :s North", "Office !"]) {
+    const expression = waitingExpression(name, false);
+    expect(parseOrg(captureTask("", "Ask " + expression))[0].waitingFor).toBe(name);
+  }
+  expect(waitingCompletion("Ask :w City :office")).toMatchObject({ query: "City :office" });
+  for (const marker of [":d", ":s", ":a", "#work", "!!", ":n"]) {
+    expect(waitingCompletion("Ask :w City " + marker)).toBeNull();
   }
 });

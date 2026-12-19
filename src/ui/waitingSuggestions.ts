@@ -1,3 +1,4 @@
+import { waitingCompletion, waitingExpression } from "../org/sourceEdit.ts";
 import { t } from "../i18n.ts";
 
 export function attachWaitingSuggestions(input: HTMLInputElement, names: () => string[], enabled: () => boolean = () => true) {
@@ -21,9 +22,8 @@ export function attachWaitingSuggestions(input: HTMLInputElement, names: () => s
     input.setAttribute("aria-expanded", "false");
   }
 
-  function choose(name: string, start: number) {
-    const value = /[\s"]/.test(name) ? JSON.stringify(name) : name;
-    input.value = input.value.slice(0, start) + value;
+  function choose(name: string, start: number, legacy: boolean) {
+    input.value = input.value.slice(0, start) + waitingExpression(name, legacy);
     input.dispatchEvent(new Event("input", { bubbles: true }));
     close();
   }
@@ -31,10 +31,10 @@ export function attachWaitingSuggestions(input: HTMLInputElement, names: () => s
   input.addEventListener("input", () => {
     close();
     if (!enabled()) return;
-    const match = input.value.match(/(?:^|\s):w=("[^"]*|[^\s"]*)$/);
-    if (!match || input.selectionStart !== input.value.length) return;
-    const query = match[1].replace(/^"/, "").toLowerCase();
-    const start = input.value.length - match[1].length;
+    if (input.selectionStart !== input.value.length) return;
+    const completion = waitingCompletion(input.value);
+    if (!completion) return;
+    const query = completion.query.toLowerCase();
     for (const name of names()) {
       if (!name.toLowerCase().includes(query)) continue;
       const option = document.createElement("div");
@@ -42,7 +42,7 @@ export function attachWaitingSuggestions(input: HTMLInputElement, names: () => s
       option.setAttribute("role", "option");
       option.textContent = name;
       option.onmousedown = event => event.preventDefault();
-      option.onclick = () => choose(name, start);
+      option.onclick = () => choose(name, completion.start, completion.legacy);
       list.append(option);
     }
     list.hidden = !list.childElementCount;
