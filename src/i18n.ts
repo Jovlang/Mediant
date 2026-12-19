@@ -216,7 +216,7 @@ const messages = {
     taskStatus: "Task status",
     allTaskStatuses: "All statuses",
     undatedTasks: "Tasks",
-    taskStateOpen: "To do",
+    taskStateOpen: "Todo",
     taskStateNext: "Next",
     taskNextMeta: "next",
     taskStateWaiting: "Waiting",

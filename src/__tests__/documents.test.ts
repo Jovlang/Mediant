@@ -344,6 +344,7 @@ describe("Documents", () => {
       "Scheduled 20 December 2026 · Every week", "24 December 2026 · Every year",
       "25 December 2026 – 27 December 2026",
     ]);
+    expect(el(".documents .document-status").textContent).toBe("Todo");
     expect(el(".documents .priority-C").textContent).toBe("!");
     const boxes = all(".document-prose input") as HTMLInputElement[];
     expect(boxes.map(b => b.checked)).toEqual([true, false, false]);
