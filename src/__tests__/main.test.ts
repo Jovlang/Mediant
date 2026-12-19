@@ -35,6 +35,33 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("keeps checklist folds and the edited title specific to the chosen appearance", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-org-source", "* WAITING Review\nSCHEDULED: <2026-04-20 Mon 09:00>\n- [X] First\n- [ ] Second");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const get = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    get(".input-load-btn").click();
+    const toggle = ".waiting-section .checkbox-list button";
+    expect(get(toggle).textContent).toBe("1 av 2 fullført");
+    get(toggle).click();
+    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(true);
+    expect(get(".days-card .checkbox-list-items").hidden).toBe(false);
+    get(".waiting-section .item-title").click();
+    expect(get(".add-section-details .add-section-label").textContent).toBe("Rediger");
+    const field = get("#add-title") as HTMLInputElement;
+    field.value = "Weekly Review";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(get(toggle).getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelectorAll(".item-title.is-editing")).toHaveLength(1);
+    expect(get(".waiting-section .item-title.is-editing").textContent).toContain("Weekly Review");
+    get(".add-panel").click();
+    expect(document.querySelector(".item-title.is-editing")).toBeNull();
+    get(toggle).click();
+    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(false);
+  });
+
   it("keeps the concert visible after completing a quick capture with all three dates", async () => {
     localStorage.setItem("mediant-org-source", "* Tasks\n");
     localStorage.setItem("mediant-hide-completed", "true");

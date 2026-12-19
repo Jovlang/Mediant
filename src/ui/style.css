@@ -1017,7 +1017,6 @@ body {
   flex-wrap: wrap;
   max-width: 100%;
   color: var(--text-dim);
-  opacity: 0.78;
 }
 
 .item-meta-text {
@@ -1167,7 +1166,29 @@ body {
 
 /* ── Checkbox list ───────────────────────────────────────────────── */
 
+.item-title.is-editing {
+  background: var(--bg-state);
+  box-shadow: 0 0 0 3px var(--bg-state);
+  border-radius: 3px;
+}
+
+.checkbox-list > button {
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding-block: 0.15rem;
+}
+
+.checkbox-list > button:hover { color: var(--text); }
+.checkbox-list > button::before { content: "▸"; margin-right: 0.35rem; }
+.checkbox-list > button[aria-expanded="true"]::before { content: "▾"; }
+.checkbox-list-items[hidden] { display: none; }
+
 .checkbox-list {
+  font-size: 0.75rem;
+  color: var(--text-dim);
   display: block;
   position: relative;
   padding: 0 0 0 0.58rem;

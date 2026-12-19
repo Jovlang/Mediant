@@ -17,6 +17,7 @@ import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../da
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
+  readonly foldedChecklists?: Set<string>;
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
   readonly activeWaitingFor?: string | null;
@@ -581,7 +582,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       time.setAttribute("tabindex", "0");
       time.setAttribute("aria-label", isClosedTask(item.entry.todo) ? t("markNotDone") : t("markDone"));
     }
-    const title = renderTitle(item.entry);
+    const title = renderTitle(item.entry, "overdue");
     if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
     row.append(time, renderTitleWithTags(title, item.entry.effectiveTags, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
@@ -603,11 +604,11 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       time.setAttribute("tabindex", "0");
       time.setAttribute("aria-label", isClosedTask(dl.entry.todo) ? t("markNotDone") : t("markDone"));
     }
-    const title = renderTitle(dl.entry);
+    const title = renderTitle(dl.entry, "deadline");
     if (dl.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(dl.sourceTimestamp.offset);
     if (dl.baseDate) title.dataset.baseDate = dl.baseDate;
     const checklist = dl.entry.checkboxItems.length > 0
-      ? renderCheckboxItems(dl.entry.checkboxItems, dl.entry.sourceLineNumber, dl.entry.sourceFile)
+      ? renderCheckboxItems(dl.entry, title, row)
       : null;
     const metadata = extraTaskStateMetadata(dl.entry);
     if (dl.startTime) metadata.unshift(formatTimeRange(dl.startTime, dl.endTime));
@@ -665,9 +666,9 @@ function renderUndatedTaskSection(
     const row = el("div", "undated-item");
     if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
     const state = renderStateBadge(item.entry, "TODO");
-    const title = renderTitle(item.entry);
+    const title = renderTitle(item.entry, "list");
     const checklist = item.entry.checkboxItems.length > 0
-      ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
+      ? renderCheckboxItems(item.entry, title, row)
       : null;
 
     if (item.entry.todo === "NEXT") {
@@ -773,7 +774,7 @@ function renderItem(
     row.classList.add("has-state");
   }
 
-  const title = renderTitle(item.entry, item.elapsedYears);
+  const title = renderTitle(item.entry, formatDateKey(item.date), item.elapsedYears);
   if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
   if (item.override) {
@@ -781,7 +782,7 @@ function renderItem(
     title.insertBefore(renderOverrideChip(item.override, moveDirection(item)), title.firstChild);
   }
   const checklist = item.entry.checkboxItems.length > 0
-    ? renderCheckboxItems(item.entry.checkboxItems, item.entry.sourceLineNumber, item.entry.sourceFile)
+    ? renderCheckboxItems(item.entry, title, row)
     : null;
   const metadata = metadataForItem(item, hasTime, stateBadge);
   row.append(renderTitleWithTags(title, item.entry.effectiveTags, item.instanceNote, checklist, metadata));
@@ -926,9 +927,10 @@ function displayTitle(entry: OrgEntry, years?: number): string {
   return withYears(visibleTitle(entry), years);
 }
 
-function renderTitle(entry: OrgEntry, years?: number): HTMLElement {
+function renderTitle(entry: OrgEntry, appearance: string, years?: number): HTMLElement {
   const title = el("span", "item-title");
   title.dataset.action = "edit";
+  title.dataset.appearance = appearance;
   title.dataset.line = String(entry.sourceLineNumber);
   title.dataset.sourceFile = entry.sourceFile;
   title.setAttribute("role", "button");
@@ -952,11 +954,8 @@ export function priorityMarks(priority: "A" | "B" | "C"): string {
   return "!";
 }
 
-function renderCheckboxItems(
-  items: readonly { text: string; checked: boolean }[],
-  parentSourceLine: number,
-  parentSourceFile: string,
-): HTMLElement {
+function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLElement): HTMLElement {
+  const { checkboxItems: items, sourceLineNumber: parentSourceLine, sourceFile: parentSourceFile } = entry;
   const list = el("div", "checkbox-list");
   const hideCompleted = currentRenderOptions.hideCompletedAndSkipped === true;
   const rows = el("div", "checkbox-list-items");
@@ -981,11 +980,34 @@ function renderCheckboxItems(
     row.append(icon, label);
     rows.appendChild(row);
   }
-  list.appendChild(rows);
+  const progress = t("checklistProgress", {
+    done: items.filter(item => item.checked).length, total: items.length,
+  });
+  if (!rows.childElementCount) {
+    list.textContent = progress;
+    return list;
+  }
+
+  const key = JSON.stringify([parentSourceFile, parentSourceLine, title.dataset.appearance, parent.dataset.timestamp, title.dataset.baseDate]);
+  const folded = currentRenderOptions.foldedChecklists;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.textContent = progress;
+  function setExpanded(expanded: boolean) {
+    toggle.setAttribute("aria-expanded", String(expanded));
+    rows.hidden = !expanded;
+  }
+  setExpanded(!folded?.has(key));
+  toggle.addEventListener("click", () => {
+    if (rows.hidden) folded?.delete(key);
+    else folded?.add(key);
+    setExpanded(rows.hidden);
+  });
+  list.append(toggle, rows);
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,

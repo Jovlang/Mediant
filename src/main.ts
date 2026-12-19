@@ -1964,8 +1964,8 @@ function tsToDateTimeDisplay(ts: { date: string; startTime: string | null; endTi
 }
 
 function openEditPanel(sourceLine: number, sourceFile: string, {
-  baseDate = null, offset, draft,
-}: { baseDate?: string | null; offset?: number; draft?: Draft } = {}): void {
+  baseDate = null, offset, draft, appearance,
+}: { baseDate?: string | null; offset?: number; draft?: Draft; appearance?: string } = {}): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -1992,6 +1992,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   const section = sections.get(sourceFile)?.get(sourceLine);
   panelDraft = draft ?? { ...newDraft(sourceFile, sourceLine), version: revision(sourceFile),
     original: section && sourceContent(sourceFile).slice(section.start, section.end) };
+  editingAppearance = appearance;
   editingLine = sourceLine;
   editingSourceFile = sourceFile;
   previousDraft = null;
@@ -2060,6 +2061,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
 
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
+  highlightEditedTitle();
 }
 
 function isoToDisplayDate(iso: string): string {
@@ -2746,6 +2748,7 @@ function closeInvalidatedEditPanel(): void {
   disarmDeleteBtn();
   editingLine = null;
   editingBaseDate = null;
+  highlightEditedTitle();
   addPanelEl.classList.remove("is-open");
   addPanelEl.classList.remove("is-editing");
   addPanelEl.classList.remove("has-occurrence");
@@ -3369,6 +3372,25 @@ function navigateView(view: View): void {
   render();
 }
 
+const foldedChecklists = new Set<string>();
+let editingAppearance: string | undefined;
+
+function highlightEditedTitle(): void {
+  document.querySelector(".item-title.is-editing")?.classList.remove("is-editing");
+  if (editingLine === null || recovering || activeView !== "agenda") return;
+  const entry = findEditingEntry();
+  if (!entry) return;
+  const offset = selectedTimestamp(entry)?.offset;
+  for (const title of document.querySelectorAll<HTMLElement>("#agenda .item-title")) {
+    if (title.dataset.appearance !== editingAppearance || title.dataset.sourceFile !== editingSourceFile || Number(title.dataset.line) !== editingLine
+      || (title.dataset.baseDate ?? null) !== editingBaseDate) continue;
+    const timestamp = title.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp;
+    if (timestamp !== undefined && Number(timestamp) !== offset) continue;
+    title.classList.add("is-editing");
+    break;
+  }
+}
+
 function render(): void {
   const container = document.getElementById("agenda");
   if (!container) return;
@@ -3399,6 +3421,7 @@ function render(): void {
 
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
+    foldedChecklists,
     unclosedLocations,
     activeTaskState,
     activeWaitingFor, groupByWaiting,
@@ -3411,6 +3434,7 @@ function render(): void {
     hideDeadlines,
   });
   container.prepend(nav);
+  highlightEditedTitle();
   renderDrafts();
   if (keepSettings) container.querySelector(".agenda-settings-menu")?.setAttribute("open", "");
 }
@@ -3490,7 +3514,7 @@ function setupNavigation(): void {
       const line = Number(btn.dataset.line);
       const sourceFile = btn.dataset.sourceFile ?? "";
       const baseDate = btn.dataset.baseDate ?? null;
-      if (line) openEditPanel(line, sourceFile, { baseDate, offset: Number(btn.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp) });
+      if (line) openEditPanel(line, sourceFile, { baseDate, appearance: btn.dataset.appearance, offset: Number(btn.closest<HTMLElement>("[data-timestamp]")?.dataset.timestamp) });
     } else if (action === "toggle-done") {
       e.stopPropagation();
       const line = Number(btn.dataset.line);

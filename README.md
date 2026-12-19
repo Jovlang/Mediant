@@ -391,6 +391,8 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
 
+In the agenda, click the completion count to collapse or expand a checklist. The count includes hidden completed items. Folds last until you reload the page.
+
 Click a checkbox or its label in **Documents** to check or uncheck an item. The change saves to the original file and appears in the agenda.
 
 Press `s` or tap the magnifying glass to search headings and body text across all loaded documents. Search ignores case. All words must appear in the same section, in any order. Matching branches open automatically and the matching text is highlighted. Clear the field or press Escape to restore your previous folds.
