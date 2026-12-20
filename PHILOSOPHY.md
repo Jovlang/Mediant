@@ -156,6 +156,18 @@ A tag may begin as an informal way to group related information. Declaring it as
 
 A project represents an outcome to achieve. An area represents something the user wishes to maintain, develop or remain engaged with. An area can be well cared for even when it has no open actions.
 
+## 15. Sophistication without friction
+
+Mediant assumes that its users care about the distinctions it represents.
+
+A deadline, a scheduled action, an event, a project and an area of focus express different things. Preserving these distinctions is part of the value of the software.
+
+A specialised audience deserves the same clarity, care and attention to interaction design as a general audience.
+
+Users should be able to discover additional capabilities as their needs develop, without having to accommodate the full complexity of the system in every interaction.
+
+**Sophistication in the information model creates no obligation to tolerate complexity in the interface.**
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
