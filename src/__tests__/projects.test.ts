@@ -54,7 +54,9 @@ it("keeps a waiting outcome visible and reviews Partitura independently of its h
   click(".project-toggle");
   expect(el(".project-count").textContent).toBe("1 action");
   expect(el(".project-attention").textContent).toBe("No next action");
-  click(".project-next");
+  const status = el(".project-status") as HTMLSelectElement;
+  status.value = "NEXT";
+  status.dispatchEvent(new Event("change", { bubbles: true }));
   expect(el(".project-filter").textContent).toContain("0");
   expect(all(".project-row")).toHaveLength(0);
   await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Audio-synced"));
@@ -77,6 +79,8 @@ it("reveals the exact project across files, then restores agenda search and focu
   expect((el("#agenda-search") as HTMLInputElement).value).toBe("alt pakk");
   expect(document.activeElement).toBe(el(".project-link"));
   click(".project-link");
+  click(".project-row[open] .project-more");
+  expect(el(".project-row[open] .project-more").getAttribute("aria-expanded")).toBe("true");
   click(".project-row[open] .project-document");
   expect(document.activeElement?.textContent).toContain("Juleferie");
 });
@@ -142,9 +146,11 @@ it("confirms closing a project separately and preserves its children's states", 
   try {
     click(".projects-link");
     click(".project-row > summary");
+    click(".project-more");
     click(".project-complete");
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Open actions · 1. Open subprojects · 1"));
     expect(el(".project-title").textContent).toBe("Parent");
+    click(".project-more");
     click(".project-complete");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toContain("* DONE Parent"));
     expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Work\n** TODO Child");
@@ -308,4 +314,41 @@ it("keeps later subprojects open when an earlier action inserts a state log", as
   expect(all(".project-row[open]")).toHaveLength(2);
   all(".project-toggle").at(-1)!.click();
   await vi.waitFor(() => expect(main()).toContain("*** DONE Book"));
+});
+
+it("separates events from actions, hides empty sections and edits the selected timestamp", async () => {
+  await load(["* TODO Holiday", marker, "** Train", "<2099-12-21 Mon 13:02>", "<2099-12-22 Tue 17:15>"].join("\n"));
+  click(".projects-link");
+  expect(el(".project-filter").classList.contains("has-attention")).toBe(true);
+  expect(el(".project-count").textContent).toBe("0 actions");
+  expect(el(".project-event-count").textContent).toBe("2 events");
+  click(".project-row > summary");
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Upcoming events"]);
+  expect(el(".project-event").textContent).toContain("13:02");
+  expect(el(".project-toggle, .project-status, .project-event input")).toBeNull();
+  all(".project-event")[1].click();
+  expect((el("#add-when") as HTMLInputElement).value).toContain("17:15");
+  cancel();
+  click(".project-title");
+  expect((el("#add-title") as HTMLInputElement).value).toBe("Holiday");
+});
+
+it("captures a dated event under the project without turning it into an action", async () => {
+  await load(["* TODO Holiday", marker, "** NEXT Pack"].join("\n"));
+  click(".projects-link");
+  expect(el(".project-filter").classList.contains("has-attention")).toBe(false);
+  click(".project-row > summary");
+  expect(el(".project-event-count")).toBeNull();
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Actions"]);
+  click(".project-add");
+  click(".project-add-event");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
+  expect((el("#add-when") as HTMLInputElement).value).not.toBe("");
+  field("when", "21/12/2099 13:02");
+  enter("Train");
+  cancel();
+  await vi.waitFor(() => expect(main()).toContain("** Train\n<2099-12-21 Mon 13:02>"));
+  expect(el(".project-count").textContent).toBe("1 action");
+  expect(el(".project-event-count").textContent).toBe("1 event");
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Actions", "Upcoming events"]);
 });

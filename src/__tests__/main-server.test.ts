@@ -450,7 +450,9 @@ describe("main.ts server mode", () => {
     await waitFor(() => !!find(".projects-link"));
     find(".projects-link").click();
     find(".project-row > summary").click();
-    find(".project-next").click();
+    const status = find(".project-status") as HTMLSelectElement;
+    status.value = "NEXT";
+    status.dispatchEvent(new Event("change", { bubbles: true }));
     expect(find(".project-filter").textContent).toContain("0");
     other = project;
     event.onmessage!({ data: "refresh" });

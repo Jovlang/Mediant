@@ -1,8 +1,8 @@
-import type { Project, ProjectIndex, ProjectState } from "../agenda/model.ts";
+import type { Project, ProjectEvent, ProjectIndex, ProjectState } from "../agenda/model.ts";
 import { outstandingPlan } from "../agenda/planning.ts";
-import { formatDayMonth } from "../dateLabels.ts";
+import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskStateLabel, type MessageKey } from "../i18n.ts";
-import { isClosedTask, type OrgEntry } from "../org/model.ts";
+import { isClosedTask, TASK_STATES, type TaskState, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
 import { createSearchToggle } from "./render.ts";
 
@@ -13,10 +13,10 @@ const groups: readonly [ProjectState, MessageKey][] = [
 ];
 
 interface Controls {
-  capture(project: boolean, parent?: OrgEntry): void;
-  edit(entry: OrgEntry): void;
+  capture(kind: "project" | "action" | "event", parent?: OrgEntry): void;
+  edit(entry: OrgEntry, event?: ProjectEvent): void;
   toggle(entry: OrgEntry): void;
-  makeNext(entry: OrgEntry): void;
+  setStatus(entry: OrgEntry, state: TaskState): void;
   document(entry: OrgEntry): void;
 }
 
@@ -79,15 +79,89 @@ export function agendaProjectLink(index: ProjectIndex, entry: OrgEntry, title: H
   return link;
 }
 
+function menu(text: string, className: string, options: HTMLButtonElement[]) {
+  const wrapper = document.createElement("span");
+  const panel = document.createElement("span");
+  panel.className = "project-menu";
+  panel.append(...options);
+  const native = typeof panel.showPopover === "function";
+  const trigger = button(text, className, () => {
+    if (trigger.getAttribute("aria-expanded") === "true") return close();
+    if (native) panel.showPopover();
+    else panel.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    const rect = trigger.getBoundingClientRect();
+    const left = Math.min(rect.left, window.innerWidth - panel.offsetWidth - 8);
+    const top = rect.bottom + panel.offsetHeight + 12 <= window.innerHeight
+      ? rect.bottom + 4 : rect.top - panel.offsetHeight - 4;
+    panel.style.left = Math.max(8, left) + "px";
+    panel.style.top = Math.max(8, top) + "px";
+    options[0].focus({ preventScroll: true });
+  });
+  trigger.setAttribute("aria-expanded", "false");
+  function close() {
+    if (native) panel.hidePopover();
+    else panel.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+  }
+  if (native) {
+    panel.popover = "auto";
+    panel.onbeforetoggle = event => {
+      if (event.newState === "closed") trigger.setAttribute("aria-expanded", "false");
+    };
+  } else {
+    panel.hidden = true;
+    wrapper.addEventListener("focusout", event => {
+      if (!wrapper.contains(event.relatedTarget as Node | null)) close();
+    });
+  }
+  panel.addEventListener("click", close, true);
+  panel.onkeydown = event => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+      trigger.focus();
+    }
+  };
+  wrapper.append(trigger, panel);
+  return wrapper;
+}
+
 function actionRow(entry: OrgEntry, controls: Controls) {
   const row = document.createElement("div");
   row.className = "project-action";
-  const toggle = button(taskStateLabel(entry.todo!), "project-toggle", () => controls.toggle(entry));
-  toggle.setAttribute("aria-label", t(isClosedTask(entry.todo) ? "markNotDone" : "markDone") + " · " + name(entry));
-  row.append(toggle, button(name(entry), "project-edit", () => controls.edit(entry)));
+  const closed = isClosedTask(entry.todo);
+  const toggle = button(closed ? "✓" : "", "project-toggle", () => controls.toggle(entry));
+  toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
+  const details = document.createElement("div");
+  const status = document.createElement("select");
+  status.className = "project-status";
+  status.setAttribute("aria-label", t("taskStatus") + " · " + name(entry));
+  for (const state of TASK_STATES) {
+    const option = document.createElement("option");
+    option.value = state;
+    option.textContent = taskStateLabel(state);
+    status.append(option);
+  }
+  status.value = entry.todo!;
+  status.onchange = () => controls.setStatus(entry, status.value as TaskState);
   const info = [entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
-  if (info.length) row.append(label(info.join(" · "), "project-meta"));
-  if (entry.todo === "TODO") row.append(button(t("makeNext"), "project-next", () => controls.makeNext(entry)));
+  const meta = label("", "project-meta");
+  meta.append(status);
+  if (info.length) meta.append(" · " + info.join(" · "));
+  details.append(button(name(entry), "project-edit", () => controls.edit(entry)), meta);
+  row.append(toggle, details);
+  return row;
+}
+
+function eventRow(event: ProjectEvent, controls: Controls) {
+  const row = button("", "project-event", () => controls.edit(event.entry, event));
+  const icon = label("", "project-calendar");
+  icon.setAttribute("aria-hidden", "true");
+  const details = label(name(event.entry), "project-event-title");
+  const day = DAY_NAMES[event.date.getDay()] + " " + dateLabel(event.date);
+  details.append(label([day, event.startTime].filter(Boolean).join(" · "), "project-meta"));
+  row.append(icon, details);
   return row;
 }
 
@@ -149,11 +223,12 @@ export function createProjectsView() {
       attention = !attention;
       update();
     });
+    filter.classList.toggle("has-attention", index.needsAttention.length > 0);
     const rows = document.createElement("div");
     const search = createSearchToggle(header, () => update());
     const toolbar = document.createElement("div");
     toolbar.className = "project-toolbar";
-    toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture(true)));
+    toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture("project")));
     list.append(toolbar, rows);
     container.append(list);
     nav.insertBefore(search, nav.querySelector(".inbox-capture"));
@@ -175,9 +250,26 @@ export function createProjectsView() {
       node.className = "project-row";
       node.dataset.project = key(entry);
       const summary = document.createElement("summary");
-      summary.append(label(name(entry), "project-title"), label(count(p), "project-count"));
+      const title = button(name(entry), "project-title", () => controls.edit(entry));
+      title.setAttribute("aria-label", t("editProject") + " · " + name(entry));
+      const options = [button(t("showDocument"), "project-document", () => controls.document(entry))];
+      if (entry.todo) options.push(button(t(isClosedTask(entry.todo) ? "markNotDone" : "completeProject"),
+        "project-complete", () => controls.toggle(entry)));
+      const more = menu("···", "project-more", options);
+      more.firstElementChild!.setAttribute("aria-label", t("moreOptions") + " · " + name(entry));
+      const meta = label("", "project-summary-meta");
+      meta.append(label(count(p), "project-count"));
+      if (p.events.length) meta.append(label(p.events.length === 1 ? t("oneEvent") :
+        t("eventCount", { n: p.events.length }), "project-event-count"));
       const status = reason(p);
-      if (status) summary.append(label(status, p.review?.needsAttention ? "project-attention" : "project-meta"));
+      if (status) meta.append(label(status, p.review?.needsAttention ? "project-attention" : "project-meta"));
+      summary.append(title, more, meta);
+      summary.onclick = event => {
+        if (event.target instanceof Element && event.target.closest("button")) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      };
       const names = p.waiting.map(a => a.waitingFor).filter(Boolean);
       const extra = [entry.customStatus, entry.todo === "WAITING" && entry.waitingFor,
         ...new Set(names), ...dates(entry), p.owner && name(p.owner)];
@@ -186,33 +278,46 @@ export function createProjectsView() {
         const blocker = index.project(p.blockedBy.sourceFile, p.blockedBy.sourceLineNumber)!;
         extra.push(name(p.blockedBy) + " · " + t(groups.find(([state]) => state === blocker.state)![1]));
       }
-      if (extra.some(Boolean)) summary.append(label(extra.filter(Boolean).join(" · "), "project-meta"));
+      if (extra.some(Boolean)) meta.append(label(extra.filter(Boolean).join(" · "), "project-meta"));
       node.append(summary);
       const content = document.createElement("div");
       content.className = "project-content";
       if (entry.body) content.append(label(entry.body, "project-description"));
-      const history = fold("history" + id, false);
-      const heading = document.createElement("summary");
-      history.append(heading);
-      for (const action of p.actions) {
-        (isClosedTask(action.todo) ? history : content).append(actionRow(action, controls));
+      function section(title: string) {
+        const section = document.createElement("section");
+        const heading = document.createElement("h3");
+        heading.textContent = title;
+        section.append(heading);
+        content.append(section);
+        return section;
       }
-      for (const child of p.subprojects) {
-        content.append(button(name(child), "project-link", () => update(child)));
+      const actions = p.actions.filter(a => !isClosedTask(a.todo));
+      if (actions.length) {
+        const group = section(t("projectActions"));
+        for (const action of actions) group.append(actionRow(action, controls));
       }
-      if (history.childElementCount > 1) {
-        heading.textContent = t("taskStateDone") + " · " + (history.childElementCount - 1);
+      if (p.events.length) {
+        const group = section(t("upcomingEvents"));
+        for (const event of p.events) group.append(eventRow(event, controls));
+      }
+      if (p.subprojects.length) {
+        const group = section(t("subprojects"));
+        for (const child of p.subprojects) group.append(button(name(child), "project-link", () => update(child)));
+      }
+      const closed = p.actions.filter(a => isClosedTask(a.todo));
+      if (closed.length) {
+        const history = fold("history" + id, false);
+        const heading = document.createElement("summary");
+        heading.textContent = t("taskStateDone") + " · " + closed.length;
+        history.append(heading);
+        for (const action of closed) history.append(actionRow(action, controls));
         content.append(history);
       }
-      const tools = document.createElement("div");
-      tools.className = "project-tools";
-      tools.append(button(t("addAction"), "project-add-action", () => controls.capture(false, entry)),
-        button(t("newSubproject"), "project-add-child", () => controls.capture(true, entry)),
-        button(t("editProject"), "project-edit", () => controls.edit(entry)),
-        button(t("documents"), "project-document", () => controls.document(entry)));
-      if (entry.todo) tools.append(button(t(isClosedTask(entry.todo) ? "markNotDone" : "completeProject"),
-        "project-complete", () => controls.toggle(entry)));
-      content.append(tools);
+      content.append(menu("＋ " + t("projectAdd"), "project-add", [
+        button(t("addAction"), "project-add-action", () => controls.capture("action", entry)),
+        button(t("addEvent"), "project-add-event", () => controls.capture("event", entry)),
+        button(t("newSubproject"), "project-add-child", () => controls.capture("project", entry)),
+      ]));
       node.append(content);
       return node;
     }

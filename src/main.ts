@@ -1958,11 +1958,11 @@ function submitCapture() {
   // The queue owns the submitted draft. Start a fresh one without closing
   // the dialog or waiting for disk/network acknowledgement.
   const parent = repeatedAction ? r.selectedDestination() : undefined;
-  openAddPanel(null, parent?.parent != null ? { project: false, parent } : undefined);
+  openAddPanel(null, parent?.parent != null ? { kind: "action", parent } : undefined);
 }
 
 let repeatedAction = false;
-function openAddPanel(prefillDate: string | null = null, preset?: { project: boolean; parent?: Destination }): void {
+function openAddPanel(prefillDate: string | null = null, preset?: { kind: "project" | "action" | "event"; parent?: Destination }): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -1992,11 +1992,11 @@ function openAddPanel(prefillDate: string | null = null, preset?: { project: boo
 
   const refs = addPanelRefs;
   refs.moreOptions.open = false;
-  repeatedAction = !!preset?.parent && !preset.project;
+  repeatedAction = preset?.kind === "action";
   refs.populateDestinations(preset?.parent);
   refs.project.disabled = false;
   refs.projectWarning.hidden = true;
-  refs.project.checked = !!preset?.project;
+  refs.project.checked = preset?.kind === "project";
   refs.showYears.checked = false;
   refs.titleInput.value = "";
   resetShorthand();
@@ -2004,7 +2004,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: { project: boo
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
-  refs.taskState.value = preset ? "TODO" : "";
+  refs.taskState.value = preset && preset.kind !== "event" ? "TODO" : "";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -3481,7 +3481,7 @@ function navigateView(view: View, reveal?: OrgEntry): void {
     if (view === "projects") {
       const { project, scroll } = documentReturn;
       const row = [...container.querySelectorAll<HTMLElement>(".project-row")].find(el => el.dataset.project === project);
-      row?.querySelector<HTMLElement>(".project-document")?.focus({ preventScroll: true });
+      row?.querySelector<HTMLElement>(".project-more")?.focus({ preventScroll: true });
       window.scrollTo(0, scroll);
     }
     documentReturn = undefined;
@@ -3536,16 +3536,18 @@ function render(reveal?: OrgEntry): void {
       renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile), reveal);
     } else if (activeView === "projects") {
       projectView.render(container, nav, projects, {
-        capture: (project, parent) => {
+        capture: (kind, parent) => {
           const destination = parent && refileDestinations(null).find(t => t.file === parent.sourceFile && t.parent === parent.sourceLineNumber);
           if (parent && !destination) return alert(t("selectLocation"));
-          openAddPanel(null, { project, parent: destination });
+          openAddPanel(kind === "event" ? formatYMD(new Date()) : null, { kind, parent: destination });
         },
-        edit: entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile),
+        edit: (entry, event) => openEditPanel(entry.sourceLineNumber, entry.sourceFile, {
+          baseDate: event?.baseDate, offset: event?.timestamp.offset,
+        }),
         document: entry => navigateView("documents", entry),
         toggle: entry => void toggleDone(entry.sourceLineNumber, entry.sourceFile),
-        makeNext: entry => void queueSourceSave(entry.sourceFile,
-          setTaskStateInSource(sourceContent(entry.sourceFile), entry.sourceLineNumber, "NEXT", getLocale())),
+        setStatus: (entry, state) => void queueSourceSave(entry.sourceFile,
+          setTaskStateInSource(sourceContent(entry.sourceFile), entry.sourceLineNumber, state, getLocale())),
       }, reveal);
     } else {
       renderInbox(container, inboxItems, line => openEditPanel(line, INBOX));

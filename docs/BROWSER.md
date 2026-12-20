@@ -18,7 +18,9 @@ Press `4` to open Projects. Use Tab to reach a project and Enter to expand it. E
 
 The count includes open Next, Todo, Waiting and Someday actions, even when dated. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
 
-Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **Documents** in an expanded project opens its source heading. Returning with `4` restores the project overview. External edits can invalidate these return positions.
+Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **··· → Show in document** opens the project’s source heading. Returning with `4` restores the project overview. External edits can invalidate these return positions.
+
+**+ Add → Add event** opens the shared editor with today's date. Select the date to change it or add a time. Upcoming events include one-off starts from today onward and recurring starts in the next 30 calendar days including today. The list uses effective dates after moves, omits skipped occurrences and counts a range once on its opening day. A task with an independent event can appear in both sections. Only its task status contributes to the action count.
 
 When a project has open work, Mediant asks for confirmation before closing it. Reopening a completed project restores Todo. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
 

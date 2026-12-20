@@ -1,6 +1,6 @@
 import type { OrgEntry } from "../org/model.ts";
-import { formatYMD } from "../org/timestamp.ts";
-import type { Project, ProjectIndex, ProjectMembership, ProjectReview, ProjectState } from "./model.ts";
+import { expandOccurrences, formatYMD, toDate } from "../org/timestamp.ts";
+import type { Project, ProjectEvent, ProjectIndex, ProjectMembership, ProjectReview, ProjectState } from "./model.ts";
 import { outstandingPlan } from "./planning.ts";
 
 function scheduledStart(entry: OrgEntry): string | null {
@@ -31,11 +31,14 @@ interface OutlineProject extends ProjectMembership {
   state: ProjectState;
   start: string | null;
   actions: OrgEntry[];
+  events: ProjectEvent[];
   children: OutlineProject[];
 }
 
 function summarise(project: OutlineProject, today: string): Project {
   const { children, ...details } = project;
+  project.events.sort((a, b) => a.date.getTime() - b.date.getTime() ||
+    (a.startTime ?? "").localeCompare(b.startTime ?? ""));
   const waiting: OrgEntry[] = [];
   let nextCount = 0, todoCount = 0, somedayCount = 0, scheduledCount = 0;
   let earliestStart: string | null = null;
@@ -76,6 +79,10 @@ function summarise(project: OutlineProject, today: string): Project {
 /** Supply complete, file-by-file outlines in source order, before agenda filtering. */
 export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: Date): ProjectIndex {
   const today = formatYMD(referenceDate);
+  const startDay = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const repeatEnd = new Date(startDay);
+  repeatEnd.setDate(repeatEnd.getDate() + 30);
+  repeatEnd.setMilliseconds(-1);
   const outlines: OutlineProject[] = [];
   const stack: OutlineProject[] = [];
   const files = new Map<string, Map<number, ProjectMembership & { project?: Project }>>();
@@ -95,12 +102,27 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     if (entry.isProject) {
       const start = scheduledStart(entry);
       const project: OutlineProject = {
-        entry, owner, blockedBy, start, state: stateOf(entry, start, today), actions: [], children: [],
+        entry, owner, blockedBy, start, state: stateOf(entry, start, today), actions: [], children: [], events: [],
       };
       parent?.children.push(project);
       outlines.push(project);
       stack.push(project);
     } else if (entry.todo) parent?.actions.push(entry);
+
+    // An event belongs to the nearest outcome, including its own heading.
+    // Only explicit task states participate in action counts and review.
+    const outcome = stack.at(-1);
+    if (!outcome || entry.todo === "CANCELLED") continue;
+    for (const timestamp of entry.timestamps) {
+      const end = timestamp.repeater || timestamp.rule ? repeatEnd : toDate(timestamp);
+      if (end < startDay) continue;
+      const until = timestamp.seriesUntil === undefined ? entry.seriesUntil : timestamp.seriesUntil;
+      for (const slot of expandOccurrences(timestamp, timestamp.exceptions ?? entry.exceptions, startDay, end, until)) {
+        if (slot.override?.kind === "cancelled") continue;
+        const { date, startTime, baseDate } = slot;
+        outcome.events.push({ entry, timestamp, date, startTime, baseDate });
+      }
+    }
   }
 
   const projects = outlines.map(outline => summarise(outline, today));

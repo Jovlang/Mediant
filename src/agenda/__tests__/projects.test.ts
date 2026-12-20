@@ -134,3 +134,30 @@ describe("weekly review", () => {
     });
   });
 });
+
+describe("upcoming project events", () => {
+  it("keeps events independent of review and assigns each date to its nearest project", () => {
+    const result = index([root, "** Notes", "*** Train", "<2027-01-13 Wed 13:02>",
+      "** Past", "<2027-01-11 Mon>", "** CANCELLED Cancelled", "<2027-01-14 Thu>",
+      "** Child", marker, "*** Return", "<2027-05-01 Sat>", "* Outside", "<2027-01-14 Thu>"].join("\n"));
+    const [parent, child] = result.projects;
+    expect(parent.events.map(e => e.entry.title)).toEqual(["Train"]);
+    expect(child.events.map(e => e.entry.title)).toEqual(["Return"]);
+    expect(child).toMatchObject({ openCount: 0, nextCount: 0, review: { reason: "empty", needsAttention: true } });
+    expect(parent.openCount).toBe(0);
+  });
+
+  it("orders effective starts and keeps the original slot for edits within the 30-day window", () => {
+    const [project] = index([root, "** Meeting", ":PROPERTIES:",
+      ":EXCEPTION-2027-01-12: cancelled", ":EXCEPTION-2027-01-19: reschedule 2027-01-13 10:45", ":END:",
+      "<2027-01-12 Tue 09:00 +1w>", "** Briefing", "<2027-01-13 Wed 08:00>",
+      "** Dinner", "<2027-01-13 Wed 18:00>"].join("\n")).projects;
+    expect(project.events.map(e => [e.baseDate, e.startTime])).toEqual([
+      ["2027-01-13", "08:00"], ["2027-01-19", "10:45"], ["2027-01-13", "18:00"],
+      ["2027-01-26", "09:00"], ["2027-02-02", "09:00"], ["2027-02-09", "09:00"],
+    ]);
+    expect(project.events[1].date.getDate()).toBe(13);
+    expect(project.openCount).toBe(0);
+    expect(project.review?.needsAttention).toBe(true);
+  });
+});

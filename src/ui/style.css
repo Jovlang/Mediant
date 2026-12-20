@@ -484,6 +484,7 @@ body {
 /* ── Day Card ─────────────────────────────────────────────────────── */
 
 .days-card,
+.project-row,
 .temporal-gravity-section,
 .undated-section {
   background: var(--bg-card);
@@ -2810,36 +2811,123 @@ body:has(.add-panel[open]) {
 .projects button:hover, .project-link:hover { text-decoration: underline; }
 .item-metadata .project-link { font-size: .8rem; padding: 0; }
 .projects .project-filter {
-  color: var(--text);
-  padding: .4rem .65rem;
-  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: .4rem .55rem;
+  border: 1px solid transparent;
   border-radius: .5rem;
-  margin-bottom: .6rem;
+  font-size: .88rem;
 }
+.projects .project-filter.has-attention { border-color: var(--border); color: var(--text); font-weight: 600; }
 .projects .project-filter[aria-pressed=true] { background: var(--bg-state); color: var(--border-today); }
 .projects summary { cursor: pointer; padding-block: .5rem; }
 .project-group { margin-block: .35rem; }
 .project-group > summary { color: var(--text-dim); font-weight: 600; font-size: .9rem; }
-.project-row { border-top: 1px solid var(--border-light); }
-.project-row > summary > span { margin-inline-end: .65rem; line-height: 1.6; }
-.project-title { font-weight: 600; }
-.project-meta, .project-count, .project-attention, .project-tools, .project-content > details > summary {
-  font-size: .82rem;
+.project-row { padding-inline: clamp(.85rem, 3vw, 1.35rem); }
+.project-row > summary {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  gap: .1rem .55rem;
+  align-items: center;
+  padding-block: .8rem;
+}
+.project-row > summary::-webkit-details-marker { display: none; }
+.project-row > summary::before {
+  content: "";
+  width: .42rem;
+  height: .42rem;
+  border: solid var(--text-dim);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg);
+  justify-self: center;
+}
+.project-row[open] > summary::before { transform: rotate(45deg); }
+.projects .project-title { font-size: 1.1rem; font-weight: 650; color: var(--text); justify-self: start; padding: 0; }
+.projects .project-more { font-size: 1.25rem; letter-spacing: .08em; line-height: 1; padding: .35rem .5rem; }
+.projects :is(.project-more, .project-add, .project-link) { color: var(--text-dim); }
+.projects :is(.project-more, .project-add):hover, .projects button[aria-expanded=true] {
+  text-decoration: none;
+  background: var(--bg-state);
+  border-radius: .5rem;
+  color: var(--text);
+}
+.project-summary-meta, .project-meta, .project-content > details > summary {
+  font-size: .84rem;
+  font-weight: 400;
   color: var(--text-dim);
 }
-.project-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.project-attention { color: var(--accent-deadline); font-weight: 600; }
-.project-content { padding: 0 0 .6rem 1.15rem; }
-.project-description { white-space: pre-wrap; display: block; margin-bottom: .5rem; }
-.project-action, .project-tools { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .75rem; }
-.project-action .project-edit { color: var(--text); }
-.project-action .project-toggle, .project-action .project-next { font-size: .82rem; }
-.project-content > .project-link { display: block; }
-.project-tools { margin-top: .4rem; }
+.project-summary-meta { grid-column: 2 / -1; }
+.project-summary-meta > span + span::before { content: " · "; color: var(--text-dim); font-weight: 400; }
+.project-count, .project-event-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.project-attention { color: var(--text); font-weight: 600; }
+.project-description { white-space: pre-wrap; display: block; margin: .1rem 0 .85rem; }
+.project-content > :is(section, details, span:last-child) {
+  display: block;
+  padding-block: .8rem;
+  border-top: 1px solid var(--border-light);
+}
+.project-content h3 {
+  margin: 0 0 .35rem;
+  font-size: .72rem;
+  color: var(--text-dim);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.project-action, .projects .project-event {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  gap: .7rem;
+  padding-block: .3rem;
+  color: var(--text);
+}
+.projects .project-toggle, .project-calendar {
+  width: 1rem;
+  height: 1rem;
+  margin: .27rem auto 0;
+  padding: 0;
+  border: 1.5px solid var(--text-dim);
+  border-radius: 50%;
+  color: var(--text-dim);
+  font-size: .72rem;
+  text-align: center;
+  line-height: 1;
+}
+.projects .project-toggle:hover { background: var(--bg-state); border-color: var(--border-today); }
+.project-calendar { border-radius: .2rem; position: relative; }
+.project-calendar::before { content: ""; position: absolute; inset: 22% 0 auto; border-top: 1px solid currentColor; }
+.projects .project-edit, .project-event-title { color: var(--text); font-weight: 550; padding: 0; }
+.project-action .project-meta, .project-event .project-meta { display: block; margin-top: .08rem; }
+.project-event .project-meta::first-letter { text-transform: uppercase; }
+.project-status {
+  appearance: none;
+  field-sizing: content;
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  background: var(--bg-card);
+  padding: 0;
+  border: 0;
+}
+.project-status:hover { color: var(--text); text-decoration: underline; }
+.project-content .project-link { display: block; }
+.projects .project-add { font-size: .9rem; padding: .25rem .45rem; }
+.project-menu {
+  position: fixed;
+  margin: 0;
+  padding: .3rem;
+  border-radius: .75rem;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  box-shadow: var(--card-shadow);
+  width: min(15rem, 100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+  z-index: 10;
+}
+.project-menu button { display: block; width: 100%; color: var(--text); padding: .6rem .75rem; border-radius: .5rem; font-size: .92rem; }
+.project-menu button:hover { background: var(--bg-state); text-decoration: none; }
 @media (max-width: 540px) {
   .view-nav { row-gap: .3rem; }
-  .project-content { padding-left: .5rem; }
-  .project-action { padding-block: .25rem; }
+  .project-toolbar .project-new { font-size: .88rem; }
 }
 
 .project-toolbar, .project-option {
@@ -2849,7 +2937,6 @@ body:has(.add-panel[open]) {
   flex-wrap: wrap;
 }
 .project-toolbar { justify-content: space-between; margin-bottom: .6rem; }
-.project-toolbar .project-filter { margin-bottom: 0; }
 .project-option {
   width: fit-content;
   cursor: pointer;

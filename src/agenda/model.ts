@@ -127,7 +127,16 @@ export interface ProjectReview {
   readonly needsAttention: boolean;
 }
 
+export interface ProjectEvent {
+  readonly entry: OrgEntry;
+  readonly date: Date;
+  readonly startTime: string | null;
+  readonly baseDate: string;
+  readonly timestamp: OrgTimestamp;
+}
+
 export interface Project extends ProjectMembership {
+  readonly events: readonly ProjectEvent[];
   readonly entry: OrgEntry;
   readonly state: ProjectState;
   readonly start: string | null;
