@@ -138,6 +138,14 @@ Familiar concepts can describe many situations. Each new combination should make
 
 Mediant should never require users to simplify their intentions to accommodate the limitations of the application.
 
+## 13. Outcomes outlive their actions
+
+A project represents a desired outcome. Its actions represent the work currently understood to be necessary to achieve it.
+
+A project may exist before its first action is identified, while progress depends on others, and after every recorded action has been completed.
+
+Mediant should help users recognise when a commitment needs renewed attention, while leaving the judgement of whether an outcome has been achieved to them.
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
