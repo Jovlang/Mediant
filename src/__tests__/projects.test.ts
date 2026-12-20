@@ -180,10 +180,11 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
   await load("");
   click(".projects-link");
   click(".project-new");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
   expect((el("#add-project") as HTMLInputElement).checked).toBe(true);
   enter("Kitchen");
   cancel();
-  await vi.waitFor(() => expect(inbox()).toContain("* TODO Kitchen\n" + marker));
+  await vi.waitFor(() => expect(inbox()).toContain("* Kitchen\n" + marker));
   click(".project-row > summary");
   click(".project-add-action");
   expect(el("#inbox-destination").textContent).toContain("Kitchen");

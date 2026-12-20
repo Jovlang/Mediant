@@ -2065,7 +2065,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: { kind: "proje
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
-  refs.taskState.value = preset && preset.kind !== "event" ? "TODO" : "";
+  refs.taskState.value = preset?.kind === "action" || (preset?.kind === "project" && preset.parent) ? "TODO" : "";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
