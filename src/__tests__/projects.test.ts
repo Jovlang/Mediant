@@ -585,3 +585,37 @@ it("suggests a tag from the area name and lets the user resolve duplicates befor
   enter("NEXT Other");
   await vi.waitFor(() => expect(inbox()?.trim()).toBe("* NEXT Other"));
 });
+
+it("keeps an area's existing task fields behind More options and restores ordinary editing", async () => {
+  const source = [
+    "* Personal", "** TODO [#A] Music :music:", "DEADLINE: <2099-01-01 Thu>",
+    ":PROPERTIES:", ":AREA: music", ":END:", "- [ ] Listen", "* TODO Other",
+  ].join("\n");
+  await load(source);
+  click(".areas-link");
+  click(".area-edit");
+  const more = el(".editing-area .more-options") as HTMLDetailsElement;
+  expect(more.open).toBe(false);
+  expect(el(".area-location").textContent).toContain("Mediant.org › Personal");
+  expect(el("#add-description").closest(".more-options")).toBeNull();
+  expect(el("#add-description").parentElement!.style.display).not.toBe("none");
+  expect(el(".more-options summary").textContent).toContain("Deadline");
+  for (const field of ["#add-task-state", "#add-project", "#add-dead", ".priority-stepper-field", ".edit-checkboxes"]) {
+    expect(more.contains(el(field))).toBe(true);
+  }
+  field("title", "Songs");
+  await vi.waitFor(() => expect(main()).toContain(source.replace("Music", "Songs")));
+  click(".more-options summary");
+  field("task-state", "NEXT");
+  await vi.waitFor(() => expect(main()).toContain("** NEXT [#A] Songs"));
+  click("#add-area");
+  expect(el(".editing-area")).toBeNull();
+  expect(more.contains(el("#add-task-state"))).toBe(false);
+  click("#add-area");
+  expect(more.contains(el("#add-task-state"))).toBe(true);
+  cancel();
+  click(".inbox-capture");
+  expect(el("#add-task-state").closest(".more-options")).toBeNull();
+  expect(el("#add-dead").closest(".more-options")).toBeNull();
+  expect(el(".area-location").hidden).toBe(true);
+});

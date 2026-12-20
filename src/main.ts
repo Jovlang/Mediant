@@ -336,6 +336,7 @@ function buildAddPanel(): void {
   // Filing never changes the heading fields.
   const destination = createDestinationPicker(() => {
     showLocation(true);
+    areaLocation.hidden = true;
     rememberPanel();
   });
   const projectPicker = document.createElement("button");
@@ -461,7 +462,10 @@ function buildAddPanel(): void {
   const area = document.createElement("input");
   area.type = "checkbox";
   area.id = "add-area";
-  area.onchange = scheduleEditAutosave;
+  area.onchange = () => {
+    syncVisibility();
+    scheduleEditAutosave();
+  };
   const areaOption = document.createElement("label");
   areaOption.className = "project-option";
   areaOption.append(area, document.createTextNode(""));
@@ -662,6 +666,55 @@ function buildAddPanel(): void {
   optionButtons.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn, checklistButton, locationButton);
   form.append(checkboxSection, destination.container, destination.dialog, moreOptions);
 
+  // Reuse the live controls so dates, checklist edits and draft bindings survive
+  // switching between an area and an ordinary heading.
+  const advanced = document.createElement("div");
+  advanced.className = "area-advanced add-section";
+  const areaLocation = document.createElement("button");
+  areaLocation.type = "button";
+  areaLocation.className = "field-summon-btn area-location";
+  areaLocation.onclick = () => destination.open();
+  destination.container.before(areaLocation);
+  const homes = new Map<HTMLElement, Comment>();
+  function areaLayout(enabled: boolean) {
+    addPanelEl!.classList.toggle("editing-area", enabled);
+    areaLocation.hidden = !enabled || destination.container.style.display !== "none";
+    if (enabled) {
+      const source = documents.get(editingSourceFile);
+      const parent = source?.doc.headings.find(h => h.line.number === editingLine)?.parent;
+      const owner = parent && source?.entries.find(e => e.sourceLineNumber === parent.line.number);
+      const file = editingSourceFile || singleName || "Mediant.org";
+      areaLocation.textContent = t("moveTo") + " · " + file + (owner ? " › " + visibleTitle(owner) : "");
+    }
+    if (enabled && !homes.size) {
+      moreOptions.insertBefore(advanced, optionButtons);
+      for (const field of [statusButton, taskState.container, waitingFor.container, projectOptions,
+        projectWarning, mode.container, datesSection, tagPicker.container, priorityGroup.container,
+        checkboxSection, deleteBtn]) {
+        const home = document.createComment("editor field");
+        field.before(home);
+        homes.set(field, home);
+        advanced.append(field);
+      }
+    } else if (!enabled && homes.size) {
+      for (const [field, home] of homes) home.replaceWith(field);
+      homes.clear();
+      advanced.remove();
+    }
+  }
+
+  function updateAreaSummary() {
+    const fields = area.checked ? [
+      taskState.select.value && taskState.select.selectedOptions[0]?.textContent,
+      project.checked && t("project"),
+      whenInput.input.value && t("when"),
+      schedInput.input.value && t("scheduled"),
+      deadInput.input.value && t("deadlineField"),
+    ].filter(Boolean) : [];
+    summary.textContent = [t("moreOptions"), ...fields].join(" · ");
+  }
+  form.addEventListener("input", updateAreaSummary);
+
   const syncVisibility = (): void => {
     const isTodo = !!taskState.select.value;
     showStatus(isTodo || taskState.select.disabled || revealedStatus);
@@ -690,6 +743,9 @@ function buildAddPanel(): void {
     const creatingArea = addPanelEl!.classList.contains("new-area");
     areaChoice.container.style.display = creatingArea ? "" : "none";
     optionButtons.style.display = creatingArea ? "none" : "";
+    const editingArea = editingLine !== null && area.checked;
+    areaLayout(editingArea);
+    updateAreaSummary();
     areaOption.hidden = creatingArea || !area.value;
     titleInput.input.placeholder = t(creatingArea ? "areaName" : "titlePlaceholder");
     titleInput.input.setAttribute("aria-label", t(creatingArea ? "areaName" : "title"));
@@ -712,7 +768,11 @@ function buildAddPanel(): void {
     if (creatingArea) detailsSection.querySelector(".add-section-label")!.textContent = t("newArea");
     mode.container.style.display = project.checked ? "" : "none";
     syncProjectHints();
-    if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
+    if (editingArea) {
+      detailsSection.querySelector(".add-section-label")!.textContent = t("area");
+      titleInput.input.placeholder = t("areaName");
+      titleInput.input.setAttribute("aria-label", t("areaName"));
+    } else if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
     schedInput.container.querySelector("label")!.textContent = t(project.checked ? "projectStart" : "scheduled");
     schedSummonBtn.textContent = project.checked ? "+ " + t("projectStart") : t("summonScheduled");
     waitingFor.container.style.display = isTodo && taskState.select.value === "WAITING" ? "" : "none";
@@ -733,7 +793,7 @@ function buildAddPanel(): void {
     const hasTags = tagPicker.getTags().length > 0;
     const showTags = hasTags || revealedTags;
     const showPriority = editingPriority !== null || revealedPriority;
-    const showDescription = creatingArea || bodyTextarea.value.length > 0 || revealedDescription;
+    const showDescription = creatingArea || editingArea || bodyTextarea.value.length > 0 || revealedDescription;
     tagPicker.container.style.display = showTags ? "" : "none";
     priorityGroup.container.style.display = showPriority ? "" : "none";
     descriptionWrapper.style.display = showDescription ? "" : "none";

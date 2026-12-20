@@ -2977,3 +2977,12 @@ body:has(.add-panel[open]) {
 .add-panel.new-area::backdrop { background: rgb(0 0 0 / 18%); }
 .add-panel.new-area .add-form { flex: 0 1 auto; padding: 1.25rem; gap: 1rem; }
 .add-panel.new-area .more-options[open] > .add-field { margin-top: .8rem; }
+
+.editing-area .add-section-details .add-section-icon,
+.editing-area .summon-location,
+.editing-area .more-options:has(.edit-checkboxes:not(:empty)) .summon-checklist,
+.editing-area .add-btn-row:has(.inbox-file[hidden]),
+.area-location[hidden] { display: none; }
+.editing-area .area-location { text-align: start; overflow-wrap: anywhere; }
+.editing-area .area-advanced { margin-block: .7rem; }
+.editing-area .add-delete-btn { align-self: start; }

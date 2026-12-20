@@ -405,7 +405,7 @@ The property creates the card. The ordinary tag on the heading lets children inh
 
 Expand a card to see projects, actions, waits, upcoming events, possibilities, notes and history. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
 
-Use the **···** menu to edit the name or description, show the heading in Documents or remove the area. Removing an area keeps the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
+Use the **···** menu to edit the name or description, show the heading in Documents or remove the area. The area editor shows the name, linked tag, description and location. Expand **More options** to edit task status, project settings, dates, local tags, priority or a checklist. Removing an area keeps the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
 
 ### Projects
 
