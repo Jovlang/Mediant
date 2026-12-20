@@ -112,3 +112,42 @@ export type AgendaWeek = readonly [
   AgendaDay,
   AgendaDay,
 ];
+
+export type ProjectState = "active" | "upcoming" | "waiting" | "someday" | "completed" | "cancelled" | "custom";
+
+export interface ProjectMembership {
+  /** Nearest enclosing outcome, excluding the heading itself. */
+  readonly owner: OrgEntry | null;
+  /** Enclosing outcome that suspends ordinary action availability. */
+  readonly blockedBy: OrgEntry | null;
+}
+
+export interface ProjectReview {
+  readonly reason: "next" | "no-next" | "waiting" | "scheduled" | "subprojects" | "empty" | "review-outcome";
+  readonly needsAttention: boolean;
+}
+
+export interface Project extends ProjectMembership {
+  readonly entry: OrgEntry;
+  readonly state: ProjectState;
+  readonly start: string | null;
+  /** Direct actions include closed history in outline order. */
+  readonly actions: readonly OrgEntry[];
+  readonly subprojects: readonly OrgEntry[];
+  readonly openCount: number;
+  readonly nextCount: number;
+  readonly todoCount: number;
+  readonly waiting: readonly OrgEntry[];
+  readonly scheduledCount: number;
+  readonly earliestStart: string | null;
+  readonly somedayCount: number;
+  /** Only active, unsuspended outcomes participate in automatic review. */
+  readonly review: ProjectReview | null;
+}
+
+export interface ProjectIndex {
+  readonly projects: readonly Project[];
+  readonly needsAttention: readonly Project[];
+  readonly membership: (file: string, line: number) => ProjectMembership | undefined;
+  readonly project: (file: string, line: number) => Project | undefined;
+}

@@ -1,6 +1,6 @@
 # Projects in Mediant
 
-Phase 1 implemented · Phases 2–6 planned
+Phases 1–2 implemented · Phases 3–6 planned
 
 [Outcomes outlive their actions](PHILOSOPHY.md#13-outcomes-outlive-their-actions) is the central invariant. Completing the last action brings the outcome back for review. Only the user can decide that the project is done.
 
@@ -66,7 +66,7 @@ Write new projects as `TODO` with a local property in a closed PROPERTIES drawer
 | No keyword | Active | Accept a property-only heading. Offer a status without rewriting on read |
 | File-defined keyword | Separate status label | Preserve the keyword and show the project for manual review. Infer no custom workflow |
 
-A future outstanding SCHEDULED date defers an active project until that local calendar day. Show **Starts [date]** and group it under Upcoming. A deadline alone never defers availability. A past start follows the existing overdue rules. Waiting, Someday and closed states take precedence over Upcoming. Use the current day even when viewing a different agenda range.
+A future outstanding SCHEDULED date defers an active project until that local calendar day. Show **Starts [date]** and group it under Upcoming. When several outstanding starts exist on a heading, use the earliest effective local date. A deadline alone never defers availability. A past start follows the existing overdue rules. Waiting, Someday and closed states take precedence over Upcoming. Use the current day even when viewing a different agenda range.
 
 - Completing or reopening the outcome uses existing task completion semantics, including advancing a repeating plan and reopening as TODO. A direct status edit changes only the keyword. Never reset children for a new cycle.
 - Show the number of outstanding actions and open subprojects before closing an outcome with remaining work. Allow the user to proceed. Preserve every descendant's keyword, date and text. Reopening restores eligibility from the current outline.
@@ -131,7 +131,7 @@ For each active, started project with active ancestors, classify its own open ac
 | No recorded actions or subprojects | No actions | Yes |
 | All recorded work closed or cancelled | Review outcome | Yes |
 
-Treat active, upcoming and waiting subprojects as committed. Include Someday subprojects in Someday work. Surface children needing attention in their own rows even when the parent has a NEXT. Keep Waiting and Upcoming groups directly accessible for review. No automatic completion, review timestamps, progress percentages or persisted review flags.
+Treat active, upcoming and waiting subprojects as committed. Include Someday subprojects in Someday work. If only a subproject with a custom keyword remains, show **No next action** on the parent and leave the child for manual review. Surface children needing attention in their own rows even when the parent has a NEXT. Keep Waiting and Upcoming groups directly accessible for review. No automatic completion, review timestamps, progress percentages or persisted review flags.
 
 ## Interaction design
 
