@@ -339,7 +339,7 @@ it("captures a dated event under the project without turning it into an action",
   expect(el(".project-filter").classList.contains("has-attention")).toBe(false);
   click(".project-row > summary");
   expect(el(".project-event-count")).toBeNull();
-  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Actions"]);
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Next"]);
   click(".project-add");
   click(".project-add-event");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
@@ -350,5 +350,29 @@ it("captures a dated event under the project without turning it into an action",
   await vi.waitFor(() => expect(main()).toContain("** Train\n<2099-12-21 Mon 13:02>"));
   expect(el(".project-count").textContent).toBe("1 action");
   expect(el(".project-event-count").textContent).toBe("1 event");
-  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Actions", "Upcoming events"]);
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Next", "Upcoming events"]);
+});
+
+it("groups project actions by status without reordering the source", async () => {
+  const source = ["* Trip", marker, "** SOMEDAY Visit", "** CANCELLED Fly", "** TODO Pack",
+    "** WAITING Reply", ":PROPERTIES:", ":WAITING_FOR: Ada", ":END:",
+    "** NEXT Book", "** DONE Plan", "** SOMEDAY Hike"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-row > summary");
+  const headings = () => all(".project-content h3").map(e => e.textContent);
+  const titles = () => all(".project-content section .project-edit").map(e => e.textContent);
+  expect(headings()).toEqual(["Next", "Todo", "Waiting", "Someday"]);
+  expect(titles()).toEqual(["Book", "Pack", "Reply", "Visit", "Hike"]);
+  expect(el(".project-action .project-meta").textContent).toBe("Ada");
+  expect(all(".project-content > details > summary").map(e => e.textContent))
+    .toEqual(["Done · 1", "Cancelled · 1"]);
+  expect(all(".project-content > details[open]")).toHaveLength(0);
+  const status = all(".project-status")[1] as HTMLSelectElement;
+  status.value = "NEXT";
+  status.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(headings()).toEqual(["Next", "Waiting", "Someday"]);
+  expect(titles()).toEqual(["Pack", "Book", "Reply", "Visit", "Hike"]);
+  expect(el(".project-count").textContent).toBe("5 actions");
+  await vi.waitFor(() => expect(main()).toBe(source.replace("TODO Pack", "NEXT Pack")));
 });

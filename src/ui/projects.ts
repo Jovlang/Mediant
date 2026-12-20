@@ -146,11 +146,12 @@ function actionRow(entry: OrgEntry, controls: Controls) {
   status.value = entry.todo!;
   status.onchange = () => controls.setStatus(entry, status.value as TaskState);
   const info = [entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
-  const meta = label("", "project-meta");
-  meta.append(status);
-  if (info.length) meta.append(" · " + info.join(" · "));
-  details.append(button(name(entry), "project-edit", () => controls.edit(entry)), meta);
-  row.append(toggle, details);
+  details.append(button(name(entry), "project-edit", () => controls.edit(entry)));
+  if (info.length) details.append(label(info.join(" · "), "project-meta"));
+  const picker = label("", "project-status-picker");
+  status.title = t("taskStatus") + " · " + taskStateLabel(entry.todo!);
+  picker.append(status);
+  row.append(toggle, details, picker);
   return row;
 }
 
@@ -189,7 +190,8 @@ export function createProjectsView() {
 
   function forget(id: string) {
     changedFolds.delete(id);
-    changedFolds.delete("history" + id);
+    changedFolds.delete("DONE" + id);
+    changedFolds.delete("CANCELLED" + id);
   }
 
   function invalidate(file: string) {
@@ -291,9 +293,22 @@ export function createProjectsView() {
         content.append(section);
         return section;
       }
-      const actions = p.actions.filter(a => !isClosedTask(a.todo));
-      if (actions.length) {
-        const group = section(t("projectActions"));
+      const history: HTMLDetailsElement[] = [];
+      for (const state of TASK_STATES) {
+        const actions = p.actions.filter(action => action.todo === state);
+        if (!actions.length) continue;
+        const title = taskStateLabel(state);
+        let group: HTMLElement;
+        if (isClosedTask(state)) {
+          const closed = fold(state + id, false);
+          const heading = document.createElement("summary");
+          heading.textContent = title + " · " + actions.length;
+          closed.append(heading);
+          history.push(closed);
+          group = closed;
+        } else {
+          group = section(title);
+        }
         for (const action of actions) group.append(actionRow(action, controls));
       }
       if (p.events.length) {
@@ -304,15 +319,7 @@ export function createProjectsView() {
         const group = section(t("subprojects"));
         for (const child of p.subprojects) group.append(button(name(child), "project-link", () => update(child)));
       }
-      const closed = p.actions.filter(a => isClosedTask(a.todo));
-      if (closed.length) {
-        const history = fold("history" + id, false);
-        const heading = document.createElement("summary");
-        heading.textContent = t("taskStateDone") + " · " + closed.length;
-        history.append(heading);
-        for (const action of closed) history.append(actionRow(action, controls));
-        content.append(history);
-      }
+      content.append(...history);
       content.append(menu("＋ " + t("projectAdd"), "project-add", [
         button(t("addAction"), "project-add-action", () => controls.capture("action", entry)),
         button(t("addEvent"), "project-add-event", () => controls.capture("event", entry)),
