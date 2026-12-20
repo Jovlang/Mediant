@@ -116,7 +116,14 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     if (planned) planning.push({ kind: stamp.context, timestamp: value });
     else timestamps.push(value);
   }
+  const project = pairs.get("PROJECT")?.trim().toLowerCase();
+  const projectConflict = h.drawers.some(d => !d.close) ? "unclosed-drawer"
+    : duplicates.has("PROJECT") ? "duplicate"
+    : project !== undefined && project !== "t" && project !== "nil" ? "unknown-value"
+    : undefined;
   return {
+    isProject: project === "t" && !duplicates.has("PROJECT"),
+    ...(projectConflict && { projectConflict }),
     waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",
     level: h.level, title: text(h.title), titleStart: h.title.start,

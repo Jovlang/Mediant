@@ -1150,6 +1150,7 @@ function makeEntry(overrides: Partial<AgendaItem["entry"]> & { title: string; ta
   } = overrides;
 
   return {
+    isProject: false,
     level: 2,
     todo: null,
     priority: null,

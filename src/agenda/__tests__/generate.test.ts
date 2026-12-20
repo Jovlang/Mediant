@@ -9,6 +9,7 @@ const APRIL_6 = new Date(2026, 3, 6); // Monday
 /** Build a minimal OrgEntry for testing. */
 function entry(overrides: Partial<OrgEntry> & { title: string }): OrgEntry {
   return {
+    isProject: false,
     level: 2,
     todo: null,
     priority: null,

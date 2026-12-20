@@ -1,6 +1,6 @@
 # Projects in Mediant
 
-Implementation plan · Proposed behaviour · No runtime changes yet
+Phase 1 implemented · Phases 2–6 planned
 
 [Outcomes outlive their actions](PHILOSOPHY.md#13-outcomes-outlive-their-actions) is the central invariant. Completing the last action brings the outcome back for review. Only the user can decide that the project is done.
 
@@ -19,7 +19,7 @@ The user should never have to navigate the document hierarchy to perform routine
 - Explicit `NEXT` and `TODO` are the default. Support opt-in sequential and parallel availability in a subsequent phase. [Everdo's projects](https://everdo.net/docs/features/projects/) provide the reference for combining action lists across projects.
 - Plan and review in Projects. Work from the existing flat Agenda. Read the complete source context in Documents.
 
-The first release covers phases 1–5. The detailed defaults below are proposals to validate with fixtures before implementation. Phase 6 has its own decisions and release criteria.
+The first release covers phases 1–5. Defaults for the remaining phases are proposals to validate with fixtures before implementation. Phase 6 has its own decisions and release criteria.
 
 ## A worked example
 

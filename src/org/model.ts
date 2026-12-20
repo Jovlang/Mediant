@@ -78,6 +78,9 @@ export interface RecurrenceException {
  *   provides enough context to trace parser output back to source.
  */
 export interface OrgEntry {
+  /** Local PROJECT property only. Membership is derived from the outline. */
+  readonly isProject: boolean;
+  readonly projectConflict?: "duplicate" | "unknown-value" | "unclosed-drawer";
   readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly level: number;

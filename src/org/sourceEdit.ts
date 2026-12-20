@@ -110,6 +110,7 @@ export interface EntryFields {
   readonly skipMissed?: boolean;
   readonly waitingFor?: string;
   readonly showYears?: boolean;
+  readonly isProject?: boolean;
   readonly status: string;
   readonly priority: string;
   readonly title: string;
@@ -134,8 +135,9 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
   const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
-  if (fields.showYears || fields.rule || fields.eventRule || waitingFor) {
+  if (fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor) {
     lines.push(":PROPERTIES:");
+    if (fields.isProject) lines.push(":PROJECT: t");
     if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
     if (fields.eventRule && fields.when) {
@@ -246,9 +248,6 @@ export function editEntryFields(source: string, number: number, next: EntryField
   if (!h) return source;
   const before = previous ?? sourceFields(doc, h);
   const edits: Edit[] = [];
-  if (next.showYears !== undefined && next.showYears !== !!before.showYears) {
-    edits.push(...propertyEdits(doc, h, "SHOW-YEARS", next.showYears ? "t" : null));
-  }
   const eol = h.line.eol || doc.eol;
   const bodyEnd = doc.unclosed.find(c => c.open.start >= h.line.end && c.open.start < h.sectionEnd)?.open.start ?? h.sectionEnd;
   const value = (doc: OrgDocument, field?: Span) => field ? slice(doc.source, field) : "";
@@ -395,6 +394,16 @@ export function editEntryFields(source: string, number: number, next: EntryField
   // Apply drawer changes sequentially so two new keys share a single drawer.
   const rules = (target.dates ?? []).filter(d => d.rule !== undefined);
   const properties = new Map<string, string | null>();
+  if (next.isProject !== undefined) {
+    const entry = projectHeading(doc, h);
+    if (next.isProject !== entry.isProject) {
+      if (entry.projectConflict) throw new Error("Cannot change PROJECT: " + entry.projectConflict);
+      properties.set("PROJECT", next.isProject ? "t" : null);
+    }
+  }
+  if (next.showYears !== undefined && next.showYears !== !!before.showYears) {
+    properties.set("SHOW-YEARS", next.showYears ? "t" : null);
+  }
   if (next.eventRule !== undefined && next.eventRule !== before.eventRule) {
     rules.push({ offset: target.when ?? firstSlot(h, "when")?.start ?? -1, rule: next.eventRule });
   }
