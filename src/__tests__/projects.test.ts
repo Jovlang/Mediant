@@ -598,6 +598,7 @@ it("keeps an area's existing task fields behind More options and restores ordina
   expect(more.open).toBe(false);
   expect(el(".add-delete-btn").parentElement).toBe(el(".add-form").lastElementChild);
   expect(more.contains(el(".add-delete-btn"))).toBe(false);
+  expect(all('.editing-area [role="switch"]').map(node => node.id)).toEqual(["add-area", "add-project"]);
   expect(el(".area-location").textContent).toContain("Mediant.org › Personal");
   expect(el("#add-description").closest(".more-options")).toBeNull();
   expect(el("#add-description").parentElement!.style.display).not.toBe("none");

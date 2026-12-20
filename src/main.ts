@@ -458,16 +458,25 @@ function buildAddPanel(): void {
     if (!taskState.select.value) statusButton.focus();
     scheduleEditAutosave();
   });
-  const area = document.createElement("input");
-  area.type = "checkbox";
-  area.id = "add-area";
+
+  function propertySwitch(id: string, text: string) {
+    const label = document.createElement("label");
+    label.className = "property-switch";
+    const caption = document.createElement("span");
+    caption.textContent = text;
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = id;
+    input.setAttribute("role", "switch");
+    label.append(caption, input);
+    return { label, caption, input };
+  }
+
+  const { input: area, label: areaOption, caption: areaCaption } = propertySwitch("add-area", t("area"));
   area.onchange = () => {
     syncVisibility();
     scheduleEditAutosave();
   };
-  const areaOption = document.createElement("label");
-  areaOption.className = "project-option";
-  areaOption.append(area, document.createTextNode(""));
   detailsSection.append(areaOption);
   const areaChoice = makeTextInput(t("areaPrompt"), "area-tag");
   const areaTags = document.createElement("datalist");
@@ -476,12 +485,7 @@ function buildAddPanel(): void {
   areaChoice.container.append(areaTags);
   areaChoice.input.oninput = () => { captureError.textContent = ""; };
   moreOptions.append(areaChoice.container);
-  const project = document.createElement("input");
-  project.type = "checkbox";
-  project.id = "add-project";
-  const projectLabel = document.createElement("label");
-  projectLabel.className = "project-option";
-  projectLabel.append(project, t("project"));
+  const { input: project, label: projectLabel } = propertySwitch("add-project", t("project"));
   const projectWarning = document.createElement("small");
   projectWarning.textContent = t("projectConflict");
   projectWarning.hidden = true;
@@ -762,7 +766,7 @@ function buildAddPanel(): void {
     if (!creatingArea && destination.container.parentElement === moreOptions) {
       form.insertBefore(destination.container, destination.dialog);
     }
-    areaOption.lastChild!.textContent = t("area") + " · #" + area.value;
+    areaCaption.textContent = t("area") + " · #" + area.value;
     syncDetailsSection(detailsSection, isTodo);
     if (creatingArea) detailsSection.querySelector(".add-section-label")!.textContent = t("newArea");
     mode.container.style.display = project.checked ? "" : "none";

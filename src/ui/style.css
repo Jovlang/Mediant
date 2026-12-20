@@ -2969,21 +2969,63 @@ body:has(.add-panel[open]) {
   .project-toolbar .project-new { font-size: .88rem; }
 }
 
-.project-toolbar, .project-option {
+.project-toolbar {
   display: flex;
   align-items: center;
   gap: .55rem;
   flex-wrap: wrap;
 }
 .project-toolbar { justify-content: space-between; margin-bottom: .6rem; }
-.project-option {
-  width: fit-content;
-  cursor: pointer;
+
+.property-switch:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  width: 100%;
+  min-height: 2.25rem;
   font-size: .9rem;
-  color: var(--text-dim);
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.project-option input { accent-color: var(--border-today); }
-.project-option:has(input:checked) { color: var(--text); }
+
+.property-switch input {
+  appearance: none;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  padding: .1875rem;
+  border: 0;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--text-dim) 88%, var(--bg-panel));
+  cursor: inherit;
+}
+
+.property-switch input::before {
+  content: "";
+  display: block;
+  width: .875rem;
+  height: .875rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+.property-switch input:checked { background: var(--border-today); }
+.property-switch input:checked::before { transform: translateX(1rem); }
+.property-switch input:focus-visible { outline: 2px solid var(--border-today); outline-offset: 3px; }
+.property-switch:has(:disabled) { opacity: .55; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .property-switch input::before { transition: transform 140ms ease; }
+}
+
+@media (forced-colors: active) {
+  .property-switch input { background: ButtonText; forced-color-adjust: none; }
+  .property-switch input:checked { background: Highlight; }
+  .property-switch input::before { background: Canvas; }
+}
+
 .add-panel.is-recovering.is-editing .summon-project { display: none; }
 
 .project-possibilities p { margin-top: 1rem; }
@@ -3005,7 +3047,6 @@ body:has(.add-panel[open]) {
   display: none !important;
 }
 .areas .project-link { display: block; font-size: .85rem; }
-.project-option[hidden] { display: none; }
 
 .add-panel:not(.new-area) .area-close { display: none; }
 .add-panel.new-area {
