@@ -813,6 +813,26 @@ export function planMoveWithinSource(source: string, number: number, action: Ref
   return { destination, parent };
 }
 
+/** Move disjoint subtrees in outline order, using line numbers from one snapshot. */
+export function moveSubtreesToRoot(doc: OrgDocument, lines: readonly number[]): string {
+  const selected = new Set(lines);
+  let result = doc.source;
+  let removed = 0;
+  let end = 0;
+  const lineAt = new Map(doc.headings.map(h => [h.line.start, h.line.number]));
+  for (const h of doc.headings) {
+    if (!selected.delete(h.line.number)) continue;
+    if (h.line.start < end) throw new Error("Overlapping subtrees");
+    end = h.subtreeEnd;
+    result = planMoveWithinSource(result, h.line.number - removed, { kind: "move", parent: null }).destination;
+    // Each move appends at EOF, shifting later source headings up.
+    const next = lineAt.get(end);
+    if (next) removed += next - h.line.number;
+  }
+  if (selected.size) throw new Error("Missing heading");
+  return result;
+}
+
 /** Both outputs are calculated against the same pair of immutable snapshots. */
 export function refileSubtree(source: string, number: number, destination: string, action: RefileAction) {
   // The CLI also calls this operation with JSON from the browser.

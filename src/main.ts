@@ -15,7 +15,7 @@ import { isClosedTask, TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
-  captureFields, deleteSubtree, planMoveWithinSource, refileSubtree, type RefileAction,
+  captureFields, deleteSubtree, moveSubtreesToRoot, planMoveWithinSource, refileSubtree, type RefileAction,
   deleteOrgBlockInSource,
   editEntryFields,
   formatCapture,
@@ -27,7 +27,7 @@ import {
 import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { buildProjectIndex } from "./agenda/projects.ts";
-import { agendaProjectLink, createProjectsView } from "./ui/projects.ts";
+import { agendaProjectLink, createProjectsView, offerPossibilities } from "./ui/projects.ts";
 import { viewNavigation, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
@@ -1800,6 +1800,7 @@ function applyPanelEdits(): void {
   });
   if (updated === source) return;
   void savePanelSource(updated);
+  if (!recovering) offerCompletedIdeas(entry, updated);
   const after = findEditingEntry();
   if (!after) return;
   const choices = entryDates(after);
@@ -1875,13 +1876,46 @@ function findEditingEntry() {
 function confirmProjectClosure(sourceFile: string, sourceLine: number): boolean {
   const project = projects.project(sourceFile, sourceLine);
   if (!project || isClosedTask(project.entry.todo)) return true;
-  const children = project.subprojects.filter(child => !isClosedTask(child.todo)).length;
+  const children = project.subprojects.filter(child => child.todo !== "SOMEDAY" && !isClosedTask(child.todo)).length;
   return !(project.openCount || children) || window.confirm(t("closeProjectWarning", { n: project.openCount, m: children }));
 }
 
 async function toggleDone(sourceLine: number, sourceFile: string, offset?: number): Promise<void> {
   if (!confirmProjectClosure(sourceFile, sourceLine)) return;
-  await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset, getLocale()));
+  const before = projects.project(sourceFile, sourceLine)?.entry;
+  const updated = toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset, getLocale());
+  const saving = queueSourceSave(sourceFile, updated);
+  if (before) offerCompletedIdeas(before, updated);
+  await saving;
+}
+
+// Only offer a move after an actual transition to DONE. Repeating plans may
+// advance instead. Use the refreshed snapshot because editing can shift lines.
+function offerCompletedIdeas(before: OrgEntry, updated: string) {
+  if (!before.isProject || isClosedTask(before.todo)) return;
+  const file = before.sourceFile;
+  const project = projects.project(file, before.sourceLineNumber);
+  if (project?.entry.todo !== "DONE" || !project.somedayCount || sourceContent(file) !== updated) return;
+  const doc = documents.get(file)!.doc;
+  const headings = new Map(doc.headings.map(h => [h.line.number, h]));
+  let end = 0;
+  const ideas = project.actions.filter(a => {
+    if (a.todo !== "SOMEDAY") return false;
+    const h = headings.get(a.sourceLineNumber)!;
+    if (h.line.start < end) return false; // included in the enclosing idea
+    end = h.subtreeEnd;
+    return true;
+  });
+  offerPossibilities(project, ideas, lines => {
+    if (sourceContent(file) !== updated) return alert(t("possibilityMoveError"));
+    let result: string;
+    try {
+      result = moveSubtreesToRoot(doc, lines);
+    } catch {
+      return alert(t("possibilityMoveError"));
+    }
+    void queueSourceSave(file, result);
+  });
 }
 
 async function toggleCheckbox(parentSourceLine: number, index: number, sourceFile: string): Promise<void> {

@@ -97,7 +97,7 @@ describe("weekly review", () => {
     const result = index([root, "** NEXT Act", "** SOMEDAY Idea", "** TODO Later",
       "SCHEDULED: <2027-03-10 Wed> DEADLINE: <2027-03-12 Fri>", "** NEXT Later still",
       "SCHEDULED: <2027-02-01 Mon>", "** WAITING Reply", "** DONE History", "** Child", marker].join("\n"));
-    expect(result.projects[0]).toMatchObject({ openCount: 5, scheduledCount: 2, earliestStart: "2027-02-01",
+    expect(result.projects[0]).toMatchObject({ openCount: 4, scheduledCount: 2, earliestStart: "2027-02-01",
       nextCount: 1, somedayCount: 1, todoCount: 0, review: { reason: "next" } });
     expect(result.needsAttention).toEqual([result.projects[1]]);
   });

@@ -64,12 +64,15 @@ function reason(p: Project) {
   }
 }
 
+function possibilities(n: number) {
+  return n === 1 ? t("onePossibility") : t("possibilityCount", { n });
+}
+
 function count(p: Project) {
-  const n = p.openCount - p.somedayCount;
+  const n = p.openCount;
   const actions = n === 1 ? t("oneAction") : t("actionCount", { n });
   if (!p.somedayCount) return actions;
-  const possibilities = p.somedayCount === 1 ? t("onePossibility") : t("possibilityCount", { n: p.somedayCount });
-  return actions + " · " + possibilities;
+  return actions + " · " + possibilities(p.somedayCount);
 }
 
 export function agendaProjectLink(index: ProjectIndex, entry: OrgEntry, title: HTMLElement,
@@ -378,4 +381,40 @@ export function createProjectsView() {
     update(reveal);
   }
   return { render: renderProjects, invalidate, rememberFolds };
+}
+
+export function offerPossibilities(project: Project, ideas: readonly OrgEntry[], move: (lines: number[]) => void) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "agenda-help project-possibilities";
+  dialog.setAttribute("aria-labelledby", "possibilities-title");
+  const header = document.createElement("header");
+  const title = document.createElement("h2");
+  title.id = "possibilities-title";
+  title.textContent = name(project.entry) + " · " + possibilities(project.somedayCount);
+  header.append(title);
+  const hint = document.createElement("p");
+  hint.textContent = t("possibilityHint");
+  dialog.append(header, hint);
+  const keep = button(t("keepInProject"), "keep-ideas", () => dialog.close());
+  const transfer = button(t("movePossibilities"), "move-ideas", () => {
+    dialog.close();
+    move(ideas.filter((_, i) => checks[i].checked).map(a => a.sourceLineNumber));
+  });
+  transfer.disabled = true;
+  const checks = ideas.map(idea => {
+    const row = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.onchange = () => { transfer.disabled = !checks.some(c => c.checked); };
+    row.append(check, name(idea));
+    dialog.append(row);
+    return check;
+  });
+  const footer = document.createElement("footer");
+  footer.append(keep, transfer);
+  dialog.append(footer);
+  dialog.onkeydown = event => event.stopPropagation();
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
 }

@@ -87,7 +87,7 @@ Build the project index from all visible parsed entries before filtering, date e
 
 ## What the action count means
 
-Show the number of open actions beside each project, including zero. Count NEXT, TODO and WAITING headings owned by that project, including scheduled work. Show SOMEDAY separately as possibilities. Include them in the open total for the completion warning. Count each heading once regardless of calendar occurrences. Exclude the outcome itself, subprojects, their actions, checkboxes and closed work. Use the same count wherever the project appears. Keep the number of available next actions separate.
+Show the number of open actions beside each project, including zero. Count NEXT, TODO and WAITING headings owned by that project, including scheduled work. Show SOMEDAY separately as possibilities. Exclude possibilities and Someday subprojects from the completion warning. After a transition to DONE, offer to move selected Someday actions with their subtrees to the same document’s root. Leave all others in place. Count each heading once regardless of calendar occurrences. Exclude the outcome itself, subprojects, their actions, checkboxes and closed work. Use the same count wherever the project appears. Keep the number of available next actions separate.
 
 Two projects with **0 actions** illustrate why the review reason matters.
 

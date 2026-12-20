@@ -2964,3 +2964,9 @@ body:has(.add-panel[open]) {
 .project-option input { accent-color: var(--border-today); }
 .project-option:has(input:checked) { color: var(--text); }
 .add-panel.is-recovering.is-editing .summon-project { display: none; }
+
+.project-possibilities p { margin-top: 1rem; }
+.project-possibilities label { display: flex; align-items: baseline; gap: .6rem; padding-block: .4rem; }
+.project-possibilities footer { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
+.project-possibilities button:disabled { opacity: .5; cursor: default; }
+.project-possibilities .move-ideas:enabled { color: var(--border-today); }

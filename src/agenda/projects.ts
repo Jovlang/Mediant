@@ -70,7 +70,7 @@ function summarise(project: OutlineProject, today: string): Project {
   const needsAttention = reason === "no-next" || reason === "empty" || reason === "review-outcome";
   return {
     ...details, subprojects: children.map(c => c.entry),
-    openCount: nextCount + todoCount + waiting.length + scheduledCount + somedayCount,
+    openCount: nextCount + todoCount + waiting.length + scheduledCount,
     nextCount, todoCount, waiting, scheduledCount, earliestStart, somedayCount,
     review: project.state === "active" && !project.blockedBy ? { reason, needsAttention } : null,
   };

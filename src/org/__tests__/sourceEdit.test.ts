@@ -4,12 +4,14 @@ import {
   appendOrgTextToSource,
   appendQuickCapture, parseQuickCapture, waitingExpression, waitingCompletion,
   deleteOrgBlockInSource,
+  moveSubtreesToRoot,
   replaceOrgBlockInSource,
   setTaskStateInSource,
   toggleCheckboxInSource,
   toggleDoneInSource,
 } from "../sourceEdit.ts";
 import { parseOrg } from "../parser.ts";
+import { parseDocument } from "../document.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -789,5 +791,17 @@ describe("checklists on task advancement", () => {
 
   it.each(["", "<2026-12-20 Sun +1w>\n"])("preserves a one-off task checklist with event %s", event => {
     expect(toggleDoneInSource("* TODO Review [1/1]\n" + event + "- [X] Mail", 1)).toContain("- [X] Mail");
+  });
+});
+
+describe("moveSubtreesToRoot", () => {
+  const doc = parseDocument("* Trip\r\n** SOMEDAY Visit\r\n*** Notes\r\nText\r\n** Other\r\n** SOMEDAY Ski");
+  it("keeps outline order, nested material and line endings when appending ideas", () => {
+    expect(moveSubtreesToRoot(doc, [6, 2])).toBe(
+      "* Trip\r\n** Other\r\n* SOMEDAY Visit\r\n** Notes\r\nText\r\n* SOMEDAY Ski\r\n");
+  });
+  it("rejects overlapping or missing headings", () => {
+    expect(() => moveSubtreesToRoot(doc, [2, 3])).toThrow("Overlapping");
+    expect(() => moveSubtreesToRoot(doc, [2, 4])).toThrow("Missing");
   });
 });

@@ -380,3 +380,46 @@ it("groups project actions by status without reordering the source", async () =>
   expect(summary()).toContain("2 next actions");
   await vi.waitFor(() => expect(main()).toBe(source.replace("TODO Pack", "NEXT Pack")));
 });
+
+it("reviews a project with only possibilities and lets selected ideas outlive it", async () => {
+  const source = ["* TODO Trip", marker, "** SOMEDAY Ski", "*** Routes", "Details",
+    "** SOMEDAY Visit", "** SOMEDAY Hike", "** SOMEDAY Later", marker, "* End"].join("\n");
+  await load(source);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  try {
+    click(".projects-link");
+    click(".project-filter");
+    expect(el(".project-count").textContent).toBe("0 actions · 3 possibilities");
+    expect(el(".project-attention").textContent).toBe("No next action");
+    click(".project-more");
+    click(".project-complete");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(el(".move-ideas").hasAttribute("disabled")).toBe(true);
+    const checks = all(".project-possibilities input");
+    checks[0].click();
+    checks[2].click();
+    click(".move-ideas");
+    await vi.waitFor(() => expect(main()?.trimEnd()).toContain(["** SOMEDAY Visit",
+      "** SOMEDAY Later", marker, "* End", "* SOMEDAY Ski", "** Routes", "Details", "* SOMEDAY Hike"].join("\n")));
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it("offers ideas after editor completion and leaves them untouched by default", async () => {
+  const source = ["* TODO Trip", marker, "** TODO Pack", "** SOMEDAY Visit"].join("\n");
+  await load(source);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    click(".projects-link");
+    click(".project-title");
+    const state = el("#add-task-state") as HTMLSelectElement;
+    state.value = "DONE";
+    state.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Open actions · 1."));
+    click(".keep-ideas");
+    await vi.waitFor(() => expect(main()).toMatch(/^\* DONE Trip[\s\S]*\n\*\* TODO Pack\n\*\* SOMEDAY Visit$/));
+  } finally {
+    confirm.mockRestore();
+  }
+});

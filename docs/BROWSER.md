@@ -22,7 +22,9 @@ Use the project name beside an agenda item to open its project directly. Return 
 
 **+ Add → Add event** opens the shared editor with today's date. Select the date to change it or add a time. Upcoming events include one-off starts from today onward and recurring starts in the next 30 calendar days including today. The list uses effective dates after moves, omits skipped occurrences and counts a range once on its opening day. A task with an independent event can appear in both sections. Only its task status contributes to the action count.
 
-When a project has open work, Mediant asks for confirmation before closing it. Reopening a completed project restores Todo. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
+Mediant asks for confirmation before closing a project with outstanding commitments. Someday actions and Someday subprojects are excluded. An active project with only possibilities still needs attention because it lacks a next action. Reopening a completed project restores Todo. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
+
+After marking a project Done, you can move selected Someday ideas out of the project. Each selected idea becomes an independent heading in the same document, including its entire subtree. Inherited tags and project membership may change. Dismiss the offer to keep all ideas in the completed project.
 
 ## Interrupted moves
 
