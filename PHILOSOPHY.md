@@ -184,6 +184,14 @@ Mediant primarily pursues the latter.
 
 **Simplicity is the absence of unnecessary friction, not the absence of meaningful distinctions.**
 
+## 16. Respect the user's judgement
+
+Mediant is responsible for interpreting the user's intentions consistently. The user is responsible for deciding whether those intentions make sense.
+
+An unusual combination of meaningful properties is not necessarily an error. Mediant should prevent contradictions it cannot represent faithfully, while allowing combinations it can understand.
+
+**The ability to express something does not constitute a recommendation to do so.**
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
