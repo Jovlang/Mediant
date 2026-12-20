@@ -294,12 +294,11 @@ export function createProjectsView() {
         const title = taskStateLabel(state);
         let group: HTMLElement;
         if (state === "SOMEDAY" || isClosedTask(state)) {
-          const possibilities = state === "SOMEDAY";
-          const list = fold(state + id, possibilities);
+          const list = fold(state + id, false);
           const heading = document.createElement("summary");
           heading.textContent = title + " · " + actions.length;
           list.append(heading);
-          if (possibilities) content.append(list);
+          if (state === "SOMEDAY") content.append(list);
           else history.push(list);
           group = list;
         } else {

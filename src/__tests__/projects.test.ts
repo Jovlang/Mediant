@@ -370,18 +370,18 @@ it("groups project actions by status without reordering the source", async () =>
   expect(el(".project-action .project-meta").textContent).toBe("Ada");
   expect(all(".project-content > details > summary").map(e => e.textContent))
     .toEqual(["Someday · 2", "Done · 1", "Cancelled · 1"]);
-  expect(all(".project-content > details[open] .project-edit").map(e => e.textContent)).toEqual(["Visit", "Hike"]);
-  click(".project-content > details > summary");
   expect(all(".project-content > details[open]")).toHaveLength(0);
+  click(".project-content > details > summary");
+  expect(all(".project-content > details[open] .project-edit").map(e => e.textContent)).toEqual(["Visit", "Hike"]);
   expect(el(".project-action select")).toBeNull();
   all(".project-action .project-edit")[1].click();
   field("task-state", "NEXT");
   cancel();
   expect(headings()).toEqual(["Next", "Waiting"]);
   expect(titles()).toEqual(["Pack", "Book", "Reply"]);
-  expect(all(".project-content > details[open]")).toHaveLength(0);
-  click(".project-content > details > summary");
   expect(all(".project-content > details[open] .project-edit")).toHaveLength(2);
+  click(".project-content > details > summary");
+  expect(all(".project-content > details[open]")).toHaveLength(0);
   expect(el(".project-count").textContent).toBe("3 actions · 2 possibilities");
   expect(summary()).toContain("2 next actions");
   await vi.waitFor(() => expect(main()).toBe(source.replace("TODO Pack", "NEXT Pack")));

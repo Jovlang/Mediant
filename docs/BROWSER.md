@@ -14,7 +14,7 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 ## Project review
 
-Press `3` to open Projects. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next**, **Todo**, **Waiting** and **Someday** groups. Empty groups stay hidden. Select the Someday heading to collapse or expand possibilities for that project. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
+Press `3` to open Projects. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next**, **Todo**, **Waiting** and **Someday** groups. Empty groups stay hidden. Someday starts collapsed. Select its heading to show or hide possibilities for that project. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
 
 The count includes Next, Todo and Waiting actions, even when dated. Someday possibilities have a separate count. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
 
