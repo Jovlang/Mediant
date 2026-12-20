@@ -4,8 +4,8 @@ export const views = [
   ["agenda", "agendaView"],
   ["inbox", "inbox"],
   ["projects", "projects"],
-  ["documents", "documents"],
   ["areas", "areas"],
+  ["documents", "documents"],
 ] as const;
 
 export type View = typeof views[number][0];

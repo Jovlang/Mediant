@@ -241,7 +241,7 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Project\n* Other\n* Notes\n"));
   });
 
-  it("switches views with 1–4 in tab order without intercepting typing or browser shortcuts", async () => {
+  it("switches views with 1–5 in tab order without intercepting typing or browser shortcuts", async () => {
     await loadStatic("* TODO Plan");
     const press = (key: string, target = document.body, ctrlKey = false) =>
       target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
@@ -251,6 +251,8 @@ describe("Documents", () => {
     press("3");
     expect(active()).toBe("projects-link");
     press("4");
+    expect(active()).toBe("areas-link");
+    press("5");
     expect(active()).toBe("documents-link");
     expect(press("1", document.body, true)).toBe(true);
     click(".search-toggle");

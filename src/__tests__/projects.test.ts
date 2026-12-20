@@ -516,7 +516,7 @@ it("searches agenda titles and enclosing projects together across lists and date
 it("promotes an existing tag, adds tagged members and removes only the declaration", async () => {
   const original = "* NEXT Test :mediant:\n";
   await load(original);
-  key("5");
+  key("4");
   expect(el(".areas input")).toBeNull();
   click(".area-new");
   expect(el(".new-area .add-section-details .add-section-label").textContent).toBe("New area");

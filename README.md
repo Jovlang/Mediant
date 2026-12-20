@@ -389,7 +389,7 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 ### Areas
 
-Open **Areas** with **5**. Select **New area**, enter a name and save. Mediant suggests a lowercase tag from the name, joining words with underscores. Use **More options** to choose a different tag or filing location. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
+Open **Areas** with **4**. Select **New area**, enter a name and save. Mediant suggests a lowercase tag from the name, joining words with underscores. Use **More options** to choose a different tag or filing location. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
 
 ```org
 * Mediant :mediant:
@@ -553,7 +553,7 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 
 | Key | Action |
 | --- | --- |
-| `1` / `2` / `3` / `4` / `5` | Agenda / Inbox / Projects / Documents / Areas |
+| `1` / `2` / `3` / `4` / `5` | Agenda / Inbox / Projects / Areas / Documents |
 | `q` / `a` | Write with optional shorthand |
 | `s` | Open or focus search in Agenda, Projects or Documents |
 | `t` | Today |
