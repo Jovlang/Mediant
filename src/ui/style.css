@@ -18,6 +18,7 @@
 
   --text: #1f2933;
   --text-dim: #687386;
+  --project-link: #526988;
   --text-done: #a8b0bb;
 
   --border: #d8dee8;
@@ -54,6 +55,7 @@
 
     --text: #e1e2e5;
     --text-dim: #8b8f96;
+    --project-link: #889bb6;
     --text-done: #555;
 
     --border: #232529;
@@ -2809,7 +2811,11 @@ body:has(.add-panel[open]) {
   overflow-wrap: anywhere;
 }
 .projects button:hover, .project-link:hover { text-decoration: underline; }
-.item-metadata .project-link { font-size: .8rem; padding: 0; }
+.item-metadata .project-link {
+  color: var(--project-link);
+  font-size: .8rem;
+  padding: 0;
+}
 .projects .project-filter {
   color: var(--text-dim);
   padding: .4rem .55rem;
