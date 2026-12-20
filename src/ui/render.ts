@@ -1,3 +1,4 @@
+import { views } from "./navigation.ts";
 import { groupWaiting, waitingName } from "../agenda/waiting.ts";
 import { visibleTitle } from "../org/title.ts";
 /**
@@ -487,7 +488,7 @@ function openHelp(trigger: HTMLElement): void {
   }
 
   section(t("shortcuts"), [
-    ["1 / 2 / 3 / 4", [t("agendaView"), t("inbox"), t("documents"), t("projects")].join(" / ")],
+    [views.map((_, i) => i + 1).join(" / "), views.map(([, label]) => t(label)).join(" / ")],
     ["q / a", t("addLabel")], ["s", t("helpSearch")],
     ["t", t("today")], ["p / n", t("helpPeriod")], ["m", t("helpRange")],
     ["h", t("hideEmptyDays")], ["d", t("hideCompletedAndSkipped")],

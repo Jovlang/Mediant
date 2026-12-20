@@ -28,7 +28,7 @@ import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint,
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { buildProjectIndex } from "./agenda/projects.ts";
 import { agendaProjectLink, createProjectsView, offerPossibilities } from "./ui/projects.ts";
-import { viewNavigation, type View } from "./ui/navigation.ts";
+import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
 import { renderAgenda } from "./ui/render.ts";
@@ -3034,10 +3034,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 type ShortcutAction = View | "next" | "prev" | "today" | "add" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
 
 const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
-  1: "agenda",
-  2: "inbox",
-  3: "documents",
-  4: "projects",
+  ...Object.fromEntries(views.map(([view], index) => [index + 1, view])),
   n: "next",
   p: "prev",
   t: "today",

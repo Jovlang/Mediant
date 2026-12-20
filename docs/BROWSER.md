@@ -14,7 +14,7 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 ## Project review
 
-Press `4` to open Projects. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next**, **Todo**, **Waiting** and **Someday** groups. Empty groups stay hidden. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
+Press `3` to open Projects. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next**, **Todo**, **Waiting** and **Someday** groups. Empty groups stay hidden. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
 
 The count includes Next, Todo and Waiting actions, even when dated. Someday possibilities have a separate count. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
 
@@ -22,7 +22,7 @@ In **Execution**, choose **Explicit** for manual control, **Parallel** for all s
 
 The agenda status filter and project groups use the same effective state. The action editor shows the saved status with a hint when the project supplies Next automatically. Changing the mode leaves the original statuses, dates and history intact.
 
-Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **··· → Show in document** opens the project’s source heading. Returning with `4` restores the project overview. External edits can invalidate these return positions.
+Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **··· → Show in document** opens the project’s source heading. Returning with `3` restores the project overview. External edits can invalidate these return positions.
 
 **+ Add → Add event** opens the shared editor with today's date. Select the date to change it or add a time. Upcoming events include one-off starts from today onward and recurring starts in the next 30 calendar days including today. The list uses effective dates after moves, omits skipped occurrences and counts a range once on its opening day. A task with an independent event can appear in both sections. Only its task status contributes to the action count.
 

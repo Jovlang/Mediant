@@ -1,20 +1,22 @@
 import { t } from "../i18n.ts";
 
-export type View = "agenda" | "inbox" | "projects" | "documents";
+export const views = [
+  ["agenda", "agendaView"],
+  ["inbox", "inbox"],
+  ["projects", "projects"],
+  ["documents", "documents"],
+] as const;
+
+export type View = typeof views[number][0];
 
 export function viewNavigation(count: number, active: View, navigate: (view: View) => void, capture: () => void) {
   const nav = document.createElement("nav");
   nav.className = "view-nav";
-  for (const [view, label] of [
-    ["agenda", t("agendaView")],
-    ["inbox", t("inbox") + " · " + count],
-    ["projects", t("projects")],
-    ["documents", t("documents")],
-  ] as const) {
+  for (const [view, label] of views) {
     const link = document.createElement("button");
     link.type = "button";
     link.className = view + "-link";
-    link.textContent = label;
+    link.textContent = t(label) + (view === "inbox" ? " · " + count : "");
     if (active === view) link.setAttribute("aria-current", "page");
     link.onclick = () => navigate(view);
     nav.append(link);
