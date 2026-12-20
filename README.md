@@ -391,7 +391,7 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 Open **Projects** with **3**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. Someday items appear separately as possibilities. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
 
-**New project** opens with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
+New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
 
 In the shared editor, check **Project** to turn a heading into a project in place. A heading without a status gets Todo. Existing states and children stay in place. Unchecking **Project** removes only the designation. To assign a heading to another project, choose **Belongs to project**, search by name and select a result. Confirm with **Move** for an existing heading. To leave a project, use **More options** → **+ Location** and move outside it.
 

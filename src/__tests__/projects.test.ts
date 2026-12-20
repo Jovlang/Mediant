@@ -193,9 +193,10 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
   cancel();
   await vi.waitFor(() => expect(inbox()).toContain("** NEXT Measure\n** TODO Paint"));
   click(".project-add-child");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
   enter("Wiring");
   cancel();
-  await vi.waitFor(() => expect(inbox()).toContain("** TODO Wiring\n" + marker));
+  await vi.waitFor(() => expect(inbox()).toContain("** Wiring\n" + marker));
   expect(all(".project-title").map(e => e.textContent)).toEqual(["Kitchen", "Wiring"]);
   click(".inbox-capture");
   enter("Loose note");
