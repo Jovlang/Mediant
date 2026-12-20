@@ -54,9 +54,9 @@ it("keeps a waiting outcome visible and reviews Partitura independently of its h
   click(".project-toggle");
   expect(el(".project-count").textContent).toBe("1 action");
   expect(el(".project-attention").textContent).toBe("No next action");
-  const status = el(".project-status") as HTMLSelectElement;
-  status.value = "NEXT";
-  status.dispatchEvent(new Event("change", { bubbles: true }));
+  click(".project-action .project-edit");
+  field("task-state", "NEXT");
+  cancel();
   expect(el(".project-filter").textContent).toContain("0");
   expect(all(".project-row")).toHaveLength(0);
   await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Audio-synced"));
@@ -365,17 +365,23 @@ it("groups project actions by status without reordering the source", async () =>
   const summary = () => el(".project-summary-meta").textContent;
   expect(summary()).toContain("1 next action");
   expect(summary()).toContain("Waiting for Ada");
-  expect(headings()).toEqual(["Next", "Todo", "Waiting", "Someday"]);
-  expect(titles()).toEqual(["Book", "Pack", "Reply", "Visit", "Hike"]);
+  expect(headings()).toEqual(["Next", "Todo", "Waiting"]);
+  expect(titles()).toEqual(["Book", "Pack", "Reply"]);
   expect(el(".project-action .project-meta").textContent).toBe("Ada");
   expect(all(".project-content > details > summary").map(e => e.textContent))
-    .toEqual(["Done · 1", "Cancelled · 1"]);
+    .toEqual(["Someday · 2", "Done · 1", "Cancelled · 1"]);
+  expect(all(".project-content > details[open] .project-edit").map(e => e.textContent)).toEqual(["Visit", "Hike"]);
+  click(".project-content > details > summary");
   expect(all(".project-content > details[open]")).toHaveLength(0);
-  const status = all(".project-status")[1] as HTMLSelectElement;
-  status.value = "NEXT";
-  status.dispatchEvent(new Event("change", { bubbles: true }));
-  expect(headings()).toEqual(["Next", "Waiting", "Someday"]);
-  expect(titles()).toEqual(["Pack", "Book", "Reply", "Visit", "Hike"]);
+  expect(el(".project-action select")).toBeNull();
+  all(".project-action .project-edit")[1].click();
+  field("task-state", "NEXT");
+  cancel();
+  expect(headings()).toEqual(["Next", "Waiting"]);
+  expect(titles()).toEqual(["Pack", "Book", "Reply"]);
+  expect(all(".project-content > details[open]")).toHaveLength(0);
+  click(".project-content > details > summary");
+  expect(all(".project-content > details[open] .project-edit")).toHaveLength(2);
   expect(el(".project-count").textContent).toBe("3 actions · 2 possibilities");
   expect(summary()).toContain("2 next actions");
   await vi.waitFor(() => expect(main()).toBe(source.replace("TODO Pack", "NEXT Pack")));
@@ -436,7 +442,7 @@ it("shares automatic Next across filters and project groups while editing the re
   expect(el(".project-summary-meta").textContent).toContain("2 next actions");
   expect(all(".project-action .project-edit").map(n => n.textContent)).toEqual(["Pack", "Call", "Print"]);
   expect(el(".project-action .project-meta").textContent).toBe("Next automatically");
-  expect((el(".project-status") as HTMLSelectElement).value).toBe("TODO");
+  expect(el(".project-action select")).toBeNull();
   click(".agenda-link");
   const filter = (state: string) => {
     const select = el("#agenda-task-state") as HTMLSelectElement;

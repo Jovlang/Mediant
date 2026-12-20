@@ -2897,35 +2897,6 @@ body:has(.add-panel[open]) {
 .projects .project-edit, .project-event-title { color: var(--text); font-weight: 550; padding: 0; }
 .project-action .project-meta, .project-event .project-meta { display: block; margin-top: .08rem; }
 .project-event .project-meta::first-letter { text-transform: uppercase; }
-.project-action { grid-template-columns: 1.1rem minmax(0, 1fr) 2rem; }
-.project-status-picker {
-  position: relative;
-  height: 2rem;
-  margin-block: -.25rem;
-  border-radius: .5rem;
-  color: var(--text-dim);
-}
-.project-status-picker::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: .42rem;
-  height: .42rem;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-.1rem) rotate(45deg);
-}
-.project-status-picker:is(:hover, :focus-within) { background: var(--bg-state); color: var(--text); }
-.project-status-picker:focus-within { outline: 2px solid var(--border-today); }
-.project-status {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-  opacity: 0;
-}
 .project-content .project-link { display: block; }
 .projects .project-add { font-size: .9rem; padding: .25rem .45rem; }
 .project-menu {

@@ -418,7 +418,7 @@ In Agenda, press `s` to search item titles and enclosing project names, includin
 
 Select the project name beside an agenda item to open its project. In Projects, use the chevron to expand the card and the title to edit the outcome. The **···** menu contains **Show in document** and **Complete project**.
 
-Use the circle beside an action to complete or reopen it. Use the arrow to the right of an action to change its status. Completing the last action leaves the outcome open for review. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
+Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select the Someday heading to collapse or expand possibilities. Completing the last action leaves the outcome open for review. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
 
 During review, look at the reason beside the count. Two projects with zero actions can call for different decisions.
 
@@ -428,7 +428,7 @@ During review, look at the reason beside the count. Two projects with zero actio
 | Active, with no recorded work | No actions | Define a first action. |
 | Active, with only closed work | Review outcome | Complete the project or add the next step. |
 
-**No next action** means there is work to consider. In Explicit mode, an outstanding Todo alongside a wait still warrants review. Select **Next** from the status menu when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
+**No next action** means there is work to consider. In Explicit mode, an outstanding Todo alongside a wait still warrants review. Select **Next** in the action editor when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
 
 A future scheduled start defers the project until that day. Waiting, Someday, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 

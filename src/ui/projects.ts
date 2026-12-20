@@ -2,7 +2,7 @@ import type { Project, ProjectEvent, ProjectIndex, ProjectState } from "../agend
 import { outstandingPlan } from "../agenda/planning.ts";
 import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskStateLabel, type MessageKey } from "../i18n.ts";
-import { isClosedTask, TASK_STATES, type TaskState, type OrgEntry } from "../org/model.ts";
+import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
 import { createSearchToggle } from "./render.ts";
 
@@ -16,7 +16,6 @@ interface Controls {
   capture(kind: "project" | "action" | "event", parent?: OrgEntry): void;
   edit(entry: OrgEntry, event?: ProjectEvent): void;
   toggle(entry: OrgEntry): void;
-  setStatus(entry: OrgEntry, state: TaskState): void;
   document(entry: OrgEntry): void;
 }
 
@@ -141,24 +140,10 @@ function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {
   const toggle = button(closed ? "✓" : "", "project-toggle", () => controls.toggle(entry));
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
-  const status = document.createElement("select");
-  status.className = "project-status";
-  status.setAttribute("aria-label", t("taskStatus") + " · " + name(entry));
-  for (const state of TASK_STATES) {
-    const option = document.createElement("option");
-    option.value = state;
-    option.textContent = taskStateLabel(state);
-    status.append(option);
-  }
-  status.value = entry.todo!;
-  status.onchange = () => controls.setStatus(entry, status.value as TaskState);
   const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
   details.append(button(name(entry), "project-edit", () => controls.edit(entry)));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
-  const picker = label("", "project-status-picker");
-  status.title = t("taskStatus") + " · " + taskStateLabel(entry.todo!);
-  picker.append(status);
-  row.append(toggle, details, picker);
+  row.append(toggle, details);
   return row;
 }
 
@@ -197,6 +182,7 @@ export function createProjectsView() {
 
   function forget(id: string) {
     changedFolds.delete(id);
+    changedFolds.delete("SOMEDAY" + id);
     changedFolds.delete("DONE" + id);
     changedFolds.delete("CANCELLED" + id);
   }
@@ -307,13 +293,15 @@ export function createProjectsView() {
         if (!actions.length) continue;
         const title = taskStateLabel(state);
         let group: HTMLElement;
-        if (isClosedTask(state)) {
-          const closed = fold(state + id, false);
+        if (state === "SOMEDAY" || isClosedTask(state)) {
+          const possibilities = state === "SOMEDAY";
+          const list = fold(state + id, possibilities);
           const heading = document.createElement("summary");
           heading.textContent = title + " · " + actions.length;
-          closed.append(heading);
-          history.push(closed);
-          group = closed;
+          list.append(heading);
+          if (possibilities) content.append(list);
+          else history.push(list);
+          group = list;
         } else {
           group = section(title);
         }

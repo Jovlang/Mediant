@@ -22,7 +22,7 @@ import {
   restoreSection,
   type EntryFields,
   toggleCheckboxInSource,
-  resetTaskChecklist, toggleDoneInSource, setTaskStateInSource,
+  resetTaskChecklist, toggleDoneInSource,
 } from "./org/sourceEdit.ts";
 import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
@@ -3608,8 +3608,6 @@ function render(reveal?: OrgEntry): void {
         }),
         document: entry => navigateView("documents", entry),
         toggle: entry => void toggleDone(entry.sourceLineNumber, entry.sourceFile),
-        setStatus: (entry, state) => void queueSourceSave(entry.sourceFile,
-          setTaskStateInSource(sourceContent(entry.sourceFile), entry.sourceLineNumber, state, getLocale())),
       }, reveal);
     } else {
       renderInbox(container, inboxItems, line => openEditPanel(line, INBOX));
