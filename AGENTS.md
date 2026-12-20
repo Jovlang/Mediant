@@ -39,6 +39,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | `src/agenda/generate.ts` | Range generation from a start date, recurrence expansion with exceptions (bounded to requested range), classification, sorting, overdue and undated-task collection. |
 | `src/dateLabels.ts` | Locale-aware day/month labels for agenda headers and date formatting. Picks the correct array for the active locale (`en`/`nb`/`it`/`de`). Keep display labels centralized here instead of duplicating arrays. |
 | `src/ui/navigation.ts`, `src/ui/documents.ts` | Shared view navigation and the foldable document reader. Reuse parser-owned headings and elements, project heading edit targets from the same snapshot, and render source text inertly. |
+| `src/ui/projects.ts` | Compact project review, filters, action history, local folds and links back to source. Treat fold keys as presentation state only. |
 | `src/ui/render.ts` | Renders calendar days, the deadline overview, and undated lists. Handles settings controls, occurrence chips and notes, and active filter states. |
 | `src/reminders.ts` | Shared reminder selection from bounded agenda occurrences. Vite builds `src/server.ts` into `dist/server/server.js` for reminders and structural refiling. |
 | `src/ui/push.ts`, `public/push-worker.js` | Device subscription management, background notification display and click handling. |
@@ -153,6 +154,7 @@ Vitest covers the parser, agenda, browser, and server. The CLI suite opens local
 - `src/org/__tests__/description.test.ts` — `formatDescriptionLine` formatting: ordinary lines, src-block marker escaping, and leading-comma escaping
 - `src/org/__tests__/drawer.test.ts` — `upsertProperty` / `removeProperty` round-trips (create drawer in correct position, append/update/remove keys, drop empty drawer, idempotent writes)
 - `src/org/__tests__/sourceEdit.test.ts` — block edits, heading status changes, completion and repeater advancement, checkbox toggles, and quick capture
+- `src/org/__tests__/project.test.ts`, `src/agenda/__tests__/projects.test.ts` and `src/__tests__/projects.test.ts` — local designation, direct ownership, review, capture, navigation, completion and moves
 - `src/agenda/__tests__/generate.test.ts` — classification, recurrence, sorting, day-range structure, exception threading onto `AgendaItem`, full integration
 - `src/ui/__tests__/render.test.ts` — DOM structure, agenda sections, badges, tags, checklists, recurrence chips and notes, filters, and settings
 - `src/ui/__tests__/notifications.test.ts` — notification preference, permission handling, and scheduling behavior
@@ -177,7 +179,7 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 
 ## Non-goals (v1)
 
-- Heading hierarchy in the agenda
+- Rendering the document hierarchy in Agenda. Keep rows flat, with a link to the nearest project. Derive membership and subprojects in the agenda layer.
 - Arbitrary property drawers beyond `:PROJECT:` / `:WAITING_FOR:` / `:RRULE:` / `:RRULE-MODE:` / `:SHOW-YEARS:` / `:EXCEPTION-…:` / `:EXCEPTION-NOTE-…:` / `:SERIES-UNTIL:`; habits, clocking, `:STYLE:`, `:CATEGORY:`, effort estimates
 - "This and future" split operations (tracked in SOMEDAY.md)
 - Timezone handling

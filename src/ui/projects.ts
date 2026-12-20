@@ -97,31 +97,49 @@ function key(entry: OrgEntry) {
 
 export function createProjectsView() {
   const changedFolds = new Set<string>();
-  let lastIndex: ProjectIndex | undefined;
+  let projectFiles = new Map<string, string>();
   const header = document.createElement("div");
   header.className = "document-search";
   let attention = false;
 
-  function invalidate(file: string) {
-    for (const { entry } of lastIndex?.projects ?? []) {
-      if (entry.sourceFile !== file) continue;
-      changedFolds.delete(key(entry));
-      changedFolds.delete("history" + key(entry));
+  // A save or filter can replace the rows before the browser dispatches
+  // the queued toggle event. Read the live state while the rows still exist.
+  const folds = new Map<string, { node: HTMLDetailsElement; initial: boolean }>();
+  function rememberFolds() {
+    for (const [id, { node, initial }] of folds) {
+      if (node.open === initial) changedFolds.delete(id);
+      else changedFolds.add(id);
     }
+    folds.clear();
+  }
+
+  function forget(id: string) {
+    changedFolds.delete(id);
+    changedFolds.delete("history" + id);
+  }
+
+  function invalidate(file: string) {
+    rememberFolds();
+    for (const [id, source] of projectFiles) if (source === file) forget(id);
   }
 
   function renderProjects(container: HTMLElement, nav: HTMLElement, index: ProjectIndex,
     controls: Controls, reveal?: OrgEntry) {
-    if (lastIndex && lastIndex !== index) {
-      for (const { entry } of lastIndex.projects) {
-        const current = index.project(entry.sourceFile, entry.sourceLineNumber);
-        if (!current || current.entry.title !== entry.title) {
-          changedFolds.delete(key(entry));
-          changedFolds.delete("history" + key(entry));
-        }
-      }
+    rememberFolds();
+    // State log lines shift later projects. Use outline order for folds only,
+    // keeping all navigation and edits addressed by the latest source line.
+    const positions = new Map<string, number>();
+    const foldIds = new Map<OrgEntry, string>();
+    const files = new Map<string, string>();
+    for (const { entry } of index.projects) {
+      const position = positions.get(entry.sourceFile) ?? 0;
+      positions.set(entry.sourceFile, position + 1);
+      const id = JSON.stringify([entry.sourceFile, position, entry.title]);
+      foldIds.set(entry, id);
+      files.set(id, entry.sourceFile);
     }
-    lastIndex = index;
+    for (const id of projectFiles.keys()) if (!files.has(id)) forget(id);
+    projectFiles = files;
     if (!header.isConnected) container.replaceChildren(header);
     container.querySelector(".view-nav")?.remove();
     container.querySelector(".projects")?.remove();
@@ -143,11 +161,7 @@ export function createProjectsView() {
     function fold(id: string, initial: boolean) {
       const node = document.createElement("details");
       node.open = changedFolds.has(id) ? !initial : initial;
-      node.ontoggle = () => {
-        if (!node.isConnected) return;
-        if (node.open === initial) changedFolds.delete(id);
-        else changedFolds.add(id);
-      };
+      folds.set(id, { node, initial });
       return node;
     }
 
@@ -156,7 +170,8 @@ export function createProjectsView() {
 
     function projectRow(p: Project) {
       const entry = p.entry;
-      const node = fold(key(entry), false);
+      const id = foldIds.get(entry)!;
+      const node = fold(id, false);
       node.className = "project-row";
       node.dataset.project = key(entry);
       const summary = document.createElement("summary");
@@ -176,7 +191,7 @@ export function createProjectsView() {
       const content = document.createElement("div");
       content.className = "project-content";
       if (entry.body) content.append(label(entry.body, "project-description"));
-      const history = fold("history" + key(entry), false);
+      const history = fold("history" + id, false);
       const heading = document.createElement("summary");
       history.append(heading);
       for (const action of p.actions) {
@@ -215,6 +230,7 @@ export function createProjectsView() {
       const words = header.querySelector("input")?.value.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       const matches = (attention ? index.needsAttention : index.projects)
         .filter(p => words.every(word => name(p.entry).toLowerCase().includes(word)));
+      rememberFolds();
       rows.replaceChildren();
       if (!matches.length) rows.textContent = t(index.projects.length ? "noMatches" : "noProjects");
       for (const [state, title] of groups) {
@@ -222,7 +238,10 @@ export function createProjectsView() {
         if (!members.length) continue;
         const group = fold(state, state !== "completed" && state !== "cancelled");
         group.className = "project-group";
-        if (words.length || attention) group.open = true;
+        if (words.length || attention) {
+          group.open = true;
+          folds.delete(state); // Temporary expansion while filtering.
+        }
         const heading = document.createElement("summary");
         heading.textContent = t(title) + " · " + members.length;
         group.append(heading);
@@ -232,7 +251,6 @@ export function createProjectsView() {
           group.append(row);
           if (project.entry === target) {
             group.open = row.open = true;
-            changedFolds.add(key(target));
             const summary = row.querySelector("summary")!;
             summary.focus();
             summary.scrollIntoView?.({ block: "center" });
@@ -242,5 +260,5 @@ export function createProjectsView() {
     }
     update(reveal);
   }
-  return { render: renderProjects, invalidate };
+  return { render: renderProjects, invalidate, rememberFolds };
 }

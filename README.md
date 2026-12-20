@@ -408,6 +408,16 @@ You can also create a project directly in Org. Each action belongs to its neares
 
 Select the project name beside an agenda item to open its project. Select the action's status to complete or reopen it, or **Make next** to promote a Todo. Completing the last action leaves the outcome open for review. **Complete project** changes the outcome independently of its children.
 
+During review, look at the reason beside the count. Two projects with zero actions can call for different decisions.
+
+| Project | What you see | What to do |
+|---|---|---|
+| Waiting for a response, with no actions | Waiting and the contact name, if recorded | Follow up from Waiting when appropriate. |
+| Active, with no recorded work | No actions | Define a first action. |
+| Active, with only closed work | Review outcome | Complete the project or add the next step. |
+
+**No next action** means there is work to consider. For example, an outstanding Todo alongside a wait still warrants review. Choose **Make next** when the action is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
+
 A future scheduled start defers the project until that day. Waiting, Someday, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 
 ### Documents

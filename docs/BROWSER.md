@@ -12,6 +12,16 @@ Drafts live in IndexedDB on this browser and device. They can include private te
 
 Mediant writes after a short pause, during sustained typing and when a page is hidden. An abrupt shutdown can interrupt the last write. If browser storage fails, a warning appears and drafts remain available only while the page stays open.
 
+## Project review
+
+Press `4` to open Projects. Use Tab to reach a project and Enter to expand it. Expand **Done** to inspect completed or cancelled actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
+
+The count includes open Next, Todo, Waiting and Someday actions, even when dated. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
+
+Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **Documents** in an expanded project opens its source heading. Returning with `4` restores the project overview. External edits can invalidate these return positions.
+
+When a project has open work, Mediant asks for confirmation before closing it. Reopening a completed project restores Todo. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
+
 ## Interrupted moves
 
 Mediant checks both documents before refiling. It saves the destination before removing the original. No filesystem operation can replace two independent files atomically. A lost reply can also leave a successful move unacknowledged. Reload and check both documents before retrying.

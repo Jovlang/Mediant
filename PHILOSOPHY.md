@@ -40,6 +40,8 @@ Mediant should infer state from the information people have already provided. Ca
 
 The Inbox illustrates this principle. A top-level heading in `inbox.org` appears there while it has no project designation, task state, active timestamp or planning date. Removing the last of these properties brings it back. Filing the heading elsewhere keeps it out. The document already tells us everything we need without a separate processing flag.
 
+A project can stay in the same file as the thought that started it. Once the outcome is clear, it belongs in Projects. When its last action is complete, the outline gives Mediant enough information to ask whether the outcome has been achieved.
+
 ## 4. Documents before task objects
 
 Life is not composed exclusively of discrete, actionable tasks.

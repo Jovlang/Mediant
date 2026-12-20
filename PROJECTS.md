@@ -1,6 +1,6 @@
 # Projects in Mediant
 
-Phases 1–4 implemented · Phases 5–6 planned
+Phases 1–5 complete · Phase 6 proposed
 
 [Outcomes outlive their actions](PHILOSOPHY.md#13-outcomes-outlive-their-actions) is the central invariant. Completing the last action brings the outcome back for review. Only the user can decide that the project is done.
 
@@ -177,6 +177,12 @@ Switching on Project adapts the shared panel in place. Preserve unsaved values a
 - Exercise assignment, reassignment, creation of a subproject and editing a waiting project's dates without opening Documents or browsing a file tree. Verify the same edits in the underlying Org subtree.
 
 ### 5. Verify and document the first release
+
+Verified the worked example in Chrome at 390 and 1280 pixels using keyboard navigation and a local date of 12 January 2027. Both runs used a temporary CLI directory. The wide run also replaced the Inbox text externally while it was open. Each run preserved unrelated text, including CRLF and trailing spaces. Review produced no source writes.
+
+Emacs 30.2 with Org 9.7.11 read the saved project designations and both kitchen planning dates through `org-entry-get`. Regression tests cover immediate filter changes and later subprojects shifting when a state log is inserted.
+
+Repeat these checks before release.
 
 - Run `npm test`, `npx tsc --noEmit` and `npm run build`. Exercise the worked example on narrow and wide screens and with keyboard alone. Open the saved file in Emacs and verify property placement and intact planning lines.
 - Walk through Inbox clarification → project → first action → completion → review → explicit outcome completion → reopen. Repeat with an externally edited source. Compare saved bytes around unrelated headings and confirm that no review operation writes to disk.

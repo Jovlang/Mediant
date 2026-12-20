@@ -127,6 +127,24 @@ Mediant stores recurrence exceptions and series end dates as ordinary Org proper
 
 When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compatible property position: immediately after the heading and any planning lines, before body text or standalone active timestamp lines. The parser still reads Mediant extension keys from any `:PROPERTIES:` drawer inside an entry so older files continue to work, but new writes should preserve compatibility with Org's property APIs.
 
+### Projects
+
+A single `:PROJECT: t` in a closed PROPERTIES drawer marks the heading as an outcome. Mediant ignores case and surrounding whitespace. A missing key or `nil` leaves the heading unmarked. Duplicate keys and unknown values also leave it unmarked. Resolve conflicting values or an unfinished drawer before toggling the property. Other properties and unrelated text stay in place.
+
+```org
+* TODO Kitchen ready for use
+SCHEDULED: <2027-01-11 Mon> DEADLINE: <2027-03-01 Mon>
+:PROPERTIES:
+:PROJECT: t
+:END:
+** Measurements
+*** NEXT Measure the alcove
+```
+
+The designation is local. Each action belongs to the nearest project above it, including through ordinary sections such as Measurements. A nested project owns its own actions. Moving a subtree in Emacs changes membership on reload. No project IDs, action counts or review flags are stored. A tag named `:project:` has ordinary tag semantics.
+
+The heading keeps its own keyword and dates. A project without a keyword appears as active. An explicit `NEXT` on the project does not supply a next action for it. See [Projects](README.md#projects) for the review workflow.
+
 ### Advanced task recurrence
 
 ```org
@@ -251,7 +269,6 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- A single `:PROJECT: t` in a closed PROPERTIES drawer designates that heading alone. Case and surrounding whitespace are ignored. Missing, duplicate, unknown and `nil` values leave the heading unmarked. The nearest designated ancestor supplies project context. See [Projects](README.md#projects) for review and agenda behaviour.
 - All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `PROJECT`, `WAITING_FOR`, `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.

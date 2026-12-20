@@ -3467,6 +3467,7 @@ function renderSourceAgenda(): void {
 function navigateView(view: View, reveal?: OrgEntry): void {
   if (activeView === view) return;
   const previous = activeView;
+  if (previous === "projects") projectView.rememberFolds();
   activeView = view;
   const container = document.getElementById("agenda")!;
   container.replaceChildren();

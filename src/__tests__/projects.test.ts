@@ -284,3 +284,28 @@ it("disambiguates nested projects by parent and excludes ordinary headings in pr
   cancel();
   await vi.waitFor(() => expect(main()).toContain("* South\n" + marker + "\n** Setup\n" + marker + "\n*** TODO Book\n* Setup"));
 });
+
+it("retains open rows across immediate review changes and restores temporarily expanded groups", async () => {
+  await load(["* TODO Launch", marker, "** TODO Send", "* WAITING Reply", marker].join("\n"));
+  click(".projects-link");
+  const group = el(".project-group") as HTMLDetailsElement;
+  const row = el(".project-row") as HTMLDetailsElement;
+  row.open = true;
+  group.open = false;
+  click(".project-filter");
+  expect(el(".project-group[open] .project-row[open]")).toBeTruthy();
+  click(".project-filter");
+  expect(el(".project-group").hasAttribute("open")).toBe(false);
+  expect(el(".project-row").hasAttribute("open")).toBe(true);
+});
+
+it("keeps later subprojects open when an earlier action inserts a state log", async () => {
+  await load(["* TODO Kitchen", marker, "** NEXT Measure", "** TODO Wiring", marker, "*** NEXT Book"].join("\n"));
+  click(".projects-link");
+  for (const summary of all(".project-row > summary")) summary.click();
+  click(".project-toggle");
+  await vi.waitFor(() => expect(main()).toContain("** DONE Measure"));
+  expect(all(".project-row[open]")).toHaveLength(2);
+  all(".project-toggle").at(-1)!.click();
+  await vi.waitFor(() => expect(main()).toContain("*** DONE Book"));
+});
