@@ -54,18 +54,22 @@ function dates(entry: OrgEntry) {
 
 function reason(p: Project) {
   switch (p.review?.reason) {
-    case "next": return t("taskStateNext") + " · " + p.nextCount;
+    case "next": return p.nextCount === 1 ? t("oneNextAction") : t("nextActionCount", { n: p.nextCount });
     case "no-next": return t("noNext");
     case "empty": return t("noActions");
     case "review-outcome": return t("reviewOutcome");
     case "subprojects": return t("subprojects") + " · " + p.subprojects.length;
     case "scheduled": return t("scheduled") + " " + dateLabel(new Date(p.earliestStart + "T00:00:00"));
-    case "waiting": return t("taskStateWaiting");
+    case "waiting": return p.waiting.some(a => a.waitingFor) ? undefined : t("taskStateWaiting");
   }
 }
 
 function count(p: Project) {
-  return p.openCount === 1 ? t("oneAction") : t("actionCount", { n: p.openCount });
+  const n = p.openCount - p.somedayCount;
+  const actions = n === 1 ? t("oneAction") : t("actionCount", { n });
+  if (!p.somedayCount) return actions;
+  const possibilities = p.somedayCount === 1 ? t("onePossibility") : t("possibilityCount", { n: p.somedayCount });
+  return actions + " · " + possibilities;
 }
 
 export function agendaProjectLink(index: ProjectIndex, entry: OrgEntry, title: HTMLElement,
@@ -272,9 +276,10 @@ export function createProjectsView() {
           event.stopPropagation();
         }
       };
-      const names = p.waiting.map(a => a.waitingFor).filter(Boolean);
-      const extra = [entry.customStatus, entry.todo === "WAITING" && entry.waitingFor,
-        ...new Set(names), ...dates(entry), p.owner && name(p.owner)];
+      const names = new Set([entry.todo === "WAITING" && entry.waitingFor,
+        ...p.waiting.map(a => a.waitingFor)].filter(Boolean));
+      const waiting = names.size ? t("waitingFor") + " " + [...names].join(", ") : null;
+      const extra = [entry.customStatus, waiting, ...dates(entry), p.owner && name(p.owner)];
       if (titleCounts.get(name(entry))! > 1) extra.push(entry.sourceFile || t("documentLabel"));
       if (p.blockedBy) {
         const blocker = index.project(p.blockedBy.sourceFile, p.blockedBy.sourceLineNumber)!;

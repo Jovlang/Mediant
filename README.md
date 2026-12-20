@@ -389,7 +389,7 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 ### Projects
 
-Open **Projects** with **4**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The counter includes open actions such as waits and future work. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
+Open **Projects** with **4**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. Someday items appear separately as possibilities. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
 
 Choose **New project** to start with a Todo outcome. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
 

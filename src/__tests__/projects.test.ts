@@ -44,7 +44,7 @@ it("keeps a waiting outcome visible and reviews Partitura independently of its h
   expect(all(".project-row[open]")).toHaveLength(0);
   expect(all(".project-count").map(e => e.textContent)).toEqual(["0 actions", "0 actions"]);
   expect(all(".project-title").map(e => e.textContent)).toEqual(["Partitura", "Foretak"]);
-  expect(el(".projects").textContent).toContain("Brønnøysundregisteret");
+  expect(el(".projects").textContent).toContain("Waiting for Brønnøysundregisteret");
   expect(el(".project-filter").textContent).toContain("1");
   click(".project-filter");
   expect(all(".project-row")).toHaveLength(1);
@@ -118,7 +118,7 @@ it("refreshes project availability at local midnight independently of the agenda
     vi.setSystemTime(new Date(2027, 0, 12));
     document.dispatchEvent(new Event("visibilitychange"));
     expect(el(".project-group > summary").textContent).toContain("Active");
-    expect(el(".project-row > summary").textContent).toContain("Next");
+    expect(el(".project-row > summary").textContent).toContain("1 next action");
   } finally {
     vi.useRealTimers();
   }
@@ -362,6 +362,9 @@ it("groups project actions by status without reordering the source", async () =>
   click(".project-row > summary");
   const headings = () => all(".project-content h3").map(e => e.textContent);
   const titles = () => all(".project-content section .project-edit").map(e => e.textContent);
+  const summary = () => el(".project-summary-meta").textContent;
+  expect(summary()).toContain("1 next action");
+  expect(summary()).toContain("Waiting for Ada");
   expect(headings()).toEqual(["Next", "Todo", "Waiting", "Someday"]);
   expect(titles()).toEqual(["Book", "Pack", "Reply", "Visit", "Hike"]);
   expect(el(".project-action .project-meta").textContent).toBe("Ada");
@@ -373,6 +376,7 @@ it("groups project actions by status without reordering the source", async () =>
   status.dispatchEvent(new Event("change", { bubbles: true }));
   expect(headings()).toEqual(["Next", "Waiting", "Someday"]);
   expect(titles()).toEqual(["Pack", "Book", "Reply", "Visit", "Hike"]);
-  expect(el(".project-count").textContent).toBe("5 actions");
+  expect(el(".project-count").textContent).toBe("3 actions · 2 possibilities");
+  expect(summary()).toContain("2 next actions");
   await vi.waitFor(() => expect(main()).toBe(source.replace("TODO Pack", "NEXT Pack")));
 });
