@@ -4,6 +4,14 @@ Implementation plan · Proposed behaviour · No runtime changes yet
 
 [Outcomes outlive their actions](PHILOSOPHY.md#13-outcomes-outlive-their-actions) is the central invariant. Completing the last action brings the outcome back for review. Only the user can decide that the project is done.
 
+## Can I see which projects need my attention?
+
+Use Everdo as the primary reference for project semantics, information density and workflow. Preserve Mediant's existing visual language and document-first architecture.
+
+A project should be as easy to create, inspect, organise and review as it is in Everdo. Its underlying representation should remain an ordinary, independently editable Org subtree.
+
+The user should never have to navigate the document hierarchy to perform routine project management.
+
 ## Decisions and scope
 
 - A project is a task representing an outcome. A local `:PROJECT: t` property distinguishes it from an action. It has its own status, scheduled start, deadline, waiting information and completion control.
@@ -71,11 +79,40 @@ Build the project index from all visible parsed entries before filtering, date e
 
 - Each project appears once in the overview. Show its parent path for context. In detail link to immediate subprojects separately. Count a child's actions only in that child. An ordinary task can itself have task descendants. Each counts independently.
 - Keep notes, checklists and statusless events accessible as supporting material. Only non-project headings with recognised task keywords count as actions. A checkbox never supplies a next action.
-- An action is available for ordinary undated lists only when all enclosing projects are active and started. Apply existing list rules after that check. Keep suspended work visible inside Projects and Documents. Show the enclosing reason on affected subprojects and omit them from active review. Treat unknown custom states conservatively by leaving descendant availability unchanged.
-- Keep project outcomes out of the general Tasks groups, including NEXT and TODO. Preserve the dedicated Waiting and Someday appearances described above for eligible outcomes. Apply the ancestor check to those appearances too.
+- Apart from Waiting, an action is available for ordinary undated lists only when all enclosing projects are active and started. Apply existing list rules after that check. Keep suspended work visible inside Projects and Documents. Show the enclosing reason on affected subprojects and omit them from active review. Treat unknown custom states conservatively by leaving descendant availability unchanged.
+- Keep project outcomes out of the general Tasks groups, including NEXT and TODO. Preserve the dedicated Waiting and Someday appearances described above for eligible outcomes. Show every WAITING heading once in Waiting, even under a suspended project. Keep the ancestor check for Someday.
 - Continue projecting each descendant's calendar events, planning dates, overdue items, deadlines and reminders independently, even under a closed project. Show project context so users can resolve remaining commitments. Never silence a reminder through an agenda filter.
 - Exclude a designated level-one project in inbox.org from Inbox and its count. Preserve the complete subtree of an otherwise eligible Inbox root, including any nested project.
 - Tags, priority and waiting names follow existing rules. Only tags already inherited through Org flow down the outline.
+
+## What the action count means
+
+Show the number of open actions beside each project, including zero. Count NEXT, TODO, WAITING and SOMEDAY headings owned by that project, including scheduled work. Count each heading once regardless of calendar occurrences. Exclude the outcome itself, subprojects, their actions, checkboxes and closed work. Use the same count wherever the project appears. Keep the number of available next actions separate.
+
+Two projects with **0 actions** illustrate why the review reason matters.
+
+```org
+* WAITING Foretak
+:PROPERTIES:
+:PROJECT: t
+:WAITING_FOR: Brønnøysundregisteret
+:END:
+
+* TODO Partitura
+:PROPERTIES:
+:PROJECT: t
+:END:
+** DONE Audio-synced page turns
+```
+
+- **Foretak** appears under Waiting in Projects and alongside ordinary waits in Agenda. Show Brønnøysundregisteret and support the same name filter and grouping as any other wait. Adding a start or deadline gives the outcome its own dated appearance. Zero actions alone gives no reason to flag this wait.
+- **Partitura** remains active. Show **Review outcome** in the collapsed row and include it in **Needs attention**. Expanding the row reveals a Done section with the completed action, even when Agenda hides completed items. Offer **Add action** and **Complete project** here. Opening the row changes nothing in the document.
+
+### Elapsed waiting time
+
+The example records who owes a response. It contains no evidence of when the wait began. Leave the duration blank in that case. Never infer it from a scheduled date, deadline, file modification time or first browser visit.
+
+Consider an optional local `:WAITING_SINCE: YYYY-MM-DD` for both actions and projects in a separate persistence decision. With a known start yesterday, show one day using local calendar days. Before enabling writes, specify how entering, leaving and re-entering Waiting affects the date, including changes made in Emacs. Phase 1 introduces only PROJECT.
 
 ## Weekly review
 
@@ -99,12 +136,16 @@ Treat active, upcoming and waiting subprojects as committed. Include Someday sub
 ## Interaction design
 
 1. **Find projects.** Add Projects between Inbox and Documents. Retain shortcuts 1–3 and assign 4 to Projects. Use shared navigation, keyboard focus, mobile layout and translated labels. Show Active first, followed by Upcoming, Waiting, Someday, Completed and Cancelled. Show custom states in a separate group. Collapse closed groups initially. Keep filename and outline order within groups.
-2. **Review.** Show title, parent context, review summary and relevant dates. Offer Needs attention and title search, with a clear empty state. Expand a row in place. Show the description, actions in outline order with state and dates, subproject links and a link to the heading in Documents. Allow completed work to be revealed. Preserve search, scroll and focus on return.
+2. **Review.** Put **Needs attention** and its count above compact rows. Show title, open action count, review reason, relevant dates and waiting name without expansion. Keep several projects open together. Use existing list typography and spacing. Avoid large cards and progress charts. Offer Needs attention and title search, with a clear empty state. Expand a row in place. Show the description, actions in outline order with state and dates, subproject links and a link to the heading in Documents. Allow completed work to be revealed. Preserve search, scroll and focus on return.
 3. **Act.** Use existing completion and edit controls for actions. Keep outcome completion separate and clearly labelled. Offer **Make next** for a TODO as an explicit status edit. Updating an action refreshes the summary immediately.
 4. **Capture.** New project opens the shared editor with Project enabled and TODO selected. Keep the normal Inbox root destination unless changed. Add action from a project presets its location and offers NEXT or TODO, defaulting to TODO. Keep global Write unchanged. Preserve the selected project for repeated captures from its detail view. Reset to global defaults when leaving that flow.
 5. **Clarify.** Enable Project on an existing heading in place. Preserve an existing state, including custom keywords. Offer TODO for a heading without a state and make the proposed change visible. Disable Project to remove only the property. Keep checklist conversion outside this release.
-6. **File.** Offer projects in the existing Location picker with filename and ancestor path to distinguish duplicates. Selecting a destination for an existing heading still requires **Move**. Exclude self and descendants. Moving to a location outside the project removes membership. Preserve intermediate structure unless the user explicitly moves it.
+6. **File.** Offer a searchable **Belongs to project** field by name backed by the existing Location picker and move operation. Show parent project names for duplicate titles and source context only when still ambiguous. Keep Location available for precise placement. Selecting a destination for an existing heading still requires **Move**. Exclude self and descendants. Moving to a location outside the project removes membership. Preserve intermediate structure unless the user explicitly moves it.
 7. **Work in Agenda.** Show a compact, accessible link to the nearest project on action and event rows, including Waiting, deadlines and overdue. A project outcome links to its own detail. Keep the title's existing edit behaviour. Defer a separate agenda project filter until the core workflow is tested.
+
+### One editor, independent choices
+
+Switching on Project adapts the shared panel in place. Preserve unsaved values and keep title, description and tags editable. Label the scheduled date **Start** and keep **Deadline** independent. Show the waiting-for field when Waiting is selected. Derive Upcoming from the start date so a waiting project can also have a start and a deadline. In phase 6 add a separate execution choice for explicit, parallel or sequential actions. Changing execution must leave dates and lifecycle intact.
 
 ## Implementation sequence and acceptance tests
 
@@ -125,12 +166,15 @@ Treat active, upcoming and waiting subprojects as committed. Include Someday sub
 - Wire the index into `src/main.ts` from the same pending source snapshot as the agenda. Rebuild after local edits, moves, external reloads and day rollover. Keep the date collectors and reminder selection independent of project list visibility.
 - Update Inbox and undated collection in `src/agenda/generate.ts`. Add `src/ui/projects.ts`, extend `src/ui/navigation.ts` and `src/ui/render.ts`, and add styles and strings in `src/ui/style.css` and `src/i18n.ts`. Reuse date labels and locale support for English, Norwegian, Italian and German.
 - Test counts, group ordering, keyboard navigation, accessible controls, inert source text, project links, search and filter independence. Check that suspended children retain calendar and reminder behaviour and that a project deadline appears only where configured.
+- Test Foretak and Partitura together. With both collapsed, verify zero actions on both rows and exactly one project needing attention. Reopen the completed action as TODO and verify the count becomes one and the reason becomes **No next action**. Make it NEXT and verify the attention count drops to zero.
+- Test the link from **Pakk alt** to **Juleferie**. One activation reveals and focuses the correct expanded project even if a previous search hid it. Returning restores the agenda range, filters, scroll and focus. Exercise duplicate project names in different files.
 
 ### 4. Edit, capture and move safely
 
 - Extend the shared form, new-heading writer and `src/ui/drafts.ts` draft data. Older drafts default to ordinary capture. Preserve project intent and destination across recovery. If the destination cannot be verified after a source change, require reselection. Never silently file under another heading at the same line.
 - Reuse `src/ui/destinationPicker.ts`, existing structural refiling and per-file queues. Resolve selection against the updated snapshot after a move. Clear stale detail targets on ambiguous external changes. Keep fold and selection state local to the page.
 - Test creation, conversion, removal, repeated capture, cancellation, closing with open work, explicit reopening and same-file and cross-file moves. Cover static storage, single-file plus Inbox and directory mode, pending edits, SSE reload, version conflicts and draft recovery. No new endpoint, source format migration or project database is expected.
+- Exercise assignment, reassignment, creation of a subproject and editing a waiting project's dates without opening Documents or browsing a file tree. Verify the same edits in the underlying Org subtree.
 
 ### 5. Verify and document the first release
 
