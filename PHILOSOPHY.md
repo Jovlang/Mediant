@@ -1,6 +1,16 @@
 # Mediant — Philosophy
 
+**Mediant makes it effortless to express precise intentions.**
+
 Mediant is an orientation tool first. Its purpose is to help you understand what matters now, trust that nothing important has been forgotten, and get on with your life.
+
+The same idea can be a commitment, a possibility or an enduring interest. Only you can decide what it means to you.
+
+- **The person** thinks precisely about what they intend.
+- **The information model** represents that intention precisely.
+- **The interface** makes it effortless to express.
+
+Each has its own responsibility. None should have to compensate for shortcomings in the others.
 
 ## 1. Orientation, not engagement
 
@@ -168,11 +178,19 @@ Users should be able to discover additional capabilities as their needs develop,
 
 **Sophistication in the information model creates no obligation to tolerate complexity in the interface.**
 
+There are two fundamentally different ways to simplify software. Semantic simplification removes distinctions from the information model. Interaction simplification makes those distinctions easier to express.
+
+Mediant primarily pursues the latter.
+
+**Simplicity is the absence of unnecessary friction, not the absence of meaningful distinctions.**
+
 ## A test for design decisions
 
 Before adding or changing something, ask:
 
 - What concrete problem does this solve?
+- What meaningful distinction would a new abstraction let someone express?
+- What would become harder or impossible to express after a simplification?
 - Does it improve orientation, reduce friction or protect the user's information?
 - Does it introduce new decisions, obligations or distractions?
 - Could someone use it without knowing Org syntax or the internal data model?
