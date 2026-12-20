@@ -3,6 +3,7 @@ import type { Destination } from "./inbox.ts";
 import { searchTerms } from "./documentSearch.ts";
 
 export interface Target extends Destination {
+  project?: boolean;
   title: string;
   context: string;
   ancestor: number | null;
@@ -30,7 +31,7 @@ export function createDestinationPicker(onChange: () => void) {
   const label = document.createElement("label");
   label.className = "add-label";
   label.textContent = t("moveTo");
-  const trigger = button("", t("moveTo"), open);
+  const trigger = button("", t("moveTo"), () => show(!!selected?.project));
   trigger.id = label.htmlFor = "inbox-destination";
   trigger.className = "add-input";
   trigger.setAttribute("aria-haspopup", "dialog");
@@ -52,8 +53,9 @@ export function createDestinationPicker(onChange: () => void) {
   const list = document.createElement("div");
   list.className = "destination-results";
   dialog.append(header, list, announcement);
-  container.append(label, trigger, dialog);
+  container.append(label, trigger);
 
+  let projectsOnly = false;
   let targets: Target[] = [];
   let preferred = "";
   let selected: Target | undefined;
@@ -65,13 +67,26 @@ export function createDestinationPicker(onChange: () => void) {
   const children = new Map<number | null, Target[]>();
   let index: { target: Target; title: string; context: string }[] = [];
 
+  const projectContexts = new Map<Target, string>();
   function display(target?: Target) {
     selected = target;
-    trigger.textContent = target ? target.title + " · " + target.context : t("selectLocation");
-    trigger.setAttribute("aria-label", t("moveTo") + " · " + trigger.textContent);
+    label.textContent = t(target?.project ? "belongsTo" : "moveTo");
+    trigger.textContent = target
+      ? [target.title, projectContexts.get(target) ?? target.context].filter(Boolean).join(" · ")
+      : t("selectLocation");
+    trigger.setAttribute("aria-label", label.textContent + " · " + trigger.textContent);
   }
 
   function open() {
+    show(false);
+  }
+
+  function show(onlyProjects: boolean) {
+    projectsOnly = onlyProjects;
+    const prompt = t(projectsOnly ? "belongsTo" : "searchLocations");
+    dialog.setAttribute("aria-label", projectsOnly ? prompt : t("moveTo"));
+    input.placeholder = prompt;
+    input.setAttribute("aria-label", prompt);
     children.clear();
     ids.clear();
     index = targets.map((target, id) => {
@@ -81,6 +96,7 @@ export function createDestinationPicker(onChange: () => void) {
       children.set(target.ancestor, group);
       return { target, title: target.title.toLowerCase(), context: target.parent === null ? "" : target.context.toLowerCase() };
     });
+    if (projectsOnly) index = index.filter(item => item.target.project);
     dialog.showModal();
     browse(null);
   }
@@ -100,8 +116,8 @@ export function createDestinationPicker(onChange: () => void) {
   function choose(target: Target) {
     recent = [target, ...recent.filter(r => r.file !== target.file || r.parent !== target.parent)].slice(0, 5);
     display(target);
-    close();
     onChange();
+    close();
   }
 
   function update() {
@@ -118,6 +134,8 @@ export function createDestinationPicker(onChange: () => void) {
         if (Number.isFinite(score)) hits.push({ target, score });
       }
       results = hits.sort((a, b) => a.score - b.score).map(hit => hit.target);
+    } else if (projectsOnly) {
+      results = index.map(item => item.target);
     } else if (branch !== null) {
       results = children.get(branch) ?? [];
     } else {
@@ -143,14 +161,17 @@ export function createDestinationPicker(onChange: () => void) {
     const start = list.childElementCount;
     for (const target of results.slice(start, start + 50)) {
       const row = document.createElement("div");
-      const pick = button(target.title, target.title + " · " + target.context, () => choose(target));
+      const detail = projectsOnly ? projectContexts.get(target) : target.context;
+      const pick = button(target.title, [target.title, detail].filter(Boolean).join(" · "), () => choose(target));
       pick.className = "destination-choice";
       const context = document.createElement("small");
-      context.textContent = target.context;
-      pick.append(context);
+      if (detail) {
+        context.textContent = detail;
+        pick.append(context);
+      }
       row.append(pick);
       const id = ids.get(target)!;
-      if (children.has(id)) row.append(button("›", t("browse") + " " + target.title, () => browse(id)));
+      if (!projectsOnly && children.has(id)) row.append(button("›", t("browse") + " " + target.title, () => browse(id)));
       list.append(row);
     }
   }
@@ -187,7 +208,7 @@ export function createDestinationPicker(onChange: () => void) {
   };
 
   return {
-    container, trigger, open, display,
+    container, dialog, trigger, open, display, isProject: () => !!selected?.project, openProjects: () => show(true),
     selected(): Destination | undefined {
       if (!selected) return;
       const { file, parent, label } = selected;
@@ -199,6 +220,30 @@ export function createDestinationPicker(onChange: () => void) {
     reset(items: Target[], file: string, saved?: Destination) {
       if (dialog.open) dialog.close();
       targets = items;
+      projectContexts.clear();
+      // Prefer a parent project name before showing document context.
+      const parents: string[] = [];
+      const count = new Map<string, number>();
+      const names = new Map<string, number>();
+      const paths = new Map<string, number>();
+      for (const item of items) {
+        const parent = item.ancestor;
+        const owner = parent === null ? "" : items[parent].project ? items[parent].title : parents[parent];
+        parents.push(owner);
+        if (!item.project) continue;
+        const pair = JSON.stringify([owner, item.title]);
+        count.set(pair, (count.get(pair) ?? 0) + 1);
+        names.set(item.title, (names.get(item.title) ?? 0) + 1);
+        paths.set(item.label, (paths.get(item.label) ?? 0) + 1);
+      }
+      for (const [i, item] of items.entries()) {
+        if (!item.project) continue;
+        const owner = parents[i];
+        const distinct = owner && count.get(JSON.stringify([owner, item.title])) === 1;
+        let detail = names.get(item.title) === 1 ? "" : distinct ? owner : item.context;
+        if (paths.get(item.label)! > 1) detail += " · " + item.parent;
+        projectContexts.set(item, detail);
+      }
       preferred = file;
       display(items.find(item => saved
         ? item.file === saved.file && item.parent === saved.parent && item.label === saved.label

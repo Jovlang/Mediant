@@ -477,12 +477,14 @@ const server = http.createServer(async (req, res) => {
 
       if (refile) {
         const sourceVersion = payload.sourceVersion ?? payload.inboxVersion;
-        if (file === inboxPath || typeof sourceVersion !== "string") {
+        if ((file === inboxPath && payload.action?.kind !== "move") || typeof sourceVersion !== "string") {
           res.writeHead(400).end("invalid refile");
           return;
         }
         let sourceFile = inboxPath;
-        if (payload.sourcePath !== undefined && payload.sourcePath !== "inbox.org") {
+        if (!directoryMode && payload.sourcePath === "" && file === inboxPath) {
+          sourceFile = targetPath;
+        } else if (payload.sourcePath !== undefined && payload.sourcePath !== "inbox.org") {
           const name = payload.sourcePath;
           if (!directoryMode || typeof name !== "string" || !name.endsWith(".org") ||
               path.basename(name) !== name || name.includes("\0") || payload.action?.kind !== "move") {

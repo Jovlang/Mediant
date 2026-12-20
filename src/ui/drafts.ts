@@ -1,5 +1,9 @@
 // Keep the database open while editing. A pagehide flush must be able to
 // start a transaction immediately, without waiting for a timer or a fetch.
+// Heading line numbers are meaningful only in the snapshot that supplied
+// them. Pending edits and static documents have no server digest yet.
+export type DestinationSnapshot = { version: string } | { content: string };
+
 export interface DraftRecord {
   id: string;
   scope: string;

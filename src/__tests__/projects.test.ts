@@ -154,3 +154,133 @@ it("confirms closing a project separately and preserves its children's states", 
     confirm.mockRestore();
   }
 });
+
+function field(id: string, value: string) {
+  const node = el("#add-" + id) as HTMLInputElement;
+  node.value = value;
+  node.dispatchEvent(new Event(node.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+}
+function enter(title: string) {
+  field("title", title);
+  el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+}
+function cancel() {
+  el(".add-panel").dispatchEvent(new Event("cancel", { cancelable: true }));
+}
+const inbox = () => localStorage.getItem("mediant-inbox.org");
+const main = () => localStorage.getItem("mediant-org-source");
+
+it("creates projects, repeats actions under the same Inbox project and resets global Write", async () => {
+  await load("");
+  click(".projects-link");
+  click(".project-new");
+  expect((el("#add-project") as HTMLInputElement).checked).toBe(true);
+  enter("Kitchen");
+  cancel();
+  await vi.waitFor(() => expect(inbox()).toContain("* TODO Kitchen\n" + marker));
+  click(".project-row > summary");
+  click(".project-add-action");
+  expect(el("#inbox-destination").textContent).toContain("Kitchen");
+  enter("NEXT Measure");
+  enter("Paint");
+  cancel();
+  await vi.waitFor(() => expect(inbox()).toContain("** NEXT Measure\n** TODO Paint"));
+  click(".project-add-child");
+  enter("Wiring");
+  cancel();
+  await vi.waitFor(() => expect(inbox()).toContain("** TODO Wiring\n" + marker));
+  expect(all(".project-title").map(e => e.textContent)).toEqual(["Kitchen", "Wiring"]);
+  click(".inbox-capture");
+  enter("Loose note");
+  cancel();
+  await vi.waitFor(() => expect(inbox()).toContain("\n* Loose note"));
+});
+
+it("converts in place and preserves the wait, dates and descendants on removal", async () => {
+  await load("* WAITING Foretak\n:PROPERTIES:\n:WAITING_FOR: Ada\n:ID: keep\n:END:\n** Notes\n");
+  click(".item-title");
+  click("#add-project");
+  field("sched", "11/01/2027");
+  field("dead", "15/01/2027");
+  await vi.waitFor(() => expect(main()).toContain(":ID: keep\n:PROJECT: t"));
+  expect(el('label[for="add-sched"]').textContent).toBe("Start");
+  click("#add-project");
+  cancel();
+  await vi.waitFor(() => expect(main()).not.toContain(":PROJECT:"));
+  expect(main()).toContain("* WAITING Foretak");
+  expect(main()).toContain("SCHEDULED: <2027-01-11 Mon>");
+  expect(main()).toContain("DEADLINE: <2027-01-15 Fri>");
+  expect(main()).toContain(":WAITING_FOR: Ada\n:ID: keep\n:END:\n** Notes\n");
+});
+
+it("requires Move, excludes the edited subtree and reassigns with children across files", async () => {
+  localStorage.setItem("mediant-inbox.org", "* TODO Other\n" + marker + "\n");
+  await load(["* TODO Work", "** TODO Nested", marker, "* TODO Kitchen", marker, ""].join("\n"));
+  const select = (name: string) => {
+    click(".item-title");
+    click(".summon-project");
+    expect(all(".destination-choice").map(e => e.firstChild?.textContent)).not.toContain("Nested");
+    field("destination-search", name);
+    click(".destination-choice");
+  };
+  select("Kitchen");
+  cancel();
+  expect(main()).toMatch(/^\* TODO Work/);
+  select("Kitchen");
+  click(".inbox-file");
+  await vi.waitFor(() => expect(main()).toContain("** TODO Work\n*** TODO Nested"));
+  await vi.waitFor(() => expect(document.body.inert).toBe(false));
+  select("Other");
+  click(".inbox-file");
+  await vi.waitFor(() => expect(inbox()).toContain("** TODO Work\n*** TODO Nested"));
+  expect(main()).not.toContain("Work");
+});
+
+it("protects conflicting project values and allows ordinary title edits", async () => {
+  await load("* TODO First\n:PROPERTIES:\n:PROJECT: maybe\n:END:\n");
+  click(".item-title");
+  expect((el("#add-project") as HTMLInputElement).disabled).toBe(true);
+  field("title", "Second");
+  await vi.waitFor(() => expect(main()).toContain("* TODO Second\n:PROPERTIES:\n:PROJECT: maybe"));
+});
+
+it("reveals the new parent after a same-file move shifts its line", async () => {
+  await load(["* TODO First", marker, "** NEXT Reassign", "*** Note", "* TODO Second", marker].join("\n"));
+  click(".projects-link");
+  click(".project-row > summary");
+  click(".project-action .project-edit");
+  click(".summon-project");
+  field("destination-search", "Second");
+  click(".destination-choice");
+  click(".inbox-file");
+  await vi.waitFor(() => expect(document.body.inert).toBe(false));
+  expect(main()).toContain("* TODO Second\n" + marker + "\n** NEXT Reassign\n*** Note");
+  expect(document.activeElement?.textContent).toContain("Second");
+});
+
+it("keeps a plain Inbox heading and its descendants in place when converted", async () => {
+  localStorage.setItem("mediant-inbox.org", "* Launch\nNotes\n** NEXT Invite\n");
+  await load("");
+  click(".inbox-link");
+  click(".inbox-row");
+  click("#add-project");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("TODO");
+  expect(el(".inbox-link").textContent).toBe("Inbox · 0");
+  cancel();
+  await vi.waitFor(() => expect(inbox()).toBe("* TODO Launch\n" + marker + "\nNotes\n** NEXT Invite\n"));
+  click(".projects-link");
+  expect(el(".project-count").textContent).toBe("1 action");
+});
+
+it("disambiguates nested projects by parent and excludes ordinary headings in project search", async () => {
+  await load(["* North", marker, "** Setup", marker, "* South", marker, "** Setup", marker, "* Setup", ""].join("\n"));
+  click(".inbox-capture");
+  click(".summon-project");
+  field("destination-search", "Setup");
+  expect(all(".destination-choice small").map(n => n.textContent)).toEqual(["North", "South"]);
+  all(".destination-choice")[1].click();
+  expect(el("#inbox-destination").textContent).toBe("Setup · South");
+  enter("TODO Book");
+  cancel();
+  await vi.waitFor(() => expect(main()).toContain("* South\n" + marker + "\n** Setup\n" + marker + "\n*** TODO Book\n* Setup"));
+});

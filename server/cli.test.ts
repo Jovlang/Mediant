@@ -81,6 +81,28 @@ describe("server/cli.mjs", () => {
     expect(existsSync(path.join(dir, ".mediant-refile"))).toBe(false);
   });
 
+  it.each(["single", "directory"])("moves a subtree into an Inbox project with both versions in %s mode", async mode => {
+    const original = "* NEXT Call\n** Notes\n* Keep\n";
+    const single = mode === "single";
+    const server = single ? await startServer(original) : await startServerInDirectory({ "work.org": original });
+    const dir = single ? path.dirname(server.orgPath) : server.dirPath;
+    const project = "* TODO Kitchen\n:PROPERTIES:\n:PROJECT: t\n:END:\n";
+    await fs.writeFile(path.join(dir, "inbox.org"), project);
+    const snapshot = await (await fetch(server.url("/api/source"))).json();
+    const source = single ? snapshot : snapshot.files.find(f => f.path === "work.org");
+    const inbox = single ? snapshot.inboxSource : snapshot.files.find(f => f.path === "inbox.org");
+    const move = (sourceVersion, version) => fetch(server.url("/api/refile"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourcePath: single ? "" : "work.org", sourceVersion,
+        path: "inbox.org", version, line: 1, action: { kind: "move", parent: 1 } }),
+    });
+    expect((await move("stale", inbox.version)).status).toBe(409);
+    expect((await move(source.version, "stale")).status).toBe(409);
+    expect((await move(source.version, inbox.version)).status).toBe(200);
+    expect(await fs.readFile(path.join(dir, "inbox.org"), "utf8")).toBe(project + "** NEXT Call\n*** Notes\n");
+    expect(await fs.readFile(single ? server.orgPath : path.join(dir, "work.org"), "utf8")).toBe("* Keep\n");
+  });
+
   it("files between ordinary documents only with a valid source name and both versions", async () => {
     const server = await startServerInDirectory({
       "a.org": "* TODO Concert\n<2027-02-12 Fri>\n** Music\n* Keep\n",

@@ -385,6 +385,45 @@ describe("main.ts server mode", () => {
     expect(localStorage.getItem("mediant-org-source")).toBeNull();
   });
 
+  it("requires a fresh project selection when SSE replaces a parent at the same line", async () => {
+    let events!: { onmessage?: (event: { data: string }) => void };
+    vi.stubGlobal("EventSource", class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { events = this; }
+    });
+    vi.stubGlobal("alert", vi.fn());
+    const project = "* TODO Launch\n:PROPERTIES:\n:PROJECT: t\n:END:\n";
+    let content = project;
+    const writes: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "PUT") return makeServerGetResponse(content, content === project ? "a" : "b");
+      writes.push(JSON.parse(String(init.body)).content);
+      return makePutResponse("c");
+    }));
+    await import("../main.ts");
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    await waitFor(() => !!find(".projects-link"));
+    find(".projects-link").click();
+    find(".project-row > summary").click();
+    find(".project-add-action").click();
+    const title = find("#add-title") as HTMLInputElement;
+    title.value = "Send";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    content = project + "** NEXT Replacement\n";
+    events.onmessage!({ data: "change" });
+    await waitFor(() => find(".project-count").textContent === "1 action");
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(writes).toEqual([]);
+    expect(find(".destination-picker[open]")).toBeTruthy();
+    const search = find("#add-destination-search") as HTMLInputElement;
+    search.value = "Launch";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    find(".destination-choice").click();
+    find(".inbox-file").click();
+    await waitFor(() => writes.length === 1);
+    expect(writes[0]).toBe(content + "** TODO Send\n");
+  });
+
   it("combines pending project actions with external changes in another file", async () => {
     const project = "* TODO Release\n:PROPERTIES:\n:PROJECT: t\n:END:\n";
     let event!: { onmessage?: (event: { data: string }) => void };

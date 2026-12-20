@@ -472,3 +472,41 @@ it("keeps a waiting name and incomplete deadline verbatim until corrected", asyn
   el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
   expect(writes).toEqual(["* WAITING Reply :work:\nDEADLINE: <2027-02-01 Mon>\n:PROPERTIES:\n:WAITING_FOR: Oslo kommune\n:END:\n"]);
 });
+
+it.each([false, true])("restores subproject intent and verifies the destination snapshot (changed=%s)", async changed => {
+  source = "* TODO Kitchen\n:PROPERTIES:\n:PROJECT: t\n:END:\n** NEXT Measure\n";
+  await boot();
+  el(".projects-link").click();
+  el(".project-row > summary").click();
+  el(".project-add-child").click();
+  type("#add-title", "Wiring");
+  el(".add-panel").dispatchEvent(new Event("cancel", { cancelable: true }));
+  await vi.waitFor(async () => expect((await stored())[0]?.form.title).toBe("Wiring"));
+  if (changed) {
+    source = source.replace("Measure", "Other");
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        writes.push(JSON.parse(String(init.body)).content);
+        return save(writes.at(-1)!);
+      }
+      return Response.json({ content: source, version: "external" }, { headers: { "Mediant-Draft-Scope": target } });
+    }));
+  }
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-project").checked).toBe(true);
+  expect(writes).toHaveLength(0);
+  if (changed) {
+    vi.stubGlobal("alert", vi.fn());
+    el(".draft-actions button").click();
+    expect(writes).toHaveLength(0);
+    expect(el<HTMLDialogElement>(".destination-picker").open).toBe(true);
+    type("#add-destination-search", "Kitchen");
+    el(".destination-choice").click();
+  }
+  expect(el("#inbox-destination").textContent).toContain("Kitchen");
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toContain("** TODO Wiring\n:PROPERTIES:\n:PROJECT: t"));
+  expect(writes).toHaveLength(1);
+});

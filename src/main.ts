@@ -3,7 +3,7 @@ import { attachWaitingSuggestions } from "./ui/waitingSuggestions.ts";
 import { attachCalendar, closeCalendar } from "./ui/datePicker.ts";
 import { attachPatterns, repeatValue, restoreRepeat, syncCompletion } from "./ui/repeat.ts";
 import { parseRule } from "./org/rrule.ts";
-import { DraftStore, type DraftRecord } from "./ui/drafts.ts";
+import { DraftStore, type DraftRecord, type DestinationSnapshot } from "./ui/drafts.ts";
 import { parseDateTime } from "./dateInput.ts";
 import { visibleTitle } from "./org/title.ts";
 import { parseDocument } from "./org/document.ts";
@@ -15,7 +15,7 @@ import { isClosedTask, TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
-  captureFields, deleteSubtree, moveWithinSource, refileSubtree, type RefileAction,
+  captureFields, deleteSubtree, planMoveWithinSource, refileSubtree, type RefileAction,
   deleteOrgBlockInSource,
   editEntryFields,
   formatCapture,
@@ -60,11 +60,11 @@ let activeView: View = "agenda";
 let singleName = "";
 const documents = new Map<string, DocumentSource>();
 const renderDocuments = createDocumentReader();
-const renderProjects = createProjectsView();
+const projectView = createProjectsView();
 let projectDay = "";
 let projects = buildProjectIndex([], new Date());
-let documentReturn: { project: string; scroll: number } | undefined;
-let agendaReturn: { header: HTMLElement; origin: string; scroll: number } | undefined;
+let documentReturn: { file: string; project: string; scroll: number } | undefined;
+let agendaReturn: { file: string; header: HTMLElement; origin: string; scroll: number } | undefined;
 let refiling = false;
 let recoveryRequired = false;
 let archiveFile = "";
@@ -131,7 +131,8 @@ interface DateTimeInput {
 }
 
 interface AddPanelRefs {
-  populateDestinations: (saved?: Destination) => void;
+  populateDestinations: (saved?: Destination | null) => void;
+  destinationSnapshot: () => DestinationSnapshot | undefined;
   selectedDestination: () => Destination | undefined;
   captureDestination: () => Destination | undefined;
   priorityGroup: HTMLElement;
@@ -143,6 +144,8 @@ interface AddPanelRefs {
   sched: DateTimeInput;
   dead: DateTimeInput;
   tagPicker: TagPicker;
+  project: HTMLInputElement;
+  projectWarning: HTMLElement;
   showYears: HTMLInputElement;
   repeatSelect: HTMLSelectElement;
   schedRepeatSelect: HTMLSelectElement;
@@ -325,13 +328,24 @@ function buildAddPanel(): void {
   moreOptions.append(summary, optionButtons);
 
   // Filing never changes the heading fields.
-  const destination = createDestinationPicker(() => rememberPanel());
+  const destination = createDestinationPicker(() => {
+    showLocation(true);
+    rememberPanel();
+  });
+  const projectPicker = document.createElement("button");
+  projectPicker.type = "button";
+  projectPicker.className = "field-summon-btn summon-project";
+  projectPicker.textContent = t("belongsTo");
+  projectPicker.onclick = destination.openProjects;
   const locationButton = document.createElement("button");
   locationButton.type = "button";
   locationButton.className = "field-summon-btn summon-location";
   locationButton.textContent = "+ " + t("moveTo");
+  let hasProjects = false;
   function showLocation(visible: boolean) {
-    locationButton.hidden = visible;
+    const assigned = visible && destination.isProject();
+    projectPicker.hidden = !hasProjects || assigned;
+    locationButton.hidden = visible && !assigned;
     destination.container.style.display = visible ? "" : "none";
     fileButton.hidden = editingLine !== null && !visible;
   }
@@ -340,29 +354,41 @@ function buildAddPanel(): void {
     destination.open();
   };
   const targetSources = new Map<string, string>();
-  function populateDestinations(saved?: Destination) {
+  // Undefined uses the normal default. Null requires a fresh explicit selection.
+  function populateDestinations(saved?: Destination | null) {
     fileButton.textContent = editingLine === null ? t("save") : t("fileItem");
-    showLocation(!!saved && (saved.file !== INBOX || saved.parent !== null));
     const targets = refileDestinations();
+    hasProjects = targets.some(target => target.project);
+    const owner = editingLine === null ? null : projects.membership(editingSourceFile, editingLine)?.owner;
+    projectPicker.textContent = t("belongsTo") + (owner ? " · " + visibleTitle(owner) : "");
     targetSources.clear();
     for (const { file } of targets) {
       if (!targetSources.has(file)) targetSources.set(file, sourceContent(file));
     }
     const preferred = editingLine === null ? INBOX : editingSourceFile === INBOX ? archiveFile : editingSourceFile;
-    destination.reset(targets, preferred, saved);
+    destination.reset(targets, preferred, saved ?? undefined);
+    if (saved === null) destination.display();
+    showLocation(saved === null || (!!saved && (saved.file !== INBOX || saved.parent !== null)));
   }
 
   function selectedDestination() {
     return destination.selected();
   }
 
+  function destinationSnapshot(): DestinationSnapshot | undefined {
+    const selected = selectedDestination();
+    if (selected?.parent == null) return;
+    const content = targetSources.get(selected.file)!;
+    const source = sources.get(selected.file);
+    return serverMode && source?.content === content && source.version
+      ? { version: source.version } : { content };
+  }
+
   function captureDestination() {
     const selected = selectedDestination();
     if (selected && ((selected.file === INBOX && selected.parent === null) ||
         targetSources.get(selected.file) === sourceContent(selected.file))) return selected;
-    populateDestinations();
-    showLocation(true);
-    destination.display();
+    populateDestinations(null);
     alert(t("selectLocation"));
     destination.open();
     return undefined;
@@ -417,12 +443,33 @@ function buildAddPanel(): void {
     taskState.select.focus();
   };
   taskState.select.addEventListener("change", () => {
+    if (editingLine !== null && !recovering && isClosedTask(taskState.select.value)
+        && !confirmProjectClosure(editingSourceFile, editingLine)) {
+      taskState.select.value = findEditingEntry()?.todo ?? "";
+    }
     revealedStatus = false;
     syncVisibility();
     if (!taskState.select.value) statusButton.focus();
     scheduleEditAutosave();
   });
-  detailsSection.append(statusButton, taskState.container, waitingFor.container);
+  const project = document.createElement("input");
+  project.type = "checkbox";
+  project.id = "add-project";
+  const projectLabel = document.createElement("label");
+  projectLabel.className = "project-option";
+  projectLabel.append(project, t("project"));
+  const projectWarning = document.createElement("small");
+  projectWarning.textContent = t("projectConflict");
+  projectWarning.hidden = true;
+  project.onchange = () => {
+    if (project.checked && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
+    syncVisibility();
+    scheduleEditAutosave();
+  };
+  const projectOptions = document.createElement("div");
+  projectOptions.className = "field-summon-row";
+  projectOptions.append(projectLabel, projectPicker);
+  detailsSection.append(statusButton, taskState.container, waitingFor.container, projectOptions, projectWarning);
 
   // Active date, independent of planning and status.
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -573,7 +620,7 @@ function buildAddPanel(): void {
   checklistButton.textContent = "+ " + t("sectionChecklist");
   checklistButton.onclick = () => addChecklistItem(checkboxSection);
   optionButtons.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn, checklistButton, locationButton);
-  form.append(checkboxSection, destination.container, moreOptions);
+  form.append(checkboxSection, destination.container, destination.dialog, moreOptions);
 
   const syncVisibility = (): void => {
     const isTodo = !!taskState.select.value;
@@ -601,6 +648,9 @@ function buildAddPanel(): void {
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
+    if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
+    schedInput.container.querySelector("label")!.textContent = t(project.checked ? "projectStart" : "scheduled");
+    schedSummonBtn.textContent = project.checked ? "+ " + t("projectStart") : t("summonScheduled");
     waitingFor.container.style.display = isTodo && taskState.select.value === "WAITING" ? "" : "none";
     whenSummonBtn.style.display = showWhen ? "none" : "";
     whenInput.container.style.display = showWhen ? "" : "none";
@@ -823,8 +873,7 @@ function buildAddPanel(): void {
     const target = refileDestinations().filter(t => t.file === file)[index];
     if (!target || target.label !== selected.label ||
         (file !== origin && targetSources.get(file) !== sourceContent(file))) {
-      populateDestinations();
-      showLocation(true);
+      populateDestinations(null);
       alert(t("selectLocation"));
       return;
     }
@@ -840,7 +889,7 @@ function buildAddPanel(): void {
   document.body.append(addPanelEl);
 
   addPanelRefs = {
-    populateDestinations, selectedDestination, captureDestination,
+    populateDestinations, selectedDestination, captureDestination, destinationSnapshot,
     priorityGroup: priorityGroup.container,
     captureError,
     titleInput: titleInput.input,
@@ -850,7 +899,7 @@ function buildAddPanel(): void {
     sched: schedInput,
     dead: deadInput,
     tagPicker,
-    showYears, repeatSelect: repeatSelect.select,
+    project, projectWarning, showYears, repeatSelect: repeatSelect.select,
     schedRepeatSelect: schedRepeatSelect.select,
     deadRepeatSelect: deadRepeatSelect.select,
     checkboxSection,
@@ -1429,6 +1478,7 @@ function isAnnual(repeat: string): boolean {
 }
 
 interface BuildOrgOpts {
+  isProject?: boolean;
   showYears?: boolean;
   heading: string;
   tags: string;
@@ -1478,6 +1528,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
     rule: opts.rule, eventRule: opts.eventRule, skipMissed: opts.skipMissed,
     waitingFor: opts.waitingFor,
+    isProject: opts.isProject,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
     scheduled: opts.schedDate ? makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater) : "",
@@ -1543,6 +1594,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     todoState,
     priority: editingPriority,
     date: active.date, time: active.time, repeater: event.repeater,
+    isProject: refs.project.disabled ? undefined : refs.project.checked,
     showYears: !todoState && isAnnual(repeat) ? refs.showYears.checked : entry?.showYears,
     rule: rule?.raw ?? null,
     eventRule: active.date ? event.rule : null,
@@ -1694,6 +1746,9 @@ async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean
 }
 
 function invalidateSourceSave(file: string, external = true): void {
+  if (documentReturn?.file === file) documentReturn = undefined;
+  if (agendaReturn?.file === file) agendaReturn = undefined;
+  projectView.invalidate(file);
   const save = sourceSaves.get(file);
   const editing = editingLine !== null && editingSourceFile === file;
   if (editing) rememberPanel(true);
@@ -1817,12 +1872,15 @@ function findEditingEntry() {
   return entries.find(e => e.sourceFile === editingSourceFile && e.sourceLineNumber === editingLine);
 }
 
-async function toggleDone(sourceLine: number, sourceFile: string, offset?: number): Promise<void> {
+function confirmProjectClosure(sourceFile: string, sourceLine: number): boolean {
   const project = projects.project(sourceFile, sourceLine);
-  if (project && !isClosedTask(project.entry.todo)) {
-    const children = project.subprojects.filter(child => !isClosedTask(child.todo)).length;
-    if ((project.openCount || children) && !window.confirm(t("closeProjectWarning", { n: project.openCount, m: children }))) return;
-  }
+  if (!project || isClosedTask(project.entry.todo)) return true;
+  const children = project.subprojects.filter(child => !isClosedTask(child.todo)).length;
+  return !(project.openCount || children) || window.confirm(t("closeProjectWarning", { n: project.openCount, m: children }));
+}
+
+async function toggleDone(sourceLine: number, sourceFile: string, offset?: number): Promise<void> {
+  if (!confirmProjectClosure(sourceFile, sourceLine)) return;
   await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset, getLocale()));
 }
 
@@ -1899,10 +1957,12 @@ function submitCapture() {
   if (!queueCapture(opts)) return;
   // The queue owns the submitted draft. Start a fresh one without closing
   // the dialog or waiting for disk/network acknowledgement.
-  openAddPanel();
+  const parent = repeatedAction ? r.selectedDestination() : undefined;
+  openAddPanel(null, parent?.parent != null ? { project: false, parent } : undefined);
 }
 
-function openAddPanel(prefillDate: string | null = null): void {
+let repeatedAction = false;
+function openAddPanel(prefillDate: string | null = null, preset?: { project: boolean; parent?: Destination }): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -1932,7 +1992,11 @@ function openAddPanel(prefillDate: string | null = null): void {
 
   const refs = addPanelRefs;
   refs.moreOptions.open = false;
-  refs.populateDestinations();
+  repeatedAction = !!preset?.parent && !preset.project;
+  refs.populateDestinations(preset?.parent);
+  refs.project.disabled = false;
+  refs.projectWarning.hidden = true;
+  refs.project.checked = !!preset?.project;
   refs.showYears.checked = false;
   refs.titleInput.value = "";
   resetShorthand();
@@ -1940,7 +2004,7 @@ function openAddPanel(prefillDate: string | null = null): void {
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
-  refs.taskState.value = "";
+  refs.taskState.value = preset ? "TODO" : "";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -2025,6 +2089,9 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.moreOptions.open = false;
   refs.populateDestinations();
 
+  refs.project.disabled = !!entry.projectConflict;
+  refs.projectWarning.hidden = !entry.projectConflict;
+  refs.project.checked = entry.isProject;
   refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
   resetShorthand();
@@ -2405,13 +2472,14 @@ async function clearException(which: "override" | "note"): Promise<void> {
 function panelSnapshot() {
   const r = addPanelRefs!;
   return {
-    ...(editingLine === null && { destination: r.selectedDestination(), shorthandBase: shorthandBase && { ...shorthandBase } }),
+    ...(editingLine === null && { destination: r.selectedDestination() ?? null, shorthandBase: shorthandBase && { ...shorthandBase } }),
     independentDates: true,
     waitingFor: r.waitingFor.value,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
       end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
+    isProject: r.project.checked,
     showYears: r.showYears.checked,
     repeat: [repeatValue(r.repeatSelect), repeatValue(r.schedRepeatSelect), repeatValue(r.deadRepeatSelect)],
     priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
@@ -2429,6 +2497,7 @@ interface Draft extends DraftRecord {
   file: string;
   line: number | null;
   form?: PanelSnapshot;
+  destinationSnapshot?: DestinationSnapshot;
   quick?: string;
   // Only this heading and its own section are needed for offline editing.
   version?: string;
@@ -2492,6 +2561,7 @@ function rememberPanel(immediate = false) {
     const offset = entry && selectedTimestamp(entry)?.offset;
     draft.offset = offset === undefined ? undefined : offset - (section?.start ?? 0);
   }
+  if (editingLine === null) draft.destinationSnapshot = addPanelRefs!.destinationSnapshot();
   draft.form = form;
   draft.incomplete = hasInvalidDraft() || !!form.tagQuery;
   draft.updated = Date.now();
@@ -2511,7 +2581,15 @@ function canLeavePanel(): boolean {
 
 function restoreForm(form: PanelSnapshot) {
   const r = addPanelRefs!;
-  if (editingLine === null && form.destination) r.populateDestinations(form.destination);
+  if (editingLine === null && form.destination !== undefined) {
+    const target = form.destination;
+    const snapshot = panelDraft?.destinationSnapshot;
+    const verified = target?.parent == null || (snapshot && ("content" in snapshot
+      ? snapshot.content === sourceContent(target.file)
+      : snapshot.version === sources.get(target.file)?.version && !sourceSaves.has(target.file)));
+    r.populateDestinations(verified ? target : null);
+  }
+  r.project.checked = form.isProject ?? r.project.checked;
   r.showYears.checked = form.showYears ?? false;
   r.titleInput.value = form.title;
   previewedTitle = form.title;
@@ -3125,7 +3203,7 @@ function sourceHeaders() {
   };
 }
 
-function refileDestinations(): Target[] {
+function refileDestinations(line = editingLine): Target[] {
   const targets: Target[] = [];
   const byFile = new Map<string, OrgEntry[]>();
   for (const entry of entries) {
@@ -3133,37 +3211,38 @@ function refileDestinations(): Target[] {
     if (group) group.push(entry);
     else byFile.set(entry.sourceFile, [entry]);
   }
-  if (editingLine === null) targets.push({ file: INBOX, parent: null, ancestor: null, title: INBOX, context: t("topLevel"), label: t("inbox") + " › " + t("topLevel") });
-  for (const file of new Set([archiveFile, ...sources.keys()])) {
-    if (file === INBOX) continue;
-    const label = file || singleName || "Mediant.org";
+  for (const file of new Set([INBOX, archiveFile, ...sources.keys(), ...byFile.keys()])) {
+    if (file === INBOX && line !== null && !byFile.get(file)?.some(e => e.isProject)) continue;
+    const label = file === INBOX ? t("inbox") : file || singleName || "Mediant.org";
     const root = targets.length;
     targets.push({ file, parent: null, ancestor: null, title: label, context: t("topLevel"), label: label + " › " + t("topLevel") });
     let excludedLevel = 0;
     const parents: { level: number; index: number }[] = [];
     for (const entry of byFile.get(file) ?? []) {
-      if (file === editingSourceFile && entry.sourceLineNumber === editingLine) {
+      if (file === editingSourceFile && entry.sourceLineNumber === line) {
         excludedLevel = entry.level;
         continue;
       }
       if (excludedLevel && entry.level > excludedLevel) continue;
       excludedLevel = 0;
+      if (file === INBOX && !entry.isProject) continue;
       while (parents.length && parents.at(-1)!.level >= entry.level) parents.pop();
       const ancestor = parents.at(-1)?.index ?? root;
       const context = ancestor === root ? label : targets[ancestor].label;
       const title = visibleTitle(entry) || entry.title || "…";
       parents.push({ level: entry.level, index: targets.length });
-      targets.push({ file, parent: entry.sourceLineNumber, ancestor, title, context, label: context + " › " + title });
+      targets.push({ file, project: entry.isProject, parent: entry.sourceLineNumber, ancestor, title, context, label: context + " › " + title });
     }
   }
   return targets;
 }
 
 async function moveHeading(origin: string, line: number, file: string, action: RefileAction) {
-  if (refiling || file === INBOX) return;
+  if (refiling) return;
   if (recoveryRequired) return alert(t("moveError"));
   const source = sourceContent(origin);
   const target = sourceContent(file);
+  let committedTarget: { destination: string; parent: number | null } | undefined;
   refiling = true;
   document.body.inert = true;
   try {
@@ -3174,8 +3253,9 @@ async function moveHeading(origin: string, line: number, file: string, action: R
       throw new Error("Source changed");
     }
     if (origin === file) {
-      const updated = moveWithinSource(source, line, action);
-      if (!await queueSourceSave(file, updated)) throw new Error("Move failed");
+      const move = planMoveWithinSource(source, line, action);
+      if (!await queueSourceSave(file, move.destination)) throw new Error("Move failed");
+      committedTarget = move;
       return;
     }
     let version = "", inboxVersion = "";
@@ -3213,6 +3293,7 @@ async function moveHeading(origin: string, line: number, file: string, action: R
     }
     sources.set(file, { content: result.destination, version });
     sources.set(origin, { content: result.inbox, version: inboxVersion });
+    if (action.kind === "move") committedTarget = { destination: result.destination, parent: action.parent };
   } catch {
     alert(t("moveError"));
     if (!serverMode) recoveryRequired = !!localStorage.getItem("mediant-refile");
@@ -3220,7 +3301,11 @@ async function moveHeading(origin: string, line: number, file: string, action: R
     if (serverMode) await reloadFromServer();
     refiling = false;
     document.body.inert = false;
-    renderSourceAgenda();
+    refreshEntries();
+    const reveal = activeView === "projects" && committedTarget?.parent && sourceContent(file) === committedTarget.destination
+      ? entries.find(e => e.sourceFile === file && e.sourceLineNumber === committedTarget?.parent && e.isProject)
+      : undefined;
+    render(reveal);
   }
 }
 
@@ -3387,7 +3472,7 @@ function navigateView(view: View, reveal?: OrgEntry): void {
   container.replaceChildren();
   const restore = view === "agenda" && agendaReturn;
   if (previous === "projects" && view === "documents" && reveal) {
-    documentReturn = { project: JSON.stringify([reveal.sourceFile, reveal.sourceLineNumber]), scroll: window.scrollY };
+    documentReturn = { file: reveal.sourceFile, project: JSON.stringify([reveal.sourceFile, reveal.sourceLineNumber]), scroll: window.scrollY };
   }
   if (restore) container.append(restore.header);
   render(reveal);
@@ -3409,7 +3494,7 @@ function navigateView(view: View, reveal?: OrgEntry): void {
 }
 
 function openProject(entry: OrgEntry, link: HTMLButtonElement) {
-  agendaReturn = { header: document.querySelector<HTMLElement>(".agenda-header")!,
+  agendaReturn = { file: entry.sourceFile, header: document.querySelector<HTMLElement>(".agenda-header")!,
     origin: link.dataset.origin!, scroll: window.scrollY };
   navigateView("projects", entry);
 }
@@ -3449,7 +3534,12 @@ function render(reveal?: OrgEntry): void {
     if (activeView === "documents") {
       renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile), reveal);
     } else if (activeView === "projects") {
-      renderProjects(container, nav, projects, {
+      projectView.render(container, nav, projects, {
+        capture: (project, parent) => {
+          const destination = parent && refileDestinations(null).find(t => t.file === parent.sourceFile && t.parent === parent.sourceLineNumber);
+          if (parent && !destination) return alert(t("selectLocation"));
+          openAddPanel(null, { project, parent: destination });
+        },
         edit: entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile),
         document: entry => navigateView("documents", entry),
         toggle: entry => void toggleDone(entry.sourceLineNumber, entry.sourceFile),

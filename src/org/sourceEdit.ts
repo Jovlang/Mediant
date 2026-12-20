@@ -788,6 +788,11 @@ export function deleteSubtree(source: string, number: number) {
 }
 
 export function moveWithinSource(source: string, number: number, action: RefileAction) {
+  return planMoveWithinSource(source, number, action).destination;
+}
+
+/** Return the destination parent's new line after removing the moving subtree. */
+export function planMoveWithinSource(source: string, number: number, action: RefileAction) {
   if (action.kind !== "move") throw new Error("Expected move");
   const doc = parseDocument(source);
   const root = atLine(doc, number);
@@ -804,7 +809,8 @@ export function moveWithinSource(source: string, number: number, action: RefileA
     if (!mapped) throw new Error("Parent changed");
     parent = mapped.line.number;
   }
-  return refileSubtree(source, number, remaining, { kind: "move", parent }).destination;
+  const { destination } = refileSubtree(source, number, remaining, { kind: "move", parent });
+  return { destination, parent };
 }
 
 /** Both outputs are calculated against the same pair of immutable snapshots. */

@@ -391,7 +391,11 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 Open **Projects** with **4**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The counter includes open actions such as waits and future work. Subprojects have their own counters. Expand **Done** to see closed actions.
 
-Mark an outcome in Org with a local property. Put its actions anywhere beneath it. For example,
+Choose **New project** to start with a Todo outcome. Set **Start** and **Deadline** independently. Expand a project and choose **Add action** or **Add subproject**. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
+
+In the shared editor, check **Project** to turn a heading into a project in place. A heading without a status gets Todo. Existing states and children stay in place. Unchecking **Project** removes only the designation. To assign a heading to another project, choose **Belongs to project**, search by name and select a result. Confirm with **Move** for an existing heading. To leave a project, use **More options** → **+ Location** and move outside it.
+
+You can also create a project directly in Org. Each action belongs to its nearest enclosing project.
 
 ```org
 * TODO Kitchen ready for use
@@ -436,7 +440,7 @@ New headings go at the top level of `inbox.org` by default. Use **More options**
 
 The location picker shows recent choices from this session, then the current document and other available documents. Use **›** to browse a document or heading. Each search term matches a continuous part of a filename, ancestor or heading, ignoring case. Terms can appear in any order. For example, `musikk reper` can find **Repertoar** under **Musikk.org**. Use ↑ and ↓ to highlight a result, Enter to choose it or Escape to return without changing the location.
 
-For an existing heading in Agenda, Documents or Inbox, open **More options** → **+ Location**, choose a destination and click **Move** to move it with its children. Closing the panel without clicking **Move** leaves an existing heading in place. You can move within the same document or between documents. The heading and its descendants are excluded from the list of possible parents.
+For an existing heading in Agenda, Projects, Documents or Inbox, open **More options** → **+ Location**, choose a destination and click **Move** to move it with its children. Closing the panel without clicking **Move** leaves an existing heading in place. You can move within the same document or between documents. The heading and its descendants are excluded from the list of possible parents.
 
 ### Quick capture
 

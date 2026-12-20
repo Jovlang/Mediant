@@ -13,6 +13,7 @@ const groups: readonly [ProjectState, MessageKey][] = [
 ];
 
 interface Controls {
+  capture(project: boolean, parent?: OrgEntry): void;
   edit(entry: OrgEntry): void;
   toggle(entry: OrgEntry): void;
   makeNext(entry: OrgEntry): void;
@@ -96,12 +97,31 @@ function key(entry: OrgEntry) {
 
 export function createProjectsView() {
   const changedFolds = new Set<string>();
+  let lastIndex: ProjectIndex | undefined;
   const header = document.createElement("div");
   header.className = "document-search";
   let attention = false;
 
-  return function renderProjects(container: HTMLElement, nav: HTMLElement, index: ProjectIndex,
+  function invalidate(file: string) {
+    for (const { entry } of lastIndex?.projects ?? []) {
+      if (entry.sourceFile !== file) continue;
+      changedFolds.delete(key(entry));
+      changedFolds.delete("history" + key(entry));
+    }
+  }
+
+  function renderProjects(container: HTMLElement, nav: HTMLElement, index: ProjectIndex,
     controls: Controls, reveal?: OrgEntry) {
+    if (lastIndex && lastIndex !== index) {
+      for (const { entry } of lastIndex.projects) {
+        const current = index.project(entry.sourceFile, entry.sourceLineNumber);
+        if (!current || current.entry.title !== entry.title) {
+          changedFolds.delete(key(entry));
+          changedFolds.delete("history" + key(entry));
+        }
+      }
+    }
+    lastIndex = index;
     if (!header.isConnected) container.replaceChildren(header);
     container.querySelector(".view-nav")?.remove();
     container.querySelector(".projects")?.remove();
@@ -113,7 +133,10 @@ export function createProjectsView() {
     });
     const rows = document.createElement("div");
     const search = createSearchToggle(header, () => update());
-    list.append(filter, rows);
+    const toolbar = document.createElement("div");
+    toolbar.className = "project-toolbar";
+    toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture(true)));
+    list.append(toolbar, rows);
     container.append(list);
     nav.insertBefore(search, nav.querySelector(".inbox-capture"));
 
@@ -168,7 +191,9 @@ export function createProjectsView() {
       }
       const tools = document.createElement("div");
       tools.className = "project-tools";
-      tools.append(button(t("editProject"), "project-edit", () => controls.edit(entry)),
+      tools.append(button(t("addAction"), "project-add-action", () => controls.capture(false, entry)),
+        button(t("newSubproject"), "project-add-child", () => controls.capture(true, entry)),
+        button(t("editProject"), "project-edit", () => controls.edit(entry)),
         button(t("documents"), "project-document", () => controls.document(entry)));
       if (entry.todo) tools.append(button(t(isClosedTask(entry.todo) ? "markNotDone" : "completeProject"),
         "project-complete", () => controls.toggle(entry)));
@@ -216,5 +241,6 @@ export function createProjectsView() {
       }
     }
     update(reveal);
-  };
+  }
+  return { render: renderProjects, invalidate };
 }

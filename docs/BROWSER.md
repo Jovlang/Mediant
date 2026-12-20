@@ -6,6 +6,8 @@ Mediant keeps local drafts while you type in the editor. Press Escape to leave a
 
 If saving fails while editing, keep writing and choose **Retry** when ready. Reopening a draft or reconnecting sends nothing. Use **Save** in a recovered panel or press Enter in the title of a new entry. If the original file has changed, **Save a copy** appends a separate entry in `inbox.org`. The copy includes the edited section without descendants or the original ID and CUSTOM_ID. Check the agenda before resubmitting a capture if a response was lost.
 
+A new entry draft remembers its project designation and selected parent. If Mediant cannot verify the parent against the saved document version, choose the destination again before saving. In static mode or while a server save is pending, a draft with a parent can include the full destination text to verify that selection.
+
 Drafts live in IndexedDB on this browser and device. They can include private text, incomplete fields, and the original and edited section. Server drafts are scoped to the served target and filename. Static mode uses the browser's local source for version comparison. Successful saves clear the corresponding draft unless newer input remains. Clearing website data removes local drafts.
 
 Mediant writes after a short pause, during sustained typing and when a page is hidden. An abrupt shutdown can interrupt the last write. If browser storage fails, a warning appears and drafts remain available only while the page stays open.

@@ -2841,3 +2841,21 @@ body:has(.add-panel[open]) {
   .project-content { padding-left: .5rem; }
   .project-action { padding-block: .25rem; }
 }
+
+.project-toolbar, .project-option {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+.project-toolbar { justify-content: space-between; margin-bottom: .6rem; }
+.project-toolbar .project-filter { margin-bottom: 0; }
+.project-option {
+  width: fit-content;
+  cursor: pointer;
+  font-size: .9rem;
+  color: var(--text-dim);
+}
+.project-option input { accent-color: var(--border-today); }
+.project-option:has(input:checked) { color: var(--text); }
+.add-panel.is-recovering.is-editing .summon-project { display: none; }
