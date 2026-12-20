@@ -9,7 +9,7 @@ import { visibleTitle } from "../org/title.ts";
  */
 
 import { isClosedAppearance } from "../agenda/model.ts";
-import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, UndatedTaskItem } from "../agenda/model.ts";
+import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, ProjectIndex, UndatedTaskItem } from "../agenda/model.ts";
 import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
 import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
@@ -18,7 +18,7 @@ import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../da
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
-  readonly effectiveState?: (entry: OrgEntry) => OrgEntry["todo"];
+  readonly projects?: ProjectIndex;
   readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
   readonly foldedChecklists?: Set<string>;
   readonly unclosedLocations?: readonly string[];
@@ -168,8 +168,13 @@ function renderSections(
     if (options.activeWaitingFor && waitingName(entry)?.toLowerCase() !== options.activeWaitingFor.toLowerCase()) return false;
     if (options.activeTaskState && effectiveState(entry) !== options.activeTaskState) return false;
     if (!words.length) return true;
-    const title = displayTitle(entry, elapsedYears).toLowerCase();
-    return words.every(word => title.includes(word));
+    const titles = [displayTitle(entry, elapsedYears).toLowerCase()];
+    let owner = options.projects?.membership(entry.sourceFile, entry.sourceLineNumber)?.owner;
+    while (owner) {
+      titles.push(visibleTitle(owner).toLowerCase());
+      owner = options.projects?.membership(owner.sourceFile, owner.sourceLineNumber)?.owner;
+    }
+    return words.every(word => titles.some(title => title.includes(word)));
   }
   const visibleDeadlines = options.hideDeadlines ? [] : deadlines.filter(matches);
   const visibleOverdue = overdue.filter(matches);
@@ -263,7 +268,7 @@ function renderHeader(
 
   const actions = el("div", "agenda-actions");
 
-  actions.append(createSearchToggle(header, updateResults), renderSettingsMenu(options));
+  actions.append(createSearchToggle(header, updateResults, t("searchAgenda")), renderSettingsMenu(options));
   header.prepend(nav, todayBtn, actions);
 
   if (!document.querySelector(".add-item-fab")) {
@@ -888,7 +893,7 @@ function renderItemForCategory(item: AgendaItem): HTMLElement {
 // ── State badge ─────────────────────────────────────────────────────
 
 function effectiveState(entry: OrgEntry) {
-  return currentRenderOptions.effectiveState?.(entry) ?? entry.todo;
+  return currentRenderOptions.projects?.effectiveState(entry) ?? entry.todo;
 }
 
 function renderStateBadge(
@@ -1014,7 +1019,7 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "effectiveState" | "projectLink" | "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,

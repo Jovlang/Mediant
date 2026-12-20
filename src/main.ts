@@ -3630,7 +3630,7 @@ function render(reveal?: OrgEntry): void {
 
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
-    effectiveState: projects.effectiveState,
+    projects,
     projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
     foldedChecklists,
     unclosedLocations,
@@ -3661,7 +3661,7 @@ function closeSettingsMenusForClick(target: EventTarget | null): void {
 
 function setupNavigation(): void {
   document.addEventListener("change", (e) => {
-    if (!(e.target instanceof HTMLSelectElement) || e.target.id !== "agenda-task-state") return;
+    if (!addPanelEl?.isConnected || !(e.target instanceof HTMLSelectElement) || e.target.id !== "agenda-task-state") return;
     const selection = e.target.value;
     activeTaskState = TASK_STATES.find(state => state === selection) ?? null;
     render();
