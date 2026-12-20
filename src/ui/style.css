@@ -2947,3 +2947,16 @@ body:has(.add-panel[open]) {
 .project-possibilities footer { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
 .project-possibilities button:disabled { opacity: .5; cursor: default; }
 .project-possibilities .move-ideas:enabled { color: var(--border-today); }
+
+.areas .project-toolbar input {
+  flex: 1 1 13rem;
+  min-width: 0;
+  padding: .55rem .7rem;
+  background: var(--bg-state);
+  color: var(--text);
+  font: inherit;
+  border: 1px solid var(--border-light);
+  border-radius: .5rem;
+}
+.areas .project-link { display: block; font-size: .85rem; }
+.project-option[hidden] { display: none; }

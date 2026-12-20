@@ -27,7 +27,8 @@ import {
 import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { buildProjectIndex } from "./agenda/projects.ts";
-import { agendaProjectLink, createProjectsView, offerPossibilities } from "./ui/projects.ts";
+import { renderAreas } from "./ui/areas.ts";
+import { type Controls as ProjectControls, agendaProjectLink, createProjectsView, offerPossibilities } from "./ui/projects.ts";
 import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
@@ -94,6 +95,7 @@ function waitingNames(): string[] {
 function collectAllTags(): string[] {
   const tags = new Set<string>();
   for (const entry of entries) {
+    if (entry.areaTag) tags.add(entry.areaTag);
     for (const tag of entry.effectiveTags) tags.add(tag);
   }
   return [...tags].sort();
@@ -138,6 +140,7 @@ interface AddPanelRefs {
   priorityGroup: HTMLElement;
   captureError: HTMLElement;
   titleInput: HTMLInputElement;
+  area: HTMLInputElement;
   waitingFor: HTMLInputElement;
   taskState: HTMLSelectElement;
   when: DateTimeInput;
@@ -454,6 +457,14 @@ function buildAddPanel(): void {
     if (!taskState.select.value) statusButton.focus();
     scheduleEditAutosave();
   });
+  const area = document.createElement("input");
+  area.type = "checkbox";
+  area.id = "add-area";
+  area.onchange = scheduleEditAutosave;
+  const areaOption = document.createElement("label");
+  areaOption.className = "project-option";
+  areaOption.append(area, document.createTextNode(""));
+  detailsSection.append(areaOption);
   const project = document.createElement("input");
   project.type = "checkbox";
   project.id = "add-project";
@@ -668,6 +679,8 @@ function buildAddPanel(): void {
     const showRepeat = showWhen && (hasRepeat || revealedRepeat);
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
+    areaOption.hidden = !area.value;
+    areaOption.lastChild!.textContent = t("area") + " · #" + area.value;
     syncDetailsSection(detailsSection, isTodo);
     mode.container.style.display = project.checked ? "" : "none";
     syncProjectHints();
@@ -916,7 +929,7 @@ function buildAddPanel(): void {
     priorityGroup: priorityGroup.container,
     captureError,
     titleInput: titleInput.input,
-    waitingFor: waitingFor.input,
+    area, waitingFor: waitingFor.input,
     taskState: taskState.select,
     when: whenInput,
     sched: schedInput,
@@ -1501,6 +1514,7 @@ function isAnnual(repeat: string): boolean {
 }
 
 interface BuildOrgOpts {
+  areaTag?: string | null;
   isProject?: boolean;
   projectMode?: ProjectMode | null;
   showYears?: boolean;
@@ -1551,7 +1565,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
     title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
     rule: opts.rule, eventRule: opts.eventRule, skipMissed: opts.skipMissed,
-    waitingFor: opts.waitingFor,
+    areaTag: opts.areaTag, waitingFor: opts.waitingFor,
     isProject: opts.isProject, projectMode: opts.projectMode,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
@@ -1614,6 +1628,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   return {
     heading,
     tags: tagsVal,
+    areaTag: refs.area.value ? (refs.area.checked ? refs.area.value : null) : undefined,
     waitingFor: refs.taskState.value === "WAITING" ? refs.waitingFor.value.trim() : undefined,
     todoState,
     priority: editingPriority,
@@ -2021,7 +2036,11 @@ function submitCapture() {
 }
 
 let repeatedAction = false;
-function openAddPanel(prefillDate: string | null = null, preset?: { kind: "project" | "action" | "event"; parent?: Destination }): void {
+type CapturePreset = { parent?: Destination } & (
+  { kind: "project" | "action" | "event" } | { kind: "area" | "member"; tag: string }
+);
+
+function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
 
@@ -2053,6 +2072,8 @@ function openAddPanel(prefillDate: string | null = null, preset?: { kind: "proje
   refs.moreOptions.open = false;
   repeatedAction = preset?.kind === "action";
   refs.populateDestinations(preset?.parent);
+  refs.area.value = preset?.kind === "area" ? preset.tag : "";
+  refs.area.checked = !!refs.area.value;
   refs.projectMode.disabled = false;
   refs.projectMode.value = "";
   refs.project.disabled = false;
@@ -2073,7 +2094,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: { kind: "proje
   refreshDateTimeInput(refs.when);
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
-  refs.tagPicker.setTags([]);
+  refs.tagPicker.setTags(preset?.kind === "member" ? [preset.tag] : []);
   resetRepeatFields(refs);
   rebuildCheckboxUI(refs.checkboxSection);
   syncPriorityStepper(refs.priorityGroup);
@@ -2150,6 +2171,8 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.moreOptions.open = false;
   refs.populateDestinations();
 
+  refs.area.value = entry.areaTag ?? "";
+  refs.area.checked = !!entry.areaTag;
   refs.project.disabled = !!entry.projectConflict;
   refs.projectWarning.hidden = !entry.projectConflict;
   refs.project.checked = entry.isProject;
@@ -2542,6 +2565,7 @@ function panelSnapshot() {
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
       end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
+    ...(r.area.value && { areaTag: r.area.value, declareArea: r.area.checked }),
     isProject: r.project.checked, projectMode: r.projectMode.value,
     showYears: r.showYears.checked,
     repeat: [repeatValue(r.repeatSelect), repeatValue(r.schedRepeatSelect), repeatValue(r.deadRepeatSelect)],
@@ -2651,6 +2675,10 @@ function restoreForm(form: PanelSnapshot) {
       ? snapshot.content === sourceContent(target.file)
       : snapshot.version === sources.get(target.file)?.version && !sourceSaves.has(target.file)));
     r.populateDestinations(verified ? target : null);
+  }
+  if (form.areaTag) {
+    r.area.value = form.areaTag;
+    r.area.checked = !!form.declareArea;
   }
   r.project.checked = form.isProject ?? r.project.checked;
   r.projectMode.value = form.projectMode ?? r.projectMode.value;
@@ -3078,7 +3106,7 @@ async function init(): Promise<void> {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
-    if (action === "agenda" || action === "inbox" || action === "projects" || action === "documents") {
+    if (action === "agenda" || action === "inbox" || action === "projects" || action === "areas" || action === "documents") {
       if (!agendaLoaded || addPanelEl.open || e.isComposing || e.defaultPrevented) return;
       e.preventDefault();
       navigateView(action);
@@ -3151,7 +3179,7 @@ function startClockTicker(): void {
   const tick = (): void => {
     if (!agendaLoaded || document.visibilityState !== "visible") return;
     if (reminderDay !== new Date().toDateString()) refreshLocalReminders();
-    if (activeView === "agenda" || (activeView === "projects" && projectDay !== new Date().toDateString())) render();
+    if (activeView === "agenda" || ((activeView === "projects" || activeView === "areas") && projectDay !== new Date().toDateString())) render();
   };
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   setTimeout(() => {
@@ -3596,8 +3624,8 @@ function render(reveal?: OrgEntry): void {
   if (activeView !== "agenda") {
     if (activeView === "documents") {
       renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile), reveal);
-    } else if (activeView === "projects") {
-      projectView.render(container, nav, projects, {
+    } else if (activeView === "projects" || activeView === "areas") {
+      const controls: ProjectControls = {
         capture: (kind, parent) => {
           const destination = parent && refileDestinations(null).find(t => t.file === parent.sourceFile && t.parent === parent.sourceLineNumber);
           if (parent && !destination) return alert(t("selectLocation"));
@@ -3608,7 +3636,14 @@ function render(reveal?: OrgEntry): void {
         }),
         document: entry => navigateView("documents", entry),
         toggle: entry => void toggleDone(entry.sourceLineNumber, entry.sourceFile),
-      }, reveal);
+      };
+      if (activeView === "projects") projectView.render(container, nav, projects, controls, reveal);
+      else renderAreas(container, entries, projects, today, controls, {
+        project: entry => navigateView("projects", entry),
+        add: tag => openAddPanel(null, { kind: "member", tag }),
+        declare: tag => openAddPanel(null, { kind: "area", tag,
+          parent: refileDestinations(null).find(target => target.file === archiveFile && target.parent === null) }),
+      });
     } else {
       renderInbox(container, inboxItems, line => openEditPanel(line, INBOX));
     }

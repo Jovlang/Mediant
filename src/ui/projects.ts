@@ -12,14 +12,14 @@ const groups: readonly [ProjectState, MessageKey][] = [
   ["cancelled", "taskStateCancelled"],
 ];
 
-interface Controls {
+export interface Controls {
   capture(kind: "project" | "action" | "event", parent?: OrgEntry): void;
   edit(entry: OrgEntry, event?: ProjectEvent): void;
   toggle(entry: OrgEntry): void;
   document(entry: OrgEntry): void;
 }
 
-function button(label: string, className: string, click: () => void) {
+export function button(label: string, className: string, click: () => void) {
   const node = document.createElement("button");
   node.type = "button";
   node.className = className;
@@ -28,14 +28,14 @@ function button(label: string, className: string, click: () => void) {
   return node;
 }
 
-function label(text: string, className: string) {
+export function label(text: string, className: string) {
   const node = document.createElement("span");
   node.className = className;
   node.textContent = text;
   return node;
 }
 
-function name(entry: OrgEntry) {
+export function name(entry: OrgEntry) {
   return visibleTitle(entry) || "…";
 }
 
@@ -133,7 +133,7 @@ function menu(text: string, className: string, options: HTMLButtonElement[]) {
   return wrapper;
 }
 
-function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {
+export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {
   const row = document.createElement("div");
   row.className = "project-action";
   const closed = isClosedTask(entry.todo);
@@ -147,7 +147,7 @@ function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {
   return row;
 }
 
-function eventRow(event: ProjectEvent, controls: Controls) {
+export function eventRow(event: ProjectEvent, controls: Controls) {
   const row = button("", "project-event", () => controls.edit(event.entry, event));
   const icon = label("", "project-calendar");
   icon.setAttribute("aria-hidden", "true");

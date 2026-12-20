@@ -3,7 +3,7 @@ import { expandOccurrences, formatYMD, toDate } from "../org/timestamp.ts";
 import type { Project, ProjectEvent, ProjectIndex, ProjectMembership, ProjectReview, ProjectState } from "./model.ts";
 import { outstandingPlan } from "./planning.ts";
 
-function scheduledStart(entry: OrgEntry): string | null {
+export function scheduledStart(entry: OrgEntry): string | null {
   let start: string | null = null;
   for (const plan of entry.planning) {
     if (plan.kind !== "scheduled") continue;
@@ -24,6 +24,26 @@ function stateOf(entry: OrgEntry, start: string | null, today: string): ProjectS
     case "CANCELLED": return "cancelled";
     default: return start && start > today ? "upcoming" : "active";
   }
+}
+
+export function upcomingEvents(entry: OrgEntry, referenceDate: Date): ProjectEvent[] {
+  const events: ProjectEvent[] = [];
+  if (entry.todo === "CANCELLED") return events;
+  const startDay = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const repeatEnd = new Date(startDay);
+  repeatEnd.setDate(repeatEnd.getDate() + 30);
+  repeatEnd.setMilliseconds(-1);
+  for (const timestamp of entry.timestamps) {
+    const end = timestamp.repeater || timestamp.rule ? repeatEnd : toDate(timestamp);
+    if (end < startDay) continue;
+    const until = timestamp.seriesUntil === undefined ? entry.seriesUntil : timestamp.seriesUntil;
+    for (const slot of expandOccurrences(timestamp, timestamp.exceptions ?? entry.exceptions, startDay, end, until)) {
+      if (slot.override?.kind === "cancelled") continue;
+      const { date, startTime, baseDate } = slot;
+      events.push({ entry, timestamp, date, startTime, baseDate });
+    }
+  }
+  return events;
 }
 
 interface OutlineProject extends ProjectMembership {
@@ -94,10 +114,6 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
 /** Supply complete, file-by-file outlines in source order, before agenda filtering. */
 export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: Date): ProjectIndex {
   const today = formatYMD(referenceDate);
-  const startDay = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
-  const repeatEnd = new Date(startDay);
-  repeatEnd.setDate(repeatEnd.getDate() + 30);
-  repeatEnd.setMilliseconds(-1);
   const outlines: OutlineProject[] = [];
   const stack: OutlineProject[] = [];
   const files = new Map<string, Map<number, ProjectMembership & { project?: Project }>>();
@@ -128,16 +144,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     // Only explicit task states participate in action counts and review.
     const outcome = stack.at(-1);
     if (!outcome || entry.todo === "CANCELLED") continue;
-    for (const timestamp of entry.timestamps) {
-      const end = timestamp.repeater || timestamp.rule ? repeatEnd : toDate(timestamp);
-      if (end < startDay) continue;
-      const until = timestamp.seriesUntil === undefined ? entry.seriesUntil : timestamp.seriesUntil;
-      for (const slot of expandOccurrences(timestamp, timestamp.exceptions ?? entry.exceptions, startDay, end, until)) {
-        if (slot.override?.kind === "cancelled") continue;
-        const { date, startTime, baseDate } = slot;
-        outcome.events.push({ entry, timestamp, date, startTime, baseDate });
-      }
-    }
+    for (const event of upcomingEvents(entry, referenceDate)) outcome.events.push(event);
   }
 
   const promoted = new Set<OrgEntry>();

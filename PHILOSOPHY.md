@@ -148,6 +148,14 @@ A project may exist before its first action is identified, while progress depend
 
 Mediant should help users recognise when a commitment needs renewed attention, while leaving the judgement of whether an outcome has been achieved to them.
 
+## 14. Membership and meaning
+
+Tags express membership. Their declared types give that membership meaning.
+
+A tag may begin as an informal way to group related information. Declaring it as an area of focus gives it a lasting place in Mediant without reorganising the information.
+
+A project represents an outcome to achieve. An area represents something the user wishes to maintain, develop or remain engaged with. An area can be well cared for even when it has no open actions.
+
 ## A test for design decisions
 
 Before adding or changing something, ask:

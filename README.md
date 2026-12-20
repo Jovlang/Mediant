@@ -378,7 +378,7 @@ Scheduled dates and deadlines have independent meanings. A task can have both.
 
 Press `q` in any view, type a thought and press Enter. Mediant saves a top-level heading in `inbox.org` and leaves the field ready for another thought. Static mode keeps the same Org text in [browser storage](docs/BROWSER.md#local-storage).
 
-**Inbox** shows top-level headings in `inbox.org` that have no project designation, task status, active timestamp, scheduled date or deadline. Each counts once and includes its children. Tags, priority and checklists leave the heading in Inbox. A tag named `:inbox:` has no special meaning.
+**Inbox** shows top-level headings in `inbox.org` that have no project or area designation, task status, active timestamp, scheduled date or deadline. Each counts once and includes its children. Tags, priority and checklists leave the heading in Inbox. A tag named `:inbox:` has no special meaning.
 
 - Add a status or date to the root and it leaves the view. Remove the last status and date and it returns. These edits save in place.
 - Every heading in the file follows the usual agenda and reminder rules. For example, a dated child can appear in the calendar while its parent remains in Inbox.
@@ -386,6 +386,26 @@ Press `q` in any view, type a thought and press Enter. Mediant saves a top-level
 - Confirming deletion in the Inbox view removes the selected heading and all its children.
 
 Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).
+
+### Areas
+
+Open **Areas** with **5**. Choose an existing tag or enter a new one, select **Make focus area**, and give it a display name. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
+
+```org
+* Mediant :mediant:
+:PROPERTIES:
+:AREA: mediant
+:END:
+My personal planning system.
+
+** NEXT Try a different typeface
+```
+
+The property creates the card. The ordinary tag on the heading lets children inherit membership. You can omit that tag and still have a permanent card. Entries anywhere in the loaded files can belong to several areas through local, inherited or file tags.
+
+Expand a card to see projects, actions, waits, upcoming events, possibilities, notes and history. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
+
+Select the title to edit the name or description. Uncheck **Focus area** to retire the card while keeping the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
 
 ### Projects
 
@@ -533,7 +553,7 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 
 | Key | Action |
 | --- | --- |
-| `1` / `2` / `3` / `4` | Agenda / Inbox / Projects / Documents |
+| `1` / `2` / `3` / `4` / `5` | Agenda / Inbox / Projects / Documents / Areas |
 | `q` / `a` | Write with optional shorthand |
 | `s` | Open or focus search in Agenda, Projects or Documents |
 | `t` | Today |

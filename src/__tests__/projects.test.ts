@@ -512,3 +512,47 @@ it("searches agenda titles and enclosing projects together across lists and date
   filter.dispatchEvent(new Event("change", { bubbles: true }));
   expect(titles()).toEqual([]);
 });
+
+it("promotes an existing tag, adds tagged members and removes only the declaration", async () => {
+  const original = "* NEXT Test :mediant:\n";
+  await load(original);
+  key("5");
+  const input = el(".areas input") as HTMLInputElement;
+  input.value = "mediant";
+  el(".areas form").dispatchEvent(new Event("submit", { cancelable: true }));
+  expect((el("#add-area") as HTMLInputElement).checked).toBe(true);
+  enter("Mediant");
+  cancel();
+  await vi.waitFor(() => expect(main()).toContain("* Mediant\n:PROPERTIES:\n:AREA: mediant\n:END:"));
+  expect(main()?.startsWith(original)).toBe(true);
+  expect(el(".areas .project-edit").textContent).toBe("Test");
+  click(".areas .project-add");
+  enter("NEXT Research");
+  cancel();
+  await vi.waitFor(() => expect(inbox()).toMatch(/NEXT Research\s+:mediant:/));
+  expect(all(".areas .project-edit")).toHaveLength(2);
+  click(".areas .project-title");
+  field("title", "My tool");
+  expect(el(".areas .project-title").textContent).toBe("My tool");
+  click("#add-area");
+  cancel();
+  await vi.waitFor(() => expect(main()).not.toContain(":AREA:"));
+  expect(main()).toContain("* My tool");
+  expect(main()).toContain(original);
+  expect(all(".areas .project-row")).toHaveLength(0);
+});
+
+it("shows empty areas without review and exposes every conflicting declaration", async () => {
+  const area = ":PROPERTIES:\n:AREA: art\n:END:";
+  localStorage.setItem("mediant-inbox.org", "* Other\n" + area);
+  await load("* Art\n" + area + "\n* Music :music:\n:PROPERTIES:\n:AREA: music\n:END:");
+  click(".areas-link");
+  expect(all(".areas > .project-link")).toHaveLength(2);
+  expect(all(".areas .project-title").map(e => e.textContent)).toEqual(["Music"]);
+  expect(all(".areas .project-content details")).toHaveLength(0);
+  expect(el(".inbox-link").textContent).toContain("0");
+  click(".areas > .project-link");
+  click("#add-area");
+  cancel();
+  expect(all(".areas .project-title")).toHaveLength(2);
+});

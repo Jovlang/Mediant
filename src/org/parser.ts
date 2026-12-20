@@ -1,6 +1,6 @@
 import { parseRule } from "./rrule.ts";
 // Semantic projection of a structural snapshot. The agenda consumes only these views.
-import { headingDescription, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
+import { isOrgTag, headingDescription, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
 import { TASK_STATES } from "./model.ts";
 import type { OrgEntry, OrgPlanning, Priority, RecurrenceException, RecurrenceOverride } from "./model.ts";
 import { readTimestamp, validDate, validTime, type OrgTimestamp } from "./timestamp.ts";
@@ -116,6 +116,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     if (planned) planning.push({ kind: stamp.context, timestamp: value });
     else timestamps.push(value);
   }
+  const area = pairs.get("AREA")?.trim();
   const project = pairs.get("PROJECT")?.trim().toLowerCase();
   const mode = pairs.get("PROJECT-MODE")?.trim().toLowerCase();
   const modeConflict = duplicates.has("PROJECT-MODE") ||
@@ -125,6 +126,8 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     : project !== undefined && project !== "t" && project !== "nil" ? "unknown-value"
     : undefined;
   return {
+    ...(area !== undefined && (duplicates.has("AREA") || !isOrgTag(area)
+      ? { areaConflict: true } : { areaTag: area })),
     isProject: project === "t" && !duplicates.has("PROJECT"),
     ...(projectConflict && { projectConflict }),
     ...(modeConflict ? { projectModeConflict: true } :

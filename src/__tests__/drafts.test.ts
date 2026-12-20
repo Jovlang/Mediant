@@ -513,3 +513,21 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   await vi.waitFor(() => expect(source).toContain("** Wiring\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: parallel"));
   expect(writes).toHaveLength(1);
 });
+
+it("restores an empty focus area and its filing destination before explicit submission", async () => {
+  await boot();
+  el(".areas-link").click();
+  type(".areas input", "kaninkunst");
+  el(".areas form").dispatchEvent(new Event("submit", { cancelable: true }));
+  type("#add-title", "Kaninkunst");
+  el(".add-panel").dispatchEvent(new Event("cancel", { cancelable: true }));
+  await vi.waitFor(async () => expect((await stored())[0]?.form.title).toBe("Kaninkunst"));
+  await boot();
+  await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
+  el(".draft-open").click();
+  expect(el<HTMLInputElement>("#add-area").checked).toBe(true);
+  expect(writes).toHaveLength(0);
+  el(".draft-actions button").click();
+  await vi.waitFor(() => expect(source).toContain("* Kaninkunst\n:PROPERTIES:\n:AREA: kaninkunst\n:END:"));
+  expect(inbox).toBe("");
+});

@@ -80,6 +80,8 @@ export interface RecurrenceException {
  */
 export interface OrgEntry {
   /** Local PROJECT property only. Membership is derived from the outline. */
+  readonly areaTag?: string;
+  readonly areaConflict?: boolean;
   readonly isProject: boolean;
   readonly projectMode?: ProjectMode;
   readonly projectModeConflict?: boolean;

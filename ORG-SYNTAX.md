@@ -14,6 +14,8 @@ your documents or adopt a Mediant-specific file structure.
 - Comments, drawers and block boundaries
 - Source-preserving editing
 
+A local `:AREA: mediant` in a closed PROPERTIES drawer declares one case-sensitive Org tag as a focus area. The heading title supplies its display name. Only ordinary tags supply membership. Invalid values and duplicate keys give a conflict. Separate declarations of the same tag across loaded headings also produce a conflict. The area heading supplies the description and is omitted from its own notes. See [Areas](README.md#areas).
+
 Tags are inherited from parent headings and then from `#+FILETAGS: :work:project:` in the same file. The agenda shows each tag once. The editor changes only local tags. Emacs-specific inheritance settings are not supported.
 
 ## Current limitations

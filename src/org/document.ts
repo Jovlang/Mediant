@@ -86,6 +86,10 @@ export function slice(source: string, span: Span): string { return source.slice(
 function span(start: number, length: number): Span { return { start, end: start + length }; }
 
 const headingPattern = /^(\*+)(?:[ \t]+|$)/;
+export function isOrgTag(value: string): boolean {
+  return /^[\p{L}\p{N}_@#%]+$/u.test(value);
+}
+
 const tagsPattern = /(?:^|[ \t]+)(:[\p{L}\p{N}_@#%:]+:)[ \t]*$/du;
 function headline(line: Line, match: RegExpExecArray, parent: Heading | undefined, eof: number, states: ReadonlySet<string>): HeadingBuilder {
   let cursor = match[0].length;
@@ -330,7 +334,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
       const declaration = /^#\+FILETAGS:\s*(.*)$/i.exec(trimmed);
       if (declaration) {
         for (const tag of declaration[1].split(/[:\s]+/)) {
-          if (/^[\p{L}\p{N}_@#%]+$/u.test(tag)) fileTags.add(tag);
+          if (isOrgTag(tag)) fileTags.add(tag);
         }
       }
     }

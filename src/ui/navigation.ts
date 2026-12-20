@@ -5,6 +5,7 @@ export const views = [
   ["inbox", "inbox"],
   ["projects", "projects"],
   ["documents", "documents"],
+  ["areas", "areas"],
 ] as const;
 
 export type View = typeof views[number][0];

@@ -1,7 +1,7 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
 import { parseDateTime } from "../dateInput.ts";
 import { DAY_ABBREVS_EN, STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
-import { description, headingDescription, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
+import { isOrgTag, description, headingDescription, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
 import { propertyEdits } from "./drawer.ts";
 import { titleParts } from "./title.ts";
@@ -110,6 +110,7 @@ export interface EntryFields {
   readonly skipMissed?: boolean;
   readonly waitingFor?: string;
   readonly showYears?: boolean;
+  readonly areaTag?: string | null;
   readonly isProject?: boolean;
   readonly projectMode?: ProjectMode | null;
   readonly status: string;
@@ -136,8 +137,10 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
   const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
-  if (fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor) {
+  if (fields.areaTag && !isOrgTag(fields.areaTag)) throw new Error("Invalid area tag");
+  if (fields.areaTag || fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor) {
     lines.push(":PROPERTIES:");
+    if (fields.areaTag) lines.push(":AREA: " + fields.areaTag);
     if (fields.isProject) lines.push(":PROJECT: t");
     if (fields.isProject && fields.projectMode) lines.push(":PROJECT-MODE: " + fields.projectMode);
     if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
@@ -396,6 +399,11 @@ export function editEntryFields(source: string, number: number, next: EntryField
   // Apply drawer changes sequentially so two new keys share a single drawer.
   const rules = (target.dates ?? []).filter(d => d.rule !== undefined);
   const properties = new Map<string, string | null>();
+  if (next.areaTag !== undefined) {
+    const entry = projectHeading(doc, h);
+    if (entry.areaConflict || (next.areaTag !== null && !isOrgTag(next.areaTag))) throw new Error("Invalid area tag");
+    if (next.areaTag !== (entry.areaTag ?? null)) properties.set("AREA", next.areaTag);
+  }
   if (next.isProject !== undefined) {
     const entry = projectHeading(doc, h);
     if (next.isProject !== entry.isProject) {
