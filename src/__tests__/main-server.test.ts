@@ -385,6 +385,43 @@ describe("main.ts server mode", () => {
     expect(localStorage.getItem("mediant-org-source")).toBeNull();
   });
 
+  it("combines pending project actions with external changes in another file", async () => {
+    const project = "* TODO Release\n:PROPERTIES:\n:PROJECT: t\n:END:\n";
+    let event!: { onmessage?: (event: { data: string }) => void };
+    vi.stubGlobal("EventSource", class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { event = this; }
+    });
+    let finish!: () => void;
+    let other = "";
+    vi.stubGlobal("fetch", vi.fn((_input: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body));
+        expect(body.path).toBe("a.org");
+        expect(body.content).toContain("** NEXT Ship");
+        return new Promise(resolve => { finish = () => resolve(makePutResponse("a2")); });
+      }
+      return Promise.resolve(makeMockResponse(200, JSON.stringify({ inbox: "Mediant.org", files: [
+        { path: "a.org", content: project + "** TODO Ship", version: "a1" },
+        { path: "b.org", content: other, version: other ? "b2" : "b1" },
+      ] })));
+    }));
+    await import("../main.ts");
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    await waitFor(() => !!find(".projects-link"));
+    find(".projects-link").click();
+    find(".project-row > summary").click();
+    find(".project-next").click();
+    expect(find(".project-filter").textContent).toContain("0");
+    other = project;
+    event.onmessage!({ data: "refresh" });
+    await waitFor(() => document.querySelectorAll(".project-row").length === 2);
+    expect(find(".project-filter").textContent).toContain("1");
+    expect(find(".project-row").textContent).toContain("Next");
+    finish();
+    await flush();
+  });
+
   it("routes edits by file and keeps queued saves when another file changes", async () => {
     const files = new Map([
       ["personal.org", { content: "** TODO Personal\nSCHEDULED: <2026-04-20 Mon 11:00>\n- [ ] Call\n", version: "p1" }],

@@ -378,7 +378,7 @@ Scheduled dates and deadlines have independent meanings. A task can have both.
 
 Press `q` in any view, type a thought and press Enter. Mediant saves a top-level heading in `inbox.org` and leaves the field ready for another thought. Static mode keeps the same Org text in [browser storage](docs/BROWSER.md#local-storage).
 
-**Inbox** shows top-level headings in `inbox.org` that have no task status, active timestamp, scheduled date or deadline. Each counts once and includes its children. Tags, priority and checklists leave the heading in Inbox. A tag named `:inbox:` has no special meaning.
+**Inbox** shows top-level headings in `inbox.org` that have no project designation, task status, active timestamp, scheduled date or deadline. Each counts once and includes its children. Tags, priority and checklists leave the heading in Inbox. A tag named `:inbox:` has no special meaning.
 
 - Add a status or date to the root and it leaves the view. Remove the last status and date and it returns. These edits save in place.
 - Every heading in the file follows the usual agenda and reminder rules. For example, a dated child can appear in the calendar while its parent remains in Inbox.
@@ -386,6 +386,25 @@ Press `q` in any view, type a thought and press Enter. Mediant saves a top-level
 - Confirming deletion in the Inbox view removes the selected heading and all its children.
 
 Mediant moves the entire subtree, including drawers, prose, descriptions, dates and descendants. Heading levels adjust to the new parent. Inherited tags follow the destination. If another editor changes either file, check the refreshed contents before retrying. See [Interrupted moves](docs/BROWSER.md#interrupted-moves).
+
+### Projects
+
+Open **Projects** with **4**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The counter includes open actions such as waits and future work. Subprojects have their own counters. Expand **Done** to see closed actions.
+
+Mark an outcome in Org with a local property. Put its actions anywhere beneath it. For example,
+
+```org
+* TODO Kitchen ready for use
+:PROPERTIES:
+:PROJECT: t
+:END:
+** NEXT Measure the alcove
+** TODO Choose cabinets
+```
+
+Select the project name beside an agenda item to open its project. Select the action's status to complete or reopen it, or **Make next** to promote a Todo. Completing the last action leaves the outcome open for review. **Complete project** changes the outcome independently of its children.
+
+A future scheduled start defers the project until that day. Waiting, Someday, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 
 ### Documents
 
@@ -488,9 +507,9 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 
 | Key | Action |
 | --- | --- |
-| `1` / `2` / `3` | Agenda / Inbox / Documents |
+| `1` / `2` / `3` / `4` | Agenda / Inbox / Documents / Projects |
 | `q` / `a` | Write with optional shorthand |
-| `s` | Open or focus search in Agenda or Documents |
+| `s` | Open or focus search in Agenda, Projects or Documents |
 | `t` | Today |
 | `n` / `p` | Next / previous period |
 | `m` | Toggle 30-day view |

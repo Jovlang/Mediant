@@ -17,6 +17,7 @@ import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../da
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
+  readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
   readonly foldedChecklists?: Set<string>;
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
@@ -485,7 +486,7 @@ function openHelp(trigger: HTMLElement): void {
   }
 
   section(t("shortcuts"), [
-    ["1 / 2 / 3", [t("agendaView"), t("inbox"), t("documents")].join(" / ")],
+    ["1 / 2 / 3 / 4", [t("agendaView"), t("inbox"), t("documents"), t("projects")].join(" / ")],
     ["q / a", t("addLabel")], ["s", t("helpSearch")],
     ["t", t("today")], ["p / n", t("helpPeriod")], ["m", t("helpRange")],
     ["h", t("hideEmptyDays")], ["d", t("hideCompletedAndSkipped")],
@@ -585,7 +586,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
     const title = renderTitle(item.entry, "overdue");
     if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
-    row.append(time, renderTitleWithTags(title, item.entry.effectiveTags, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
+    row.append(time, renderTitleWithTags(title, item.entry, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
     section.appendChild(row);
   }
 
@@ -612,7 +613,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       : null;
     const metadata = extraTaskStateMetadata(dl.entry);
     if (dl.startTime) metadata.unshift(formatTimeRange(dl.startTime, dl.endTime));
-    row.append(time, renderTitleWithTags(title, dl.entry.effectiveTags, dl.instanceNote, checklist, metadata));
+    row.append(time, renderTitleWithTags(title, dl.entry, dl.instanceNote, checklist, metadata));
     section.appendChild(row);
   }
 
@@ -678,7 +679,7 @@ function renderUndatedTaskSection(
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
     const name = waitingName(item.entry);
     if (!grouped && name) metadata.push(waitingButton(name));
-    row.append(state, renderTitleWithTags(title, item.entry.effectiveTags, null, checklist, metadata));
+    row.append(state, renderTitleWithTags(title, item.entry, null, checklist, metadata));
     section.appendChild(row);
   }
 }
@@ -785,7 +786,7 @@ function renderItem(
     ? renderCheckboxItems(item.entry, title, row)
     : null;
   const metadata = metadataForItem(item, hasTime, stateBadge);
-  row.append(renderTitleWithTags(title, item.entry.effectiveTags, item.instanceNote, checklist, metadata));
+  row.append(renderTitleWithTags(title, item.entry, item.instanceNote, checklist, metadata));
   return row;
 }
 
@@ -1007,15 +1008,18 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "projectLink" | "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,
-  tags: readonly string[],
+  entry: OrgEntry,
   instanceNote: string | null = null,
   checklist: HTMLElement | null = null,
   metadata: readonly MetadataPart[] = [],
 ): HTMLElement {
+  const tags = entry.effectiveTags;
+  const link = currentRenderOptions.projectLink?.(entry, title);
+  if (link) metadata = [link, ...metadata];
   if (currentRenderOptions.hideTags && !instanceNote && !checklist && metadata.length === 0) return title;
   if (tags.length === 0 && !instanceNote && !checklist && metadata.length === 0) return title;
 
@@ -1042,7 +1046,7 @@ function renderMetadata(metadata: readonly MetadataPart[], tags: readonly string
       item.textContent = part;
       row.appendChild(item);
     } else {
-      part.classList.add("item-meta-state");
+      if (!part.classList.contains("project-link")) part.classList.add("item-meta-state");
       row.appendChild(part);
     }
   }

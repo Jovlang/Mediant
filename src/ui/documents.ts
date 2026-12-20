@@ -176,7 +176,7 @@ export function createDocumentReader() {
   }
 
   return function renderDocuments(container: HTMLElement, nav: HTMLElement, documents: ReadonlyMap<string, DocumentSource>,
-    singleName: string, edit: (entry: OrgEntry) => void) {
+    singleName: string, edit: (entry: OrgEntry) => void, reveal?: OrgEntry) {
     const list = document.createElement("section");
     list.className = "documents";
     // Retain the search input and its focus across saves and external edits.
@@ -224,6 +224,13 @@ export function createDocumentReader() {
         section.append(editButton(entry, edit));
         parent.append(section);
         parents.set(h, node);
+        if (entry === reveal) {
+          for (let branch: HTMLDetailsElement | null = node; branch; branch = branch.parentElement?.closest("details") ?? null) {
+            branch.open = true;
+          }
+          summary.focus();
+          summary.scrollIntoView?.({ block: "center" });
+        }
         const end = (doc.headings[index + 1]?.line.number ?? doc.elements.length + 1) - 1;
         renderSection(node, doc, h.line.number, end, h, entry);
       }

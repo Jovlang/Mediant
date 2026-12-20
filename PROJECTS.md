@@ -1,6 +1,6 @@
 # Projects in Mediant
 
-Phases 1–2 implemented · Phases 3–6 planned
+Phases 1–3 implemented · Phases 4–6 planned
 
 [Outcomes outlive their actions](PHILOSOPHY.md#13-outcomes-outlive-their-actions) is the central invariant. Completing the last action brings the outcome back for review. Only the user can decide that the project is done.
 

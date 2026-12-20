@@ -1,0 +1,156 @@
+// @vitest-environment happy-dom
+import { beforeEach, expect, it, vi } from "vitest";
+import { collectInboxItems, collectUndatedTasks, generateAgenda } from "../agenda/generate.ts";
+import { parseOrg } from "../org/parser.ts";
+import { reminders } from "../reminders.ts";
+import { formatYMD } from "../org/timestamp.ts";
+
+const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+const click = (selector: string) => el(selector).click();
+const marker = ":PROPERTIES:\n:PROJECT: t\n:END:";
+const key = (key: string) => document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+async function load(source: string) {
+  localStorage.setItem("mediant-org-source", source);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
+  await import("../main.ts");
+  await vi.waitFor(() => expect(el(".input-load-btn")).toBeTruthy());
+  click(".input-load-btn");
+}
+
+function search(query: string) {
+  click(".search-toggle");
+  const input = el("#agenda-search") as HTMLInputElement;
+  input.value = query;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  localStorage.setItem("mediant-locale", "en");
+  document.body.innerHTML = '<div id="agenda"></div>';
+});
+
+it("keeps a waiting outcome visible and reviews Partitura independently of its history", async () => {
+  await load(["* WAITING Foretak", ":PROPERTIES:", ":PROJECT: t", ":WAITING_FOR: Brønnøysundregisteret", ":END:",
+    "* TODO Partitura", marker, "** DONE Audio-synced page turns"].join("\n"));
+  expect(all(".item-title-text").map(e => e.textContent)).toContain("Foretak");
+  expect(el('.project-link[aria-label*="Foretak"]').textContent).toBe("0 actions");
+  key("4");
+  expect(el(".projects-link").getAttribute("aria-current")).toBe("page");
+  expect(all(".project-row[open]")).toHaveLength(0);
+  expect(all(".project-count").map(e => e.textContent)).toEqual(["0 actions", "0 actions"]);
+  expect(all(".project-title").map(e => e.textContent)).toEqual(["Partitura", "Foretak"]);
+  expect(el(".projects").textContent).toContain("Brønnøysundregisteret");
+  expect(el(".project-filter").textContent).toContain("1");
+  click(".project-filter");
+  expect(all(".project-row")).toHaveLength(1);
+  expect(el(".project-attention").textContent).toBe("Review outcome");
+  click(".project-row > summary");
+  click(".project-content details summary");
+  click(".project-toggle");
+  expect(el(".project-count").textContent).toBe("1 action");
+  expect(el(".project-attention").textContent).toBe("No next action");
+  click(".project-next");
+  expect(el(".project-filter").textContent).toContain("0");
+  expect(all(".project-row")).toHaveLength(0);
+  await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Audio-synced"));
+});
+
+it("reveals the exact project across files, then restores agenda search and focus", async () => {
+  localStorage.setItem("mediant-inbox.org", ["* Juleferie", marker, "** NEXT Different"].join("\n"));
+  await load(["* Juleferie", marker, "** NEXT Pakk alt", "* TODO <img src=x>", marker, "<script>bad()</script>"].join("\n"));
+  click(".projects-link");
+  expect(el(".projects img, .projects script")).toBeNull();
+  search("missing");
+  expect(all(".project-row")).toHaveLength(0);
+  click(".agenda-link");
+  search("alt pakk");
+  expect(el(".project-link").textContent).toBe("Juleferie");
+  click(".project-link");
+  expect(el(".project-row[open]").textContent).toContain("Pakk alt");
+  expect(document.activeElement).toBe(el(".project-row[open] > summary"));
+  click(".agenda-link");
+  expect((el("#agenda-search") as HTMLInputElement).value).toBe("alt pakk");
+  expect(document.activeElement).toBe(el(".project-link"));
+  click(".project-link");
+  click(".project-row[open] .project-document");
+  expect(document.activeElement?.textContent).toContain("Juleferie");
+});
+
+it("retains dated commitments, reminders and waits under a suspended project", () => {
+  const day = new Date(2027, 0, 12);
+  const entries = parseOrg(["* SOMEDAY Later", marker, "** NEXT Hidden", "** WAITING Reply",
+    "** TODO Visit", "SCHEDULED: <2027-01-12 Tue 13:00>", "* TODO Active", marker,
+    "* Plain", "** Nested", marker, "* Designated", marker].join("\n"), "inbox.org");
+  expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([["Plain", "Nested"]]);
+  expect(collectUndatedTasks(entries, day).map(i => i.entry.title)).toEqual(["Later", "Reply"]);
+  expect(generateAgenda(entries, day, 1)[0].items.map(i => i.entry.title)).toEqual(["Visit"]);
+  expect(reminders(entries, day, 1).map(i => i.title)).toEqual(["Visit"]);
+});
+
+it("shows an outcome deadline once in either placement and keeps its title editable", async () => {
+  await load(["* TODO Due", "DEADLINE: <" + formatYMD(new Date()) + ">", marker].join("\n"));
+  expect(all(".project-link")).toHaveLength(1);
+  expect(el(".item-title").dataset.appearance).toBe("deadline");
+  click('[data-action="toggle-hide-deadlines"]');
+  expect(all(".project-link")).toHaveLength(1);
+  expect(el(".item-title").dataset.appearance).not.toBe("deadline");
+  click(".item-title");
+  expect((el("#add-title") as HTMLInputElement).value).toBe("Due");
+});
+
+it("refreshes project availability at local midnight independently of the agenda range", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(2027, 0, 11, 23, 59));
+    await load(["* TODO Launch", "SCHEDULED: <2027-01-12 Tue>", marker, "** NEXT Act"].join("\n"));
+    key("n");
+    key("4");
+    expect(el(".project-group > summary").textContent).toContain("Upcoming");
+    vi.setSystemTime(new Date(2027, 0, 12));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(el(".project-group > summary").textContent).toContain("Active");
+    expect(el(".project-row > summary").textContent).toContain("Next");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps project review independent of agenda tag selection and supports several open rows", async () => {
+  await load(["* TODO Alpha", marker, "** NEXT One :work:", "* TODO Beta", marker, "** TODO Two :home:"].join("\n"));
+  click('[data-action="toggle-tag-filter"][data-tag="work"]');
+  expect(all(".item-title-text").map(n => n.textContent)).toEqual(["One"]);
+  click(".projects-link");
+  expect(el(".project-filter").textContent).toContain("1");
+  for (const summary of all(".project-row > summary")) summary.click();
+  expect(all(".project-row[open]")).toHaveLength(2);
+  key("s");
+  expect(document.activeElement).toBe(el("#agenda-search"));
+  key("Escape");
+  expect(el("#agenda-search")).toBeNull();
+  click(".agenda-link");
+  expect(all(".item-title-text").map(n => n.textContent)).toEqual(["One"]);
+});
+
+it("confirms closing a project separately and preserves its children's states", async () => {
+  await load(["* TODO Parent", marker, "** NEXT Work", "** TODO Child", marker].join("\n"));
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    click(".projects-link");
+    click(".project-row > summary");
+    click(".project-complete");
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Open actions · 1. Open subprojects · 1"));
+    expect(el(".project-title").textContent).toBe("Parent");
+    click(".project-complete");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toContain("* DONE Parent"));
+    expect(localStorage.getItem("mediant-org-source")).toContain("** NEXT Work\n** TODO Child");
+    click(".agenda-link");
+    expect(el(".item-title")).toBeNull();
+  } finally {
+    confirm.mockRestore();
+  }
+});

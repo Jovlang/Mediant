@@ -22,6 +22,7 @@
  */
 
 import { isClosedTask, type OrgEntry, type RecurrenceOverride } from "../org/model.ts";
+import { buildProjectIndex } from "./projects.ts";
 import { outstandingPlan } from "./planning.ts";
 import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 import {
@@ -46,7 +47,7 @@ export function collectInboxItems(entries: readonly OrgEntry[]): readonly (reado
     if (entry.sourceFile !== INBOX) continue;
     if (entry.level === 1) {
       current = undefined;
-      if (entry.todo || entry.customStatus || entry.planning.length || entry.timestamps.length) continue;
+      if (entry.isProject || entry.todo || entry.customStatus || entry.planning.length || entry.timestamps.length) continue;
       current = [];
       items.push(current);
     }
@@ -194,7 +195,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
  * Waiting includes every WAITING heading, even when dated. Keep source
  * order within each group, with NEXT tasks first and closed tasks last.
  */
-export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date): UndatedTaskItem[] {
+export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, projects = buildProjectIndex(entries, referenceDate)): UndatedTaskItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const day = formatYMD(today);
   const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", CANCELLED: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
@@ -203,6 +204,10 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date): U
 
   for (const entry of entries) {
     if (!entry.todo) continue;
+    if (entry.todo !== "WAITING") {
+      if (entry.isProject && entry.todo !== "SOMEDAY") continue;
+      if (projects.membership(entry.sourceFile, entry.sourceLineNumber)?.blockedBy) continue;
+    }
     if (entry.todo !== "WAITING" && (entry.timestamps.length || entry.planning.length)) {
       if (isClosedTask(entry.todo)) continue;
       // Past plans already have an overdue row, except for possibilities.

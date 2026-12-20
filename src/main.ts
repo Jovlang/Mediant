@@ -22,10 +22,12 @@ import {
   restoreSection,
   type EntryFields,
   toggleCheckboxInSource,
-  resetTaskChecklist, toggleDoneInSource,
+  resetTaskChecklist, toggleDoneInSource, setTaskStateInSource,
 } from "./org/sourceEdit.ts";
 import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
+import { buildProjectIndex } from "./agenda/projects.ts";
+import { agendaProjectLink, createProjectsView } from "./ui/projects.ts";
 import { viewNavigation, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
@@ -58,6 +60,11 @@ let activeView: View = "agenda";
 let singleName = "";
 const documents = new Map<string, DocumentSource>();
 const renderDocuments = createDocumentReader();
+const renderProjects = createProjectsView();
+let projectDay = "";
+let projects = buildProjectIndex([], new Date());
+let documentReturn: { project: string; scroll: number } | undefined;
+let agendaReturn: { header: HTMLElement; origin: string; scroll: number } | undefined;
 let refiling = false;
 let recoveryRequired = false;
 let archiveFile = "";
@@ -1811,6 +1818,11 @@ function findEditingEntry() {
 }
 
 async function toggleDone(sourceLine: number, sourceFile: string, offset?: number): Promise<void> {
+  const project = projects.project(sourceFile, sourceLine);
+  if (project && !isClosedTask(project.entry.todo)) {
+    const children = project.subprojects.filter(child => !isClosedTask(child.todo)).length;
+    if ((project.openCount || children) && !window.confirm(t("closeProjectWarning", { n: project.openCount, m: children }))) return;
+  }
   await queueSourceSave(sourceFile, toggleDoneInSource(sourceContent(sourceFile), sourceLine, offset, getLocale()));
 }
 
@@ -2883,6 +2895,7 @@ const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   1: "agenda",
   2: "inbox",
   3: "documents",
+  4: "projects",
   n: "next",
   p: "prev",
   t: "today",
@@ -2926,7 +2939,7 @@ async function init(): Promise<void> {
     }
     if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
     const action = getShortcutAction(e);
-    if (action === "agenda" || action === "inbox" || action === "documents") {
+    if (action === "agenda" || action === "inbox" || action === "projects" || action === "documents") {
       if (!agendaLoaded || addPanelEl.open || e.isComposing || e.defaultPrevented) return;
       e.preventDefault();
       navigateView(action);
@@ -2999,7 +3012,7 @@ function startClockTicker(): void {
   const tick = (): void => {
     if (!agendaLoaded || document.visibilityState !== "visible") return;
     if (reminderDay !== new Date().toDateString()) refreshLocalReminders();
-    if (activeView === "agenda") render();
+    if (activeView === "agenda" || (activeView === "projects" && projectDay !== new Date().toDateString())) render();
   };
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   setTimeout(() => {
@@ -3354,6 +3367,7 @@ function refreshEntries(): void {
     if (serverMode || file !== INBOX || doc.source) documents.set(file, { doc, entries: projected });
     return projected;
   });
+  projectDay = "";
   inboxItems = collectInboxItems(entries);
   refreshLocalReminders();
 }
@@ -3365,11 +3379,39 @@ function renderSourceAgenda(): void {
 
 // ── Render ───────────────────────────────────────────────────────────
 
-function navigateView(view: View): void {
+function navigateView(view: View, reveal?: OrgEntry): void {
   if (activeView === view) return;
+  const previous = activeView;
   activeView = view;
-  document.getElementById("agenda")?.replaceChildren();
-  render();
+  const container = document.getElementById("agenda")!;
+  container.replaceChildren();
+  const restore = view === "agenda" && agendaReturn;
+  if (previous === "projects" && view === "documents" && reveal) {
+    documentReturn = { project: JSON.stringify([reveal.sourceFile, reveal.sourceLineNumber]), scroll: window.scrollY };
+  }
+  if (restore) container.append(restore.header);
+  render(reveal);
+  if (previous === "documents" && documentReturn) {
+    if (view === "projects") {
+      const { project, scroll } = documentReturn;
+      const row = [...container.querySelectorAll<HTMLElement>(".project-row")].find(el => el.dataset.project === project);
+      row?.querySelector<HTMLElement>(".project-document")?.focus({ preventScroll: true });
+      window.scrollTo(0, scroll);
+    }
+    documentReturn = undefined;
+  }
+  if (restore) {
+    agendaReturn = undefined;
+    const link = [...container.querySelectorAll<HTMLElement>(".project-link")].find(el => el.dataset.origin === restore.origin);
+    link?.focus({ preventScroll: true });
+    window.scrollTo(0, restore.scroll);
+  }
+}
+
+function openProject(entry: OrgEntry, link: HTMLButtonElement) {
+  agendaReturn = { header: document.querySelector<HTMLElement>(".agenda-header")!,
+    origin: link.dataset.origin!, scroll: window.scrollY };
+  navigateView("projects", entry);
 }
 
 const foldedChecklists = new Set<string>();
@@ -3391,16 +3433,29 @@ function highlightEditedTitle(): void {
   }
 }
 
-function render(): void {
+function render(reveal?: OrgEntry): void {
   const container = document.getElementById("agenda");
   if (!container) return;
 
   agendaLoaded = true;
+  const today = new Date();
+  if (projectDay !== today.toDateString()) {
+    projects = buildProjectIndex(entries, today);
+    projectDay = today.toDateString();
+  }
   const nav = viewNavigation(inboxItems.length, activeView, navigateView, () => openAddPanel());
   if (recoveryRequired) nav.append(t("moveError") + (serverMode ? " (.mediant-refile)" : " (mediant-refile)"));
   if (activeView !== "agenda") {
     if (activeView === "documents") {
-      renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile));
+      renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile), reveal);
+    } else if (activeView === "projects") {
+      renderProjects(container, nav, projects, {
+        edit: entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile),
+        document: entry => navigateView("documents", entry),
+        toggle: entry => void toggleDone(entry.sourceLineNumber, entry.sourceFile),
+        makeNext: entry => void queueSourceSave(entry.sourceFile,
+          setTaskStateInSource(sourceContent(entry.sourceFile), entry.sourceLineNumber, "NEXT", getLocale())),
+      }, reveal);
     } else {
       renderInbox(container, inboxItems, line => openEditPanel(line, INBOX));
     }
@@ -3408,12 +3463,11 @@ function render(): void {
     renderDrafts();
     return;
   }
-  const today = new Date();
   const dayCount = monthAhead ? MONTH_AHEAD_DAYS : 7;
   const week = generateAgenda(entries, currentStart, dayCount);
   const deadlines = collectDeadlines(entries, today).filter(d => d.daysUntil <= MONTH_AHEAD_DAYS);
   const overdue = collectOverdueItems(entries, today);
-  const undated = collectUndatedTasks(entries, today);
+  const undated = collectUndatedTasks(entries, today, projects);
   const filteredWeek = filterWeekByTags(week);
   const filteredDeadlines = filterByTags(deadlines);
   const filteredOverdue = filterByTags(overdue);
@@ -3421,6 +3475,7 @@ function render(): void {
 
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
+    projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
     foldedChecklists,
     unclosedLocations,
     activeTaskState,
@@ -3462,7 +3517,7 @@ function setupNavigation(): void {
 
   document.addEventListener("click", () => {
     const active = document.activeElement;
-    if (active?.closest(".agenda-help, .date-calendar, .date-picker-button, .search-toggle")) return;
+    if (active?.closest(".agenda-help, .date-calendar, .date-picker-button, .search-toggle, .project-link, .projects, .documents summary")) return;
     if (active instanceof HTMLElement && !(active instanceof HTMLInputElement) && !(active instanceof HTMLTextAreaElement) && !(active instanceof HTMLSelectElement)) {
       active.blur();
     }

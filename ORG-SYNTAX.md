@@ -251,7 +251,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- A single `:PROJECT: t` in a closed PROPERTIES drawer designates that heading alone. Case and surrounding whitespace are ignored. Missing, duplicate, unknown and `nil` values leave the heading unmarked. The parser and source editor support this property. Agenda behaviour is unchanged in this phase.
+- A single `:PROJECT: t` in a closed PROPERTIES drawer designates that heading alone. Case and surrounding whitespace are ignored. Missing, duplicate, unknown and `nil` values leave the heading unmarked. The nearest designated ancestor supplies project context. See [Projects](README.md#projects) for review and agenda behaviour.
 - All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `PROJECT`, `WAITING_FOR`, `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.

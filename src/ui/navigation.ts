@@ -1,6 +1,6 @@
 import { t } from "../i18n.ts";
 
-export type View = "agenda" | "inbox" | "documents";
+export type View = "agenda" | "inbox" | "projects" | "documents";
 
 export function viewNavigation(count: number, active: View, navigate: (view: View) => void, capture: () => void) {
   const nav = document.createElement("nav");
@@ -8,6 +8,7 @@ export function viewNavigation(count: number, active: View, navigate: (view: Vie
   for (const [view, label] of [
     ["agenda", t("agendaView")],
     ["inbox", t("inbox") + " · " + count],
+    ["projects", t("projects")],
     ["documents", t("documents")],
   ] as const) {
     const link = document.createElement("button");
