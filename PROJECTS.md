@@ -1,6 +1,6 @@
 # Projects in Mediant
 
-Phases 1–5 complete · Phase 6 proposed
+Phases 1–6 complete
 
 [Outcomes outlive their actions](PHILOSOPHY.md#13-outcomes-outlive-their-actions) is the central invariant. Completing the last action brings the outcome back for review. Only the user can decide that the project is done.
 
@@ -16,10 +16,10 @@ The user should never have to navigate the document hierarchy to perform routine
 
 - A project is a task representing an outcome. A local `:PROJECT: t` property distinguishes it from an action. It has its own status, scheduled start, deadline, waiting information and completion control.
 - Outline ancestry determines membership. A project can live anywhere in any loaded file. Moving a subtree changes membership. No identifiers or backlinks need maintaining.
-- Explicit `NEXT` and `TODO` are the default. Support opt-in sequential and parallel availability in a subsequent phase. [Everdo's projects](https://everdo.net/docs/features/projects/) provide the reference for combining action lists across projects.
+- Explicit `NEXT` and `TODO` are the default. Each project can opt into sequential or parallel availability. [Everdo's projects](https://everdo.net/docs/features/projects/) provide the reference for combining action lists across projects.
 - Plan and review in Projects. Work from the existing flat Agenda. Read the complete source context in Documents.
 
-The first release covers phases 1–5. Defaults for the remaining phases are proposals to validate with fixtures before implementation. Phase 6 has its own decisions and release criteria.
+Phase 6 extends the original explicit workflow with opt-in availability rules.
 
 ## A worked example
 
@@ -123,6 +123,7 @@ For each active, started project with active ancestors, classify its own open ac
 | First matching condition | Summary | Needs attention |
 |---|---|---|
 | At least one available NEXT | Number of next actions | No |
+| Sequential first step waiting or scheduled | Wait or start of that step | No |
 | At least one remaining TODO | No next action | Yes |
 | Outstanding waits | Waiting, with names where available | No |
 | Future starts | Earliest start | No |
@@ -147,7 +148,7 @@ Treat active, upcoming and waiting subprojects as committed. Include Someday sub
 
 ### One editor, independent choices
 
-Switching on Project adapts the shared panel in place. Preserve unsaved values and keep title, description and tags editable. Label the scheduled date **Start** and keep **Deadline** independent. Show the waiting-for field when Waiting is selected. Derive Upcoming from the start date so a waiting project can also have a start and a deadline. In phase 6 add a separate execution choice for explicit, parallel or sequential actions. Changing execution must leave dates and lifecycle intact.
+Switching on Project adapts the shared panel in place. Preserve unsaved values and keep title, description and tags editable. Label the scheduled date **Start** and keep **Deadline** independent. Show the waiting-for field when Waiting is selected. Derive Upcoming from the start date so a waiting project can also have a start and a deadline. Use a separate execution choice for explicit, parallel or sequential actions. Changing execution must leave dates and lifecycle intact.
 
 ## Implementation sequence and acceptance tests
 
@@ -194,10 +195,10 @@ Repeat these checks before release.
 
 Keep explicit behaviour for absent or unrecognised modes. Evaluate a local `:PROJECT-MODE: sequential` or `:PROJECT-MODE: parallel` property on the project only. Derive availability in the agenda layer without rewriting TODO keywords. Share the result across review, action lists, filters and project detail. Preserve source status in the editor.
 
-Before implementing, settle these cases with examples and tests.
+#### Availability rules
 
-- **Sequence.** Decide whether a wait or future start blocks later work and how a repeating first action releases the next step.
-- **Overrides.** Decide whether an explicit NEXT later in the outline overrides sequence order. Define how nested projects participate.
-- **Presentation.** Distinguish a derived next action from an explicit keyword when editing. Prevent duplicate TODO and NEXT rows. Switching back to explicit mode must restore the original interpretation without touching descendants.
-
-Ship automation only after these choices are documented and the explicit-mode fixtures still pass unchanged.
+- **Explicit** is the default. Only a stored NEXT supplies a next action. Choosing Explicit removes a recognised mode property. Preserve unknown and duplicate values and disable the conflicting control until corrected.
+- **Parallel** promotes every started TODO of an active, unblocked project for display. A deadline does not delay availability.
+- **Sequential** considers the first directly owned commitment in outline order. Skip notes, events, SOMEDAY, DONE, CANCELLED and subprojects. A WAITING or future-scheduled first commitment holds the place. Review reports that wait or start even if later TODOs exist. A repeating action remains first while open, including after advancing to its next start. Closing, cancelling, deferring to Someday or moving it releases the next step.
+- **Explicit NEXT** remains available once started even later in a sequence. For TODO Pack, TODO Print tickets, NEXT Call Ada, show Pack and Call Ada as next. After Pack is done, show Print tickets and Call Ada. Each subproject has its own execution mode, subject to existing ancestor availability.
+- **Editing** shows the stored keyword and explains automatic availability. The agenda and project view group and filter each action once by effective state. Derivation never writes a keyword, changes dates or creates history. Completion uses the original source. Returning to explicit mode immediately restores manual grouping.

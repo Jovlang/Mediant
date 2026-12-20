@@ -395,6 +395,14 @@ Choose **New project** to start with a Todo outcome. Set **Start** and **Deadlin
 
 In the shared editor, check **Project** to turn a heading into a project in place. A heading without a status gets Todo. Existing states and children stay in place. Unchecking **Project** removes only the designation. To assign a heading to another project, choose **Belongs to project**, search by name and select a result. Confirm with **Move** for an existing heading. To leave a project, use **More options** → **+ Location** and move outside it.
 
+Choose **Execution** in the project editor to control which actions appear under **Next**.
+
+- **Explicit** (default) leaves the choice to you.
+- **Parallel** makes every available Todo a next action.
+- **Sequential** follows document order. A wait or future start holds the sequence. Someday ideas and subprojects are skipped. You can still mark a later action Next yourself.
+
+Automatic next actions retain Todo in the editor and in Org. Switching back to Explicit restores manual grouping immediately.
+
 You can also create a project directly in Org. Each action belongs to its nearest enclosing project.
 
 ```org
@@ -418,7 +426,7 @@ During review, look at the reason beside the count. Two projects with zero actio
 | Active, with no recorded work | No actions | Define a first action. |
 | Active, with only closed work | Review outcome | Complete the project or add the next step. |
 
-**No next action** means there is work to consider. For example, an outstanding Todo alongside a wait still warrants review. Select **Next** from the status menu when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
+**No next action** means there is work to consider. In Explicit mode, an outstanding Todo alongside a wait still warrants review. Select **Next** from the status menu when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
 
 A future scheduled start defers the project until that day. Waiting, Someday, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 

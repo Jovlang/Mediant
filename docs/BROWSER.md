@@ -16,7 +16,11 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 Press `4` to open Projects. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next**, **Todo**, **Waiting** and **Someday** groups. Empty groups stay hidden. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
 
-The count includes open Next, Todo, Waiting and Someday actions, even when dated. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
+The count includes Next, Todo and Waiting actions, even when dated. Someday possibilities have a separate count. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
+
+In **Execution**, choose **Explicit** for manual control, **Parallel** for all started Todos or **Sequential** for the first open commitment in document order. In a sequence, a wait or future start holds later Todos back. A repeating step keeps its place while open, even when its next start is in the future. Marking another action Next makes it independently available once started. Each subproject follows its own setting.
+
+The agenda status filter and project groups use the same effective state. The action editor shows the saved status with a hint when the project supplies Next automatically. Changing the mode leaves the original statuses, dates and history intact.
 
 Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **··· → Show in document** opens the project’s source heading. Returning with `4` restores the project overview. External edits can invalidate these return positions.
 

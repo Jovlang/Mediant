@@ -6,7 +6,7 @@ import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, 
 import { propertyEdits } from "./drawer.ts";
 import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
-import { isClosedTask, TASK_STATES, type CheckboxItem, type TaskState } from "./model.ts";
+import { isClosedTask, TASK_STATES, type CheckboxItem, type ProjectMode, type TaskState } from "./model.ts";
 import { interpretSection, parseOrg, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
 import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
@@ -111,6 +111,7 @@ export interface EntryFields {
   readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly isProject?: boolean;
+  readonly projectMode?: ProjectMode | null;
   readonly status: string;
   readonly priority: string;
   readonly title: string;
@@ -138,6 +139,7 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor) {
     lines.push(":PROPERTIES:");
     if (fields.isProject) lines.push(":PROJECT: t");
+    if (fields.isProject && fields.projectMode) lines.push(":PROJECT-MODE: " + fields.projectMode);
     if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
     if (fields.eventRule && fields.when) {
@@ -399,6 +401,10 @@ export function editEntryFields(source: string, number: number, next: EntryField
     if (next.isProject !== entry.isProject) {
       if (entry.projectConflict) throw new Error("Cannot change PROJECT: " + entry.projectConflict);
       properties.set("PROJECT", next.isProject ? "t" : null);
+    }
+    if (next.isProject && next.projectMode !== undefined && next.projectMode !== (entry.projectMode ?? null)) {
+      if (entry.projectModeConflict || entry.projectConflict) throw new Error("Cannot change PROJECT-MODE");
+      properties.set("PROJECT-MODE", next.projectMode);
     }
   }
   if (next.showYears !== undefined && next.showYears !== !!before.showYears) {

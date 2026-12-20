@@ -161,3 +161,55 @@ describe("upcoming project events", () => {
     expect(project.review?.needsAttention).toBe(true);
   });
 });
+
+describe("automatic project availability", () => {
+  const outcome = (mode: string) => root.replace(":END:", ":PROJECT-MODE: " + mode + "\n:END:");
+  const actions = ["** TODO Pack", "** TODO Print", "** NEXT Call"];
+  it.each([
+    ["sequential", ["NEXT", "TODO", "NEXT"]],
+    [" PARALLEL ", ["NEXT", "NEXT", "NEXT"]],
+    ["other", ["TODO", "TODO", "NEXT"]],
+    ["parallel\n:PROJECT-MODE: parallel", ["TODO", "TODO", "NEXT"]],
+  ])("projects %s without modifying source states", (mode, expected) => {
+    const result = index([outcome(mode), ...actions].join("\n"));
+    const p = result.projects[0];
+    expect(p.actions.map(result.effectiveState)).toEqual(expected);
+    expect(p.nextCount).toBe(expected.filter(s => s === "NEXT").length);
+    expect(p.actions.map(a => a.todo)).toEqual(["TODO", "TODO", "NEXT"]);
+  });
+
+  it.each([
+    ["** WAITING Reply", "waiting"],
+    ["** TODO Later\nSCHEDULED: <2027-01-13 Wed>", "scheduled"],
+    ["** SOMEDAY Idea", "next"], ["** DONE Finished", "next"], ["** CANCELLED Old", "next"],
+  ])("handles a leading %s", (first, reason) => {
+    const result = index([outcome("sequential"), first, "** TODO Pack"].join("\n"));
+    expect(result.projects[0].review).toMatchObject({ reason, needsAttention: false });
+    expect(result.effectiveState(result.projects[0].actions[1])).toBe(reason === "next" ? "NEXT" : "TODO");
+  });
+
+  it("reports the first start, honours explicit overrides and releases a completed step", () => {
+    const source = [outcome("sequential"), "** TODO First", "SCHEDULED: <2027-02-01 Mon>",
+      "** TODO Second", "SCHEDULED: <2027-01-15 Fri>", "** TODO Third"].join("\n");
+    expect(index(source).projects[0]).toMatchObject({ earliestStart: "2027-01-15",
+      review: { reason: "scheduled", sequenceStart: "2027-02-01" } });
+    expect(index(source + "\n** NEXT Call").projects[0].nextCount).toBe(1);
+    const released = index(source.replace("TODO First", "DONE First").replace("TODO Second", "DONE Second"));
+    expect(released.effectiveState(released.projects[0].actions[2])).toBe("NEXT");
+  });
+
+  it("keeps a repeating step in sequence until closed", () => {
+    const source = [outcome("sequential"), "** TODO Check", "SCHEDULED: <2027-01-12 Tue +1d>", "** TODO Pack"].join("\n");
+    const first = index(source).projects[0];
+    expect(first.nextCount).toBe(1);
+    const advanced = toggleDoneInSource(source, first.actions[0].sourceLineNumber, undefined, "en");
+    expect(index(advanced).projects[0].review?.reason).toBe("scheduled");
+    expect(buildProjectIndex(parseOrg(advanced), new Date(2027, 0, 13)).projects[0].nextCount).toBe(1);
+  });
+
+  it("keeps nested execution local and respects suspended ancestors", () => {
+    const result = index([outcome("sequential"), "** Child", marker, "*** TODO Manual", "** TODO Parent",
+      "* WAITING Hold", marker, "*" + outcome("parallel"), "*** TODO Blocked"].join("\n"));
+    expect(result.projects.map(p => p.nextCount)).toEqual([1, 0, 0, 0]);
+  });
+});

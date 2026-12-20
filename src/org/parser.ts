@@ -117,6 +117,9 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     else timestamps.push(value);
   }
   const project = pairs.get("PROJECT")?.trim().toLowerCase();
+  const mode = pairs.get("PROJECT-MODE")?.trim().toLowerCase();
+  const modeConflict = duplicates.has("PROJECT-MODE") ||
+    (mode !== undefined && mode !== "parallel" && mode !== "sequential");
   const projectConflict = h.drawers.some(d => !d.close) ? "unclosed-drawer"
     : duplicates.has("PROJECT") ? "duplicate"
     : project !== undefined && project !== "t" && project !== "nil" ? "unknown-value"
@@ -124,6 +127,8 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
   return {
     isProject: project === "t" && !duplicates.has("PROJECT"),
     ...(projectConflict && { projectConflict }),
+    ...(modeConflict ? { projectModeConflict: true } :
+      mode === "parallel" || mode === "sequential" ? { projectMode: mode } : {}),
     waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",
     level: h.level, title: text(h.title), titleStart: h.title.start,

@@ -59,7 +59,7 @@ function reason(p: Project) {
     case "empty": return t("noActions");
     case "review-outcome": return t("reviewOutcome");
     case "subprojects": return t("subprojects") + " · " + p.subprojects.length;
-    case "scheduled": return t("scheduled") + " " + dateLabel(new Date(p.earliestStart + "T00:00:00"));
+    case "scheduled": return t("scheduled") + " " + dateLabel(new Date((p.review.sequenceStart ?? p.earliestStart) + "T00:00:00"));
     case "waiting": return p.waiting.some(a => a.waitingFor) ? undefined : t("taskStateWaiting");
   }
 }
@@ -134,7 +134,7 @@ function menu(text: string, className: string, options: HTMLButtonElement[]) {
   return wrapper;
 }
 
-function actionRow(entry: OrgEntry, controls: Controls) {
+function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {
   const row = document.createElement("div");
   row.className = "project-action";
   const closed = isClosedTask(entry.todo);
@@ -152,7 +152,7 @@ function actionRow(entry: OrgEntry, controls: Controls) {
   }
   status.value = entry.todo!;
   status.onchange = () => controls.setStatus(entry, status.value as TaskState);
-  const info = [entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
+  const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
   details.append(button(name(entry), "project-edit", () => controls.edit(entry)));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
   const picker = label("", "project-status-picker");
@@ -303,7 +303,7 @@ export function createProjectsView() {
       }
       const history: HTMLDetailsElement[] = [];
       for (const state of TASK_STATES) {
-        const actions = p.actions.filter(action => action.todo === state);
+        const actions = p.actions.filter(action => index.effectiveState(action) === state);
         if (!actions.length) continue;
         const title = taskStateLabel(state);
         let group: HTMLElement;
@@ -317,7 +317,7 @@ export function createProjectsView() {
         } else {
           group = section(title);
         }
-        for (const action of actions) group.append(actionRow(action, controls));
+        for (const action of actions) group.append(actionRow(action, controls, state !== action.todo));
       }
       if (p.events.length) {
         const group = section(t("upcomingEvents"));

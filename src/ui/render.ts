@@ -17,6 +17,7 @@ import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../da
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export interface RenderAgendaOptions {
+  readonly effectiveState?: (entry: OrgEntry) => OrgEntry["todo"];
   readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
   readonly foldedChecklists?: Set<string>;
   readonly unclosedLocations?: readonly string[];
@@ -164,7 +165,7 @@ function renderSections(
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);
   function matches({ entry, elapsedYears }: { entry: OrgEntry; elapsedYears?: number }) {
     if (options.activeWaitingFor && waitingName(entry)?.toLowerCase() !== options.activeWaitingFor.toLowerCase()) return false;
-    if (options.activeTaskState && entry.todo !== options.activeTaskState) return false;
+    if (options.activeTaskState && effectiveState(entry) !== options.activeTaskState) return false;
     if (!words.length) return true;
     const title = displayTitle(entry, elapsedYears).toLowerCase();
     return words.every(word => title.includes(word));
@@ -672,8 +673,8 @@ function renderUndatedTaskSection(
       ? renderCheckboxItems(item.entry, title, row)
       : null;
 
-    if (item.entry.todo === "NEXT") {
-      state.title = taskStateLabel(item.entry.todo);
+    if (effectiveState(item.entry) === "NEXT") {
+      state.title = item.entry.todo === "NEXT" ? taskStateLabel("NEXT") : t("automaticNext");
       state.setAttribute("aria-description", state.title);
     }
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
@@ -831,7 +832,7 @@ function extraTaskStateMetadata(entry: OrgEntry): MetadataPart[] {
 }
 
 function taskStatusText(entry: OrgEntry): string | undefined {
-  if (entry.todo === "NEXT") return t("taskNextMeta");
+  if (effectiveState(entry) === "NEXT") return t("taskNextMeta");
   if (entry.todo === "WAITING") return t("taskWaitingMeta");
   if (entry.todo === "SOMEDAY") return t("taskSomedayMeta");
 }
@@ -885,12 +886,16 @@ function renderItemForCategory(item: AgendaItem): HTMLElement {
 
 // ── State badge ─────────────────────────────────────────────────────
 
+function effectiveState(entry: OrgEntry) {
+  return currentRenderOptions.effectiveState?.(entry) ?? entry.todo;
+}
+
 function renderStateBadge(
-  entry: Pick<OrgEntry, "todo" | "sourceLineNumber" | "sourceFile">,
+  entry: OrgEntry,
   fallback?: string,
 ): HTMLElement {
   const state = el("span", "item-state");
-  state.textContent = entry.todo ?? fallback ?? "";
+  state.textContent = effectiveState(entry) ?? fallback ?? "";
   if (entry.todo) {
     state.classList.add("is-toggleable");
     state.dataset.action = "toggle-done";
@@ -910,7 +915,7 @@ function renderStateBadge(
 }
 
 function renderStateTextBadge(
-  entry: Pick<OrgEntry, "todo" | "sourceLineNumber" | "sourceFile">,
+  entry: OrgEntry,
   fallback?: string,
 ): HTMLElement {
   const state = renderStateBadge(entry, fallback);
@@ -1008,7 +1013,7 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "projectLink" | "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "effectiveState" | "projectLink" | "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,

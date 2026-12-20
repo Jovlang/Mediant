@@ -12,7 +12,7 @@ import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
 import { configurePush, pushConfigured } from "./ui/push.ts";
 import { isClosedTask, TASK_STATES } from "./org/model.ts";
-import type { OrgEntry, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
+import type { OrgEntry, ProjectMode, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
   captureFields, deleteSubtree, moveSubtreesToRoot, planMoveWithinSource, refileSubtree, type RefileAction,
@@ -145,6 +145,7 @@ interface AddPanelRefs {
   dead: DateTimeInput;
   tagPicker: TagPicker;
   project: HTMLInputElement;
+  projectMode: HTMLSelectElement;
   projectWarning: HTMLElement;
   showYears: HTMLInputElement;
   repeatSelect: HTMLSelectElement;
@@ -152,6 +153,7 @@ interface AddPanelRefs {
   deadRepeatSelect: HTMLSelectElement;
   checkboxSection: HTMLElement;
   syncVisibility: () => void;
+  syncProjectHints: () => void;
   occurrenceSection: HTMLElement;
   occurrenceMeta: HTMLElement;
   occurrenceState: HTMLElement;
@@ -466,10 +468,29 @@ function buildAddPanel(): void {
     syncVisibility();
     scheduleEditAutosave();
   };
+  const mode = makeSelect(t("projectMode"), "add-project-mode", [
+    { value: "", label: t("modeExplicit") },
+    { value: "parallel", label: t("modeParallel") },
+    { value: "sequential", label: t("modeSequential") },
+  ]);
+  mode.select.onchange = scheduleEditAutosave;
+  const conflict = document.createElement("small");
+  conflict.textContent = t("modeConflict");
+  mode.container.append(conflict);
+  const automatic = document.createElement("small");
+  automatic.className = "automatic-next";
+  automatic.textContent = t("automaticNext");
+  taskState.container.append(automatic);
+  function syncProjectHints() {
+    const current = editingLine === null ? undefined : findEditingEntry();
+    conflict.hidden = !current?.projectModeConflict;
+    automatic.hidden = project.checked || taskState.select.value !== "TODO" || current?.todo !== "TODO" ||
+      projects.effectiveState(current) !== "NEXT";
+  }
   const projectOptions = document.createElement("div");
   projectOptions.className = "field-summon-row";
   projectOptions.append(projectLabel, projectPicker);
-  detailsSection.append(statusButton, taskState.container, waitingFor.container, projectOptions, projectWarning);
+  detailsSection.append(statusButton, taskState.container, waitingFor.container, projectOptions, projectWarning, mode.container);
 
   // Active date, independent of planning and status.
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -648,6 +669,8 @@ function buildAddPanel(): void {
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
     syncDetailsSection(detailsSection, isTodo);
+    mode.container.style.display = project.checked ? "" : "none";
+    syncProjectHints();
     if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
     schedInput.container.querySelector("label")!.textContent = t(project.checked ? "projectStart" : "scheduled");
     schedSummonBtn.textContent = project.checked ? "+ " + t("projectStart") : t("summonScheduled");
@@ -899,11 +922,11 @@ function buildAddPanel(): void {
     sched: schedInput,
     dead: deadInput,
     tagPicker,
-    project, projectWarning, showYears, repeatSelect: repeatSelect.select,
+    project, projectMode: mode.select, projectWarning, showYears, repeatSelect: repeatSelect.select,
     schedRepeatSelect: schedRepeatSelect.select,
     deadRepeatSelect: deadRepeatSelect.select,
     checkboxSection,
-    syncVisibility,
+    syncVisibility, syncProjectHints,
     occurrenceSection,
     occurrenceMeta,
     occurrenceState,
@@ -1479,6 +1502,7 @@ function isAnnual(repeat: string): boolean {
 
 interface BuildOrgOpts {
   isProject?: boolean;
+  projectMode?: ProjectMode | null;
   showYears?: boolean;
   heading: string;
   tags: string;
@@ -1528,7 +1552,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
     rule: opts.rule, eventRule: opts.eventRule, skipMissed: opts.skipMissed,
     waitingFor: opts.waitingFor,
-    isProject: opts.isProject,
+    isProject: opts.isProject, projectMode: opts.projectMode,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
     scheduled: opts.schedDate ? makeTs(opts.schedDate, opts.schedTime, opts.schedRepeater) : "",
@@ -1595,6 +1619,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     priority: editingPriority,
     date: active.date, time: active.time, repeater: event.repeater,
     isProject: refs.project.disabled ? undefined : refs.project.checked,
+    projectMode: refs.projectMode.disabled ? undefined : (refs.projectMode.value || null) as ProjectMode | null,
     showYears: !todoState && isAnnual(repeat) ? refs.showYears.checked : entry?.showYears,
     rule: rule?.raw ?? null,
     eventRule: active.date ? event.rule : null,
@@ -2028,6 +2053,8 @@ function openAddPanel(prefillDate: string | null = null, preset?: { kind: "proje
   refs.moreOptions.open = false;
   repeatedAction = preset?.kind === "action";
   refs.populateDestinations(preset?.parent);
+  refs.projectMode.disabled = false;
+  refs.projectMode.value = "";
   refs.project.disabled = false;
   refs.projectWarning.hidden = true;
   refs.project.checked = preset?.kind === "project";
@@ -2126,6 +2153,8 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.project.disabled = !!entry.projectConflict;
   refs.projectWarning.hidden = !entry.projectConflict;
   refs.project.checked = entry.isProject;
+  refs.projectMode.disabled = !!(entry.projectConflict || entry.projectModeConflict);
+  refs.projectMode.value = entry.projectMode ?? "";
   refs.showYears.checked = !!entry.showYears;
   refs.titleInput.value = visibleTitle(entry);
   resetShorthand();
@@ -2513,7 +2542,7 @@ function panelSnapshot() {
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
       end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
-    isProject: r.project.checked,
+    isProject: r.project.checked, projectMode: r.projectMode.value,
     showYears: r.showYears.checked,
     repeat: [repeatValue(r.repeatSelect), repeatValue(r.schedRepeatSelect), repeatValue(r.deadRepeatSelect)],
     priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
@@ -2624,6 +2653,7 @@ function restoreForm(form: PanelSnapshot) {
     r.populateDestinations(verified ? target : null);
   }
   r.project.checked = form.isProject ?? r.project.checked;
+  r.projectMode.value = form.projectMode ?? r.projectMode.value;
   r.showYears.checked = form.showYears ?? false;
   r.titleInput.value = form.title;
   previewedTitle = form.title;
@@ -3561,6 +3591,7 @@ function render(reveal?: OrgEntry): void {
   const today = new Date();
   if (projectDay !== today.toDateString()) {
     projects = buildProjectIndex(entries, today);
+    if (addPanelEl?.open) addPanelRefs?.syncProjectHints();
     projectDay = today.toDateString();
   }
   const nav = viewNavigation(inboxItems.length, activeView, navigateView, () => openAddPanel());
@@ -3602,6 +3633,7 @@ function render(reveal?: OrgEntry): void {
 
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
+    effectiveState: projects.effectiveState,
     projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
     foldedChecklists,
     unclosedLocations,

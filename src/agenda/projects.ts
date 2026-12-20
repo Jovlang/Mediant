@@ -35,28 +35,42 @@ interface OutlineProject extends ProjectMembership {
   children: OutlineProject[];
 }
 
-function summarise(project: OutlineProject, today: string): Project {
+function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntry>): Project {
   const { children, ...details } = project;
   project.events.sort((a, b) => a.date.getTime() - b.date.getTime() ||
     (a.startTime ?? "").localeCompare(b.startTime ?? ""));
   const waiting: OrgEntry[] = [];
   let nextCount = 0, todoCount = 0, somedayCount = 0, scheduledCount = 0;
   let earliestStart: string | null = null;
+  const mode = project.state === "active" && !project.blockedBy ? project.entry.projectMode : undefined;
+  let first = true;
+  let waitingFirst = false;
+  let sequenceStart: string | undefined;
   for (const action of project.actions) {
-    if (action.todo === "WAITING") waiting.push(action);
-    else if (action.todo === "SOMEDAY") somedayCount++;
+    if (action.todo === "WAITING") {
+      if (first && mode === "sequential") waitingFirst = true;
+      waiting.push(action);
+      first = false;
+    } else if (action.todo === "SOMEDAY") somedayCount++;
     else if (action.todo === "NEXT" || action.todo === "TODO") {
       const start = scheduledStart(action);
       if (start && start > today) {
+        if (first && mode === "sequential") sequenceStart = start;
         scheduledCount++;
         if (!earliestStart || start < earliestStart) earliestStart = start;
       } else if (action.todo === "NEXT") nextCount++;
-      else todoCount++;
+      else if (mode === "parallel" || (mode === "sequential" && first)) {
+        promoted.add(action);
+        nextCount++;
+      } else todoCount++;
+      first = false;
     }
   }
 
   function reviewReason(): ProjectReview["reason"] {
     if (nextCount) return "next";
+    if (waitingFirst) return "waiting";
+    if (sequenceStart) return "scheduled";
     if (todoCount) return "no-next";
     if (waiting.length) return "waiting";
     if (scheduledCount) return "scheduled";
@@ -72,7 +86,8 @@ function summarise(project: OutlineProject, today: string): Project {
     ...details, subprojects: children.map(c => c.entry),
     openCount: nextCount + todoCount + waiting.length + scheduledCount,
     nextCount, todoCount, waiting, scheduledCount, earliestStart, somedayCount,
-    review: project.state === "active" && !project.blockedBy ? { reason, needsAttention } : null,
+    review: project.state === "active" && !project.blockedBy
+      ? { reason, needsAttention, ...(sequenceStart && reason === "scheduled" && { sequenceStart }) } : null,
   };
 }
 
@@ -125,13 +140,15 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     }
   }
 
-  const projects = outlines.map(outline => summarise(outline, today));
+  const promoted = new Set<OrgEntry>();
+  const projects = outlines.map(outline => summarise(outline, today, promoted));
   for (const project of projects) {
     const { sourceFile, sourceLineNumber } = project.entry;
     files.get(sourceFile)!.get(sourceLineNumber)!.project = project;
   }
   const membership = (file: string, line: number) => files.get(file)?.get(line);
   return {
+    effectiveState: entry => promoted.has(entry) ? "NEXT" : entry.todo,
     projects, membership, project: (file, line) => membership(file, line)?.project,
     needsAttention: projects.filter(p => p.review?.needsAttention),
   };

@@ -123,6 +123,8 @@ export interface ProjectMembership {
 }
 
 export interface ProjectReview {
+  /** The first step can start later than other scheduled actions in a sequence. */
+  readonly sequenceStart?: string;
   readonly reason: "next" | "no-next" | "waiting" | "scheduled" | "subprojects" | "empty" | "review-outcome";
   readonly needsAttention: boolean;
 }
@@ -155,6 +157,8 @@ export interface Project extends ProjectMembership {
 }
 
 export interface ProjectIndex {
+  /** Effective task state for entries in this snapshot. The editor uses entry.todo. */
+  readonly effectiveState: (entry: OrgEntry) => OrgEntry["todo"];
   readonly projects: readonly Project[];
   readonly needsAttention: readonly Project[];
   readonly membership: (file: string, line: number) => ProjectMembership | undefined;

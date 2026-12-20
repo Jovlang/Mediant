@@ -62,3 +62,17 @@ describe("local PROJECT designation", () => {
     expect(editEntryFields(updated, 1, { ...fields, isProject: false })).toBe(source);
   });
 });
+
+it("round-trips local execution changes alongside planning without touching descendants", () => {
+  const source = "* Foretak\r\n:PROPERTIES:\r\n:ID: keep\r\n:END:\r\n** TODO Call\r\n";
+  const next = { ...fields, isProject: true, status: "WAITING", waitingFor: "Ada",
+    scheduled: "<2027-01-11 Mon>", projectMode: "parallel" as const };
+  const created = editEntryFields(source, 1, next);
+  expect(created).toContain(":PROJECT-MODE: parallel\r\n");
+  expect(parseOrg(created).map(e => e.projectMode)).toEqual(["parallel", undefined]);
+  const changed = editEntryFields(created, 1, { ...next, projectMode: "sequential" });
+  expect(changed).toBe(created.replace("parallel", "sequential"));
+  expect(editEntryFields(changed, 1, { ...next, projectMode: null }))
+    .toBe(created.replace(":PROJECT-MODE: parallel\r\n", ""));
+  expect(editEntryFields(created.replace("parallel", "PARALLEL"), 1, next)).toBe(created.replace("parallel", "PARALLEL"));
+});

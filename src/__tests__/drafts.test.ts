@@ -479,6 +479,8 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   el(".projects-link").click();
   el(".project-row > summary").click();
   el(".project-add-child").click();
+  el<HTMLSelectElement>("#add-project-mode").value = "parallel";
+  el("#add-project-mode").dispatchEvent(new Event("change", { bubbles: true }));
   type("#add-title", "Wiring");
   el(".add-panel").dispatchEvent(new Event("cancel", { cancelable: true }));
   await vi.waitFor(async () => expect((await stored())[0]?.form.title).toBe("Wiring"));
@@ -496,6 +498,7 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
   el(".draft-open").click();
   expect(el<HTMLInputElement>("#add-project").checked).toBe(true);
+  expect(el<HTMLSelectElement>("#add-project-mode").value).toBe("parallel");
   expect(writes).toHaveLength(0);
   if (changed) {
     vi.stubGlobal("alert", vi.fn());
@@ -507,6 +510,6 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   }
   expect(el("#inbox-destination").textContent).toContain("Kitchen");
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain("** TODO Wiring\n:PROPERTIES:\n:PROJECT: t"));
+  await vi.waitFor(() => expect(source).toContain("** TODO Wiring\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: parallel"));
   expect(writes).toHaveLength(1);
 });

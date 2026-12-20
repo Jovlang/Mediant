@@ -423,3 +423,64 @@ it("offers ideas after editor completion and leaves them untouched by default", 
     confirm.mockRestore();
   }
 });
+
+it("shares automatic Next across filters and project groups while editing the real status", async () => {
+  const source = ["* TODO Trip", "DEADLINE: <2099-12-20 Sun>", marker, "** TODO Pack", "** TODO Print", "** NEXT Call"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  field("project-mode", "sequential");
+  cancel();
+  await vi.waitFor(() => expect(main()).toBe(source.replace(":END:", ":PROJECT-MODE: sequential\n:END:")));
+  click(".project-row > summary");
+  expect(el(".project-summary-meta").textContent).toContain("2 next actions");
+  expect(all(".project-action .project-edit").map(n => n.textContent)).toEqual(["Pack", "Call", "Print"]);
+  expect(el(".project-action .project-meta").textContent).toBe("Next automatically");
+  expect((el(".project-status") as HTMLSelectElement).value).toBe("TODO");
+  click(".agenda-link");
+  const filter = (state: string) => {
+    const select = el("#agenda-task-state") as HTMLSelectElement;
+    select.value = state;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return all(".undated-item .item-title-text").map(e => e.textContent);
+  };
+  expect(filter("TODO")).toEqual(["Print"]);
+  expect(filter("NEXT")).toEqual(["Pack", "Call"]);
+  click(".undated-item .item-title");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("TODO");
+  expect(el(".automatic-next").hidden).toBe(false);
+  cancel();
+  click(".projects-link");
+  click(".project-title");
+  field("project-mode", "parallel");
+  expect(el(".project-summary-meta").textContent).toContain("3 next actions");
+  field("project-mode", "");
+  expect(el(".project-summary-meta").textContent).toContain("1 next action");
+  await vi.waitFor(() => expect(main()).toBe(source));
+});
+
+it("preserves unsupported execution properties on unrelated edits", async () => {
+  const source = ["* TODO Trip", marker.replace(":END:", ":PROJECT-MODE: custom\n:END:"), "** TODO Pack"].join("\n");
+  await load(source);
+  click(".projects-link");
+  expect(el(".project-attention").textContent).toBe("No next action");
+  click(".project-title");
+  expect((el("#add-project-mode") as HTMLSelectElement).disabled).toBe(true);
+  field("title", "Tour");
+  await vi.waitFor(() => expect(main()).toBe(source.replace("Trip", "Tour")));
+});
+
+it("filters dated parallel actions by availability without duplicating rows", async () => {
+  const today = formatYMD(new Date());
+  const source = ["* Trip", marker.replace(":END:", ":PROJECT-MODE: parallel\n:END:"),
+    "** TODO Today", "SCHEDULED: <" + today + ">", "** TODO Later", "SCHEDULED: <2099-12-20 Sun>",
+    "** TODO Open", "** SOMEDAY Idea"].join("\n");
+  await load(source);
+  const select = el("#agenda-task-state") as HTMLSelectElement;
+  select.value = "NEXT";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(all(".item-title-text").map(e => e.textContent)).toEqual(["Today", "Open"]);
+  expect(main()).toBe(source);
+  click(".projects-link");
+  expect(el(".project-summary-meta").textContent).toContain("2 next actions");
+});

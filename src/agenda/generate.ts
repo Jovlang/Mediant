@@ -228,7 +228,7 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, pr
   }
 
   results.sort((a, b) => {
-    return order[a.entry.todo!] - order[b.entry.todo!]
+    return order[projects.effectiveState(a.entry)!] - order[projects.effectiveState(b.entry)!]
       || a.entry.sourceFile.localeCompare(b.entry.sourceFile)
       || a.entry.sourceLineNumber - b.entry.sourceLineNumber;
   });

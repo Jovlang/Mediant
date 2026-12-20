@@ -3,6 +3,7 @@ import type { OrgTimestamp } from "./timestamp.ts";
 export const TASK_STATES = ["NEXT", "TODO", "WAITING", "SOMEDAY", "DONE", "CANCELLED"] as const;
 
 export type TaskState = (typeof TASK_STATES)[number];
+export type ProjectMode = "parallel" | "sequential";
 export type TodoState = TaskState | null;
 
 export function isClosedTask(state: string | null | undefined): boolean {
@@ -80,6 +81,8 @@ export interface RecurrenceException {
 export interface OrgEntry {
   /** Local PROJECT property only. Membership is derived from the outline. */
   readonly isProject: boolean;
+  readonly projectMode?: ProjectMode;
+  readonly projectModeConflict?: boolean;
   readonly projectConflict?: "duplicate" | "unknown-value" | "unclosed-drawer";
   readonly waitingFor?: string;
   readonly showYears?: boolean;

@@ -131,6 +131,8 @@ When Mediant creates a new `:PROPERTIES:` drawer, it writes it in the Org-compat
 
 A single `:PROJECT: t` in a closed PROPERTIES drawer marks the heading as an outcome. Mediant ignores case and surrounding whitespace. A missing key or `nil` leaves the heading unmarked. Duplicate keys and unknown values also leave it unmarked. Resolve conflicting values or an unfinished drawer before toggling the property. Other properties and unrelated text stay in place.
 
+An optional local `:PROJECT-MODE: parallel` or `:PROJECT-MODE: sequential` enables automatic next actions for that project. Matching ignores case and surrounding whitespace. Missing, duplicate or unknown values keep explicit behaviour. The editor preserves ambiguous values. Selecting Explicit removes a recognised mode. Removing PROJECT alone leaves the mode dormant. Descendants retain their own keywords and nested projects never inherit the mode.
+
 ```org
 * TODO Kitchen ready for use
 SCHEDULED: <2027-01-11 Mon> DEADLINE: <2027-03-01 Mon>
@@ -269,7 +271,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `PROJECT`, `WAITING_FOR`, `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
+- All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `PROJECT`, `PROJECT-MODE`, `WAITING_FOR`, `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.
 - Each `:EXCEPTION-<date>:` value is validated against the grammar above on parse. An unrecognized value is silently dropped (the occurrence renders as normal); a matching `:EXCEPTION-NOTE-<date>:` on the same date is still honoured.
 - Use real base dates from the repeater when writing keys. Shifts and reschedules can bring a real base slot into view from outside the visible range. An exception for a date the repeater never visits stays inert.
