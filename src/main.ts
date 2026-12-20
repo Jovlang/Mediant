@@ -327,7 +327,6 @@ function buildAddPanel(): void {
   const moreOptions = document.createElement("details");
   moreOptions.className = "more-options";
   const summary = document.createElement("summary");
-  summary.className = "field-summon-btn";
   summary.textContent = t("moreOptions");
   const optionButtons = document.createElement("div");
   optionButtons.className = "field-summon-row";
@@ -511,7 +510,7 @@ function buildAddPanel(): void {
       projects.effectiveState(current) !== "NEXT";
   }
   const projectOptions = document.createElement("div");
-  projectOptions.className = "field-summon-row";
+  projectOptions.className = "project-relations";
   projectOptions.append(projectLabel, projectPicker);
   detailsSection.append(statusButton, taskState.container, waitingFor.container, projectOptions, projectWarning, mode.container);
 
@@ -690,7 +689,7 @@ function buildAddPanel(): void {
       moreOptions.insertBefore(advanced, optionButtons);
       for (const field of [statusButton, taskState.container, waitingFor.container, projectOptions,
         projectWarning, mode.container, datesSection, tagPicker.container, priorityGroup.container,
-        checkboxSection, deleteBtn]) {
+        checkboxSection]) {
         const home = document.createComment("editor field");
         field.before(home);
         homes.set(field, home);
