@@ -389,7 +389,7 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 ### Areas
 
-Open **Areas** with **5**. Choose an existing tag or enter a new one, select **Make focus area**, and give it a display name. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
+Open **Areas** with **5**. Select **New area**, enter a name and save. Mediant suggests a lowercase tag from the name, joining words with underscores. Use **More options** to choose a different tag or filing location. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
 
 ```org
 * Mediant :mediant:
@@ -405,7 +405,7 @@ The property creates the card. The ordinary tag on the heading lets children inh
 
 Expand a card to see projects, actions, waits, upcoming events, possibilities, notes and history. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
 
-Select the title to edit the name or description. Uncheck **Focus area** to retire the card while keeping the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
+Use the **···** menu to edit the name or description, show the heading in Documents or remove the area. Removing an area keeps the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
 
 ### Projects
 

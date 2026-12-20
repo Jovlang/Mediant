@@ -85,7 +85,7 @@ export function agendaProjectLink(index: ProjectIndex, entry: OrgEntry, title: H
   return link;
 }
 
-function menu(text: string, className: string, options: HTMLButtonElement[]) {
+export function menu(text: string, className: string, options: HTMLButtonElement[]) {
   const wrapper = document.createElement("span");
   const panel = document.createElement("span");
   panel.className = "project-menu";

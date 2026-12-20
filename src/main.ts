@@ -6,7 +6,7 @@ import { parseRule } from "./org/rrule.ts";
 import { DraftStore, type DraftRecord, type DestinationSnapshot } from "./ui/drafts.ts";
 import { parseDateTime } from "./dateInput.ts";
 import { visibleTitle } from "./org/title.ts";
-import { parseDocument } from "./org/document.ts";
+import { isOrgTag, parseDocument } from "./org/document.ts";
 import { projectEntries } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
@@ -141,6 +141,7 @@ interface AddPanelRefs {
   captureError: HTMLElement;
   titleInput: HTMLInputElement;
   area: HTMLInputElement;
+  areaChoice: HTMLInputElement;
   waitingFor: HTMLInputElement;
   taskState: HTMLSelectElement;
   when: DateTimeInput;
@@ -465,6 +466,13 @@ function buildAddPanel(): void {
   areaOption.className = "project-option";
   areaOption.append(area, document.createTextNode(""));
   detailsSection.append(areaOption);
+  const areaChoice = makeTextInput(t("areaPrompt"), "area-tag");
+  const areaTags = document.createElement("datalist");
+  areaTags.id = "area-tags";
+  areaChoice.input.setAttribute("list", areaTags.id);
+  areaChoice.container.append(areaTags);
+  areaChoice.input.oninput = () => { captureError.textContent = ""; };
+  moreOptions.append(areaChoice.container);
   const project = document.createElement("input");
   project.type = "checkbox";
   project.id = "add-project";
@@ -679,9 +687,29 @@ function buildAddPanel(): void {
     const showRepeat = showWhen && (hasRepeat || revealedRepeat);
     const showSchedRepeat = showSched && (hasSchedRepeat || revealedSchedRepeat);
     const showDeadRepeat = showDead && (hasDeadRepeat || revealedDeadRepeat);
-    areaOption.hidden = !area.value;
+    const creatingArea = addPanelEl!.classList.contains("new-area");
+    areaChoice.container.style.display = creatingArea ? "" : "none";
+    optionButtons.style.display = creatingArea ? "none" : "";
+    areaOption.hidden = creatingArea || !area.value;
+    titleInput.input.placeholder = t(creatingArea ? "areaName" : "titlePlaceholder");
+    titleInput.input.setAttribute("aria-label", t(creatingArea ? "areaName" : "title"));
+    if (creatingArea && destination.container.parentElement !== moreOptions) {
+      moreOptions.append(destination.container);
+      const defined = new Set(entries.map(e => e.areaTag));
+      areaTags.replaceChildren();
+      for (const tag of collectAllTags()) {
+        if (defined.has(tag)) continue;
+        const option = document.createElement("option");
+        option.value = tag;
+        areaTags.append(option);
+      }
+    }
+    if (!creatingArea && destination.container.parentElement === moreOptions) {
+      form.insertBefore(destination.container, destination.dialog);
+    }
     areaOption.lastChild!.textContent = t("area") + " · #" + area.value;
     syncDetailsSection(detailsSection, isTodo);
+    if (creatingArea) detailsSection.querySelector(".add-section-label")!.textContent = t("newArea");
     mode.container.style.display = project.checked ? "" : "none";
     syncProjectHints();
     if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
@@ -705,7 +733,7 @@ function buildAddPanel(): void {
     const hasTags = tagPicker.getTags().length > 0;
     const showTags = hasTags || revealedTags;
     const showPriority = editingPriority !== null || revealedPriority;
-    const showDescription = bodyTextarea.value.length > 0 || revealedDescription;
+    const showDescription = creatingArea || bodyTextarea.value.length > 0 || revealedDescription;
     tagPicker.container.style.display = showTags ? "" : "none";
     priorityGroup.container.style.display = showPriority ? "" : "none";
     descriptionWrapper.style.display = showDescription ? "" : "none";
@@ -916,12 +944,21 @@ function buildAddPanel(): void {
     closeInvalidatedEditPanel();
     void moveHeading(origin, line, file, { kind: "move", parent: target.parent });
   };
-  btnRow.append(deleteBtn, fileButton);
+  const closeArea = document.createElement("button");
+  closeArea.type = "button";
+  closeArea.className = "area-close field-summon-btn";
+  closeArea.textContent = t("close");
+  closeArea.onclick = cancelPanel;
+  btnRow.append(deleteBtn, closeArea, fileButton);
   form.appendChild(btnRow);
 
   addPanelEl.appendChild(form);
   addPanelEl.addEventListener("cancel", cancelPanel);
-  addPanelEl.addEventListener("click", (e) => { if (e.target === addPanelEl) closeAddPanel(); });
+  addPanelEl.addEventListener("click", e => {
+    if (e.target !== addPanelEl) return;
+    if (addPanelEl?.classList.contains("new-area")) cancelPanel(e);
+    else closeAddPanel();
+  });
   document.body.append(addPanelEl);
 
   addPanelRefs = {
@@ -929,7 +966,7 @@ function buildAddPanel(): void {
     priorityGroup: priorityGroup.container,
     captureError,
     titleInput: titleInput.input,
-    area, waitingFor: waitingFor.input,
+    area, areaChoice: areaChoice.input, waitingFor: waitingFor.input,
     taskState: taskState.select,
     when: whenInput,
     sched: schedInput,
@@ -1590,6 +1627,19 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     if (opts.focusInvalid) refs.titleInput.focus();
     return null;
   }
+  let areaTag = refs.area.value ? (refs.area.checked ? refs.area.value : null) : undefined;
+  if (addPanelEl?.classList.contains("new-area")) {
+    areaTag = refs.areaChoice.value.trim() || suggestedAreaTag(heading);
+    const duplicate = entries.some(entry => entry.areaTag === areaTag);
+    if (!isOrgTag(areaTag) || duplicate) {
+      if (opts.focusInvalid) {
+        refs.captureError.textContent = t(duplicate ? "areaConflict" : "areaPrompt");
+        refs.moreOptions.open = true;
+        refs.areaChoice.focus();
+      }
+      return null;
+    }
+  }
   const tagsVal = refs.tagPicker.getTags().join(", ");
   const body = (editingLine === null ? refs.bodyTextarea.value.trim() : refs.bodyTextarea.value) || undefined;
 
@@ -1628,7 +1678,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   return {
     heading,
     tags: tagsVal,
-    areaTag: refs.area.value ? (refs.area.checked ? refs.area.value : null) : undefined,
+    areaTag,
     waitingFor: refs.taskState.value === "WAITING" ? refs.waitingFor.value.trim() : undefined,
     todoState,
     priority: editingPriority,
@@ -1984,9 +2034,17 @@ function resetShorthand() {
   addPanelRefs!.captureError.textContent = "";
 }
 
+function suggestedAreaTag(name: string) {
+  return name.trim().toLowerCase().replace(/[^\p{L}\p{N}_@#%]+/gu, "_").replace(/^_+|_+$/g, "");
+}
+
 function previewShorthand() {
   const r = addPanelRefs!;
   previewedTitle = r.titleInput.value;
+  if (addPanelEl?.classList.contains("new-area")) {
+    r.areaChoice.placeholder = suggestedAreaTag(previewedTitle);
+    return;
+  }
   const fields = captureFields(previewedTitle);
   if (!fields.shorthand && !shorthandBase) return;
   const base = shorthandBase ?? captureBaseline();
@@ -2029,6 +2087,7 @@ function submitCapture() {
   if (r.tagPicker.input.value.trim()) return r.tagPicker.focus();
   rememberPanel(true);
   if (!queueCapture(opts)) return;
+  if (opts.areaTag) return closeInvalidatedEditPanel();
   // The queue owns the submitted draft. Start a fresh one without closing
   // the dialog or waiting for disk/network acknowledgement.
   const parent = repeatedAction ? r.selectedDestination() : undefined;
@@ -2037,7 +2096,7 @@ function submitCapture() {
 
 let repeatedAction = false;
 type CapturePreset = { parent?: Destination } & (
-  { kind: "project" | "action" | "event" } | { kind: "area" | "member"; tag: string }
+  { kind: "project" | "action" | "event" | "area" } | { kind: "member"; tag: string }
 );
 
 function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset): void {
@@ -2072,7 +2131,10 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.moreOptions.open = false;
   repeatedAction = preset?.kind === "action";
   refs.populateDestinations(preset?.parent);
-  refs.area.value = preset?.kind === "area" ? preset.tag : "";
+  addPanelEl.classList.toggle("new-area", preset?.kind === "area");
+  addPanelEl.setAttribute("aria-label", t(preset?.kind === "area" ? "newArea" : "addLabel"));
+  refs.areaChoice.value = refs.areaChoice.placeholder = "";
+  refs.area.value = "";
   refs.area.checked = !!refs.area.value;
   refs.projectMode.disabled = false;
   refs.projectMode.value = "";
@@ -2171,6 +2233,8 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.moreOptions.open = false;
   refs.populateDestinations();
 
+  addPanelEl.classList.remove("new-area");
+  addPanelEl.setAttribute("aria-label", t("editHeading"));
   refs.area.value = entry.areaTag ?? "";
   refs.area.checked = !!entry.areaTag;
   refs.project.disabled = !!entry.projectConflict;
@@ -2565,6 +2629,7 @@ function panelSnapshot() {
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
     dates: extraDates.map(row => ({ key: row.key, start: row.field.input.value,
       end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
+    ...(addPanelEl?.classList.contains("new-area") && { areaChoice: r.areaChoice.value }),
     ...(r.area.value && { areaTag: r.area.value, declareArea: r.area.checked }),
     isProject: r.project.checked, projectMode: r.projectMode.value,
     showYears: r.showYears.checked,
@@ -2676,6 +2741,10 @@ function restoreForm(form: PanelSnapshot) {
       : snapshot.version === sources.get(target.file)?.version && !sourceSaves.has(target.file)));
     r.populateDestinations(verified ? target : null);
   }
+  if (form.areaChoice !== undefined) {
+    r.areaChoice.value = form.areaChoice;
+    r.areaChoice.placeholder = suggestedAreaTag(form.title);
+  }
   if (form.areaTag) {
     r.area.value = form.areaTag;
     r.area.checked = !!form.declareArea;
@@ -2746,7 +2815,7 @@ function openDraft(draft: Draft) {
     previewShorthand();
     rememberPanel(true);
   } else if (draft.form) {
-    if (draft.line === null) openAddPanel();
+    if (draft.line === null) openAddPanel(null, draft.form.areaChoice !== undefined ? { kind: "area" } : undefined);
     else openEditPanel(1, draft.file, { baseDate: draft.form.base, offset: draft.offset, draft });
     panelDraft = draft;
     recovering = true;
@@ -3641,7 +3710,12 @@ function render(reveal?: OrgEntry): void {
       else renderAreas(container, entries, projects, today, controls, {
         project: entry => navigateView("projects", entry),
         add: tag => openAddPanel(null, { kind: "member", tag }),
-        declare: tag => openAddPanel(null, { kind: "area", tag,
+        remove: entry => {
+          if (!window.confirm(t("confirmRemoveArea"))) return;
+          const source = sourceContent(entry.sourceFile);
+          void queueSourceSave(entry.sourceFile, removeProperty(source, entry, "AREA"));
+        },
+        declare: () => openAddPanel(null, { kind: "area",
           parent: refileDestinations(null).find(target => target.file === archiveFile && target.parent === null) }),
       });
     } else {

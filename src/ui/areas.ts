@@ -1,9 +1,8 @@
 import { buildAreas } from "../agenda/areas.ts";
 import type { ProjectIndex } from "../agenda/model.ts";
 import { t, taskStateLabel } from "../i18n.ts";
-import { isOrgTag } from "../org/document.ts";
 import type { OrgEntry } from "../org/model.ts";
-import { actionRow, button, eventRow, label, name, type Controls } from "./projects.ts";
+import { actionRow, button, eventRow, label, menu, name, type Controls } from "./projects.ts";
 
 const expanded = new Set<string>();
 
@@ -11,43 +10,17 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
   today: Date, controls: Controls, actions: {
     project(entry: OrgEntry): void;
     add(tag: string): void;
-    declare(tag: string): void;
+    declare(): void;
+    remove(entry: OrgEntry): void;
   }) {
   const { areas, conflicts } = buildAreas(entries, index, today);
   const list = document.createElement("section");
   list.className = "projects areas";
-  const toolbar = document.createElement("form");
+  const toolbar = document.createElement("header");
   toolbar.className = "project-toolbar";
-  const tags = new Set(entries.flatMap(e => e.effectiveTags));
-  const defined = new Set(entries.map(e => e.areaTag));
-  const options = document.createElement("datalist");
-  options.id = "area-tags";
-  for (const tag of [...tags].sort()) {
-    if (defined.has(tag)) continue;
-    const option = document.createElement("option");
-    option.value = tag;
-    options.append(option);
-  }
-  const input = document.createElement("input");
-  input.setAttribute("list", options.id);
-  input.placeholder = t("areaPrompt");
-  input.setAttribute("aria-label", input.placeholder);
-  input.required = true;
-  const create = document.createElement("button");
-  create.textContent = t("makeArea");
-  create.className = "project-new";
-  input.oninput = () => input.setCustomValidity("");
-  toolbar.onsubmit = event => {
-    event.preventDefault();
-    const tag = input.value.trim();
-    if (!isOrgTag(tag) || defined.has(tag)) {
-      input.setCustomValidity(t(defined.has(tag) ? "areaConflict" : "areaPrompt"));
-      input.reportValidity();
-      return;
-    }
-    actions.declare(tag);
-  };
-  toolbar.append(input, options, create);
+  const heading = document.createElement("h1");
+  heading.textContent = t("areas");
+  toolbar.append(heading, button(t("newArea"), "area-new", actions.declare));
   list.append(toolbar);
   if (conflicts.length) {
     list.append(label(t("areaConflict"), "project-attention"));
@@ -70,13 +43,22 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     const active = projects.filter(p => p.state === "active" && !p.blockedBy);
     const next = groups.get("NEXT")?.length ?? 0;
     const ideas = groups.get("SOMEDAY")?.length ?? 0;
-    const counts = ["#" + tag, active.length && t("activeProjects") + " · " + active.length,
+    const counts = [active.length && t("activeProjects") + " · " + active.length,
       next && (next === 1 ? t("oneNextAction") : t("nextActionCount", { n: next })),
       events.length && (events.length === 1 ? t("oneEvent") : t("eventCount", { n: events.length })),
       ideas && (ideas === 1 ? t("onePossibility") : t("possibilityCount", { n: ideas }))];
-    summary.append(button(name(entry), "project-title", () => controls.edit(entry)),
-      button(t("showDocument"), "project-link", () => controls.document(entry)),
-      label(counts.filter(Boolean).join(" · "), "project-summary-meta"));
+    const more = menu("···", "project-more", [
+      button(t("editHeading"), "area-edit", () => controls.edit(entry)),
+      button(t("showDocument"), "project-document", () => controls.document(entry)),
+      button(t("removeArea"), "area-remove", () => actions.remove(entry)),
+    ]);
+    more.firstElementChild!.setAttribute("aria-label", t("moreOptions") + " · " + name(entry));
+    summary.append(label(name(entry), "project-title"), more);
+    summary.onclick = event => {
+      if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+    };
+    const meta = counts.filter(Boolean).join(" · ");
+    if (meta) summary.append(label(meta, "project-summary-meta"));
     const content = document.createElement("div");
     content.className = "project-content";
     if (entry.body) content.append(label(entry.body, "project-description"));
