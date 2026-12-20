@@ -510,6 +510,6 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   }
   expect(el("#inbox-destination").textContent).toContain("Kitchen");
   el(".draft-actions button").click();
-  await vi.waitFor(() => expect(source).toContain("** TODO Wiring\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: parallel"));
+  await vi.waitFor(() => expect(source).toContain("** Wiring\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: parallel"));
   expect(writes).toHaveLength(1);
 });
