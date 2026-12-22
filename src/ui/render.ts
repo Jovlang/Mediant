@@ -283,7 +283,11 @@ function renderHeader(
 
   const actions = el("div", "agenda-actions");
 
-  actions.append(createSearchToggle(header, updateResults, t("searchAgenda")), renderSettingsMenu(options));
+  actions.append(
+    createSearchToggle(header, updateResults, t("searchAgenda")),
+    renderFilterMenu(options),
+    renderSettingsMenu(options),
+  );
   header.prepend(nav, todayBtn, actions);
 
   if (!document.querySelector(".add-item-fab")) {
@@ -544,11 +548,10 @@ function openHelp(trigger: HTMLElement): void {
 }
 
 function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selected: readonly string[]) {
-  const menu = header.querySelector<HTMLDetailsElement>(".agenda-tag-menu")!;
-  const summary = el("summary");
-  const name = (tag: string) => tag || t("untagged");
-  summary.textContent = [t("tags"), ...selected.map(name)].join(" · ");
-  menu.replaceChildren(summary);
+  const menu = header.querySelector<HTMLElement>(".agenda-tag-menu")!;
+  const heading = el("legend", "add-label");
+  heading.textContent = t("tags");
+  menu.replaceChildren(heading);
   const tags = [...new Set([...counts.keys(), ...selected])].filter(Boolean).sort((a, b) => a.localeCompare(b));
   for (const tag of ["", ...tags]) {
     const label = el("label");
@@ -559,20 +562,32 @@ function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selecte
     input.checked = selected.includes(tag);
     const count = el("span");
     count.textContent = String(counts.get(tag) ?? 0);
-    label.append(input, name(tag), count);
+    label.append(input, tag || t("untagged"), count);
     menu.append(label);
   }
 }
 
-function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
-  const menu = document.createElement("details");
-  menu.className = "agenda-settings-menu";
+function renderFilterMenu(options: RenderAgendaOptions): HTMLElement {
+  const menu = el("details", "agenda-filter-menu");
+  const summary = el("summary", "filter-toggle");
+  summary.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8Z"/></svg>';
+  const active = (options.activeTagFilters ?? []).map(tag => tag || t("untagged"));
+  if (options.activeTaskState) active.unshift(taskStateLabel(options.activeTaskState));
+  summary.classList.toggle("is-active", active.length > 0);
+  summary.title = [t("filters"), ...active].join(" · ");
+  summary.setAttribute("aria-label", summary.title);
 
+  const panel = el("div", "agenda-filter-panel");
+  panel.append(createTaskStateFilter(options.activeTaskState ?? null), el("fieldset", "agenda-tag-menu"));
+  menu.append(summary, panel);
+  return menu;
+}
+
+function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
+  const menu = el("details", "agenda-settings-menu");
   const summary = el("summary", "agenda-settings-summary");
   summary.textContent = t("settings");
-  const status = options.activeTaskState;
-  if (status || options.activeTagFilters?.length) summary.classList.add("has-status-filter");
-  summary.setAttribute("aria-label", status ? `${t("settings")} · ${taskStateLabel(status)}` : t("settings"));
+  summary.setAttribute("aria-label", t("settings"));
   menu.appendChild(summary);
 
   const help = el("button", "help-button");
@@ -582,13 +597,12 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
 
   const panel = el("div", "agenda-settings-panel");
   panel.append(
-    createTaskStateFilter(status ?? null),
-    el("details", "agenda-tag-menu"),
     createHideTagsToggle(options),
     createHideEmptyDaysToggle(options),
     createHideCompletedToggle(options),
     createHideDeadlinesToggle(options),
     createMonthAheadToggle(options),
+    el("hr"),
     createNotificationToggle({ label: true }),
     ...(pushEnabled() && !updatingPush ? [createPushTestButton()] : []),
     ...createLanguageButtons(),

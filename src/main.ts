@@ -3260,6 +3260,13 @@ async function init(): Promise<void> {
     if (e.key === "Escape") {
       if (e.defaultPrevented || e.isComposing) return;
       if (addPanelEl?.open) return cancelPanel(e);
+      const menu = document.querySelector<HTMLDetailsElement>(".agenda-actions > details[open]");
+      if (menu) {
+        e.preventDefault();
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+        return;
+      }
       if (document.getElementById("agenda-search")) {
         e.preventDefault();
         closeSearch();
@@ -3854,9 +3861,9 @@ function render(reveal?: OrgEntry): void {
 
 // ── Navigation ───────────────────────────────────────────────────────
 
-function closeSettingsMenusForClick(target: EventTarget | null): void {
+function closeAgendaMenusForClick(target: EventTarget | null): void {
   const targetEl = target instanceof Element ? target : null;
-  document.querySelectorAll<HTMLDetailsElement>(".agenda-settings-menu[open]").forEach((menu) => {
+  document.querySelectorAll<HTMLDetailsElement>(".agenda-actions > details[open]").forEach((menu) => {
     if (!targetEl || !menu.contains(targetEl)) menu.open = false;
   });
 }
@@ -3867,8 +3874,7 @@ function setupNavigation(): void {
     if (e.target instanceof HTMLInputElement && e.target.name === "agenda-tag") {
       const tag = e.target.value;
       toggleTagFilter(tag);
-      const menu = document.querySelector<HTMLDetailsElement>(".agenda-tag-menu")!;
-      menu.closest<HTMLDetailsElement>(".agenda-settings-menu")!.open = true;
+      const menu = document.querySelector<HTMLDetailsElement>(".agenda-filter-menu")!;
       menu.open = true;
       Array.from(menu.querySelectorAll("input")).find(input => input.value === tag)?.focus();
       return;
@@ -3878,8 +3884,8 @@ function setupNavigation(): void {
     activeTaskState = TASK_STATES.find(state => state === selection) ?? null;
     render();
     const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state");
-    const settings = filter?.closest("details");
-    if (settings) settings.open = true;
+    const menu = filter?.closest("details");
+    if (menu) menu.open = true;
     filter?.focus();
   });
 
@@ -3893,7 +3899,7 @@ function setupNavigation(): void {
 
   document.addEventListener("click", (e) => {
     if (!addPanelEl?.isConnected || refiling) return;
-    closeSettingsMenusForClick(e.target);
+    closeAgendaMenusForClick(e.target);
 
     const targetEl = e.target instanceof HTMLElement ? e.target : null;
     const btn = targetEl?.closest<HTMLElement>("[data-action]")

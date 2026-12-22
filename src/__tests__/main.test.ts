@@ -1484,10 +1484,18 @@ DEADLINE: <2026-04-19 Sun>
     document.querySelector<HTMLElement>(".input-load-btn")!.click();
     await waitFor(() => document.querySelector(".agenda-tag-menu input") !== null);
     const choice = (tag: string) => document.querySelector<HTMLInputElement>(`.agenda-tag-menu input[value="${tag}"]`)!;
+    const filters = () => document.querySelector<HTMLDetailsElement>(".search-toggle + .agenda-filter-menu")!;
+    expect(filters().querySelector("#agenda-task-state")).not.toBeNull();
+    expect(document.querySelector(".agenda-settings-menu #agenda-task-state")).toBeNull();
+    document.querySelector<HTMLButtonElement>(".search-toggle")!.click();
+    filters().querySelector("summary")!.click();
+    expect(filters().open).toBe(true);
     expect(choice("").parentElement?.textContent).toBe("Uten etiketter1");
     expect(choice("work").parentElement?.textContent).toBe("work2");
     expect(choice("urgent").parentElement?.textContent).toBe("urgent1");
     choice("work").click();
+    expect(filters().open).toBe(true);
+    expect(filters().querySelector(".filter-toggle.is-active")?.getAttribute("aria-label")).toBe("Filtre · work");
     choice("urgent").click();
     const titles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
     expect(titles()).toEqual(["Permit", "Permit"]);
@@ -1496,6 +1504,10 @@ DEADLINE: <2026-04-19 Sun>
     expect(choice("work").checked).toBe(false);
     choice("work").click();
     expect(choice("").checked).toBe(false);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(filters().open).toBe(false);
+    expect(document.querySelector("#agenda-search")).not.toBeNull();
+    expect(document.activeElement).toBe(filters().querySelector("summary"));
     expect(titles()).toContain("Report");
   });
 
