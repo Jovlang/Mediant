@@ -11,10 +11,14 @@ Reviewed on 2026-12-17. Checked items are complete. Unchecked items describe rem
 
 ## Agenda and editing
 
+- [ ] Warn or block a move if the destination’s TODO keywords would hide a subtree. For example, moving `** BESØK COMMENT museum` into a file with `#+TODO: BESØK | FERDIG` turns `COMMENT` into a comment marker and hides its children, including `*** TODO Bestill billetter`.
+
 - [ ] Time-grid view
 - [ ] Event locations
 
 ## Notifications
+
+- [ ] Keep reminder IDs stable when tasks in one file share a scheduled time. Completing Ring can give Tog the ID previously assigned to Ring. Check whether a stored Web Push receipt can suppress Tog’s reminder in an end-to-end test.
 
 - [x] Schedule [Web Push reminders](README.md#web-push-notifications) from Org files independently of browser filters, navigation and running tabs.
 - [x] Verify end-to-end delivery through live push providers on desktop and a suspended iOS Home Screen app.

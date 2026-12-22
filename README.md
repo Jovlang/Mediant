@@ -284,6 +284,8 @@ Directory mode combines top-level regular Org files into one agenda, including `
 
 Single-file mode also reads and watches the sibling `inbox.org`. Files served from the same directory share this Inbox. Selecting `inbox.org` itself uses its sibling `Mediant.org` as the default filing destination. Mediant creates the Inbox on first capture.
 
+Save all served Org files as UTF-8. If any file contains invalid UTF-8, Mediant names the file and stops loading the agenda. It refuses to overwrite that file. Open it in an editor using its original encoding, verify the text, save as UTF-8 and reload the page.
+
 To build and launch in one command:
 
 ```sh

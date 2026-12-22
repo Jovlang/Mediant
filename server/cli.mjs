@@ -7,6 +7,7 @@
 // Directory target: mediant ~/org/
 //   Reads top-level .org files and defaults new captures to ~/org/inbox.org.
 
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import http from "node:http";
 import os from "node:os";
@@ -168,8 +169,21 @@ function readDocument(file) {
   return { bytes: Buffer.alloc(0), version: "", stat: null };
 }
 
+class InvalidEncoding extends Error {
+  constructor(file) {
+    super("Invalid UTF-8 in " + path.basename(file));
+    this.file = path.basename(file);
+  }
+}
+
+function rejectEncoding(res, name) {
+  res.writeHead(422, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  res.end(JSON.stringify({ error: "invalid-utf8", path: name }));
+}
+
 function readSource(file) {
   const { bytes, version } = readDocument(file);
+  if (!isUtf8(bytes)) throw new InvalidEncoding(file);
   return { content: bytes.toString("utf8"), version };
 }
 
@@ -365,7 +379,11 @@ function readBody(req, limit = MAX_BODY_BYTES) {
       }
       chunks.push(c);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf-8")));
+    req.on("end", () => {
+      const bytes = Buffer.concat(chunks);
+      if (!isUtf8(bytes)) return reject(new SyntaxError("invalid UTF-8"));
+      resolve(bytes.toString("utf8"));
+    });
     req.on("error", reject);
   });
 }
@@ -418,6 +436,7 @@ const server = http.createServer(async (req, res) => {
       });
       res.end(body);
     } catch (e) {
+      if (e instanceof InvalidEncoding) return rejectEncoding(res, e.file);
       res.writeHead(500); res.end(`read failed: ${e.message}`);
     }
     return;
@@ -434,10 +453,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     try {
-      const rawBody = await readBody(req);
       let payload;
       try {
-        payload = JSON.parse(rawBody);
+        payload = JSON.parse(await readBody(req));
       } catch {
         res.writeHead(400); res.end("invalid JSON");
         return;
@@ -528,6 +546,9 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ...moved, ...result }));
         return;
       }
+      // A matching digest can also come from a conflict response, without a successful GET.
+      if (!isUtf8(current.bytes)) return rejectEncoding(res, path.basename(file));
+      if (!content.isWellFormed()) return res.writeHead(400).end("invalid Unicode content");
       const bytes = Buffer.from(content, "utf8");
       const result = current.stat && current.bytes.equals(bytes)
         ? { version: current.version }

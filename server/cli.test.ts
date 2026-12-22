@@ -273,6 +273,47 @@ describe("server/cli.mjs", () => {
     expect(await fs.readFile(server.orgPath, "utf-8")).toBe("** TODO External\n");
   });
 
+  it.each(["single", "directory", "inbox"])("rejects invalid UTF-8 without replacing bytes in %s mode", async mode => {
+    const server = mode === "directory" ? await startServerInDirectory({ "work.org": "* Other\n" })
+      : await startServer("* Other\n");
+    const file = mode === "directory" ? path.join(server.dirPath, "notes.org")
+      : mode === "inbox" ? path.join(path.dirname(server.orgPath), "inbox.org") : server.orgPath;
+    const name = path.basename(file);
+    const original = "* TODO Kjøp melk\n* TODO Ring\n";
+    const bytes = Buffer.from(original, "latin1");
+    await fs.writeFile(file, bytes);
+    const url = server.url("/api/source");
+    const read = await fetch(url);
+    expect(read.status).toBe(422);
+    expect(await read.json()).toEqual({ error: "invalid-utf8", path: name });
+
+    const version = createHash("sha256").update(bytes).digest("hex");
+    const put = expected => fetch(url, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version: expected, content: bytes.toString().replace("TODO Ring", "DONE Ring"),
+        ...(mode === "single" ? {} : { path: name }) }),
+    });
+    expect((await put("stale")).status).toBe(409);
+    expect((await put(version)).status).toBe(422);
+    expect(await fs.readFile(file)).toEqual(bytes);
+
+    await fs.writeFile(file, original);
+    const data = await (await fetch(url)).json();
+    expect((data.inboxSource ?? data.files?.find(f => f.path === name) ?? data).content).toBe(original);
+  });
+
+  it("rejects malformed UTF-8 and lone surrogate escapes in save requests", async () => {
+    const server = await startServer("* Task\n");
+    const url = server.url("/api/source");
+    const { version } = await (await fetch(url)).json();
+    for (const body of [Buffer.from(JSON.stringify({ version, content: "ø" }), "latin1"),
+      JSON.stringify({ version, content: "\ud800" })]) {
+      const response = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+      expect(response.status).toBe(400);
+    }
+    expect(await fs.readFile(server.orgPath, "utf8")).toBe("* Task\n");
+  });
+
   it.each(["single", "directory"])("versions exact bytes across saves and replacements in %s mode", async mode => {
     const initial = "\uFEFF* Før\r\nSecond line\n";
     const server = mode === "single" ? await startServer(initial)

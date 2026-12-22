@@ -117,6 +117,38 @@ describe("main.ts server mode", () => {
     alert.mockRestore();
   });
 
+  it("names an invalid UTF-8 source without opening the static editor", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(
+      { error: "invalid-utf8", path: "kjøp.org" }, { status: 422 },
+    )));
+    await import("../main.ts");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/kjøp.org.*UTF-8/);
+    expect(document.querySelector(".input-screen")).toBeNull();
+  });
+
+  it("keeps the last readable agenda until a valid UTF-8 refresh clears the warning", async () => {
+    let events!: { onmessage?: (event: { data: string }) => void };
+    vi.stubGlobal("EventSource", class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { events = this; }
+    });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ content: "* TODO Før\n", version: "1" }))
+      .mockResolvedValueOnce(Response.json({ error: "invalid-utf8", path: "work.org" }, { status: 422 }))
+      .mockResolvedValueOnce(Response.json({ content: "* TODO Etter\n", version: "2" })));
+    await import("../main.ts");
+    await vi.advanceTimersByTimeAsync(0);
+    events.onmessage!({ data: "1" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.getElementById("source-encoding-error")?.textContent).toContain("work.org");
+    expect(document.querySelector(".item-title")?.textContent).toContain("Før");
+    events.onmessage!({ data: "2" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.getElementById("source-encoding-error")).toBeNull();
+    expect(document.querySelector(".item-title")?.textContent).toContain("Etter");
+  });
+
   it("edits the selected file and captures in the sibling Inbox", async () => {
     let serverSource = [
       "** TODO Work task",

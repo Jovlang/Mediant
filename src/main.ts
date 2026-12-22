@@ -3268,6 +3268,9 @@ function getShortcutAction(e: KeyboardEvent): ShortcutAction | null {
 // ── Bootstrap ────────────────────────────────────────────────────────
 
 async function init(): Promise<void> {
+  const mode = await probeServer();
+  if (mode === "invalid-utf8") return;
+
   buildAddPanel();
   setupNavigation();
   startClockTicker();
@@ -3347,12 +3350,9 @@ async function init(): Promise<void> {
     else refreshLocalReminders();
   });
 
-  // If a local Mediant server is running, hydrate from the configured
-  // Org file and skip the textarea input screen entirely.
-  const isServer = await probeServer();
-  if (!isServer) scope = "static";
+  if (mode === "static") scope = "static";
   drafts.open(scope);
-  if (isServer) {
+  if (mode === "server") {
     currentStart = todayMidnight();
     render();
     subscribeToServerChanges();
@@ -3439,13 +3439,24 @@ interface SourceData {
 
 type ServerSourceData = (SourceData & { inboxSource?: SourceData }) | { files: Array<SourceData & { path: string }>; inbox: string };
 
-async function readServerSources(): Promise<{ files: Map<string, SourceData>; inbox: string } | null> {
+async function readServerSources(): Promise<{ files: Map<string, SourceData>; inbox: string } | "invalid-utf8" | null> {
   const response = await fetch("/api/source");
+  if (response.status === 422) {
+    const data = await response.json();
+    if (data.error !== "invalid-utf8") return null;
+    const warning = document.getElementById("source-encoding-error") ?? document.createElement("p");
+    warning.id = "source-encoding-error";
+    warning.setAttribute("role", "alert");
+    warning.textContent = data.path + " — " + t("invalidUtf8");
+    document.getElementById("agenda")!.before(warning);
+    return "invalid-utf8";
+  }
   if (!response.ok) return null;
   const data = await response.json() as ServerSourceData;
   const key = response.headers?.get?.("Mediant-Push-Key");
   const target = "server:" + (response.headers?.get?.("Mediant-Draft-Scope") ?? ("files" in data ? "directory" : "file"));
   if (serverMode && scope !== target) return null;
+  document.getElementById("source-encoding-error")?.remove();
   scope = target;
   recoveryRequired = response.headers?.get?.("Mediant-Refile-Recovery") === "required";
   if (!serverMode && key) {
@@ -3463,17 +3474,18 @@ async function readServerSources(): Promise<{ files: Map<string, SourceData>; in
   return { files, inbox: "" };
 }
 
-async function probeServer(): Promise<boolean> {
+async function probeServer(): Promise<"server" | "static" | "invalid-utf8"> {
   try {
     const snapshot = await readServerSources();
-    if (!snapshot) return false;
+    if (snapshot === "invalid-utf8") return snapshot;
+    if (!snapshot) return "static";
     sources = snapshot.files;
     archiveFile = snapshot.inbox;
     serverMode = true;
     refreshEntries();
-    return true;
+    return "server";
   } catch {
-    return false;
+    return "static";
   }
 }
 
@@ -3652,7 +3664,7 @@ async function refreshServerSources(): Promise<void> {
       reloadRequested = false;
       const before = new Map(sources);
       const snapshot = await readServerSources();
-      if (!snapshot) return;
+      if (!snapshot || snapshot === "invalid-utf8") return;
       archiveFile = snapshot.inbox;
 
       let changed = false;

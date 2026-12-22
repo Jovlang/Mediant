@@ -297,6 +297,7 @@ const messages = {
 
     appTitle: "Mediant",
     loadAgenda: "Load agenda",
+    invalidUtf8: "Could not load the agenda. Save this file as UTF-8 and reload the page.",
 
     // Notifications
     notificationStartsIn1Hour: "Starts in 1 hour · {time}",
@@ -579,6 +580,7 @@ const messages = {
 
     appTitle: "Mediant",
     loadAgenda: "Last inn agenda",
+    invalidUtf8: "Kunne ikke laste inn agendaen. Lagre filen som UTF-8 og last siden på nytt.",
 
     notificationStartsIn1Hour: "Starter om 1 time · {time}",
   },
@@ -860,6 +862,7 @@ const messages = {
 
     appTitle: "Mediant",
     loadAgenda: "Carica agenda",
+    invalidUtf8: "Impossibile caricare l’agenda. Salva il file in UTF-8 e ricarica la pagina.",
 
     notificationStartsIn1Hour: "Inizia tra 1 ora · {time}",
   },
@@ -1141,6 +1144,7 @@ const messages = {
 
     appTitle: "Mediant",
     loadAgenda: "Agenda laden",
+    invalidUtf8: "Die Agenda konnte nicht geladen werden. Speichere die Datei als UTF-8 und lade die Seite neu.",
 
     notificationStartsIn1Hour: "Beginnt in 1 Stunde · {time}",
   },
