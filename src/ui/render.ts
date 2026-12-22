@@ -17,6 +17,8 @@ import { notificationsEnabled, setNotificationsEnabled, requestPermission, clear
 import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
+export type PriorityFilter = OrgEntry["priority"] | "any";
+
 export interface RenderAgendaOptions {
   readonly projects?: ProjectIndex;
   readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
@@ -25,7 +27,7 @@ export interface RenderAgendaOptions {
   readonly activeTaskState?: TaskState | null;
   readonly groupByWaiting?: boolean;
   readonly activeTagFilters?: readonly string[];
-  readonly activePriorityFilter?: "A" | "B" | "C" | null;
+  readonly activePriorityFilter?: PriorityFilter;
   readonly hideTags?: boolean;
   readonly hideEmptyDays?: boolean;
   readonly hideCompletedAndSkipped?: boolean;
@@ -176,7 +178,8 @@ function renderSections(
   const seen = new Set<string>();
   function include(item: { entry: OrgEntry; elapsedYears?: number }) {
     const { entry } = item;
-    if (options.activePriorityFilter && entry.priority !== options.activePriorityFilter) return false;
+    const priority = options.activePriorityFilter;
+    if (priority === "any" ? !entry.priority : priority && entry.priority !== priority) return false;
     if (!matches(item)) return false;
     const tags = entry.effectiveTags.length ? entry.effectiveTags : [""];
     const key = JSON.stringify([entry.sourceFile, entry.sourceLineNumber]);
@@ -566,7 +569,8 @@ function renderFilterMenu(options: RenderAgendaOptions): HTMLElement {
   const summary = el("summary", "filter-toggle");
   summary.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8Z"/></svg>';
   const active = (options.activeTagFilters ?? []).map(tag => tag || t("untagged"));
-  if (options.activePriorityFilter) active.unshift(t("priority") + " " + options.activePriorityFilter);
+  const priority = options.activePriorityFilter;
+  if (priority) active.unshift(priority === "any" ? t("withPriority") : t("priority") + " " + priority);
   if (options.activeTaskState) active.unshift(taskStateLabel(options.activeTaskState));
   summary.classList.toggle("is-active", active.length > 0);
   summary.title = [t("filters"), ...active].join(" · ");
@@ -576,8 +580,9 @@ function renderFilterMenu(options: RenderAgendaOptions): HTMLElement {
   panel.append(
     createFilterSelect("agenda-task-state", t("taskStatus"), t("allTaskStatuses"),
       TASK_STATES, taskStateLabel, options.activeTaskState),
-    createFilterSelect("agenda-priority", t("priority"), t("allPriorities"),
-      ["A", "B", "C"] as const, value => value + " · " + priorityMarks(value), options.activePriorityFilter),
+    createFilterSelect("agenda-priority", t("priority"), t("noPriorityFilter"),
+      ["any", "A", "B", "C"] as const,
+      value => value === "any" ? t("withPriority") : value + " · " + priorityMarks(value), priority),
     el("fieldset", "agenda-tag-menu"),
   );
   menu.append(summary, panel);

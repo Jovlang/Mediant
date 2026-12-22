@@ -1550,6 +1550,26 @@ DEADLINE: <2026-04-19 Sun>
     expect(titles()).toContain("Report");
   });
 
+  it("filters for any priority and lets a badge narrow the selection", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-org-source", "* TODO [#A] One\n* TODO [#B] Two\n* TODO [#C] Three\n* TODO Four");
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const filter = () => document.querySelector<HTMLSelectElement>("#agenda-priority")!;
+    const titles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
+    filter().value = "any";
+    filter().dispatchEvent(new Event("change", { bubbles: true }));
+    expect(titles()).toEqual(["One", "Two", "Three"]);
+    expect(document.querySelector(".filter-toggle.is-active")?.getAttribute("aria-label")).toBe("Filtre · Alle med prioritet");
+    document.querySelector<HTMLElement>(".item-priority.priority-C")!.click();
+    expect(filter().value).toBe("C");
+    expect(titles()).toEqual(["Three"]);
+    filter().value = "";
+    filter().dispatchEvent(new Event("change", { bubbles: true }));
+    expect(titles()).toContain("Four");
+  });
+
   it("filters the current agenda by visible title and keeps tag filters on Escape", async () => {
     localStorage.setItem("mediant-locale", "nb");
     localStorage.setItem("mediant-collapse-waiting", "true");

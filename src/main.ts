@@ -32,7 +32,7 @@ import { type Controls as ProjectControls, agendaProjectLink, attachPopover, cre
 import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
-import { renderAgenda } from "./ui/render.ts";
+import { renderAgenda, type PriorityFilter } from "./ui/render.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
 import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
 import { withYears, getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
@@ -73,7 +73,7 @@ let agendaLoaded = false;
 let groupByWaiting = localStorage.getItem("mediant-group-waiting") === "true";
 let activeTagFilters = new Set<string>();
 let activeTaskState: TaskState | null = null;
-let activePriorityFilter: "A" | "B" | "C" | null = null;
+let activePriorityFilter: PriorityFilter = null;
 let hideTags = localStorage.getItem("mediant-hide-tags") === "true";
 let hideEmptyDays = localStorage.getItem("mediant-hide-empty-days") === "true";
 let hideCompletedAndSkipped = localStorage.getItem("mediant-hide-completed") === "true";
@@ -3911,7 +3911,7 @@ function setupNavigation(): void {
     if (id === "agenda-task-state") {
       activeTaskState = TASK_STATES.find(state => state === value) ?? null;
     } else if (id === "agenda-priority") {
-      activePriorityFilter = value === "A" || value === "B" || value === "C" ? value : null;
+      activePriorityFilter = value === "any" || value === "A" || value === "B" || value === "C" ? value : null;
     } else return;
     render();
     const filter = document.querySelector<HTMLSelectElement>("#" + id);
