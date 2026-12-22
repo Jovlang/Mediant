@@ -70,12 +70,12 @@ it("uses each device's planning templates for timed tasks after restart", async 
   content = "* TODO Review\nSCHEDULED: <2026-04-21 00:30> DEADLINE: <2026-04-21 00:30>";
   const send = vi.fn();
   start(send).update("PUT", {
-    ...device, locale: "nb", scheduledBody: "Planlagt om 1t · {time}", deadlineBody: "Frist om 1t · {time}",
+    ...device, locale: "nb", scheduledBody: "Planlagt om 1 time · {time}", deadlineBody: "Frist om 1 time · {time}",
   });
   vi.advanceTimersByTime(60000);
   await start(send).tick();
   expect(send.mock.calls.map(call => JSON.parse(call[1]).body).sort()).toEqual([
-    "Frist om 1t · 00:30", "Planlagt om 1t · 00:30",
+    "Frist om 1 time · 00:30", "Planlagt om 1 time · 00:30",
   ]);
 });
 

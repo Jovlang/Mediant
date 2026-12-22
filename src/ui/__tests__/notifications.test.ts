@@ -49,7 +49,7 @@ describe("scheduleNotifications", () => {
     scheduleNotifications(reminders(entries, new Date(), 1));
     vi.advanceTimersByTime(11 * 3600000);
     expect(notificationMock.mock.calls.map(call => call[1].body)).toEqual([
-      "Planlagt om 1t · 09:00", "Frist om 1t · 12:00", "Starter om 1 time · 19:00",
+      "Planlagt om 1 time · 09:00", "Frist om 1 time · 12:00", "Starter om 1 time · 19:00",
     ]);
   });
 

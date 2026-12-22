@@ -587,8 +587,8 @@ const messages = {
     invalidUtf8: "Kunne ikke laste inn agendaen. Lagre filen som UTF-8 og last siden på nytt.",
 
     notificationStartsIn1Hour: "Starter om 1 time · {time}",
-    notificationScheduledIn1Hour: "Planlagt om 1t · {time}",
-    notificationDueIn1Hour: "Frist om 1t · {time}",
+    notificationScheduledIn1Hour: "Planlagt om 1 time · {time}",
+    notificationDueIn1Hour: "Frist om 1 time · {time}",
   },
   it: {
     weeklyOn: "Ogni settimana nei giorni scelti",
