@@ -105,7 +105,6 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   }
 
   const reason = reviewReason();
-  const scheduled = reason === "scheduled" ? sequenceSlot ?? earliest : null;
   const needsAttention = reason === "no-next" || reason === "empty" || reason === "review-outcome";
   return {
     ...details, subprojects: children.map(c => c.entry),
@@ -114,8 +113,7 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
     review: project.state === "active" && !project.blockedBy
       ? {
           reason, needsAttention,
-          ...(scheduled && sequenceSlot && { sequenceStart: formatYMD(sequenceSlot.date) }),
-          ...(scheduled?.startTime && { scheduledTime: { startTime: scheduled.startTime, endTime: scheduled.endTime } }),
+          ...(reason === "scheduled" && sequenceSlot && { sequenceStart: formatYMD(sequenceSlot.date) }),
         } : null,
   };
 }

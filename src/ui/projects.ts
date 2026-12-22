@@ -49,10 +49,10 @@ function planLabel(date: Date, time?: { startTime: string | null; endTime: strin
   return day + " " + time.startTime + (time.endTime ? "–" + time.endTime : "");
 }
 
-function dates(entry: OrgEntry) {
+function dates(entry: OrgEntry, startsAfter?: Date) {
   return entry.planning.flatMap(plan => {
     const slot = outstandingPlan(entry, plan.timestamp);
-    if (!slot) return [];
+    if (!slot || (plan.kind === "scheduled" && startsAfter && slot.date <= startsAfter)) return [];
     return [t(plan.kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot.date, slot)];
   });
 }
@@ -62,13 +62,10 @@ function reason(p: Project) {
     case "next": return p.nextCount === 1 ? t("oneNextAction") : t("nextActionCount", { n: p.nextCount });
     case "no-next": return t("noNext");
     case "empty": return t("noActions");
-    case "events": return undefined; // The summary already shows the event count.
+    case "scheduled": // Action dates belong on the individual rows.
+    case "events": return undefined;
     case "review-outcome": return t("reviewOutcome");
     case "subprojects": return t("subprojects") + " · " + p.subprojects.length;
-    case "scheduled": {
-      const day = new Date((p.review.sequenceStart ?? p.earliestStart) + "T00:00:00");
-      return t("scheduled") + " " + planLabel(day, p.review.scheduledTime);
-    }
     case "waiting": return p.waiting.some(a => a.waitingFor) ? undefined : t("taskStateWaiting");
   }
 }
@@ -264,6 +261,7 @@ export function createProjectsView() {
       return node;
     }
 
+    const now = new Date();
     const titleCounts = new Map<string, number>();
     for (const p of index.projects) titleCounts.set(name(p.entry), (titleCounts.get(name(p.entry)) ?? 0) + 1);
 
@@ -299,7 +297,7 @@ export function createProjectsView() {
       const names = new Set([entry.todo === "WAITING" && entry.waitingFor,
         ...p.waiting.map(a => a.waitingFor)].filter(Boolean));
       const waiting = names.size ? t("waitingFor") + " " + [...names].join(", ") : null;
-      const extra = [entry.customStatus, waiting, ...dates(entry), p.owner && name(p.owner)];
+      const extra = [entry.customStatus, waiting, ...dates(entry, now), p.owner && name(p.owner)];
       if (titleCounts.get(name(entry))! > 1) extra.push(entry.sourceFile || t("documentLabel"));
       if (p.blockedBy) {
         const blocker = index.project(p.blockedBy.sourceFile, p.blockedBy.sourceLineNumber)!;

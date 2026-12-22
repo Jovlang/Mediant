@@ -442,6 +442,8 @@ In Agenda, press `s` to search item titles, tags and enclosing project names, in
 
 Select the project name beside an agenda item to open its project. In Projects, click the title or chevron to expand or collapse the card. Choose **··· → Edit project** to edit the outcome. The menu also offers **Show in document** and **Complete project**.
 
+Project summaries show the project’s own future start and deadlines. Expand the project to see dates and times for each action.
+
 Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select the Possibilities heading to collapse or expand possibilities. After the last action closes, upcoming events defer outcome review. The project shows its event count and omits the zero action count. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
 
 During review, look at the reason beside the count. Two projects with zero actions can call for different decisions.

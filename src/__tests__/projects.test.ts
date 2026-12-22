@@ -112,19 +112,33 @@ it("shows an outcome deadline once in either placement and keeps its title edita
   expect((el("#add-title") as HTMLInputElement).value).toBe("Due");
 });
 
-it("shows the earliest scheduled time in review and full planning times on rows", async () => {
+it("keeps action times on rows and the project deadline in the summary", async () => {
   await load(["* Launch", "DEADLINE: <2099-12-23 16:45>", marker,
     "** TODO Later", "SCHEDULED: <2099-12-20 14:00>",
     "** TODO First", "SCHEDULED: <2099-12-20 09:15-10:30>",
     "** TODO Untimed", "SCHEDULED: <2099-12-21>"].join("\n"));
   key("2");
   const summary = el(".project-row > summary").textContent;
-  expect(summary).toContain("09:15–10:30");
+  expect(summary).not.toContain("09:15–10:30");
+  expect(summary).not.toContain("14:00");
   expect(summary).toContain("16:45");
   const rows = all(".project-action .project-meta").map(row => row.textContent);
   expect(rows[0]).toContain("14:00");
   expect(rows[1]).toContain("09:15–10:30");
   expect(rows[2]).not.toContain("00:00");
+});
+
+it("summarizes a started project with counts and keeps future project starts visible", async () => {
+  await load(["* Holiday", "SCHEDULED: <2020-12-21>", marker,
+    "** TODO Return", "SCHEDULED: <2099-01-01 21:00>",
+    "** Train", "<2099-01-01 13:00>",
+    "* Later", "SCHEDULED: <2099-02-01 12:30>", marker].join("\n"));
+  click(".projects-link");
+  const [holiday, later] = all(".project-summary-meta");
+  expect([...holiday.children].map(node => node.textContent)).toEqual(["1 action", "1 event"]);
+  expect(later.textContent).toContain("12:30");
+  click(".project-title");
+  expect(el(".project-action .project-meta").textContent).toContain("21:00");
 });
 
 it("refreshes project availability at local midnight independently of the agenda range", async () => {
