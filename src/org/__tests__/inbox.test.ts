@@ -46,6 +46,12 @@ describe("Inbox capture and refile", () => {
     expect(deleteSubtree(head + block + tail, 2)).toBe(head + tail);
   });
 
+  it.each(["SOMEDAY", "MAYBE"])("keeps %s when filing without a status change", keyword => {
+    const source = `* ${keyword} Visit\n`;
+    const moved = refileSubtree(source, 1, "", { kind: "task", state: "MAYBE" });
+    expect(moved.destination).toBe("* Tasks\n*" + source);
+  });
+
   it("converts only the root and preserves existing event dates", () => {
     const task = refileSubtree(block, 1, "* Tasks\n", { kind: "task", state: "NEXT" });
     expect(task.destination).toBe("* Tasks\n" + block.replace("* Idea", "** NEXT Idea").replace("*** TODO", "**** TODO"));

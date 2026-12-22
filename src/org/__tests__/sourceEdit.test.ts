@@ -806,11 +806,12 @@ describe("moveSubtreesToRoot", () => {
   });
 });
 
-it("reads SOMEDAY as MAYBE and preserves it until a status change", () => {
-  const source = "* SOMEDAY Idea";
+it.each(["SOMEDAY", "MAYBE"])("keeps %s when editing or reselecting Someday/Maybe", keyword => {
+  const source = `* ${keyword} Idea`;
   expect(parseOrg(source)[0].todo).toBe("MAYBE");
-  expect(replaceOrgBlockInSource(source, 1, "* MAYBE Trip")).toBe("* SOMEDAY Trip");
-  expect(setTaskStateInSource(source, 1, "MAYBE")).toBe("* MAYBE Idea");
+  expect(replaceOrgBlockInSource(source, 1, "* MAYBE Trip")).toBe(`* ${keyword} Trip`);
+  expect(setTaskStateInSource(source, 1, "MAYBE")).toBe(source);
+  expect(setTaskStateInSource(source, 1, "NEXT")).toBe("* NEXT Idea");
 });
 
 it.each(["SOMEDAY: Trip", "MAYBE: Trip", "Trip :m"])("captures %s as MAYBE", raw => {

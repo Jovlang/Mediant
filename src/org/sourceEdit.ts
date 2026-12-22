@@ -488,8 +488,8 @@ function stateLog(doc: OrgDocument, h: Section, state: string, locale: keyof typ
 
 function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale: keyof typeof STATE_LOG_DAYS): string {
   if (!h.status) return doc.source;
-  const previous = slice(doc.source, h.status);
-  if (previous === state || !taskState(previous)) return doc.source;
+  const previous = taskState(slice(doc.source, h.status));
+  if (!previous || previous === state) return doc.source;
   const edits = [replace(h.status, state)];
   if (isClosedTask(state)) edits.push(stateLog(doc, h, state, locale));
   return applyEdits(doc.source, edits);
@@ -885,10 +885,10 @@ export function refileSubtree(source: string, number: number, destination: strin
   const headingCount = edits.length;
   if (action.kind !== "move") {
     const state = action.kind === "task" ? action.state : "";
-    if (root.status) {
+    if (root.status && taskState(slice(source, root.status)) !== state) {
       const after = root.status.end;
       edits.push({ start: root.status.start - start, end: after - start + (!state && /[ \t]/.test(source[after] ?? "") ? 1 : 0), text: state });
-    } else if (state) {
+    } else if (!root.status && state) {
       edits.push(insert(root.level, " " + state));
     }
   }

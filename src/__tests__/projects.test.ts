@@ -423,7 +423,7 @@ it("captures a dated event under the project without turning it into an action",
 it("groups project actions by status without reordering the source", async () => {
   const source = ["* Trip", marker, "** SOMEDAY Visit", "** CANCELLED Fly", "** TODO Pack",
     "** WAITING Reply", ":PROPERTIES:", ":WAITING_FOR: Ada", ":END:",
-    "** NEXT Book", "** DONE Plan", "** SOMEDAY Hike"].join("\n");
+    "** NEXT Book", "** DONE Plan", "** MAYBE Hike"].join("\n");
   await load(source);
   click(".projects-link");
   click(".project-row > summary");
@@ -436,7 +436,7 @@ it("groups project actions by status without reordering the source", async () =>
   expect(titles()).toEqual(["Book", "Pack", "Reply"]);
   expect(el(".project-action .project-meta").textContent).toBe("Ada");
   expect(all(".project-content > details > summary").map(e => e.textContent))
-    .toEqual(["Possibilities · 2", "Done · 1", "Cancelled · 1"]);
+    .toEqual(["Someday/Maybe · 2", "Done · 1", "Cancelled · 1"]);
   expect(all(".project-content > details[open]")).toHaveLength(0);
   click(".project-content > details > summary");
   expect(all(".project-content > details[open] .project-edit").map(e => e.textContent)).toEqual(["Visit", "Hike"]);
@@ -449,12 +449,22 @@ it("groups project actions by status without reordering the source", async () =>
   expect(all(".project-content > details[open] .project-edit")).toHaveLength(2);
   click(".project-content > details > summary");
   expect(all(".project-content > details[open]")).toHaveLength(0);
-  expect(el(".project-count").textContent).toBe("3 actions · 2 possibilities");
+  expect(el(".project-count").textContent).toBe("3 actions · 2 Someday/Maybe items");
   expect(summary()).toContain("2 next actions");
   await vi.waitFor(() => expect(main()).toBe(source.replace("TODO Pack", "NEXT Pack")));
 });
 
-it("reviews a project with only possibilities and lets selected ideas outlive it", async () => {
+it("groups Someday/Maybe projects and area items under the same label", async () => {
+  await load(["* Outdoors", ":PROPERTIES:", ":AREA: outdoors", ":END:",
+    "* SOMEDAY Trip", marker, "* MAYBE Hike", marker, "* SOMEDAY Ski :outdoors:"].join("\n"));
+  click(".projects-link");
+  expect(el(".project-group > summary").textContent).toBe("Someday/Maybe · 2");
+  click(".areas-link");
+  expect(el(".areas .project-summary-meta").textContent).toBe("1 Someday/Maybe item");
+  expect(el(".areas .project-content details > summary").textContent).toBe("Someday/Maybe · 1");
+});
+
+it("reviews a project with only Someday/Maybe items and lets selected ideas outlive it", async () => {
   const source = ["* TODO Trip", marker, "** SOMEDAY Ski", "*** Routes", "Details",
     "** SOMEDAY Visit", "** SOMEDAY Hike", "** SOMEDAY Later", marker, "* End"].join("\n");
   await load(source);
@@ -462,11 +472,13 @@ it("reviews a project with only possibilities and lets selected ideas outlive it
   try {
     click(".projects-link");
     click(".project-filter");
-    expect(el(".project-count").textContent).toBe("0 actions · 3 possibilities");
+    expect(el(".project-count").textContent).toBe("0 actions · 3 Someday/Maybe items");
     expect(el(".project-attention").textContent).toBe("No next action");
     click(".project-more");
     click(".project-complete");
     expect(confirm).not.toHaveBeenCalled();
+    expect(el(".project-possibilities p").textContent).toContain("keep in Someday/Maybe");
+    expect(el(".move-ideas").textContent).toBe("Move selected to Someday/Maybe");
     expect(el(".move-ideas").hasAttribute("disabled")).toBe(true);
     const checks = all(".project-possibilities input");
     checks[0].click();

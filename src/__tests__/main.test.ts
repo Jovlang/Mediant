@@ -1603,6 +1603,37 @@ DEADLINE: <2026-04-21 Tue>
     expect(titles()).toEqual(["Call"]);
   });
 
+  it.each([
+    ["en", "Someday/Maybe", "Someday/Maybe"],
+    ["nb", "Mulighet", "Muligheter"],
+  ])("uses one status filter for both Someday/Maybe keywords in %s", async (locale, status, group) => {
+    const source = "* SOMEDAY Travel\n* MAYBE Hike\n* TODO Pack\n";
+    localStorage.setItem("mediant-locale", locale);
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state")!;
+    expect([...filter.options].filter(o => o.textContent === status)).toHaveLength(1);
+    filter.value = "MAYBE";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.querySelector(".filter-toggle")?.getAttribute("aria-label")).toContain(status);
+    expect(document.querySelector(".someday-section .day-header")?.textContent).toBe(group);
+    expect([...document.querySelectorAll(".item-title-text")].map(e => e.textContent)).toEqual(["Travel", "Hike"]);
+    click(".someday-section .item-title");
+    const editor = document.querySelector<HTMLSelectElement>("#add-task-state")!;
+    expect(editor.selectedOptions[0].textContent).toBe(status);
+    const title = document.querySelector<HTMLInputElement>("#add-title")!;
+    title.value = "Visit Rome";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("Travel", "Visit Rome"));
+    click(".add-panel");
+    click(".documents-link");
+    expect([...document.querySelectorAll(".document-status")].slice(0, 2).map(e => e.textContent)).toEqual([status, status]);
+  });
+
   it("captures, edits, and filters task statuses independently of dates", async () => {
     const original = [
       "** WAITING Permit :work:",
@@ -1643,6 +1674,7 @@ DEADLINE: <2026-04-21 Tue>
 
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
     expect(visibleTitles()).toEqual(["Permit", "Appointment", "Call", "Feedback"]);
+    expect(document.querySelector(".deadline-item .item-meta-text")?.textContent).toBe("Someday/Maybe");
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
     const capture = document.querySelector<HTMLInputElement>("#add-title")!;
     capture.value = "Submit application :n :d 31.02";
@@ -1651,7 +1683,9 @@ DEADLINE: <2026-04-21 Tue>
     expect(capture.value).toBe("Submit application :n :d 31.02");
     expect(document.querySelector(".capture-error")?.textContent).toBeTruthy();
     expect(localStorage.getItem("mediant-org-source")).not.toContain("Submit application");
-    capture.value = "MAYBE: !! Read Shakespeare #books";
+    capture.value = "SOMEDAY: !! Read Shakespeare #books";
+    capture.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(editor.selectedOptions[0].textContent).toBe("Someday/Maybe");
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
     expect(localStorage.getItem("mediant-inbox.org")).toContain("* MAYBE [#B] Read Shakespeare :books:");

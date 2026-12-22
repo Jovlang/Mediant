@@ -6,6 +6,7 @@ export type Locale = "en" | "nb" | "it" | "de";
 export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "nb", "it", "de"] as const;
 
 const LOCALE_STORAGE_KEY = "mediant-locale";
+const SOMEDAY_MAYBE = "Someday/Maybe";
 
 const messages = {
   en: {
@@ -245,15 +246,15 @@ const messages = {
     subprojects: "Subprojects",
     oneAction: "1 action",
     actionCount: "{n} actions",
-    onePossibility: "1 possibility",
-    possibilityCount: "{n} possibilities",
+    onePossibility: `1 ${SOMEDAY_MAYBE} item`,
+    possibilityCount: `{n} ${SOMEDAY_MAYBE} items`,
     oneNextAction: "1 next action",
     nextActionCount: "{n} next actions",
     completeProject: "Complete project",
     closeProjectWarning: "Open actions · {n}. Open subprojects · {m}. Complete this project?",
-    possibilityHint: "Which ideas would you like to keep in Possibilities? Selected ideas move with all their subheadings. The rest stay in the completed project.",
+    possibilityHint: `Which ideas would you like to keep in ${SOMEDAY_MAYBE}? Selected ideas move with all their subheadings. The rest stay in the completed project.`,
     keepInProject: "Leave all in project",
-    movePossibilities: "Move selected to Possibilities",
+    movePossibilities: `Move selected to ${SOMEDAY_MAYBE}`,
     possibilityMoveError: "Could not move ideas. Check the project before trying again.",
     documentLabel: "Document",
     noDocuments: "No documents yet.",
@@ -275,8 +276,8 @@ const messages = {
     invalidCapture: "Check the title and dates.",
 
     // Input screen
-    someday: "Possibilities",
-    taskMaybe: "Possibility",
+    someday: SOMEDAY_MAYBE,
+    taskMaybe: SOMEDAY_MAYBE,
     commitments: "Commitments",
     projectNextActions: "Next actions",
     projectOtherActions: "Other actions",
@@ -293,7 +294,7 @@ const messages = {
     waitingFor: "Waiting for",
     groupWaiting: "Group by name",
     waitingUnknown: "Unspecified",
-    taskSomedayMeta: "possibility",
+    taskSomedayMeta: SOMEDAY_MAYBE,
 
     appTitle: "Mediant",
     loadAgenda: "Load agenda",

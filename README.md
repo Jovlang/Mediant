@@ -198,13 +198,13 @@ The templates use `org-directory` and target `inbox.org`.
 
 See [capture template documentation](docs/EMACS-CAPTURE.md).
 
-To use the same task states as Mediant Web, add:
+To let Emacs recognise all the task keywords Mediant supports, add this line near the top of your Org file.
 
 ```org
-#+TODO: NEXT TODO WAITING MAYBE | DONE CANCELLED
+#+TODO: NEXT TODO WAITING MAYBE SOMEDAY | DONE CANCELLED
 ```
 
-For files with older entries, include `SOMEDAY` alongside `MAYBE` before the vertical bar so Emacs recognises both.
+Mediant recognises these keywords without a declaration. It treats `SOMEDAY` and `MAYBE` as the same status.
 
 ## Mediant Web
 
@@ -220,7 +220,7 @@ Mediant is an orientation tool first. Open it to see what needs attention, what 
 - **Calendar** — things that have a place in time
 - **Tasks** — undated work you have committed to
 - **Waiting** — things that depend on something else
-- **Possibilities** — ideas you have set aside
+- **Someday/Maybe** — ideas you have set aside
 
 A single, curated view brings these different kinds of information together, using placement, typography and colour to communicate relevance rather than requiring you to navigate between separate lists.
 
@@ -351,7 +351,7 @@ Mediant sends a reminder one hour before each timed occurrence, including starts
 
 Reminders follow moved occurrences to their new date and time. `SHOW-YEARS` only changes the displayed title. It has no effect on which reminders are sent or when.
 
-Skipped occurrences and cancelled headings are silent. **Done** and **Possibility** suppress planning reminders. Their calendar events still receive reminders, as do timed dates on headings without a task status. Notifications follow the server's local time, independently of agenda filters.
+Skipped occurrences and cancelled headings are silent. **Done** and **Someday/Maybe** suppress planning reminders. Their calendar events still receive reminders, as do timed dates on headings without a task status. Notifications follow the server's local time, independently of agenda filters.
 
 Anyone with access to the server can subscribe to reminders for its entire document source. Notification titles may appear on device lock screens.
 
@@ -367,14 +367,16 @@ Without `MEDIANT_VAPID_SUBJECT`, reminders use the browser’s local time while 
 
 Task status describes your relationship to the work.
 
-| Status | Meaning |
+| Org keyword | Meaning |
 | --- | --- |
 | `NEXT` | An action you intend to tackle next |
 | `TODO` | Work you have committed to |
 | `WAITING` | Work that depends on something else (optional `WAITING_FOR` property) |
-| `MAYBE` | A possibility |
+| `SOMEDAY` or `MAYBE` | **Someday/Maybe** — an idea you might pursue |
 | `DONE` | Completed work |
 | `CANCELLED` | Work you no longer intend to do |
+
+Use either `SOMEDAY` or `MAYBE`, even in the same file. Both appear under **Someday/Maybe** and match the same status filter. Mediant preserves each heading’s keyword when you edit it without changing its status. When you choose **Someday/Maybe** for a new entry or switch an existing task to that status, Mediant writes `MAYBE`.
 
 Scheduled dates and deadlines have independent meanings. A task can have both.
 
@@ -407,13 +409,13 @@ My personal planning system.
 
 The property creates the card. The ordinary tag on the heading lets children inherit membership. You can omit that tag and still have a permanent card. Entries anywhere in the loaded files can belong to several areas through local, inherited or file tags.
 
-Expand a card to see projects, actions, waits, upcoming events, possibilities, notes and history. Select a note to edit it directly in Areas. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
+Expand a card to see projects, actions, waits, upcoming events, **Someday/Maybe** items, notes and history. Select a note to edit it directly in Areas. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
 
 Use the **···** menu to edit the name or description, show the heading in Documents or remove the area. The area editor shows the name, linked tag, description and location. Expand **More options** to edit task status, project settings, dates, local tags, priority or a checklist. Removing an area keeps the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
 
 ### Projects
 
-Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. Possibilities appear separately. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
+Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. **Someday/Maybe** items have a separate count. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
 
 New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
 
@@ -425,7 +427,7 @@ Choose **Execution** in the project editor to control which actions appear under
 
 - **Explicit** (default) leaves the choice to you.
 - **Parallel** makes every available Commitment a next action.
-- **Sequential** follows document order. A wait or future start holds the sequence. Actions and subprojects marked Possibility are skipped. You can still mark a later action Next yourself.
+- **Sequential** follows document order. A wait or future start holds the sequence. Actions and subprojects marked **Someday/Maybe** are skipped. You can still mark a later action Next yourself.
 
 Automatic next actions retain Commitment in the editor and `TODO` in Org. Switching back to Explicit restores manual grouping immediately.
 
@@ -446,7 +448,7 @@ Select the project name beside an agenda item to open its project. In Projects, 
 
 Project summaries show the project’s own future start and deadlines. Expand the project to see dates and times for each action.
 
-Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select the Possibilities heading to collapse or expand possibilities. After the last action closes, upcoming events defer outcome review. The project shows its event count and omits the zero action count. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
+Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select **Someday/Maybe** to show or hide the project’s ideas. After the last action closes, upcoming events defer outcome review. The project shows its event count and omits the zero action count. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
 
 During review, look at the reason beside the count. Two projects with zero actions can call for different decisions.
 
@@ -458,7 +460,7 @@ During review, look at the reason beside the count. Two projects with zero actio
 
 **No next action** means there is work to consider. In Explicit mode, an outstanding Commitment alongside a wait still warrants review. Select **Next** in the action editor when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
 
-A future scheduled start defers the project until that day. Waiting, Possibility, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
+A future scheduled start defers the project until that day. **Waiting**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 
 ### Documents
 
@@ -476,7 +478,7 @@ Tap a filename or heading to fold or unfold it. The page remembers folds while y
 
 ### Dates and task lists
 
-Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Commitment** and **Waiting** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting** task stays in the Waiting list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Possibility** also returns to its list after its planning dates pass.
+Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Commitment** and **Waiting** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting** task stays in the Waiting list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Someday/Maybe** task also returns to its list after its planning dates pass.
 
 Completing a task hides its planning dates when **Hide completed & skipped** is on. Its events remain visible. For example, finishing the preparations for a concert leaves the performance on the calendar. **Cancelled** applies to the whole heading, including its events.
 
@@ -500,7 +502,7 @@ Press `q` or `a` in any view to open the same **Write** panel. Type ordinary tex
 
 Press **Enter** in the title to save and start another entry immediately. Each new entry defaults to the top level of `inbox.org`. Press **Escape** to cancel a new entry and keep your input as a local draft. Escape closes an existing entry with its autosaved edits intact.
 
-Use `MAYBE: Learn Italian` or `Learn Italian :m` for a possibility. Mediant reads `SOMEDAY` as an alias for `MAYBE`. Editing other fields preserves the original keyword. New captures and status changes use `MAYBE`.
+For **Someday/Maybe**, type `SOMEDAY: Learn Italian`, `MAYBE: Learn Italian` or `Learn Italian :m`. All three save `* MAYBE Learn Italian`.
 
 Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 

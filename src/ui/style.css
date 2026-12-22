@@ -422,7 +422,7 @@ body {
 
 .agenda-help dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(50%) 1fr;
   gap: 0.4rem 1rem;
   margin-bottom: 1rem;
 }
@@ -2947,7 +2947,8 @@ body:has(.add-panel[open]) {
 }
 .project-summary-meta { grid-column: 2 / -1; }
 .project-summary-meta > span + span::before { content: " · "; color: var(--text-dim); font-weight: 400; }
-.project-count, .project-event-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.project-count, .project-event-count { font-variant-numeric: tabular-nums; }
+.project-event-count { white-space: nowrap; }
 .project-attention { color: var(--text); font-weight: 600; }
 .project-description { white-space: pre-wrap; display: block; margin: .1rem 0 .85rem; }
 .project-content > :is(section, details, span:last-child) {

@@ -1,6 +1,6 @@
 # Experiment — Can Org simplify Mediant’s agenda engine?
 
-**Status — Someday.** This is a proposal for a standalone, read-only experiment. No migration decision has been made.
+**Status — Someday/Maybe.** This is a proposal for a standalone, read-only experiment. No migration decision has been made.
 
 Mediant implements a subset of Org semantics in TypeScript. Letting Org generate the agenda could free up maintenance time for the parts of Mediant that users interact with directly, including agenda curation, mobile layout, editing and accessibility.
 
@@ -11,9 +11,9 @@ Two questions determine whether that would simplify Mediant overall.
 
 ## When to start
 
-Leave this on Someday until a specific user need is blocked by Mediant’s interpretation of Org or the same semantic issue repeatedly costs maintenance time. For example, a recurring event might keep appearing on the wrong day despite earlier fixes.
+Leave this on Someday/Maybe until a specific user need is blocked by Mediant’s interpretation of Org or the same semantic issue repeatedly costs maintenance time. For example, a recurring event might keep appearing on the wrong day despite earlier fixes.
 
-Before starting, link to a concrete example or the relevant fix history. Explain who is affected, what the problem costs and why investigating Org now deserves priority over a targeted TypeScript fix or other work. If a local fix is sufficient, make it and leave the experiment on Someday.
+Before starting, link to a concrete example or the relevant fix history. Explain who is affected, what the problem costs and why investigating Org now deserves priority over a targeted TypeScript fix or other work. If a local fix is sufficient, make it and leave the experiment on Someday/Maybe.
 
 ## Start with the hardest case
 

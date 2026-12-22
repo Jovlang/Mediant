@@ -1012,6 +1012,8 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(dialog.open).toBe(true);
     expect(dialog.textContent).toContain("Hurtigtaster");
     expect(dialog.textContent).toContain("Hurtigregistrering");
+    const idea = [...dialog.querySelectorAll("dt")].find(term => term.textContent === "SOMEDAY: / MAYBE: / :m");
+    expect(idea?.nextElementSibling?.textContent).toBe("Mulighet");
     expect(dialog.textContent).toContain('Svar :w Oslo kommune');
     expect(dialog.textContent).toContain("Lunsj :a +1 12:00");
     dialog.querySelector("button")!.click();

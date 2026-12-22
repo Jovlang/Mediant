@@ -523,7 +523,7 @@ function openHelp(trigger: HTMLElement): void {
   section(t("quickTaskCapture"), [
     ["TODO: / :t", taskStateLabel("TODO")], ["NEXT: / :n", taskStateLabel("NEXT")],
     ["WAITING: / :w", taskStateLabel("WAITING")], [":w Anna Berg", t("waitingFor")],
-    ["MAYBE: / :m", taskStateLabel("MAYBE")],
+    ["SOMEDAY: / MAYBE: / :m", taskStateLabel("MAYBE")],
     ["DONE:", taskStateLabel("DONE")], ["CANCELLED:", taskStateLabel("CANCELLED")],
     [":s", t("scheduled")],
     [":d", t("deadline")], [":a", t("typeEvent")],

@@ -12,11 +12,15 @@ Drafts live in IndexedDB on this browser and device. They can include private te
 
 Mediant writes after a short pause, during sustained typing and when a page is hidden. An abrupt shutdown can interrupt the last write. If browser storage fails, a warning appears and drafts remain available only while the page stays open.
 
+## Someday/Maybe
+
+Choose **Someday/Maybe** in **Write**, the editor or the status filter. The same group in Agenda, Projects and Areas includes both `SOMEDAY` and `MAYBE` headings. In Norwegian, the status is **Mulighet** and the group is **Muligheter**. Editing a title, date or tag keeps the existing keyword. New entries with this status use `MAYBE`.
+
 ## Project review
 
-Press `2` to open Projects. Click a project title to expand or collapse it. Choose **··· → Edit project** to edit it. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next actions**, **Other actions**, **Waiting** and **Possibilities** groups. Empty groups stay hidden. The Possibilities group starts collapsed. Select its heading to show or hide possibilities for that project. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
+Press `2` to open Projects. Click a project title to expand or collapse it. Choose **··· → Edit project** to edit it. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next actions**, **Other actions**, **Waiting** and **Someday/Maybe** groups. Empty groups stay hidden. The **Someday/Maybe** group starts collapsed. Select its heading to show or hide those ideas. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
 
-The count includes Next, Commitment and Waiting actions, even when dated. Possibilities have a separate count. It excludes checkboxes and actions owned by subprojects. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
+The count includes Next, Commitment and Waiting actions, even when dated. It excludes checkboxes and actions owned by subprojects. **Someday/Maybe** items have a separate count. Review uses the full outline and today's local date, regardless of the calendar range or active agenda filters. A future start postpones availability. A deadline alone leaves an action available. Waiting and future work stay visible even when another action determines the review summary.
 
 In **Execution**, choose **Explicit** for manual control, **Parallel** for all started Commitments or **Sequential** for the first open commitment in document order. In a sequence, a wait or future start holds later Commitments back. A repeating step keeps its place while open, even when its next start is in the future. Marking another action Next makes it independently available once started. Each subproject follows its own setting.
 
@@ -26,9 +30,9 @@ Use the project name beside an agenda item to open its project directly. Return 
 
 **+ Add → Add event** opens the shared editor with today's date. Select the date to change it or add a time. Upcoming events include one-off starts from today onward and recurring starts in the next 30 calendar days including today. The list uses effective dates after moves, omits skipped occurrences and counts a range once on its opening day. A task with an independent event can appear in both sections. Only its task status contributes to the action count.
 
-Mediant asks for confirmation before closing a project with outstanding commitments. Actions and subprojects marked Possibility are excluded. An active project with only possibilities still needs attention because it lacks a next action. Reopening a completed project restores Commitment. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
+Mediant asks for confirmation before closing a project with outstanding commitments. Actions and subprojects marked **Someday/Maybe** are excluded. An active project with only these ideas still needs attention because it lacks a next action. Reopening a completed project restores Commitment. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
 
-After marking a project Done, you can move selected possibilities out of the project. Each selected idea becomes an independent heading in the same document, including its entire subtree. Inherited tags and project membership may change. Dismiss the offer to keep all ideas in the completed project.
+After marking a project Done, choose **Move selected to Someday/Maybe** to move ideas out of the project. Each selected idea becomes an independent heading in the same document, including its entire subtree. Inherited tags and project membership may change. Dismiss the offer to keep all ideas in the completed project.
 
 ## Interrupted moves
 
@@ -103,7 +107,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | `mediant-hide-empty-days` | Hide days with no visible items after filtering. |
 | `mediant-collapse-tasks` | Keep the Tasks list collapsed. |
 | `mediant-collapse-waiting` | Keep the Waiting list collapsed. |
-| `mediant-collapse-someday` | Keep the Possibilities list collapsed. |
+| `mediant-collapse-someday` | Keep the **Someday/Maybe** list collapsed. |
 | `mediant-hide-completed` | Hide completed and cancelled tasks, skipped occurrences and checked checklist rows. The Done and Cancelled filters reveal their respective tasks. |
 | `mediant-hide-deadlines` | Show upcoming deadlines on calendar days instead of in the overview. |
 | `mediant-month-ahead` | Show 30 days. The default is 7. |
