@@ -3089,3 +3089,22 @@ body:has(.add-panel[open]) {
 .area-location[hidden] { display: none; }
 .editing-area .area-location { text-align: start; overflow-wrap: anywhere; }
 .editing-area .area-advanced { margin-block: .7rem; }
+
+.agenda-tag-menu {
+  max-width: min(18rem, 75vw);
+  overflow-wrap: anywhere;
+}
+
+.agenda-tag-menu summary,
+.agenda-tag-menu label {
+  padding: 0.4rem;
+  cursor: pointer;
+}
+
+.agenda-tag-menu label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}

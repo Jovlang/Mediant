@@ -141,7 +141,9 @@ export function renderAgenda(
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const results = document.createDocumentFragment();
     currentRenderOptions = options;
-    renderSections(results, week, deadlines, overdue, undated, today, options, words);
+    const counts = new Map<string, number>();
+    renderSections(results, week, deadlines, overdue, undated, today, options, words, counts);
+    updateTagMenu(header, counts, options.activeTagFilters ?? []);
     currentRenderOptions = {};
     const status = header.querySelector<HTMLElement>(".search-status");
     const message = words.length && !results.childElementCount ? t("noMatches") : "";
@@ -161,6 +163,7 @@ function renderSections(
   today: Date,
   options: RenderAgendaOptions,
   words: string[],
+  counts: Map<string, number>,
 ): void {
   const hideSkipped = options.hideCompletedAndSkipped ?? false;
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);
@@ -176,8 +179,22 @@ function renderSections(
     }
     return words.every(word => titles.some(title => title.includes(word)));
   }
-  const visibleDeadlines = options.hideDeadlines ? [] : deadlines.filter(matches);
-  const visibleOverdue = overdue.filter(matches);
+  // Count each heading once across occurrences and sections, before applying tags.
+  const seen = new Set<string>();
+  function include(item: { entry: OrgEntry; elapsedYears?: number }) {
+    const { entry } = item;
+    if (options.activePriorityFilter && entry.priority !== options.activePriorityFilter) return false;
+    if (!matches(item)) return false;
+    const tags = entry.effectiveTags.length ? entry.effectiveTags : [""];
+    const key = JSON.stringify([entry.sourceFile, entry.sourceLineNumber]);
+    if (!seen.has(key)) {
+      seen.add(key);
+      for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return options.activeTagFilters?.every(tag => tags.includes(tag)) ?? true;
+  }
+  const visibleDeadlines = options.hideDeadlines ? [] : deadlines.filter(include);
+  const visibleOverdue = overdue.filter(include);
   if (visibleOverdue.length > 0 || visibleDeadlines.length > 0) {
     container.appendChild(renderTemporalGravity(visibleOverdue, visibleDeadlines));
   }
@@ -186,17 +203,15 @@ function renderSections(
   const calendarWeek = removeCalendarDeadlineDuplicates(week, visibleDeadlines);
   const visibleDays = calendarWeek.map(day => ({
     date: day.date,
-    items: day.items.filter(item => matches(item)
-      && (!hideCompleted || !isClosedAppearance(item))
-      && (!hideSkipped || !item.skipped)),
+    items: day.items.filter(item => (!hideCompleted || !isClosedAppearance(item))
+      && (!hideSkipped || !item.skipped) && include(item)),
   })).filter(day => day.items.length > 0 || (!words.length && !options.hideEmptyDays));
   if (visibleDays.length > 0) {
     for (const day of visibleDays) daysCard.appendChild(renderDay(day, today));
     container.appendChild(daysCard);
   }
 
-  const visibleUndated = undated.filter(item => matches(item)
-    && (!hideCompleted || !isClosedTask(item.entry.todo)));
+  const visibleUndated = undated.filter(item => (!hideCompleted || !isClosedTask(item.entry.todo)) && include(item));
   for (const section of ["tasks", "waiting", "someday"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
     if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items, words.length > 0));
@@ -528,6 +543,27 @@ function openHelp(trigger: HTMLElement): void {
   dialog.showModal();
 }
 
+function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selected: readonly string[]) {
+  const menu = header.querySelector<HTMLDetailsElement>(".agenda-tag-menu")!;
+  const summary = el("summary");
+  const name = (tag: string) => tag || t("untagged");
+  summary.textContent = [t("tags"), ...selected.map(name)].join(" · ");
+  menu.replaceChildren(summary);
+  const tags = [...new Set([...counts.keys(), ...selected])].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  for (const tag of ["", ...tags]) {
+    const label = el("label");
+    const input = el("input");
+    input.type = "checkbox";
+    input.name = "agenda-tag";
+    input.value = tag;
+    input.checked = selected.includes(tag);
+    const count = el("span");
+    count.textContent = String(counts.get(tag) ?? 0);
+    label.append(input, name(tag), count);
+    menu.append(label);
+  }
+}
+
 function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   const menu = document.createElement("details");
   menu.className = "agenda-settings-menu";
@@ -535,7 +571,7 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   const summary = el("summary", "agenda-settings-summary");
   summary.textContent = t("settings");
   const status = options.activeTaskState;
-  if (status) summary.classList.add("has-status-filter");
+  if (status || options.activeTagFilters?.length) summary.classList.add("has-status-filter");
   summary.setAttribute("aria-label", status ? `${t("settings")} · ${taskStateLabel(status)}` : t("settings"));
   menu.appendChild(summary);
 
@@ -547,6 +583,7 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
   const panel = el("div", "agenda-settings-panel");
   panel.append(
     createTaskStateFilter(status ?? null),
+    el("details", "agenda-tag-menu"),
     createHideTagsToggle(options),
     createHideEmptyDaysToggle(options),
     createHideCompletedToggle(options),

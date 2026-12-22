@@ -553,6 +553,8 @@ Use **Occurrence controls** to move, skip or annotate individual dates without d
 
 Use the magnifying glass to filter the current agenda by title. Combine this with existing tag, status and priority filters.
 
+Open **Settings → Tags** to see how many distinct headings have each tag in the current agenda. Counts reflect your search and other filters before tag selection. Select multiple tags to require all of them, or choose **Untagged** for headings without local, inherited or file tags. Press `x` to clear all filters.
+
 ### Keyboard shortcuts
 
 Open **… → Help** in the agenda for keyboard shortcuts and quick capture examples.

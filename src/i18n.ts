@@ -84,6 +84,7 @@ const messages = {
     // Tag filters
     filtering: "Filtering:",
     clear: "Clear",
+    untagged: "Untagged",
     filterByTag: "Filter by tag {tag}",
     removeTagFilter: "Remove tag filter {tag}",
     filterByPriority: "Filter by priority {priority}",
@@ -371,6 +372,7 @@ const messages = {
 
     filtering: "Filter:",
     clear: "Tøm",
+    untagged: "Uten etiketter",
     filterByTag: "Filtrer på etikett {tag}",
     removeTagFilter: "Fjern etikettfilter {tag}",
     filterByPriority: "Filtrer på prioritet {priority}",
@@ -649,6 +651,7 @@ const messages = {
 
     filtering: "Filtrando:",
     clear: "Cancella",
+    untagged: "Senza etichette",
     filterByTag: "Filtra per etichetta {tag}",
     removeTagFilter: "Rimuovi filtro etichetta {tag}",
     filterByPriority: "Filtra per priorità {priority}",
@@ -927,6 +930,7 @@ const messages = {
 
     filtering: "Filter:",
     clear: "Löschen",
+    untagged: "Ohne Tags",
     filterByTag: "Nach Tag filtern {tag}",
     removeTagFilter: "Tag-Filter entfernen {tag}",
     filterByPriority: "Nach Priorität filtern {priority}",

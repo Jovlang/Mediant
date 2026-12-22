@@ -33,7 +33,6 @@ import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
 import { renderAgenda } from "./ui/render.ts";
-import type { AgendaDay } from "./agenda/model.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
 import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
 import { withYears, getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
@@ -3162,33 +3161,13 @@ function navigateWeek(direction: "prev" | "next" | "today"): void {
   render();
 }
 
-function entryMatchesTagFilters(entry: Pick<OrgEntry, "effectiveTags">): boolean {
-  if (activeTagFilters.size === 0) return true;
-  return [...activeTagFilters].every(tag => entry.effectiveTags.includes(tag));
-}
-
-function entryMatchesPriorityFilter(entry: Pick<OrgEntry, "priority">): boolean {
-  return activePriorityFilter === null || entry.priority === activePriorityFilter;
-}
-
-function entryMatchesActiveFilters(entry: Pick<OrgEntry, "effectiveTags" | "priority">): boolean {
-  return entryMatchesTagFilters(entry) && entryMatchesPriorityFilter(entry);
-}
-
-function filterWeekByTags(week: readonly AgendaDay[]): readonly AgendaDay[] {
-  return week.map(day => ({
-    ...day,
-    items: day.items.filter(item => entryMatchesActiveFilters(item.entry)),
-  }));
-}
-
-function filterByTags<T extends { entry: Pick<OrgEntry, "effectiveTags" | "priority"> }>(items: T[]): T[] {
-  return items.filter(item => entryMatchesActiveFilters(item.entry));
-}
-
 function toggleTagFilter(tag: string): void {
   if (activeTagFilters.has(tag)) activeTagFilters.delete(tag);
-  else activeTagFilters.add(tag);
+  else {
+    if (!tag) activeTagFilters.clear();
+    else activeTagFilters.delete("");
+    activeTagFilters.add(tag);
+  }
   render();
 }
 
@@ -3850,13 +3829,9 @@ function render(reveal?: OrgEntry): void {
   const deadlines = collectDeadlines(entries, today).filter(d => d.daysUntil <= MONTH_AHEAD_DAYS);
   const overdue = collectOverdueItems(entries, today);
   const undated = collectUndatedTasks(entries, today, projects);
-  const filteredWeek = filterWeekByTags(week);
-  const filteredDeadlines = filterByTags(deadlines);
-  const filteredOverdue = filterByTags(overdue);
-  const filteredUndated = filterByTags(undated);
 
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
-  renderAgenda(container, filteredWeek, filteredDeadlines, filteredOverdue, filteredUndated, today, {
+  renderAgenda(container, week, deadlines, overdue, undated, today, {
     projects,
     projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
     foldedChecklists,
@@ -3888,7 +3863,17 @@ function closeSettingsMenusForClick(target: EventTarget | null): void {
 
 function setupNavigation(): void {
   document.addEventListener("change", (e) => {
-    if (!addPanelEl?.isConnected || !(e.target instanceof HTMLSelectElement) || e.target.id !== "agenda-task-state") return;
+    if (!addPanelEl?.isConnected) return;
+    if (e.target instanceof HTMLInputElement && e.target.name === "agenda-tag") {
+      const tag = e.target.value;
+      toggleTagFilter(tag);
+      const menu = document.querySelector<HTMLDetailsElement>(".agenda-tag-menu")!;
+      menu.closest<HTMLDetailsElement>(".agenda-settings-menu")!.open = true;
+      menu.open = true;
+      Array.from(menu.querySelectorAll("input")).find(input => input.value === tag)?.focus();
+      return;
+    }
+    if (!(e.target instanceof HTMLSelectElement) || e.target.id !== "agenda-task-state") return;
     const selection = e.target.value;
     activeTaskState = TASK_STATES.find(state => state === selection) ?? null;
     render();

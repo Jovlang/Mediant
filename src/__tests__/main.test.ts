@@ -1472,6 +1472,33 @@ DEADLINE: <2027-01-03 sø.>
     expect(titles.some(text => text.includes("Yoga two"))).toBe(false);
   });
 
+  it("counts distinct headings by effective tag and switches to untagged", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-org-source", `* Parent :work:
+** WAITING Permit :urgent:
+DEADLINE: <2026-04-19 Sun>
+** TODO Report
+* TODO Home`);
+    await import("../main.ts");
+    await waitFor(() => document.querySelector(".input-load-btn") !== null);
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    await waitFor(() => document.querySelector(".agenda-tag-menu input") !== null);
+    const choice = (tag: string) => document.querySelector<HTMLInputElement>(`.agenda-tag-menu input[value="${tag}"]`)!;
+    expect(choice("").parentElement?.textContent).toBe("Uten etiketter1");
+    expect(choice("work").parentElement?.textContent).toBe("work2");
+    expect(choice("urgent").parentElement?.textContent).toBe("urgent1");
+    choice("work").click();
+    choice("urgent").click();
+    const titles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
+    expect(titles()).toEqual(["Permit", "Permit"]);
+    choice("").click();
+    expect(titles()).toEqual(["Home"]);
+    expect(choice("work").checked).toBe(false);
+    choice("work").click();
+    expect(choice("").checked).toBe(false);
+    expect(titles()).toContain("Report");
+  });
+
   it("filters the current agenda by visible title and keeps tag filters on Escape", async () => {
     localStorage.setItem("mediant-locale", "nb");
     localStorage.setItem("mediant-collapse-waiting", "true");
