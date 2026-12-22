@@ -39,7 +39,7 @@ it("keeps a waiting outcome visible and reviews Partitura independently of its h
     "* TODO Partitura", marker, "** DONE Audio-synced page turns"].join("\n"));
   expect(all(".item-title-text").map(e => e.textContent)).toContain("Foretak");
   expect(el('.project-link[aria-label*="Foretak"]').textContent).toBe("0 actions");
-  key("3");
+  key("2");
   expect(el(".projects-link").getAttribute("aria-current")).toBe("page");
   expect(all(".project-row[open]")).toHaveLength(0);
   expect(all(".project-count").map(e => e.textContent)).toEqual(["0 actions", "0 actions"]);
@@ -113,7 +113,7 @@ it("refreshes project availability at local midnight independently of the agenda
     vi.setSystemTime(new Date(2027, 0, 11, 23, 59));
     await load(["* TODO Launch", "SCHEDULED: <2027-01-12 Tue>", marker, "** NEXT Act"].join("\n"));
     key("n");
-    key("3");
+    key("2");
     expect(el(".project-group > summary").textContent).toContain("Upcoming");
     vi.setSystemTime(new Date(2027, 0, 12));
     document.dispatchEvent(new Event("visibilitychange"));
@@ -550,7 +550,7 @@ it("searches agenda titles, tags and enclosing projects together across lists an
 it("promotes an existing tag, adds tagged members and removes only the declaration", async () => {
   const original = "* NEXT Test :mediant:\n";
   await load(original);
-  key("4");
+  key("3");
   expect(el(".areas input")).toBeNull();
   click(".area-new");
   expect(el(".new-area .add-section-details .add-section-label").textContent).toBe("New area");

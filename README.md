@@ -561,7 +561,7 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 
 | Key | Action |
 | --- | --- |
-| `1` / `2` / `3` / `4` / `5` | Agenda / Inbox / Projects / Areas / Documents |
+| `1` / `2` / `3` / `4` / `5` | Agenda / Projects / Areas / Inbox / Documents |
 | `q` / `a` | Write with optional shorthand |
 | `s` | Open or focus search in Agenda, Projects or Documents |
 | `t` | Today |

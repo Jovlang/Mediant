@@ -2,9 +2,9 @@ import { t } from "../i18n.ts";
 
 export const views = [
   ["agenda", "agendaView"],
-  ["inbox", "inbox"],
   ["projects", "projects"],
   ["areas", "areas"],
+  ["inbox", "inbox"],
   ["documents", "documents"],
 ] as const;
 

@@ -247,11 +247,11 @@ describe("Documents", () => {
       target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
     const active = () => el(".view-nav [aria-current]").className;
     expect(press("2")).toBe(false);
-    expect(active()).toBe("inbox-link");
-    press("3");
     expect(active()).toBe("projects-link");
-    press("4");
+    press("3");
     expect(active()).toBe("areas-link");
+    press("4");
+    expect(active()).toBe("inbox-link");
     press("5");
     expect(active()).toBe("documents-link");
     expect(press("1", document.body, true)).toBe(true);
