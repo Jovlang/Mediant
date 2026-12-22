@@ -2263,7 +2263,7 @@ body:has(.add-panel[open]) {
 
 .add-panel.is-editing:not(.is-recovering) .add-source-btn {
   display: inline-block;
-  color: var(--border-today);
+  color: var(--project-link);
 }
 
 .add-source-btn:hover { text-decoration: underline; }
