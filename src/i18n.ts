@@ -303,6 +303,8 @@ const messages = {
 
     // Notifications
     notificationStartsIn1Hour: "Starts in 1 hour · {time}",
+    notificationScheduledIn1Hour: "Scheduled in 1 hour · {time}",
+    notificationDueIn1Hour: "Due in 1 hour · {time}",
   },
   nb: {
     weeklyOn: "Ukentlig på valgte dager",
@@ -585,6 +587,8 @@ const messages = {
     invalidUtf8: "Kunne ikke laste inn agendaen. Lagre filen som UTF-8 og last siden på nytt.",
 
     notificationStartsIn1Hour: "Starter om 1 time · {time}",
+    notificationScheduledIn1Hour: "Planlagt om 1t · {time}",
+    notificationDueIn1Hour: "Frist om 1t · {time}",
   },
   it: {
     weeklyOn: "Ogni settimana nei giorni scelti",
@@ -867,6 +871,8 @@ const messages = {
     invalidUtf8: "Impossibile caricare l’agenda. Salva il file in UTF-8 e ricarica la pagina.",
 
     notificationStartsIn1Hour: "Inizia tra 1 ora · {time}",
+    notificationScheduledIn1Hour: "Pianificato tra 1 ora · {time}",
+    notificationDueIn1Hour: "Scadenza tra 1 ora · {time}",
   },
   de: {
     weeklyOn: "Wöchentlich an ausgewählten Tagen",
@@ -1149,6 +1155,8 @@ const messages = {
     invalidUtf8: "Die Agenda konnte nicht geladen werden. Speichere die Datei als UTF-8 und lade die Seite neu.",
 
     notificationStartsIn1Hour: "Beginnt in 1 Stunde · {time}",
+    notificationScheduledIn1Hour: "Geplant in 1 Stunde · {time}",
+    notificationDueIn1Hour: "Frist in 1 Stunde · {time}",
   },
 } as const;
 

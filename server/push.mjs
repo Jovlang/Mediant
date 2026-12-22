@@ -31,19 +31,19 @@ export function createPush({ directory, target, subject, readSources, plan, send
   if (!fs.existsSync(file)) save();
 
   function update(method, data) {
-    const { endpoint, keys, body } = data ?? {};
+    const { endpoint, keys, body, scheduledBody = body, deadlineBody = body } = data ?? {};
     if (!validEndpoint(endpoint)) return false;
     const existing = state.devices.find(d => d.subscription.endpoint === endpoint);
     const next = state.devices.filter(d => d !== existing);
     if (method === "PUT") {
       if (typeof keys?.p256dh !== "string" || typeof keys.auth !== "string"
         || !/^[\w-]{87}$/.test(keys.p256dh) || !/^[\w-]{22}$/.test(keys.auth)
-        || typeof body !== "string" || body.length > 120) return false;
+        || [body, scheduledBody, deadlineBody].some(text => typeof text !== "string" || text.length > 120)) return false;
       try { ECDH.convertKey(Buffer.from(keys.p256dh, "base64url"), "prime256v1"); }
       catch { return false; }
       const subscription = { endpoint, keys: { auth: keys.auth, p256dh: keys.p256dh } };
       const locale = ["en", "nb", "it", "de"].includes(data.locale) ? data.locale : "en";
-      next.push({ subscription, body, locale, since: existing?.since ?? Date.now(), sent: existing?.sent ?? {} });
+      next.push({ subscription, body, scheduledBody, deadlineBody, locale, since: existing?.since ?? Date.now(), sent: existing?.sent ?? {} });
     } else if (method !== "DELETE") return false;
     const previous = state.devices;
     state.devices = next;
@@ -103,17 +103,20 @@ export function createPush({ directory, target, subject, readSources, plan, send
       for (const device of state.devices) {
         const { sent } = device;
         for (const [key, time] of Object.entries(sent)) if (time < now - grace) delete sent[key];
-        for (const { due, id, title, startTime, elapsedYears } of cache.items) {
+        for (const { due, id, title, category, startTime, elapsedYears } of cache.items) {
           if (refreshPending) return;
           const remaining = due + grace - Date.now();
           if (due < device.since || due > now || remaining <= 0) continue;
           const tag = hash(id);
           if (sent[tag] || !state.devices.includes(device)) continue;
+          const template = category === "deadline" ? device.deadlineBody
+            : category === "scheduled" ? device.scheduledBody : device.body;
           const years = elapsedYears && new Intl.NumberFormat(device.locale ?? "en", {
             style: "unit", unit: "year", unitDisplay: "long",
           }).format(elapsedYears);
           const status = await deliver(device, {
-            title: title.slice(0, 350) + (years ? " (" + years + ")" : ""), tag, body: startTime ? device.body.replaceAll("{time}", startTime) : "",
+            title: title.slice(0, 350) + (years ? " (" + years + ")" : ""), tag,
+            body: startTime ? (template ?? device.body).replaceAll("{time}", startTime) : "",
           }, Math.ceil(remaining / 1000));
           if (status === 410) break;
           if (status !== 204) continue;

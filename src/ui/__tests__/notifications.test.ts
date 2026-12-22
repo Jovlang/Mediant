@@ -41,6 +41,18 @@ describe("scheduleNotifications", () => {
     expect(reminders(entries, new Date(2027, 1, 12), 1).map(r => r.startTime)).toEqual(expected);
   });
 
+  it("distinguishes scheduled times, deadlines and events in Norwegian", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    vi.setSystemTime(new Date(2027, 1, 12, 7, 59));
+    const { scheduleNotifications } = await import("../notifications.ts");
+    const entries = parseOrg("* TODO Concert\nSCHEDULED: <2027-02-12 09:00> DEADLINE: <2027-02-12 12:00>\n<2027-02-12 19:00>");
+    scheduleNotifications(reminders(entries, new Date(), 1));
+    vi.advanceTimersByTime(11 * 3600000);
+    expect(notificationMock.mock.calls.map(call => call[1].body)).toEqual([
+      "Planlagt om 1t · 09:00", "Frist om 1t · 12:00", "Starter om 1 time · 19:00",
+    ]);
+  });
+
   it("shows a plain all-day event at 09:00 local time without a start-time message", async () => {
     vi.setSystemTime(new Date(2027, 2, 29, 8, 59));
     const { scheduleNotifications } = await import("../notifications.ts");

@@ -3721,8 +3721,8 @@ function refreshLocalReminders(): void {
   const today = new Date();
   reminderDay = today.toDateString();
   if (pushConfigured()) return;
-  scheduleNotifications(reminders(entries, today, 2).map(({ title, due, id, startTime, elapsedYears }) =>
-    ({ title: withYears(title, elapsedYears), due, id, startTime })));
+  scheduleNotifications(reminders(entries, today, 2).map(({ title, category, due, id, startTime, elapsedYears }) =>
+    ({ title: withYears(title, elapsedYears), category, due, id, startTime })));
 }
 
 function refreshEntries(): void {

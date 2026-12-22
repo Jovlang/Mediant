@@ -491,7 +491,7 @@ describe("main.ts integration", () => {
     const field = (id: string) => document.querySelector<HTMLInputElement>("#" + id)!;
     const title = () => document.querySelector<HTMLElement>(".item-title-text")!;
     expect(title().textContent).toBe("Mormor har bursdag 🎂");
-    const morning = { due: new Date(2027, 2, 29, 9).getTime(), id: expect.any(String), startTime: null };
+    const morning = { category: "all-day", due: new Date(2027, 2, 29, 9).getTime(), id: expect.any(String), startTime: null };
     expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
       { ...morning, title: "Mormor har bursdag 🎂" },
     ]);
@@ -667,7 +667,7 @@ DEADLINE: <2027-01-03 sø.>
     await waitFor(() => document.querySelector(".days-card") !== null);
 
     expect(notificationMocks.scheduleNotifications).toHaveBeenLastCalledWith([
-      { title: "Review", due: new Date(2026, 3, 20, 13).getTime(), id: expect.any(String), startTime: "14:00" },
+      { title: "Review", category: "scheduled", due: new Date(2026, 3, 20, 13).getTime(), id: expect.any(String), startTime: "14:00" },
     ]);
     notificationMocks.scheduleNotifications.mockClear();
     document.querySelector<HTMLElement>(".tag[data-tag='work']")!.click();

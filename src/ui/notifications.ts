@@ -1,3 +1,4 @@
+import type { RenderCategory } from "../agenda/model.ts";
 import { t } from "../i18n.ts";
 
 const STORAGE_KEY = "mediant-notifications";
@@ -33,7 +34,7 @@ export function clearScheduled(): void {
 
 /** Include tomorrow's early starts whose reminders fall before midnight. */
 export function scheduleNotifications(
-  items: readonly { title: string; due: number; id: string; startTime: string | null }[],
+  items: readonly { category: RenderCategory; title: string; due: number; id: string; startTime: string | null }[],
 ): void {
   clearScheduled();
 
@@ -49,7 +50,9 @@ export function scheduleNotifications(
       const timer = setTimeout(() => {
         new Notification(item.title, {
           icon: "/icon.svg",
-          body: item.startTime ? t("notificationStartsIn1Hour", { time: item.startTime }) : "",
+          body: item.startTime ? t(item.category === "deadline" ? "notificationDueIn1Hour"
+            : item.category === "scheduled" ? "notificationScheduledIn1Hour"
+            : "notificationStartsIn1Hour", { time: item.startTime }) : "",
           tag: `mediant-${item.id}`,
         });
       }, delay);

@@ -24,7 +24,7 @@ export function reminders(entries: OrgEntry[], today: Date, days: number) {
     const slot = JSON.stringify([entry.sourceFile, key, baseDate, dateStr, startTime]);
     const index = counts.get(slot) ?? 0;
     counts.set(slot, index + 1);
-    return [{ title: entry.title, elapsedYears: item.elapsedYears, dateStr, startTime, due, id: JSON.stringify([slot, index]) }];
+    return [{ category: item.category, title: entry.title, elapsedYears: item.elapsedYears, dateStr, startTime, due, id: JSON.stringify([slot, index]) }];
   }));
 }
 
