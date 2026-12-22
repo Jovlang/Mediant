@@ -877,7 +877,7 @@ DEADLINE: <2027-01-03 sø.>
     expect(more.open).toBe(false);
     const buttons = document.querySelectorAll(".add-section-details .detail-buttons button");
     expect(Array.from(buttons, b => b.textContent)).toEqual(["+ Status", "+ Tags"]);
-    expect(Array.from(more.querySelectorAll("button:not([hidden])"), b => b.textContent)).toEqual([
+    expect(Array.from(more.querySelectorAll(":scope > .field-summon-row button:not([hidden])"), b => b.textContent)).toEqual([
       "+ Description", "+ Priority", "+ Checklist", "+ Location",
     ]);
     more.open = true;

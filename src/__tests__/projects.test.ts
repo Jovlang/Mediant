@@ -181,7 +181,7 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
   click(".projects-link");
   click(".project-new");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
-  expect((el("#add-project") as HTMLInputElement).checked).toBe(true);
+  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
   enter("Kitchen");
   cancel();
   await vi.waitFor(() => expect(inbox()).toContain("* Kitchen\n" + marker));
@@ -193,6 +193,8 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
   cancel();
   await vi.waitFor(() => expect(inbox()).toContain("** NEXT Measure\n** TODO Paint"));
   click(".project-add-child");
+  expect(el(".add-section-details #inbox-destination").textContent).toContain("Kitchen");
+  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
   enter("Wiring");
   cancel();
@@ -213,8 +215,13 @@ it("converts in place and preserves the wait, dates and descendants on removal",
     expect(el(selector).closest(".more-options")).toBe(more);
   }
   click(".more-options summary");
+  expect(el(".project-relations summary").textContent).toBe("+ Project");
+  click(".project-relations summary");
+  expect(el(".summon-project").hidden).toBe(true);
+  expect(el("#add-project").textContent).toBe("Make a project");
   click("#add-project");
-  expect(el(".more-options summary").textContent).toContain("Project");
+  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
+  expect(el("#add-project").textContent).toBe("Remove project status");
   field("sched", "11/01/2027");
   field("dead", "15/01/2027");
   await vi.waitFor(() => expect(main()).toContain(":ID: keep\n:PROJECT: t"));
@@ -231,8 +238,16 @@ it("converts in place and preserves the wait, dates and descendants on removal",
 it("requires Move, excludes the edited subtree and reassigns with children across files", async () => {
   localStorage.setItem("mediant-inbox.org", "* TODO Other\n" + marker + "\n");
   await load(["* TODO Work", "** TODO Nested", marker, "* TODO Kitchen", marker, ""].join("\n"));
-  const select = (name: string) => {
+  const select = (name: string, owner?: string) => {
     click(".item-title");
+    if (owner) {
+      expect(el(".add-section-details .summon-project").textContent).toBe("Belongs to project · " + owner);
+    } else {
+      click(".more-options summary");
+      click(".project-relations summary");
+      expect(all(".project-relations button").map(button => button.textContent))
+        .toEqual(["Assign to existing project…", "Make a project"]);
+    }
     click(".summon-project");
     expect(all(".destination-choice").map(e => e.firstChild?.textContent)).not.toContain("Nested");
     field("destination-search", name);
@@ -245,7 +260,7 @@ it("requires Move, excludes the edited subtree and reassigns with children acros
   click(".inbox-file");
   await vi.waitFor(() => expect(main()).toContain("** TODO Work\n*** TODO Nested"));
   await vi.waitFor(() => expect(document.body.inert).toBe(false));
-  select("Other");
+  select("Other", "Kitchen");
   click(".inbox-file");
   await vi.waitFor(() => expect(inbox()).toContain("** TODO Work\n*** TODO Nested"));
   expect(main()).not.toContain("Work");
@@ -254,7 +269,7 @@ it("requires Move, excludes the edited subtree and reassigns with children acros
 it("protects conflicting project values and allows ordinary title edits", async () => {
   await load("* TODO First\n:PROPERTIES:\n:PROJECT: maybe\n:END:\n");
   click(".item-title");
-  expect((el("#add-project") as HTMLInputElement).disabled).toBe(true);
+  expect((el("#add-project") as HTMLButtonElement).disabled).toBe(true);
   field("title", "Second");
   await vi.waitFor(() => expect(main()).toContain("* TODO Second\n:PROPERTIES:\n:PROJECT: maybe"));
 });
@@ -280,6 +295,8 @@ it("keeps a plain Inbox heading and its descendants in place when converted", as
   await load("");
   click(".inbox-link");
   click(".inbox-row");
+  click(".more-options summary");
+  click(".project-relations summary");
   click("#add-project");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("TODO");
   expect(el(".inbox-link").textContent).toBe("Inbox · 0");
@@ -607,7 +624,7 @@ it("keeps an area's existing task fields behind More options and restores ordina
   expect(more.open).toBe(false);
   expect(el(".add-delete-btn").parentElement).toBe(el(".add-form").lastElementChild);
   expect(more.contains(el(".add-delete-btn"))).toBe(false);
-  expect(all('.editing-area [role="switch"]').map(node => node.id)).toEqual(["add-area", "add-project"]);
+  expect(all('.editing-area [role="switch"]').map(node => node.id)).toEqual(["add-area"]);
   expect(el(".area-location").textContent).toContain("Mediant.org › Personal");
   expect(el("#add-description").closest(".more-options")).toBeNull();
   expect(el("#add-description").parentElement!.style.display).not.toBe("none");

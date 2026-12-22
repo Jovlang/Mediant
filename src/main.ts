@@ -149,7 +149,7 @@ interface AddPanelRefs {
   sched: DateTimeInput;
   dead: DateTimeInput;
   tagPicker: TagPicker;
-  project: HTMLInputElement;
+  project: { active: boolean; disabled: boolean };
   projectMode: HTMLSelectElement;
   projectWarning: HTMLElement;
   showYears: HTMLInputElement;
@@ -342,7 +342,6 @@ function buildAddPanel(): void {
   const projectPicker = document.createElement("button");
   projectPicker.type = "button";
   projectPicker.className = "field-summon-btn summon-project";
-  projectPicker.textContent = t("belongsTo");
   projectPicker.onclick = destination.openProjects;
   const locationButton = document.createElement("button");
   locationButton.type = "button";
@@ -370,8 +369,9 @@ function buildAddPanel(): void {
     hasProjects = targets.some(target => target.project);
     const owner = editingLine === null ? null : projects.membership(editingSourceFile, editingLine)?.owner;
     if (owner) captureError.after(projectPicker);
-    else projectOptions.append(projectPicker);
-    projectPicker.textContent = t("belongsTo") + (owner ? " · " + visibleTitle(owner) : "");
+    else projectActions.prepend(projectPicker);
+    projectPicker.textContent = owner ? t("belongsTo") + " · " + visibleTitle(owner) : t("assignProject");
+    projectOptions.open = false;
     targetSources.clear();
     for (const { file } of targets) {
       if (!targetSources.has(file)) targetSources.set(file, sourceContent(file));
@@ -515,13 +515,26 @@ function buildAddPanel(): void {
   areaChoice.container.append(areaTags);
   areaChoice.input.oninput = () => { captureError.textContent = ""; };
   moreOptions.append(areaChoice.container);
-  const { input: project, label: projectLabel } = propertySwitch("add-project", t("project"));
+  const project = { active: false, disabled: false };
+  const projectOptions = document.createElement("details");
+  projectOptions.className = "project-relations";
+  const projectSummary = document.createElement("summary");
+  projectSummary.className = "field-summon-btn";
+  const projectActions = document.createElement("div");
+  const changeProject = document.createElement("button");
+  changeProject.id = "add-project";
+  changeProject.type = "button";
+  changeProject.className = "field-summon-btn";
   const projectWarning = document.createElement("small");
   projectWarning.textContent = t("projectConflict");
   projectWarning.hidden = true;
-  project.onchange = () => {
-    if (project.checked && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
+  changeProject.onclick = () => {
+    project.active = !project.active;
+    if (project.active && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
     syncVisibility();
+    projectOptions.open = project.active;
+    if (!project.active) moreOptions.open = true;
+    projectSummary.focus();
     scheduleEditAutosave();
   };
   const mode = makeSelect(t("projectMode"), "add-project-mode", [
@@ -540,12 +553,11 @@ function buildAddPanel(): void {
   function syncProjectHints() {
     const current = editingLine === null ? undefined : findEditingEntry();
     conflict.hidden = !current?.projectModeConflict;
-    automatic.hidden = project.checked || taskState.select.value !== "TODO" || current?.todo !== "TODO" ||
+    automatic.hidden = project.active || taskState.select.value !== "TODO" || current?.todo !== "TODO" ||
       projects.effectiveState(current) !== "NEXT";
   }
-  const projectOptions = document.createElement("div");
-  projectOptions.className = "project-relations";
-  projectOptions.append(projectLabel, projectWarning, mode.container, projectPicker);
+  projectActions.append(projectPicker, mode.container, changeProject, projectWarning);
+  projectOptions.append(projectSummary, projectActions);
   moreOptions.insertBefore(projectOptions, optionButtons);
   const detailButtons = document.createElement("div");
   detailButtons.className = "field-summon-row detail-buttons";
@@ -743,11 +755,10 @@ function buildAddPanel(): void {
   function updateOptionsSummary() {
     const fields = area.checked ? [
       taskState.select.value && taskState.select.selectedOptions[0]?.textContent,
-      project.checked && t("project"),
       whenInput.input.value && t("when"),
       schedInput.input.value && t("scheduled"),
       deadInput.input.value && t("deadlineField"),
-    ].filter(Boolean) : project.checked ? [t("project")] : [];
+    ].filter(Boolean) : [];
     summary.textContent = [t("moreOptions"), ...fields].join(" · ");
   }
   form.addEventListener("input", updateOptionsSummary);
@@ -803,15 +814,20 @@ function buildAddPanel(): void {
     areaCaption.textContent = t("area") + " · #" + area.value;
     syncDetailsSection(detailsSection, isTodo);
     if (creatingArea) detailsSection.querySelector(".add-section-label")!.textContent = t("newArea");
-    mode.container.style.display = project.checked ? "" : "none";
+    projectSummary.textContent = project.active ? t("isProject") : "+ " + t("project");
+    changeProject.textContent = t(project.active ? "removeProjectStatus" : "makeProject");
+    changeProject.disabled = project.disabled;
+    if (project.active && projectOptions.parentElement !== detailsSection) areaOption.before(projectOptions);
+    if (!project.active && projectOptions.parentElement !== moreOptions) moreOptions.insertBefore(projectOptions, optionButtons);
+    mode.container.style.display = project.active ? "" : "none";
     syncProjectHints();
     if (editingArea) {
       detailsSection.querySelector(".add-section-label")!.textContent = t("area");
       titleInput.placeholder = t("areaName");
       titleInput.setAttribute("aria-label", t("areaName"));
-    } else if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
-    schedInput.container.querySelector("label")!.textContent = t(project.checked ? "projectStart" : "scheduled");
-    schedSummonBtn.textContent = project.checked ? "+ " + t("projectStart") : t("summonScheduled");
+    } else if (project.active) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
+    schedInput.container.querySelector("label")!.textContent = t(project.active ? "projectStart" : "scheduled");
+    schedSummonBtn.textContent = project.active ? "+ " + t("projectStart") : t("summonScheduled");
     waitingFor.container.style.display = isTodo && taskState.select.value === "WAITING" ? "" : "none";
     whenSummonBtn.style.display = showWhen ? "none" : "";
     whenInput.container.style.display = showWhen ? "" : "none";
@@ -1785,7 +1801,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     todoState,
     priority: editingPriority,
     date: active.date, time: active.time, repeater: event.repeater,
-    isProject: refs.project.disabled ? undefined : refs.project.checked,
+    isProject: refs.project.disabled ? undefined : refs.project.active,
     projectMode: refs.projectMode.disabled ? undefined : (refs.projectMode.value || null) as ProjectMode | null,
     showYears: !todoState && isAnnual(repeat) ? refs.showYears.checked : entry?.showYears,
     rule: rule?.raw ?? null,
@@ -2242,7 +2258,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.projectMode.value = "";
   refs.project.disabled = false;
   refs.projectWarning.hidden = true;
-  refs.project.checked = preset?.kind === "project";
+  refs.project.active = preset?.kind === "project";
   refs.showYears.checked = false;
   refs.setTitle("");
   resetShorthand();
@@ -2341,7 +2357,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.area.checked = !!entry.areaTag;
   refs.project.disabled = !!entry.projectConflict;
   refs.projectWarning.hidden = !entry.projectConflict;
-  refs.project.checked = entry.isProject;
+  refs.project.active = entry.isProject;
   refs.projectMode.disabled = !!(entry.projectConflict || entry.projectModeConflict);
   refs.projectMode.value = entry.projectMode ?? "";
   refs.showYears.checked = !!entry.showYears;
@@ -2733,7 +2749,7 @@ function panelSnapshot() {
       end: row.end?.input.value, repeat: row.repeat ? repeatValue(row.repeat) : undefined })),
     ...(addPanelEl?.classList.contains("new-area") && { areaChoice: r.areaChoice.value }),
     ...(r.area.value && { areaTag: r.area.value, declareArea: r.area.checked }),
-    isProject: r.project.checked, projectMode: r.projectMode.value,
+    isProject: r.project.active, projectMode: r.projectMode.value,
     showYears: r.showYears.checked,
     repeat: [repeatValue(r.repeatSelect), repeatValue(r.schedRepeatSelect), repeatValue(r.deadRepeatSelect)],
     priority: editingPriority, tags: r.tagPicker.getTags(), tagQuery: r.tagPicker.input.value,
@@ -2851,7 +2867,7 @@ function restoreForm(form: PanelSnapshot) {
     r.area.value = form.areaTag;
     r.area.checked = !!form.declareArea;
   }
-  r.project.checked = form.isProject ?? r.project.checked;
+  r.project.active = form.isProject ?? r.project.active;
   r.projectMode.value = form.projectMode ?? r.projectMode.value;
   r.showYears.checked = form.showYears ?? false;
   r.setTitle(form.title);

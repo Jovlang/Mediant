@@ -1576,12 +1576,36 @@ body:has(.add-panel[open]) {
   display: none;
 }
 
-.project-relations {
+.project-relations > summary {
+  list-style: none;
+  width: fit-content;
+  padding-inline: .15rem;
+}
+
+.project-relations > summary::-webkit-details-marker { display: none; }
+.project-relations > summary::after {
+  content: "";
+  display: inline-block;
+  width: .36rem;
+  height: .36rem;
+  margin-inline: .55rem .2rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.project-relations[open] > summary::after { transform: rotate(45deg); }
+
+.project-relations > div {
   display: flex;
   flex-direction: column;
-  margin-block: .7rem;
-  gap: .6rem;
+  gap: .4rem;
+  margin: .35rem 0 .6rem .65rem;
+  padding-inline-start: .5rem;
+  border-inline-start: var(--panel-rule);
 }
+
+.project-relations button { text-align: start; }
+.project-relations button:disabled { opacity: .55; cursor: not-allowed; }
 
 .add-section-dates {
   padding-block: .9rem;

@@ -497,7 +497,7 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   await boot();
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
   el(".draft-open").click();
-  expect(el<HTMLInputElement>("#add-project").checked).toBe(true);
+  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
   expect(el<HTMLSelectElement>("#add-project-mode").value).toBe("parallel");
   expect(writes).toHaveLength(0);
   if (changed) {
