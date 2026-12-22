@@ -3,16 +3,19 @@ import { expandOccurrences, formatYMD, toDate } from "../org/timestamp.ts";
 import type { Project, ProjectEvent, ProjectIndex, ProjectMembership, ProjectReview, ProjectState } from "./model.ts";
 import { outstandingPlan } from "./planning.ts";
 
-export function scheduledStart(entry: OrgEntry): string | null {
-  let start: string | null = null;
+function scheduledSlot(entry: OrgEntry) {
+  let first: ReturnType<typeof outstandingPlan> = null;
   for (const plan of entry.planning) {
     if (plan.kind !== "scheduled") continue;
     const slot = outstandingPlan(entry, plan.timestamp);
-    if (!slot) continue;
-    const date = formatYMD(slot.date);
-    if (!start || date < start) start = date;
+    if (slot && (!first || slot.date < first.date)) first = slot;
   }
-  return start;
+  return first;
+}
+
+export function scheduledStart(entry: OrgEntry): string | null {
+  const slot = scheduledSlot(entry);
+  return slot ? formatYMD(slot.date) : null;
 }
 
 function stateOf(entry: OrgEntry, start: string | null, today: string): ProjectState {
@@ -61,11 +64,11 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
     (a.startTime ?? "").localeCompare(b.startTime ?? ""));
   const waiting: OrgEntry[] = [];
   let nextCount = 0, todoCount = 0, somedayCount = 0, scheduledCount = 0;
-  let earliestStart: string | null = null;
+  let earliest: ReturnType<typeof scheduledSlot> = null;
   const mode = project.state === "active" && !project.blockedBy ? project.entry.projectMode : undefined;
   let first = true;
   let waitingFirst = false;
-  let sequenceStart: string | undefined;
+  let sequenceSlot: ReturnType<typeof scheduledSlot> = null;
   for (const action of project.actions) {
     if (action.todo === "WAITING") {
       if (first && mode === "sequential") waitingFirst = true;
@@ -73,11 +76,11 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
       first = false;
     } else if (action.todo === "MAYBE") somedayCount++;
     else if (action.todo === "NEXT" || action.todo === "TODO") {
-      const start = scheduledStart(action);
-      if (start && start > today) {
-        if (first && mode === "sequential") sequenceStart = start;
+      const slot = scheduledSlot(action);
+      if (slot && formatYMD(slot.date) > today) {
+        if (first && mode === "sequential") sequenceSlot = slot;
         scheduledCount++;
-        if (!earliestStart || start < earliestStart) earliestStart = start;
+        if (!earliest || slot.date < earliest.date) earliest = slot;
       } else if (action.todo === "NEXT") nextCount++;
       else if (mode === "parallel" || (mode === "sequential" && first)) {
         promoted.add(action);
@@ -90,7 +93,7 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   function reviewReason(): ProjectReview["reason"] {
     if (nextCount) return "next";
     if (waitingFirst) return "waiting";
-    if (sequenceStart) return "scheduled";
+    if (sequenceSlot) return "scheduled";
     if (todoCount) return "no-next";
     if (waiting.length) return "waiting";
     if (scheduledCount) return "scheduled";
@@ -101,13 +104,18 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   }
 
   const reason = reviewReason();
+  const scheduled = reason === "scheduled" ? sequenceSlot ?? earliest : null;
   const needsAttention = reason === "no-next" || reason === "empty" || reason === "review-outcome";
   return {
     ...details, subprojects: children.map(c => c.entry),
     openCount: nextCount + todoCount + waiting.length + scheduledCount,
-    nextCount, todoCount, waiting, scheduledCount, earliestStart, somedayCount,
+    nextCount, todoCount, waiting, scheduledCount, earliestStart: earliest ? formatYMD(earliest.date) : null, somedayCount,
     review: project.state === "active" && !project.blockedBy
-      ? { reason, needsAttention, ...(sequenceStart && reason === "scheduled" && { sequenceStart }) } : null,
+      ? {
+          reason, needsAttention,
+          ...(scheduled && sequenceSlot && { sequenceStart: formatYMD(sequenceSlot.date) }),
+          ...(scheduled?.startTime && { scheduledTime: { startTime: scheduled.startTime, endTime: scheduled.endTime } }),
+        } : null,
   };
 }
 

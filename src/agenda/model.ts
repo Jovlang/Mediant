@@ -125,6 +125,7 @@ export interface ProjectMembership {
 export interface ProjectReview {
   /** The first step can start later than other scheduled actions in a sequence. */
   readonly sequenceStart?: string;
+  readonly scheduledTime?: Pick<OrgTimestamp, "startTime" | "endTime">;
   readonly reason: "next" | "no-next" | "waiting" | "scheduled" | "subprojects" | "empty" | "review-outcome";
   readonly needsAttention: boolean;
 }

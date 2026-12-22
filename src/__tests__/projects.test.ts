@@ -107,6 +107,21 @@ it("shows an outcome deadline once in either placement and keeps its title edita
   expect((el("#add-title") as HTMLInputElement).value).toBe("Due");
 });
 
+it("shows the earliest scheduled time in review and full planning times on rows", async () => {
+  await load(["* Launch", "DEADLINE: <2099-12-23 16:45>", marker,
+    "** TODO Later", "SCHEDULED: <2099-12-20 14:00>",
+    "** TODO First", "SCHEDULED: <2099-12-20 09:15-10:30>",
+    "** TODO Untimed", "SCHEDULED: <2099-12-21>"].join("\n"));
+  key("2");
+  const summary = el(".project-row > summary").textContent;
+  expect(summary).toContain("09:15–10:30");
+  expect(summary).toContain("16:45");
+  const rows = all(".project-action .project-meta").map(row => row.textContent);
+  expect(rows[0]).toContain("14:00");
+  expect(rows[1]).toContain("09:15–10:30");
+  expect(rows[2]).not.toContain("00:00");
+});
+
 it("refreshes project availability at local midnight independently of the agenda range", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {

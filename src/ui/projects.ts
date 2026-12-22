@@ -43,11 +43,17 @@ function dateLabel(date: Date) {
   return formatDayMonth(date) + (date.getFullYear() === new Date().getFullYear() ? "" : " " + date.getFullYear());
 }
 
+function planLabel(date: Date, time?: { startTime: string | null; endTime: string | null }) {
+  const day = dateLabel(date);
+  if (!time?.startTime) return day;
+  return day + " " + time.startTime + (time.endTime ? "–" + time.endTime : "");
+}
+
 function dates(entry: OrgEntry) {
   return entry.planning.flatMap(plan => {
     const slot = outstandingPlan(entry, plan.timestamp);
     if (!slot) return [];
-    return [t(plan.kind === "scheduled" ? "scheduled" : "deadlineField") + " " + dateLabel(slot.date)];
+    return [t(plan.kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot.date, slot)];
   });
 }
 
@@ -58,7 +64,10 @@ function reason(p: Project) {
     case "empty": return t("noActions");
     case "review-outcome": return t("reviewOutcome");
     case "subprojects": return t("subprojects") + " · " + p.subprojects.length;
-    case "scheduled": return t("scheduled") + " " + dateLabel(new Date((p.review.sequenceStart ?? p.earliestStart) + "T00:00:00"));
+    case "scheduled": {
+      const day = new Date((p.review.sequenceStart ?? p.earliestStart) + "T00:00:00");
+      return t("scheduled") + " " + planLabel(day, p.review.scheduledTime);
+    }
     case "waiting": return p.waiting.some(a => a.waitingFor) ? undefined : t("taskStateWaiting");
   }
 }
