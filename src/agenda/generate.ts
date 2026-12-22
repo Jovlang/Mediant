@@ -198,14 +198,14 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, projects = buildProjectIndex(entries, referenceDate)): UndatedTaskItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const day = formatYMD(today);
-  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", CANCELLED: "tasks", WAITING: "waiting", SOMEDAY: "someday" } as const;
-  const order = { NEXT: 0, TODO: 1, WAITING: 1, SOMEDAY: 1, DONE: 2, CANCELLED: 3 };
+  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", CANCELLED: "tasks", WAITING: "waiting", MAYBE: "someday" } as const;
+  const order = { NEXT: 0, TODO: 1, WAITING: 1, MAYBE: 1, DONE: 2, CANCELLED: 3 };
   const results: UndatedTaskItem[] = [];
 
   for (const entry of entries) {
     if (!entry.todo) continue;
     if (entry.todo !== "WAITING") {
-      if (entry.isProject && entry.todo !== "SOMEDAY") continue;
+      if (entry.isProject && entry.todo !== "MAYBE") continue;
       if (projects.membership(entry.sourceFile, entry.sourceLineNumber)?.blockedBy) continue;
     }
     if (entry.todo !== "WAITING" && (entry.timestamps.length || entry.planning.length)) {
@@ -213,7 +213,7 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, pr
       // Past plans already have an overdue row, except for possibilities.
       if (entry.planning.some(p => {
         const plan = outstandingPlan(entry, p.timestamp);
-        return plan && (entry.todo !== "SOMEDAY" || plan.date >= today);
+        return plan && (entry.todo !== "MAYBE" || plan.date >= today);
       })) continue;
       if (entry.timestamps.some(ts => {
         if (!ts.repeater && !ts.rule) return (ts.endDate ?? ts.date) >= day;

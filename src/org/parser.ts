@@ -1,7 +1,7 @@
 import { parseRule } from "./rrule.ts";
 // Semantic projection of a structural snapshot. The agenda consumes only these views.
 import { isOrgTag, headingDescription, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
-import { TASK_STATES } from "./model.ts";
+import { taskState } from "./model.ts";
 import type { OrgEntry, OrgPlanning, Priority, RecurrenceException, RecurrenceOverride } from "./model.ts";
 import { readTimestamp, validDate, validTime, type OrgTimestamp } from "./timestamp.ts";
 
@@ -85,7 +85,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     scopedPairs.set(scope.prefix, properties);
   }
   const events = h.stamps.filter(s => s.context !== "scheduled" && s.context !== "deadline");
-  const todo = TASK_STATES.find(state => h.status && state === text(h.status)) ?? null;
+  const todo = h.status ? taskState(text(h.status)) ?? null : null;
   const planningCount = h.stamps.length - events.length;
   const counts = new Map<string, number>();
   for (const stamp of h.stamps) {

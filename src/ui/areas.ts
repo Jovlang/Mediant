@@ -1,6 +1,6 @@
 import { buildAreas } from "../agenda/areas.ts";
 import type { ProjectIndex } from "../agenda/model.ts";
-import { t, taskStateLabel } from "../i18n.ts";
+import { t, taskGroupLabel } from "../i18n.ts";
 import type { OrgEntry } from "../org/model.ts";
 import { actionRow, button, eventRow, label, menu, name, type Controls } from "./projects.ts";
 
@@ -42,7 +42,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     const summary = document.createElement("summary");
     const active = projects.filter(p => p.state === "active" && !p.blockedBy);
     const next = groups.get("NEXT")?.length ?? 0;
-    const ideas = groups.get("SOMEDAY")?.length ?? 0;
+    const ideas = groups.get("MAYBE")?.length ?? 0;
     const counts = [active.length && t("activeProjects") + " · " + active.length,
       next && (next === 1 ? t("oneNextAction") : t("nextActionCount", { n: next })),
       events.length && (events.length === 1 ? t("oneEvent") : t("eventCount", { n: events.length })),
@@ -71,9 +71,9 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       content.append(group);
     }
     section(t("activeProjects"), active.map(p => button(name(p.entry), "project-link", () => actions.project(p.entry))));
-    for (const key of ["NEXT", "TODO", "WAITING", "later", "SOMEDAY", "notes", "DONE", "CANCELLED"] as const) {
+    for (const key of ["NEXT", "TODO", "WAITING", "later", "MAYBE", "notes", "DONE", "CANCELLED"] as const) {
       if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls)));
-      const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskStateLabel(key);
+      const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
         if (key === "notes") return button(name(item), "project-link", () => controls.document(item));
         const row = actionRow(item, controls, index.effectiveState(item) !== item.todo);

@@ -11,7 +11,7 @@ Set `org-directory` before loading [the templates](../elisp/mediant-capture-temp
 
 Choose a key, answer the prompts, then type the title at the cursor. Finish with `C-c C-c` or cancel with `C-c C-k`.
 
-For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING SOMEDAY | DONE CANCELLED` near the top of each relevant Org file. This is an optional Org setting. Mediant recognises the six keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
+For Emacs Org to recognise the same task statuses, add `#+TODO: NEXT TODO WAITING MAYBE | DONE CANCELLED` near the top of each relevant Org file. For files containing older headings, include `SOMEDAY` after `MAYBE` so Org recognises both. This is an optional Org setting. Mediant recognises the six keywords automatically. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
 
 All templates append top-level headings to `inbox.org`.
 
@@ -26,7 +26,7 @@ All templates append top-level headings to `inbox.org`.
 | `m` | Monthly event                | repeating timestamp (`+1m`) |
 | `y` | Yearly event                 | repeating timestamp (`+1y`) |
 
-All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `NEXT`, `WAITING`, `SOMEDAY`, `DONE`, or `CANCELLED`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
+All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `NEXT`, `WAITING`, `MAYBE`, `DONE`, or `CANCELLED`. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
 
 For `b`, enter the deadline first and the scheduled date second. Both planning fields share one line. Event templates skip the status prompt. Dates can include a start time and an optional end time. This example shows a weekly event.
 

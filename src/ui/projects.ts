@@ -1,7 +1,7 @@
 import type { Project, ProjectEvent, ProjectIndex, ProjectState } from "../agenda/model.ts";
 import { outstandingPlan } from "../agenda/planning.ts";
 import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
-import { t, taskStateLabel, type MessageKey } from "../i18n.ts";
+import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
 import { createSearchToggle } from "./render.ts";
@@ -182,7 +182,7 @@ export function createProjectsView() {
 
   function forget(id: string) {
     changedFolds.delete(id);
-    changedFolds.delete("SOMEDAY" + id);
+    changedFolds.delete("MAYBE" + id);
     changedFolds.delete("DONE" + id);
     changedFolds.delete("CANCELLED" + id);
   }
@@ -291,14 +291,14 @@ export function createProjectsView() {
       for (const state of TASK_STATES) {
         const actions = p.actions.filter(action => index.effectiveState(action) === state);
         if (!actions.length) continue;
-        const title = taskStateLabel(state);
+        const title = taskGroupLabel(state);
         let group: HTMLElement;
-        if (state === "SOMEDAY" || isClosedTask(state)) {
+        if (state === "MAYBE" || isClosedTask(state)) {
           const list = fold(state + id, false);
           const heading = document.createElement("summary");
           heading.textContent = title + " · " + actions.length;
           list.append(heading);
-          if (state === "SOMEDAY") content.append(list);
+          if (state === "MAYBE") content.append(list);
           else history.push(list);
           group = list;
         } else {

@@ -744,6 +744,8 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
 ")
          (file (make-temp-file "mediant-save" nil ".org" source))
          (org-agenda-files (list file))
+         ;; Count the projected slot once even when today falls later in this week.
+         (org-scheduled-past-days 0)
          (org-agenda-start-on-weekday nil)
          (format-item (symbol-function 'org-agenda-format-item))
          projected)

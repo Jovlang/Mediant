@@ -503,7 +503,7 @@ function openHelp(trigger: HTMLElement): void {
   section(t("quickTaskCapture"), [
     ["TODO: / :t", taskStateLabel("TODO")], ["NEXT: / :n", taskStateLabel("NEXT")],
     ["WAITING: / :w", taskStateLabel("WAITING")], [":w Anna Berg", t("waitingFor")],
-    ["SOMEDAY: / :m", taskStateLabel("SOMEDAY")],
+    ["MAYBE: / :m", taskStateLabel("MAYBE")],
     ["DONE:", taskStateLabel("DONE")], ["CANCELLED:", taskStateLabel("CANCELLED")],
     [":s", t("scheduled")],
     [":d", t("deadline")], [":a", t("typeEvent")],
@@ -840,7 +840,7 @@ function extraTaskStateMetadata(entry: OrgEntry): MetadataPart[] {
 function taskStatusText(entry: OrgEntry): string | undefined {
   if (effectiveState(entry) === "NEXT") return t("taskNextMeta");
   if (entry.todo === "WAITING") return t("taskWaitingMeta");
-  if (entry.todo === "SOMEDAY") return t("taskSomedayMeta");
+  if (entry.todo === "MAYBE") return t("taskSomedayMeta");
 }
 
 function taskStateMetadataLabel(item: AgendaItem): string {

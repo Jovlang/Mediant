@@ -348,7 +348,7 @@ describe("Documents", () => {
       "Scheduled 20 December 2026 · Every week", "24 December 2026 · Every year",
       "25 December 2026 – 27 December 2026",
     ]);
-    expect(el(".documents .document-status").textContent).toBe("Todo");
+    expect(el(".documents .document-status").textContent).toBe("Commitment");
     expect(el(".documents .priority-C").textContent).toBe("!");
     const boxes = all(".document-prose input") as HTMLInputElement[];
     expect(boxes.map(b => b.checked)).toEqual([true, false, false]);
@@ -381,7 +381,7 @@ describe("Documents", () => {
     click(".documents-link");
     expect(all(".document-planning").map(n => n.textContent)).toEqual([
       "Frist 20. desember 2026 · Planlagt 18. desember 2026",
-      "Må gjøres → Ferdig · 18. desember 2026 16:24",
+      "Forpliktelse → Ferdig · 18. desember 2026 16:24",
       "SCHEDULED: <2026-12-18 fre> keep this",
     ]);
     expect(el(".document-prose").textContent).toBe("Hentes i Loholt allé");
@@ -403,7 +403,7 @@ describe("Documents", () => {
     expect(all(".document-planning").map(n => n.textContent)).toEqual([
       "22. desember 2035 12:00–13:00", "Frist 21. desember 2035",
     ]);
-    expect(el(".document-status").textContent).toBe("Må gjøres");
+    expect(el(".document-status").textContent).toBe("Forpliktelse");
     click(".document-edit");
     expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
     expect(el<HTMLInputElement>("#add-title").value).toBe("Conference");

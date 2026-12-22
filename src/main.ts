@@ -11,7 +11,7 @@ import { projectEntries } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
 import { configurePush, pushConfigured } from "./ui/push.ts";
-import { isClosedTask, TASK_STATES } from "./org/model.ts";
+import { isClosedTask, taskState as parseTaskState, TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, ProjectMode, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
   appendAgendaItemToSource,
@@ -2029,7 +2029,7 @@ function findEditingEntry() {
 function confirmProjectClosure(sourceFile: string, sourceLine: number): boolean {
   const project = projects.project(sourceFile, sourceLine);
   if (!project || isClosedTask(project.entry.todo)) return true;
-  const children = project.subprojects.filter(child => child.todo !== "SOMEDAY" && !isClosedTask(child.todo)).length;
+  const children = project.subprojects.filter(child => child.todo !== "MAYBE" && !isClosedTask(child.todo)).length;
   return !(project.openCount || children) || window.confirm(t("closeProjectWarning", { n: project.openCount, m: children }));
 }
 
@@ -2053,7 +2053,7 @@ function offerCompletedIdeas(before: OrgEntry, updated: string) {
   const headings = new Map(doc.headings.map(h => [h.line.number, h]));
   let end = 0;
   const ideas = project.actions.filter(a => {
-    if (a.todo !== "SOMEDAY") return false;
+    if (a.todo !== "MAYBE") return false;
     const h = headings.get(a.sourceLineNumber)!;
     if (h.line.start < end) return false; // included in the enclosing idea
     end = h.subtreeEnd;
@@ -2820,7 +2820,7 @@ function restoreForm(form: PanelSnapshot) {
   r.waitingFor.value = form.waitingFor ?? "";
   // Earlier event drafts carried a hidden default TODO and mapped planning to When.
   const legacyEvent = !form.independentDates && form.type === "event";
-  r.taskState.value = legacyEvent ? "" : form.status;
+  r.taskState.value = legacyEvent ? "" : parseTaskState(form.status) ?? form.status;
   r.bodyTextarea.value = form.description;
   r.when.input.value = form.when;
   r.sched.input.value = form.scheduled;

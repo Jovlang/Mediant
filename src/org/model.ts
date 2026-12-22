@@ -1,8 +1,14 @@
 import type { OrgTimestamp } from "./timestamp.ts";
 
-export const TASK_STATES = ["NEXT", "TODO", "WAITING", "SOMEDAY", "DONE", "CANCELLED"] as const;
+export const TASK_STATES = ["NEXT", "TODO", "WAITING", "MAYBE", "DONE", "CANCELLED"] as const;
 
 export type TaskState = (typeof TASK_STATES)[number];
+export const TASK_KEYWORDS = [...TASK_STATES, "SOMEDAY"] as const;
+
+export function taskState(keyword: string): TaskState | undefined {
+  return keyword === "SOMEDAY" ? "MAYBE" : TASK_STATES.find(state => state === keyword);
+}
+
 export type ProjectMode = "parallel" | "sequential";
 export type TodoState = TaskState | null;
 

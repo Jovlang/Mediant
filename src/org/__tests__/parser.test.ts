@@ -89,7 +89,7 @@ describe("todo states", () => {
     expect(entries[0].title).toBe("Finished task");
   });
 
-  it.each(["NEXT", "WAITING", "SOMEDAY", "CANCELLED"])("parses %s with priority, dates, and tags", state => {
+  it.each(["NEXT", "WAITING", "MAYBE", "CANCELLED"])("parses %s with priority, dates, and tags", state => {
     const [entry] = parseOrg(`** ${state} [#B] Review proposal :work:\nDEADLINE: <2026-04-22 Wed>\n`);
     expect(entry).toMatchObject({
       todo: state,

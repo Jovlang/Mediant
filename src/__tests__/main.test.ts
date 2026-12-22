@@ -1478,7 +1478,7 @@ DEADLINE: <2026-04-21 Tue>
 * NEXT Blå plan  :jobb:
 * TODO Rapport blåbær
 * WAITING Blå svar
-* SOMEDAY Blå tur
+* MAYBE Blå tur
 * TODO Rød rapport  :jobb:`;
     localStorage.setItem("mediant-org-source", source);
     await import("../main.ts");
@@ -1584,10 +1584,10 @@ DEADLINE: <2026-04-21 Tue>
     document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
     const editor = document.querySelector<HTMLSelectElement>("#add-task-state")!;
     expect(editor.value).toBe("WAITING");
-    editor.value = "SOMEDAY";
+    editor.value = "MAYBE";
     editor.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
-    expect(localStorage.getItem("mediant-org-source")).toBe(original.replace("WAITING Permit", "SOMEDAY Permit"));
+    expect(localStorage.getItem("mediant-org-source")).toBe(original.replace("WAITING Permit", "MAYBE Permit"));
     expect(visibleTitles()).toEqual([]);
     document.querySelector("dialog")!.dispatchEvent(new Event("cancel"));
 
@@ -1601,10 +1601,10 @@ DEADLINE: <2026-04-21 Tue>
     expect(capture.value).toBe("Submit application :n :d 31.02");
     expect(document.querySelector(".capture-error")?.textContent).toBeTruthy();
     expect(localStorage.getItem("mediant-org-source")).not.toContain("Submit application");
-    capture.value = "SOMEDAY: !! Read Shakespeare #books";
+    capture.value = "MAYBE: !! Read Shakespeare #books";
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
-    expect(localStorage.getItem("mediant-inbox.org")).toContain("* SOMEDAY [#B] Read Shakespeare :books:");
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* MAYBE [#B] Read Shakespeare :books:");
     expect(document.querySelector(".someday-section .item-title-text")?.textContent).toBe("Read Shakespeare");
     capture.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 

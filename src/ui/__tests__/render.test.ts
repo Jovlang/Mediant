@@ -444,13 +444,13 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     const undated: UndatedTaskItem[] = [
       { section: "tasks", entry: makeEntry({ todo: "TODO", title: "Ring veterinæren" }) },
       { section: "waiting", entry: makeEntry({ todo: "WAITING", title: "Svar fra kommunen" }) },
-      { section: "someday", entry: makeEntry({ todo: "SOMEDAY", title: "Les Shakespeare" }) },
+      { section: "someday", entry: makeEntry({ todo: "MAYBE", title: "Les Shakespeare" }) },
     ];
 
     renderAgenda(container, makeWeek([]), [], [], undated, new Date(2026, 3, 20, 8, 30));
 
     const headings = [...container.querySelectorAll(".undated-section .date-label")];
-    expect(headings.map(heading => heading.textContent)).toEqual(["Når jeg har tid", "Venter", "Når jeg har lyst"]);
+    expect(headings.map(heading => heading.textContent)).toEqual(["Når jeg har tid", "Venter", "Muligheter"]);
     expect(container.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Svar fra kommunen");
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });
@@ -461,7 +461,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     const items: UndatedTaskItem[] = [
       { section: "tasks", entry: makeEntry({ todo: "TODO", title: "TODO" }) },
       { section: "waiting", entry: makeEntry({ todo: "WAITING", title: "WAITING" }) },
-      { section: "someday", entry: makeEntry({ todo: "SOMEDAY", title: "SOMEDAY" }) },
+      { section: "someday", entry: makeEntry({ todo: "MAYBE", title: "MAYBE" }) },
     ];
     const draw = () => renderAgenda(container, makeWeek([]), [], [], items, new Date());
     const heading = (kind: string) => container.querySelector<HTMLButtonElement>(`.${kind}-section button.day-header`)!;
@@ -483,7 +483,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(heading("someday").getAttribute("aria-expanded")).toBe("false");
     expect(heading("tasks").textContent).toBe("Når jeg har tid");
     expect(heading("waiting").textContent).toBe("Venter");
-    expect(heading("someday").textContent).toBe("Når jeg har lyst");
+    expect(heading("someday").textContent).toBe("Muligheter");
   });
 
   it("hides completed and skipped items when requested", () => {

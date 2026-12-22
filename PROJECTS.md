@@ -60,13 +60,13 @@ Write new projects as `TODO` with a local property in a closed PROPERTIES drawer
 | `TODO` | Active | Default for new projects |
 | `NEXT` | Active | Preserve the keyword. The outcome does not count as its own next action |
 | `WAITING` | Waiting | Show the existing waiting-for name and include the outcome once in Waiting |
-| `SOMEDAY` | Someday | Include the outcome under the existing Someday eligibility rules |
+| `MAYBE` | Possibilities | Include the outcome under the existing Possibilities eligibility rules |
 | `DONE` | Completed | Close the outcome explicitly |
 | `CANCELLED` | Cancelled | Retain the outline and allow reopening |
 | No keyword | Active | Accept a property-only heading. Offer a status without rewriting on read |
 | File-defined keyword | Separate status label | Preserve the keyword and show the project for manual review. Infer no custom workflow |
 
-A future outstanding SCHEDULED date defers an active project until that local calendar day. Show **Starts [date]** and group it under Upcoming. When several outstanding starts exist on a heading, use the earliest effective local date. A deadline alone never defers availability. A past start follows the existing overdue rules. Waiting, Someday and closed states take precedence over Upcoming. Use the current day even when viewing a different agenda range.
+A future outstanding SCHEDULED date defers an active project until that local calendar day. Show **Starts [date]** and group it under Upcoming. When several outstanding starts exist on a heading, use the earliest effective local date. A deadline alone never defers availability. A past start follows the existing overdue rules. Waiting, Possibilities and closed states take precedence over Upcoming. Use the current day even when viewing a different agenda range.
 
 - Completing or reopening the outcome uses existing task completion semantics, including advancing a repeating plan and reopening as TODO. A direct status edit changes only the keyword. Never reset children for a new cycle.
 - Show the number of outstanding actions and open subprojects before closing an outcome with remaining work. Allow the user to proceed. Preserve every descendant's keyword, date and text. Reopening restores eligibility from the current outline.
@@ -80,14 +80,14 @@ Build the project index from all visible parsed entries before filtering, date e
 - Each project appears once in the overview. Show its parent path for context. In detail link to immediate subprojects separately. Count a child's actions only in that child. An ordinary task can itself have task descendants. Each counts independently.
 - Keep notes, checklists and statusless events accessible as supporting material. Only non-project headings with recognised task keywords count as actions. A checkbox never supplies a next action.
 - Apart from Waiting, an action is available for ordinary undated lists only when all enclosing projects are active and started. Apply existing list rules after that check. Keep suspended work visible inside Projects and Documents. Show the enclosing reason on affected subprojects and omit them from active review. Treat unknown custom states conservatively by leaving descendant availability unchanged.
-- Keep project outcomes out of the general Tasks groups, including NEXT and TODO. Preserve the dedicated Waiting and Someday appearances described above for eligible outcomes. Show every WAITING heading once in Waiting, even under a suspended project. Keep the ancestor check for Someday.
+- Keep project outcomes out of the general Tasks groups, including NEXT and TODO. Preserve the dedicated Waiting and Possibilities appearances described above for eligible outcomes. Show every WAITING heading once in Waiting, even under a suspended project. Keep the ancestor check for Possibilities.
 - Continue projecting each descendant's calendar events, planning dates, overdue items, deadlines and reminders independently, even under a closed project. Show project context so users can resolve remaining commitments. Never silence a reminder through an agenda filter.
 - Exclude a designated level-one project in inbox.org from Inbox and its count. Preserve the complete subtree of an otherwise eligible Inbox root, including any nested project.
 - Tags, priority and waiting names follow existing rules. Only tags already inherited through Org flow down the outline.
 
 ## What the action count means
 
-Show the number of open actions beside each project, including zero. Count NEXT, TODO and WAITING headings owned by that project, including scheduled work. Show SOMEDAY separately as possibilities. Exclude possibilities and Someday subprojects from the completion warning. After a transition to DONE, offer to move selected Someday actions with their subtrees to the same document’s root. Leave all others in place. Count each heading once regardless of calendar occurrences. Exclude the outcome itself, subprojects, their actions, checkboxes and closed work. Use the same count wherever the project appears. Keep the number of available next actions separate.
+Show the number of open actions beside each project, including zero. Count NEXT, TODO and WAITING headings owned by that project, including scheduled work. Show MAYBE separately as possibilities. Exclude possibilities and subprojects marked Possibility from the completion warning. After a transition to DONE, offer to move selected Possibilities actions with their subtrees to the same document’s root. Leave all others in place. Count each heading once regardless of calendar occurrences. Exclude the outcome itself, subprojects, their actions, checkboxes and closed work. Use the same count wherever the project appears. Keep the number of available next actions separate.
 
 Two projects with **0 actions** illustrate why the review reason matters.
 
@@ -118,7 +118,7 @@ Consider an optional local `:WAITING_SINCE: YYYY-MM-DD` for both actions and pro
 
 Compute review information from the complete index using local today. Search, agenda filters, hidden completed items and the length of the visible calendar must never change the diagnosis. Use outstanding planning dates after moves and skips. Reuse bounded recurrence helpers. A future deadline or an event in the text does not by itself postpone a next action.
 
-For each active, started project with active ancestors, classify its own open actions. Separate WAITING, SOMEDAY and future-scheduled NEXT/TODO first. Then count available NEXT and remaining TODO. Keep the counts and earliest future start available even when a different summary wins.
+For each active, started project with active ancestors, classify its own open actions. Separate WAITING, MAYBE and future-scheduled NEXT/TODO first. Then count available NEXT and remaining TODO. Keep the counts and earliest future start available even when a different summary wins.
 
 | First matching condition | Summary | Needs attention |
 |---|---|---|
@@ -128,15 +128,15 @@ For each active, started project with active ancestors, classify its own open ac
 | Outstanding waits | Waiting, with names where available | No |
 | Future starts | Earliest start | No |
 | Open committed subprojects | In progress through subprojects | No, review each child separately |
-| Only Someday work remains | No next action | Yes |
+| Only possible work remains | No next action | Yes |
 | No recorded actions or subprojects | No actions | Yes |
 | All recorded work closed or cancelled | Review outcome | Yes |
 
-Treat active, upcoming and waiting subprojects as committed. Include Someday subprojects in Someday work. If only a subproject with a custom keyword remains, show **No next action** on the parent and leave the child for manual review. Surface children needing attention in their own rows even when the parent has a NEXT. Keep Waiting and Upcoming groups directly accessible for review. No automatic completion, review timestamps, progress percentages or persisted review flags.
+Treat active, upcoming and waiting subprojects as committed. Include subprojects marked Possibility in possible work. If only a subproject with a custom keyword remains, show **No next action** on the parent and leave the child for manual review. Surface children needing attention in their own rows even when the parent has a NEXT. Keep Waiting and Upcoming groups directly accessible for review. No automatic completion, review timestamps, progress percentages or persisted review flags.
 
 ## Interaction design
 
-1. **Find projects.** Add Projects between Inbox and Documents. Retain shortcuts 1–3 and assign 4 to Projects. Use shared navigation, keyboard focus, mobile layout and translated labels. Show Active first, followed by Upcoming, Waiting, Someday, Completed and Cancelled. Show custom states in a separate group. Collapse closed groups initially. Keep filename and outline order within groups.
+1. **Find projects.** Add Projects between Inbox and Documents. Retain shortcuts 1–3 and assign 4 to Projects. Use shared navigation, keyboard focus, mobile layout and translated labels. Show Active first, followed by Upcoming, Waiting, Possibility, Completed and Cancelled. Show custom states in a separate group. Collapse closed groups initially. Keep filename and outline order within groups.
 2. **Review.** Put **Needs attention** and its count above compact rows. Show title, open action count, review reason, relevant dates and waiting name without expansion. Keep several projects open together. Use existing list typography and spacing. Avoid large cards and progress charts. Offer Needs attention and title search, with a clear empty state. Expand a row in place. Show the description, actions grouped by status with dates and outline order within each group, subproject links and a link to the heading in Documents. Allow completed work to be revealed. Preserve search, scroll and focus on return.
 3. **Act.** Use existing completion and edit controls for actions. Keep outcome completion separate and clearly labelled. Open the action editor to change a TODO to NEXT. Reserve the circle for completion and reopening. Updating an action refreshes the summary immediately.
    - Use the chevron to expand a project and the title to edit it. Put **Show in document** and outcome completion in **···**.
@@ -199,6 +199,6 @@ Keep explicit behaviour for absent or unrecognised modes. Evaluate a local `:PRO
 
 - **Explicit** is the default. Only a stored NEXT supplies a next action. Choosing Explicit removes a recognised mode property. Preserve unknown and duplicate values and disable the conflicting control until corrected.
 - **Parallel** promotes every started TODO of an active, unblocked project for display. A deadline does not delay availability.
-- **Sequential** considers the first directly owned commitment in outline order. Skip notes, events, SOMEDAY, DONE, CANCELLED and subprojects. A WAITING or future-scheduled first commitment holds the place. Review reports that wait or start even if later TODOs exist. A repeating action remains first while open, including after advancing to its next start. Closing, cancelling, deferring to Someday or moving it releases the next step.
+- **Sequential** considers the first directly owned commitment in outline order. Skip notes, events, MAYBE, DONE, CANCELLED and subprojects. A WAITING or future-scheduled first commitment holds the place. Review reports that wait or start even if later TODOs exist. A repeating action remains first while open, including after advancing to its next start. Closing, cancelling, deferring to Possibilities or moving it releases the next step.
 - **Explicit NEXT** remains available once started even later in a sequence. For TODO Pack, TODO Print tickets, NEXT Call Ada, show Pack and Call Ada as next. After Pack is done, show Print tickets and Call Ada. Each subproject has its own execution mode, subject to existing ancestor availability.
 - **Editing** shows the stored keyword and explains automatic availability. The agenda and project view group and filter each action once by effective state. Derivation never writes a keyword, changes dates or creates history. Completion uses the original source. Returning to explicit mode immediately restores manual grouping.

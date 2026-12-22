@@ -19,7 +19,7 @@ function stateOf(entry: OrgEntry, start: string | null, today: string): ProjectS
   if (entry.customStatus) return "custom";
   switch (entry.todo) {
     case "WAITING": return "waiting";
-    case "SOMEDAY": return "someday";
+    case "MAYBE": return "someday";
     case "DONE": return "completed";
     case "CANCELLED": return "cancelled";
     default: return start && start > today ? "upcoming" : "active";
@@ -71,7 +71,7 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
       if (first && mode === "sequential") waitingFirst = true;
       waiting.push(action);
       first = false;
-    } else if (action.todo === "SOMEDAY") somedayCount++;
+    } else if (action.todo === "MAYBE") somedayCount++;
     else if (action.todo === "NEXT" || action.todo === "TODO") {
       const start = scheduledStart(action);
       if (start && start > today) {

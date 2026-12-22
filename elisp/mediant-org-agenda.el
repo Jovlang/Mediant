@@ -483,7 +483,7 @@ If LINE has no visible time, prefix a compact START marker."
                  (goto-char marker)
                  (org-back-to-heading t)
                  (and (not (org-get-todo-state))
-                      (not (looking-at-p "^\\*+ +\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\) "))
+                      (not (looking-at-p "^\\*+ +\\(?:NEXT\\|TODO\\|WAITING\\|MAYBE\\|SOMEDAY\\|DONE\\|CANCELLED\\) "))
                       (equal "t" (downcase (or (org-entry-get nil "SHOW-YEARS") "")))))))
     (let ((years (- (string-to-number (substring base-key 0 4))
                     (org-element-property :year-start stamp))))
@@ -640,7 +640,7 @@ MARKER and PAIRS supply the original timestamp and its scoped properties."
             (org-back-to-heading t)
             (unless (or (org-in-commented-heading-p) (org-in-archived-heading-p)
                         (and (org-get-todo-state)
-                             (not (member (org-get-todo-state) '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE" "CANCELLED")))))
+                             (not (member (org-get-todo-state) '("NEXT" "TODO" "WAITING" "MAYBE" "SOMEDAY" "DONE" "CANCELLED")))))
               (save-restriction
                 (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
                 (let* ((tree (org-element-parse-buffer))
@@ -963,7 +963,7 @@ Keep native warning and overdue calculations and point back to the source."
           (while (re-search-forward "^[ \t]*:\\(?:M[0-9]+-[^:\n]+-\\)?EXCEPTION-\\(?:NOTE-\\)?[0-9-]+:" nil t)
             (unless (org-before-first-heading-p)
               (org-back-to-heading t)
-              (when (and (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]")
+              (when (and (looking-at-p "^\\*+[ \t]+\\(?:NEXT\\|TODO\\|WAITING\\|MAYBE\\|SOMEDAY\\|DONE\\|CANCELLED\\)[ \t]")
                          (not (org-in-commented-heading-p)) (not (org-in-archived-heading-p)))
                 (save-restriction
                   (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
@@ -1017,7 +1017,7 @@ Keep native warning and overdue calculations and point back to the source."
 (defun mediant-org-agenda--repeat-plans (repeat done)
   "Limit Org's REPEAT operation to planning timestamps when marking DONE."
   (cond
-   ((not (member org-last-state '("TODO" "NEXT" "WAITING" "SOMEDAY")))
+   ((not (member org-last-state '("TODO" "NEXT" "WAITING" "MAYBE" "SOMEDAY")))
     (funcall repeat done))
    ((equal done "CANCELLED") nil)
    ((not (equal done "DONE")) (funcall repeat done))
@@ -1039,13 +1039,13 @@ Keep native warning and overdue calculations and point back to the source."
                      (apply remove-keyword keyword args)))))
         (atomic-change-group
           (prog1 (funcall repeat done)
-            (when (and (member (org-get-todo-state) '("TODO" "NEXT" "WAITING" "SOMEDAY"))
+            (when (and (member (org-get-todo-state) '("TODO" "NEXT" "WAITING" "MAYBE" "SOMEDAY"))
                        (not (equal before (mediant-org-agenda--plan-dates))))
               (mediant-org-agenda--reset-checklist)))))))))
 
 (defun mediant-org-agenda--advance-task (done)
   "Advance a single planning date when Org changes an active task to DONE."
-  (when (and (equal done "DONE") (member org-last-state '("TODO" "NEXT" "WAITING" "SOMEDAY"))
+  (when (and (equal done "DONE") (member org-last-state '("TODO" "NEXT" "WAITING" "MAYBE" "SOMEDAY"))
              (save-excursion
                (org-back-to-heading t)
                (re-search-forward "^[ \t]*:RRULE:" (save-excursion (outline-next-heading) (point)) t)))
@@ -1199,7 +1199,7 @@ Keep native warning and overdue calculations and point back to the source."
 
 (defun mediant-org-agenda--skips-current-plan-p (tree pairs key name)
   "Whether cancelling KEY for NAME in TREE with PAIRS skips the active plan."
-  (and (member (org-get-todo-state) '("TODO" "NEXT" "WAITING" "SOMEDAY"))
+  (and (member (org-get-todo-state) '("TODO" "NEXT" "WAITING" "MAYBE" "SOMEDAY"))
        (cl-loop for (stamp kind scope) in (mediant-org-agenda--series tree)
                 thereis
                 (and (member kind '("scheduled" "deadline"))

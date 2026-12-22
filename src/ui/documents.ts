@@ -4,7 +4,7 @@ import { priorityMarks } from "./render.ts";
 import { closingEndpoint, readTimestamp, toDate, type OrgTimestamp } from "../org/timestamp.ts";
 import { repeatLabel, t, taskStateLabel } from "../i18n.ts";
 import { description, slice, type Heading, type OrgDocument } from "../org/document.ts";
-import { TASK_STATES, type OrgEntry } from "../org/model.ts";
+import { taskState, type OrgEntry } from "../org/model.ts";
 
 export interface DocumentSource {
   readonly doc: OrgDocument;
@@ -31,7 +31,7 @@ function stateChangeLabel(text: string) {
   const timestamp = readTimestamp("<" + time + ">");
   if (!timestamp || timestamp.repeater || timestamp.endTime) return;
   function label(value: string) {
-    const state = TASK_STATES.find(s => s === value);
+    const state = taskState(value);
     return state ? taskStateLabel(state) : value;
   }
   return label(previous) + " → " + label(next) + " · " + endpointLabel(timestamp);

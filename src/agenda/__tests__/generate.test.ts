@@ -784,9 +784,9 @@ describe("collectOverdueItems", () => {
   });
 
   it("distinguishes informational deadlines, possibilities and commitments", () => {
-    const entries = parseOrg(["", "SOMEDAY ", "WAITING ", "NEXT ", "TODO ", "DONE ", "CANCELLED "]
+    const entries = parseOrg(["", "MAYBE ", "WAITING ", "NEXT ", "TODO ", "DONE ", "CANCELLED "]
       .map(status => "* " + status + "Application\nDEADLINE: <2026-04-09>").join("\n"));
-    expect(collectDeadlines(entries, APRIL_6).map(i => i.entry.todo)).toEqual([null, "SOMEDAY", "WAITING", "NEXT", "TODO"]);
+    expect(collectDeadlines(entries, APRIL_6).map(i => i.entry.todo)).toEqual([null, "MAYBE", "WAITING", "NEXT", "TODO"]);
     expect(collectOverdueItems(entries, APRIL_10).map(i => i.entry.todo)).toEqual(["WAITING", "NEXT", "TODO"]);
     expect(collectUndatedTasks(entries, APRIL_10)).toEqual([
       { entry: entries[1], section: "someday" },
@@ -1156,11 +1156,11 @@ describe("collectUndatedTasks", () => {
 it("uses status for undated sections and dates for calendar and deadline placement", () => {
   const entries = parseOrg([
     "** TODO Action",
-    "** SOMEDAY Idea",
+    "** MAYBE Idea",
     "** WAITING Reply",
     "** WAITING Permit",
     "DEADLINE: <2026-04-07 Tue> SCHEDULED: <2026-04-05 Sun>",
-    "** SOMEDAY Optional meeting",
+    "** MAYBE Optional meeting",
     "<2026-04-08 Wed>",
     "** DONE Finished",
     "DEADLINE: <2026-04-07 Tue>",
@@ -1199,7 +1199,7 @@ it("derives Inbox membership from the root while projecting every heading indepe
   const entries = parseOrg([
     "** Orphan", "* TODO First", "DEADLINE: <2026-04-07 Tue>", "**** Child", "<2026-04-06 Mon>",
     "* DONE Second", "** Plain child", "* [#B] Third :home:", "*** WAITING Fourth", "SCHEDULED: <2026-04-05 Sun>",
-    "* TODO Undated", "* CANCELLED Gone", "* SOMEDAY Later", "* Event", "<2026-04-08 Wed>",
+    "* TODO Undated", "* CANCELLED Gone", "* MAYBE Later", "* Event", "<2026-04-08 Wed>",
     "* Plan", "SCHEDULED: <2026-04-09 Thu>", "* Due", "DEADLINE: <2026-04-10 Fri>",
     "* COMMENT Private", "** Hidden",
   ].join("\n"), "inbox.org");

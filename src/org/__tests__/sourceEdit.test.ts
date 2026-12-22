@@ -254,8 +254,8 @@ describe("toggleDoneInSource", () => {
   });
 
   it("leaves a recurring event intact when its task is completed", () => {
-    const source = "** SOMEDAY Read\n<2026-04-22 Wed +1w>\n";
-    expect(toggleDoneInSource(source, 1).replace(/^- State .*\n/m, "")).toBe(source.replace("SOMEDAY", "DONE"));
+    const source = "** MAYBE Read\n<2026-04-22 Wed +1w>\n";
+    expect(toggleDoneInSource(source, 1).replace(/^- State .*\n/m, "")).toBe(source.replace("MAYBE", "DONE"));
   });
 
   it("flips TODO to DONE without touching the rest of the block for non-repeating items", () => {
@@ -586,7 +586,7 @@ describe("quick task capture", () => {
     ["!! Kjøp skjorte :s mon #shopping", "TODO [#B] Kjøp skjorte  :shopping:\nSCHEDULED: <2026-04-27 Mon>"],
     ["Øve sang :n #music", "NEXT Øve sang  :music:"],
     ["Spania-solariebrillene :w Posten", "WAITING Spania-solariebrillene\n:PROPERTIES:\n:WAITING_FOR: Posten\n:END:"],
-    ["Elisp backend :m", "SOMEDAY Elisp backend"],
+    ["Elisp backend :m", "MAYBE Elisp backend"],
     ["Tannlege :a tue 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
     ["Tannlege :a tir 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
     ["Tannlege :a 28 apr 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
@@ -611,7 +611,7 @@ describe("quick task capture", () => {
     expect(captureTask("", "Prepare rehearsal :n #music !"))
       .toContain("* NEXT [#C] Prepare rehearsal  :music:");
     expect(captureTask("", "Implement Elisp backend :m !!"))
-      .toContain("* SOMEDAY [#B] Implement Elisp backend");
+      .toContain("* MAYBE [#B] Implement Elisp backend");
   });
 
   it("writes planning before active timestamps across the year boundary", () => {
@@ -795,13 +795,24 @@ describe("checklists on task advancement", () => {
 });
 
 describe("moveSubtreesToRoot", () => {
-  const doc = parseDocument("* Trip\r\n** SOMEDAY Visit\r\n*** Notes\r\nText\r\n** Other\r\n** SOMEDAY Ski");
+  const doc = parseDocument("* Trip\r\n** MAYBE Visit\r\n*** Notes\r\nText\r\n** Other\r\n** MAYBE Ski");
   it("keeps outline order, nested material and line endings when appending ideas", () => {
     expect(moveSubtreesToRoot(doc, [6, 2])).toBe(
-      "* Trip\r\n** Other\r\n* SOMEDAY Visit\r\n** Notes\r\nText\r\n* SOMEDAY Ski\r\n");
+      "* Trip\r\n** Other\r\n* MAYBE Visit\r\n** Notes\r\nText\r\n* MAYBE Ski\r\n");
   });
   it("rejects overlapping or missing headings", () => {
     expect(() => moveSubtreesToRoot(doc, [2, 3])).toThrow("Overlapping");
     expect(() => moveSubtreesToRoot(doc, [2, 4])).toThrow("Missing");
   });
+});
+
+it("reads SOMEDAY as MAYBE and preserves it until a status change", () => {
+  const source = "* SOMEDAY Idea";
+  expect(parseOrg(source)[0].todo).toBe("MAYBE");
+  expect(replaceOrgBlockInSource(source, 1, "* MAYBE Trip")).toBe("* SOMEDAY Trip");
+  expect(setTaskStateInSource(source, 1, "MAYBE")).toBe("* MAYBE Idea");
+});
+
+it.each(["SOMEDAY: Trip", "MAYBE: Trip", "Trip :m"])("captures %s as MAYBE", raw => {
+  expect(appendQuickCapture("", parseQuickCapture(raw)!).trim()).toBe("* MAYBE Trip");
 });

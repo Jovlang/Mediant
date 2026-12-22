@@ -9,7 +9,7 @@ describe("Inbox capture and refile", () => {
     ["TODO: Reply", "* TODO Reply"],
     ["Reply :t", "* TODO Reply"],
     [":t Reply :a tomorrow", "* TODO Reply"],
-    ["Visit :m", "* SOMEDAY Visit"],
+    ["Visit :m", "* MAYBE Visit"],
     ['Ask :w="A B"', "* WAITING Ask"],
     ["Meeting :a tomorrow 10:00", "* Meeting"],
     ["Attend :s tomorrow", "* TODO Attend"],

@@ -46,7 +46,7 @@ PROMPT overrides the default minibuffer prompt."
 (defun mediant--capture-task (&rest fields)
   "Prompt for a task status and dates for the Org planning FIELDS."
   (let* ((status (completing-read "Task status: "
-                                  '("NEXT" "TODO" "WAITING" "SOMEDAY" "DONE" "CANCELLED")
+                                  '("NEXT" "TODO" "WAITING" "MAYBE" "DONE" "CANCELLED")
                                   nil t nil nil "TODO"))
          (name (when (equal status "WAITING")
                  (string-trim (read-string "Waiting for (optional): "))))

@@ -1,5 +1,5 @@
 // Absolute, half-open UTF-16 offsets into one immutable source snapshot.
-import { TASK_STATES } from "./model.ts";
+import { TASK_KEYWORDS } from "./model.ts";
 import { timestampCandidate } from "./timestamp.ts";
 
 export interface Span { readonly start: number; readonly end: number }
@@ -389,7 +389,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
 
 export function parseDocument(source: string): OrgDocument {
   const lines = sourceLines(source);
-  const states = new Set<string>(TASK_STATES);
+  const states = new Set<string>(TASK_KEYWORDS);
   const doc = indexLines(source, lines, states);
   for (const element of doc.elements) {
     if (element.kind !== "keyword" || element.container) continue;
@@ -400,7 +400,7 @@ export function parseDocument(source: string): OrgDocument {
       if (keyword && keyword !== "|") states.add(keyword);
     }
   }
-  return states.size === TASK_STATES.length ? doc : indexLines(source, lines, states);
+  return states.size === TASK_KEYWORDS.length ? doc : indexLines(source, lines, states);
 }
 
 export function serializeDocument(doc: OrgDocument): string {

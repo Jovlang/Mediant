@@ -20,7 +20,7 @@ describe("RRULE", () => {
   }
 
   it("keeps an event rule on its calendar when task status changes", () => {
-    for (const status of ["TODO", "DONE", "SOMEDAY"]) {
+    for (const status of ["TODO", "DONE", "MAYBE"]) {
       const entries = parseOrg(event(":RRULE: FREQ=DAILY").replace("* ", "* " + status + " "));
       expect(reminders(entries, date("2027-01-29"), 3)).toHaveLength(3);
     }

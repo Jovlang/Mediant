@@ -6,11 +6,11 @@ import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, 
 import { propertyEdits } from "./drawer.ts";
 import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
-import { isClosedTask, TASK_STATES, type CheckboxItem, type ProjectMode, type TaskState } from "./model.ts";
+import { isClosedTask, taskState, TASK_KEYWORDS, TASK_STATES, type CheckboxItem, type ProjectMode, type TaskState } from "./model.ts";
 import { interpretSection, parseOrg, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
 import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
 
-const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_STATES.join("|")}):?(?:\\s|$)`);
+const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_KEYWORDS.join("|")}):?(?:\\s|$)`);
 function atLine(doc: OrgDocument, number: number) {
   const h = doc.headings.find(h => h.line.number === number);
   return h && interpretSection(doc, h);
@@ -189,7 +189,7 @@ function firstSlot(heading: Section, key: "when" | "scheduled" | "deadline") {
 function sourceFields(doc: OrgDocument, h: Section): EntryFields {
   const field = (s?: Span) => s ? slice(doc.source, s) : "";
   return {
-    title: field(h.title), status: field(h.status), priority: field(h.priority), tags: field(h.tags),
+    title: field(h.title), status: taskState(field(h.status)) ?? field(h.status), priority: field(h.priority), tags: field(h.tags),
     when: firstSlot(h, "when")?.value.raw ?? "", scheduled: firstSlot(h, "scheduled")?.value.raw ?? "",
     deadline: firstSlot(h, "deadline")?.value.raw ?? "", body: headingDescription(doc, h),
     boxes: h.boxes.map(b => ({ text: field(b.label), checked: field(b.marker).toUpperCase() === "X" })),
@@ -489,7 +489,7 @@ function stateLog(doc: OrgDocument, h: Section, state: string, locale: keyof typ
 function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale: keyof typeof STATE_LOG_DAYS): string {
   if (!h.status) return doc.source;
   const previous = slice(doc.source, h.status);
-  if (previous === state || !TASK_STATES.some(s => s === previous)) return doc.source;
+  if (previous === state || !taskState(previous)) return doc.source;
   const edits = [replace(h.status, state)];
   if (isClosedTask(state)) edits.push(stateLog(doc, h, state, locale));
   return applyEdits(doc.source, edits);
@@ -537,7 +537,7 @@ export function resetTaskChecklist(source: string, number: number): string {
 export function toggleDoneInSource(source: string, number: number, offset?: number, locale: keyof typeof STATE_LOG_DAYS = "en"): string {
   const doc = parseDocument(source);
   const h = atLine(doc, number);
-  if (!h?.status || !TASK_STATES.some(s => s === slice(source, h.status!))) return source;
+  if (!h?.status || !taskState(slice(source, h.status))) return source;
   const selected = offset === undefined ? undefined : h.stamps.find(s => s.start === offset);
   if (offset !== undefined && !selected) return source;
   if (isClosedTask(slice(source, h.status))) return applyEdits(source, [replace(h.status, "TODO")]);
@@ -664,7 +664,7 @@ export function appendQuickCapture(source: string, capture: NonNullable<ReturnTy
   return appendAgendaItemToSource(source, capture.text);
 }
 
-const CAPTURE_STATES = new Map([[":n", "NEXT"], [":t", "TODO"], [":m", "SOMEDAY"]]);
+const CAPTURE_STATES = new Map([[":n", "NEXT"], [":t", "TODO"], [":m", "MAYBE"]]);
 
 function captureMarker(word: string) {
   if (CAPTURE_STATES.has(word)) return "state";
@@ -697,7 +697,7 @@ export function waitingExpression(name: string, legacy: boolean) {
 export function captureFields(rawText: string) {
   const text = rawText.trim();
   const statusPrefix = text.match(QUICK_CAPTURE_STATE_RE);
-  let status = statusPrefix?.[1] ?? "";
+  let status: string = taskState(statusPrefix?.[1] ?? "") ?? "";
   let priority: "A" | "B" | "C" | null = null;
   const tags: string[] = [];
   const title: string[] = [];
