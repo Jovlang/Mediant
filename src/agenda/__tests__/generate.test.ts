@@ -1198,7 +1198,7 @@ describe("multi-day timestamps", () => {
 it("derives Inbox membership from the root while projecting every heading independently", () => {
   const entries = parseOrg([
     "** Orphan", "* TODO First", "DEADLINE: <2026-04-07 Tue>", "**** Child", "<2026-04-06 Mon>",
-    "* DONE Second", "** Plain child", "* [#B] Third :home:", "*** WAITING Fourth", "SCHEDULED: <2026-04-05 Sun>",
+    "* DONE Second", "** Plain child", "* Filed :home:", "** Child note", "* [#B] Third", "*** WAITING Fourth :home:", "SCHEDULED: <2026-04-05 Sun>",
     "* TODO Undated", "* CANCELLED Gone", "* MAYBE Later", "* Event", "<2026-04-08 Wed>",
     "* Plan", "SCHEDULED: <2026-04-09 Thu>", "* Due", "DEADLINE: <2026-04-10 Fri>",
     "* COMMENT Private", "** Hidden",
@@ -1209,5 +1209,6 @@ it("derives Inbox membership from the root while projecting every heading indepe
   expect(collectOverdueItems(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Fourth"]);
   expect(generateWeek(entries, APRIL_6).flatMap(day => day.items.map(item => item.entry.title)))
     .toEqual(["Child", "First", "Event", "Plan", "Due"]);
+  expect(collectInboxItems(parseOrg("#+FILETAGS: :home:\n* Filed", "inbox.org"))).toEqual([]);
   expect(collectInboxItems(parseOrg("* Other :inbox:", "notes.org"))).toEqual([]);
 });

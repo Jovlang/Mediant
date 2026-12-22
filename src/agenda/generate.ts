@@ -47,7 +47,8 @@ export function collectInboxItems(entries: readonly OrgEntry[]): readonly (reado
     if (entry.sourceFile !== INBOX) continue;
     if (entry.level === 1) {
       current = undefined;
-      if (entry.areaTag || entry.areaConflict || entry.isProject || entry.todo || entry.customStatus || entry.planning.length || entry.timestamps.length) continue;
+      if (entry.effectiveTags.length || entry.areaTag || entry.areaConflict || entry.isProject
+        || entry.todo || entry.customStatus || entry.planning.length || entry.timestamps.length) continue;
       current = [];
       items.push(current);
     }

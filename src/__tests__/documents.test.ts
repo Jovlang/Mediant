@@ -149,11 +149,27 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(captured + "* Journal\n"));
   });
 
+  it("keeps tagged captures in their source and area without counting them in Inbox", async () => {
+    await loadStatic("* Music\n:PROPERTIES:\n:AREA: music\n:END:\n");
+    click(".inbox-capture");
+    change("title", "Concert #music");
+    el("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toContain("* Concert :music:"));
+    click(".add-panel");
+    click(".inbox-link");
+    expect(el(".inbox-link").textContent).toBe("Inbox · 0");
+    expect(all(".inbox-row")).toHaveLength(0);
+    click(".areas-link");
+    expect(el(".area-note").textContent).toBe("Concert");
+    click(".documents-link");
+    expect(el(".documents").textContent).toContain("Concert");
+  });
+
   it("clarifies a capture in place and returns it to Inbox until filed", async () => {
     await loadStatic("* Archive\n");
     click(".inbox-capture");
     const quick = el<HTMLInputElement>("#add-title");
-    quick.value = "Concert #music";
+    quick.value = "Concert";
     quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await vi.waitFor(() => expect(el(".inbox-link").textContent).toBe("Inbox · 1"));
     click(".add-panel");
@@ -176,7 +192,7 @@ describe("Documents", () => {
     click(".inbox-row");
     click(".inbox-file");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(""));
-    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert :music:");
+    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert");
     expect(el(".inbox-link").textContent).toBe("Inbox · 0");
   });
 
