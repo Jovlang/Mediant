@@ -5,7 +5,7 @@
 // Default source:  ./Mediant.org
 // Explicit file:   mediant ~/org/todo.org
 // Directory target: mediant ~/org/
-//   Reads top-level .org files and captures new entries to ~/org/Mediant.org.
+//   Reads top-level .org files and defaults new captures to ~/org/inbox.org.
 
 import { createHash } from "node:crypto";
 import http from "node:http";
@@ -26,16 +26,18 @@ Serve the Mediant agenda UI against an Org file or directory.
   Explicit file:     mediant ~/org/todo.org
   Directory target:  mediant ~/org/
                      reads top-level .org files
-                     captures tasks and events in ~/org/Mediant.org
 
-  Plain quick captures use inbox.org beside the agenda file or in the selected directory.
+  New notes, tasks and events default to inbox.org beside the selected
+  file or in the selected directory (~/org/inbox.org in the example).
+  The default filing destination is the selected file or Mediant.org
+  in directory mode.
 
 Options:
   --port N        Port to listen on (default: 4242)
   --daemon        Fork to background and print the PID
   --help, -h      Show this message
 
-Stop a daemonised instance with: pkill mediant
+Stop a daemonised instance with: kill <pid>
 `;
 
 function die(msg) {
