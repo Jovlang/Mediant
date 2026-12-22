@@ -350,6 +350,8 @@ function buildAddPanel(): void {
   let hasProjects = false;
   function showLocation(visible: boolean) {
     const assigned = visible && destination.isProject();
+    if (assigned) captureError.after(destination.container);
+    else if (destination.container.parentElement === detailsSection) destination.dialog.before(destination.container);
     projectPicker.hidden = !hasProjects || assigned;
     locationButton.hidden = visible && !assigned;
     destination.container.style.display = visible ? "" : "none";
@@ -366,6 +368,8 @@ function buildAddPanel(): void {
     const targets = refileDestinations();
     hasProjects = targets.some(target => target.project);
     const owner = editingLine === null ? null : projects.membership(editingSourceFile, editingLine)?.owner;
+    if (owner) captureError.after(projectPicker);
+    else projectOptions.append(projectPicker);
     projectPicker.textContent = t("belongsTo") + (owner ? " · " + visibleTitle(owner) : "");
     targetSources.clear();
     for (const { file } of targets) {

@@ -187,7 +187,7 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
   await vi.waitFor(() => expect(inbox()).toContain("* Kitchen\n" + marker));
   click(".project-row > summary");
   click(".project-add-action");
-  expect(el("#inbox-destination").textContent).toContain("Kitchen");
+  expect(el(".add-section-details #inbox-destination").textContent).toContain("Kitchen");
   enter("NEXT Measure");
   enter("Paint");
   cancel();
@@ -264,9 +264,11 @@ it("reveals the new parent after a same-file move shifts its line", async () => 
   click(".projects-link");
   click(".project-row > summary");
   click(".project-action .project-edit");
+  expect(el(".add-section-details .summon-project").textContent).toBe("Belongs to project · First");
   click(".summon-project");
   field("destination-search", "Second");
   click(".destination-choice");
+  expect(el(".add-section-details #inbox-destination").textContent).toContain("Second");
   click(".inbox-file");
   await vi.waitFor(() => expect(document.body.inert).toBe(false));
   expect(main()).toContain("* TODO Second\n" + marker + "\n** NEXT Reassign\n*** Note");

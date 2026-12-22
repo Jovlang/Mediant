@@ -1595,7 +1595,7 @@ body:has(.add-panel[open]) {
 }
 
 .add-section-dates .field-summon-btn,
-.project-relations .summon-project,
+.add-form .summon-project,
 .detail-buttons .field-summon-btn,
 .add-form .area-location {
   padding-inline: .15rem;
