@@ -826,6 +826,22 @@ DEADLINE: <2027-01-03 sø.>
     expect(Array.from(document.querySelectorAll<HTMLElement>(".item-title")).some(el => el.textContent?.includes("Focus block"))).toBe(true);
     expect(Array.from(document.querySelectorAll<HTMLElement>(".item-title")).some(el => el.textContent?.includes("Yoga"))).toBe(false);
 
+    const priority = () => document.querySelector<HTMLSelectElement>(".agenda-filter-menu #agenda-priority")!;
+    expect(priority().value).toBe("B");
+    expect(document.querySelector<HTMLElement>(".filter-toggle.is-active")?.title).toContain("Priority B");
+    const selectPriority = (value: string) => {
+      const field = priority();
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    selectPriority("");
+    expect(document.querySelector(".item-priority.is-selected")).toBeNull();
+    expect(document.querySelector(".agenda-filter-menu[open]")).toBeTruthy();
+    expect(document.activeElement).toBe(priority());
+    selectPriority("B");
+    expect(document.querySelector(".item-priority.is-selected")?.textContent).toBe("!!");
+    expect(document.querySelector(".days-card")?.textContent).not.toContain("Yoga");
+
     const workTagAfterClear = document.querySelector<HTMLElement>(".tag[data-tag='work']");
     expect(workTagAfterClear).not.toBeNull();
     workTagAfterClear!.click();
@@ -837,6 +853,7 @@ DEADLINE: <2027-01-03 sø.>
     await flush();
     expect(Array.from(document.querySelectorAll<HTMLElement>(".item-title")).some(el => el.textContent?.includes("Inbox"))).toBe(true);
 
+    expect(priority().value).toBe("");
     const inboxTitle = Array.from(document.querySelectorAll<HTMLElement>(".item-title"))
       .find(el => el.textContent?.includes("Inbox"));
     const toggle = inboxTitle?.closest("div")?.querySelector<HTMLElement>(".item-state.is-toggleable");

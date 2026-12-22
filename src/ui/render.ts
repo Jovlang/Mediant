@@ -426,21 +426,22 @@ function createLanguageButtons(): [HTMLHRElement, HTMLDivElement] {
   return [divider, group];
 }
 
-function createTaskStateFilter(activeState: TaskState | null): HTMLElement {
+function createFilterSelect<T extends string>(id: string, title: string, all: string,
+  choices: readonly T[], describe: (value: T) => string, selected?: T | null): HTMLElement {
   const field = el("div", "add-field");
   const label = el("label", "add-label");
-  label.htmlFor = "agenda-task-state";
-  label.textContent = t("taskStatus");
+  label.htmlFor = id;
+  label.textContent = title;
 
   const filter = el("select", "add-input add-select");
   filter.id = label.htmlFor;
-  for (const state of ["", ...TASK_STATES] as const) {
+  for (const value of ["", ...choices] as const) {
     const option = el("option");
-    option.value = state;
-    option.textContent = state ? taskStateLabel(state) : t("allTaskStatuses");
+    option.value = value;
+    option.textContent = value ? describe(value) : all;
     filter.appendChild(option);
   }
-  filter.value = activeState ?? "";
+  filter.value = selected ?? "";
   field.append(label, filter);
   return field;
 }
@@ -565,13 +566,20 @@ function renderFilterMenu(options: RenderAgendaOptions): HTMLElement {
   const summary = el("summary", "filter-toggle");
   summary.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8Z"/></svg>';
   const active = (options.activeTagFilters ?? []).map(tag => tag || t("untagged"));
+  if (options.activePriorityFilter) active.unshift(t("priority") + " " + options.activePriorityFilter);
   if (options.activeTaskState) active.unshift(taskStateLabel(options.activeTaskState));
   summary.classList.toggle("is-active", active.length > 0);
   summary.title = [t("filters"), ...active].join(" · ");
   summary.setAttribute("aria-label", summary.title);
 
   const panel = el("div", "agenda-filter-panel");
-  panel.append(createTaskStateFilter(options.activeTaskState ?? null), el("fieldset", "agenda-tag-menu"));
+  panel.append(
+    createFilterSelect("agenda-task-state", t("taskStatus"), t("allTaskStatuses"),
+      TASK_STATES, taskStateLabel, options.activeTaskState),
+    createFilterSelect("agenda-priority", t("priority"), t("allPriorities"),
+      ["A", "B", "C"] as const, value => value + " · " + priorityMarks(value), options.activePriorityFilter),
+    el("fieldset", "agenda-tag-menu"),
+  );
   menu.append(summary, panel);
   return menu;
 }

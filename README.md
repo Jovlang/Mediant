@@ -561,7 +561,7 @@ Use **Occurrence controls** to move, skip or annotate individual dates without d
 
 Use the magnifying glass to search titles, projects and tags. Both `work` and `#work` match the work tag, including inherited and file tags, even when tags are hidden. Combine this with existing tag, status and priority filters.
 
-Open **Filters** beside Search and look under **Tags** to see how many distinct headings have each tag in the current agenda. Counts reflect your search and other filters before tag selection. Select multiple tags to require all of them, or choose **Untagged** for headings without local, inherited or file tags. Press `x` to clear all filters.
+Open **Filters** beside Search to choose a status or priority. Selecting a priority here has the same effect as clicking its mark on an agenda item. Look under **Tags** to see how many distinct headings have each tag in the current agenda. Counts reflect your search and other filters before tag selection. Select multiple tags to require all of them, or choose **Untagged** for headings without local, inherited or file tags. Press `x` to clear all filters.
 
 ### Keyboard shortcuts
 

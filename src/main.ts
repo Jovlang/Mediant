@@ -3906,11 +3906,15 @@ function setupNavigation(): void {
       Array.from(menu.querySelectorAll("input")).find(input => input.value === tag)?.focus();
       return;
     }
-    if (!(e.target instanceof HTMLSelectElement) || e.target.id !== "agenda-task-state") return;
-    const selection = e.target.value;
-    activeTaskState = TASK_STATES.find(state => state === selection) ?? null;
+    if (!(e.target instanceof HTMLSelectElement)) return;
+    const { id, value } = e.target;
+    if (id === "agenda-task-state") {
+      activeTaskState = TASK_STATES.find(state => state === value) ?? null;
+    } else if (id === "agenda-priority") {
+      activePriorityFilter = value === "A" || value === "B" || value === "C" ? value : null;
+    } else return;
     render();
-    const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state");
+    const filter = document.querySelector<HTMLSelectElement>("#" + id);
     const menu = filter?.closest("details");
     if (menu) menu.open = true;
     filter?.focus();
