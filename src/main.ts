@@ -28,7 +28,7 @@ import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint,
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { buildProjectIndex } from "./agenda/projects.ts";
 import { renderAreas } from "./ui/areas.ts";
-import { type Controls as ProjectControls, agendaProjectLink, createProjectsView, offerPossibilities } from "./ui/projects.ts";
+import { type Controls as ProjectControls, agendaProjectLink, attachPopover, createProjectsView, offerPossibilities } from "./ui/projects.ts";
 import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
@@ -334,27 +334,31 @@ function buildAddPanel(): void {
   moreOptions.append(summary, optionButtons);
 
   // Filing never changes the heading fields.
+  const projectSummary = document.createElement("button");
+  projectSummary.type = "button";
+  projectSummary.className = "field-summon-btn project-trigger";
   const destination = createDestinationPicker(() => {
     showLocation(true);
     areaLocation.hidden = true;
     rememberPanel();
-  });
+  }, projectSummary);
   const projectPicker = document.createElement("button");
   projectPicker.type = "button";
   projectPicker.className = "field-summon-btn summon-project";
+  projectPicker.textContent = t("assignProject");
   projectPicker.onclick = destination.openProjects;
   const locationButton = document.createElement("button");
   locationButton.type = "button";
   locationButton.className = "field-summon-btn summon-location";
   locationButton.textContent = "+ " + t("moveTo");
-  let hasProjects = false;
+  let ownerName = "";
+  let projectName = "";
   function showLocation(visible: boolean) {
     const assigned = visible && destination.isProject();
-    if (assigned) captureError.after(destination.container);
-    else if (destination.container.parentElement === detailsSection) destination.dialog.before(destination.container);
-    projectPicker.hidden = !hasProjects || assigned;
+    projectName = assigned ? destination.trigger.textContent ?? "" : ownerName;
+    updateProjectLabel();
     locationButton.hidden = visible && !assigned;
-    destination.container.style.display = visible ? "" : "none";
+    destination.container.style.display = visible && !assigned ? "" : "none";
     fileButton.hidden = editingLine !== null && !visible;
   }
   locationButton.onclick = () => {
@@ -366,12 +370,10 @@ function buildAddPanel(): void {
   function populateDestinations(saved?: Destination | null) {
     fileButton.textContent = editingLine === null ? t("save") : t("fileItem");
     const targets = refileDestinations();
-    hasProjects = targets.some(target => target.project);
+    projectPicker.hidden = !targets.some(target => target.project);
     const owner = editingLine === null ? null : projects.membership(editingSourceFile, editingLine)?.owner;
-    if (owner) captureError.after(projectPicker);
-    else projectActions.prepend(projectPicker);
-    projectPicker.textContent = owner ? t("belongsTo") + " · " + visibleTitle(owner) : t("assignProject");
-    projectOptions.open = false;
+    ownerName = owner ? visibleTitle(owner) : "";
+    closeProjectMenu();
     targetSources.clear();
     for (const { file } of targets) {
       if (!targetSources.has(file)) targetSources.set(file, sourceContent(file));
@@ -516,11 +518,20 @@ function buildAddPanel(): void {
   areaChoice.input.oninput = () => { captureError.textContent = ""; };
   moreOptions.append(areaChoice.container);
   const project = { active: false, disabled: false };
-  const projectOptions = document.createElement("details");
-  projectOptions.className = "project-relations";
-  const projectSummary = document.createElement("summary");
-  projectSummary.className = "field-summon-btn";
   const projectActions = document.createElement("div");
+  projectActions.className = "project-menu project-relations";
+  projectActions.id = "project-actions";
+  projectActions.tabIndex = -1;
+  projectSummary.setAttribute("aria-controls", projectActions.id);
+  const projectStatus = document.createElement("small");
+  projectStatus.textContent = t("isProject");
+  function updateProjectLabel() {
+    const label = projectName || (project.active ? t("isProject") : "+ " + t("project"));
+    projectSummary.textContent = label;
+    projectSummary.classList.toggle("assigned", !!projectName || project.active);
+    projectSummary.setAttribute("aria-label", projectName ? t("belongsTo") + " · " + projectName : label);
+    projectStatus.hidden = !project.active || !projectName;
+  }
   const changeProject = document.createElement("button");
   changeProject.id = "add-project";
   changeProject.type = "button";
@@ -532,8 +543,6 @@ function buildAddPanel(): void {
     project.active = !project.active;
     if (project.active && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
     syncVisibility();
-    projectOptions.open = project.active;
-    if (!project.active) moreOptions.open = true;
     projectSummary.focus();
     scheduleEditAutosave();
   };
@@ -556,9 +565,8 @@ function buildAddPanel(): void {
     automatic.hidden = project.active || taskState.select.value !== "TODO" || current?.todo !== "TODO" ||
       projects.effectiveState(current) !== "NEXT";
   }
-  projectActions.append(projectPicker, mode.container, changeProject, projectWarning);
-  projectOptions.append(projectSummary, projectActions);
-  moreOptions.insertBefore(projectOptions, optionButtons);
+  projectActions.append(projectStatus, projectPicker, mode.container, changeProject, projectWarning);
+  const closeProjectMenu = attachPopover(projectSummary, projectActions);
   const detailButtons = document.createElement("div");
   detailButtons.className = "field-summon-row detail-buttons";
   detailsSection.append(detailButtons, taskState.container, waitingFor.container);
@@ -711,7 +719,7 @@ function buildAddPanel(): void {
   checklistButton.className = "field-summon-btn summon-checklist";
   checklistButton.textContent = "+ " + t("sectionChecklist");
   checklistButton.onclick = () => addChecklistItem(checkboxSection);
-  detailButtons.append(statusButton, etiketterSummonBtn);
+  detailButtons.append(statusButton, etiketterSummonBtn, projectSummary, projectActions);
   optionButtons.append(descriptionSummonBtn, prioritySummonBtn, checklistButton, locationButton);
   form.append(checkboxSection, destination.container, destination.dialog, moreOptions);
 
@@ -814,12 +822,10 @@ function buildAddPanel(): void {
     areaCaption.textContent = t("area") + " · #" + area.value;
     syncDetailsSection(detailsSection, isTodo);
     if (creatingArea) detailsSection.querySelector(".add-section-label")!.textContent = t("newArea");
-    projectSummary.textContent = project.active ? t("isProject") : "+ " + t("project");
+    updateProjectLabel();
     changeProject.textContent = t(project.active ? "removeProjectStatus" : "makeProject");
     changeProject.disabled = project.disabled;
-    if (project.active && projectOptions.parentElement !== detailsSection) areaOption.before(projectOptions);
-    if (!project.active && projectOptions.parentElement !== moreOptions) moreOptions.insertBefore(projectOptions, optionButtons);
-    mode.container.style.display = project.active ? "" : "none";
+    mode.container.hidden = !project.active;
     syncProjectHints();
     if (editingArea) {
       detailsSection.querySelector(".add-section-label")!.textContent = t("area");
@@ -852,7 +858,6 @@ function buildAddPanel(): void {
     descriptionWrapper.style.display = showDescription ? "" : "none";
     descriptionSummonBtn.hidden = showDescription;
     etiketterSummonBtn.hidden = showTags;
-    detailButtons.style.display = statusButton.hidden && showTags ? "none" : "";
     prioritySummonBtn.hidden = showPriority;
     metadataSection.style.display = showDescription || showTags || showPriority ? "" : "none";
     updateDateTimePreview(whenInput.input, whenInput.preview);
@@ -3898,7 +3903,7 @@ function setupNavigation(): void {
 
   document.addEventListener("click", () => {
     const active = document.activeElement;
-    if (active?.closest(".agenda-help, .date-calendar, .date-picker-button, .search-toggle, .project-link, .projects, .documents summary")) return;
+    if (active?.closest(".agenda-help, .date-calendar, .date-picker-button, .search-toggle, .project-link, .project-menu, .project-trigger, .projects, .documents summary")) return;
     if (active instanceof HTMLElement && !(active instanceof HTMLInputElement) && !(active instanceof HTMLTextAreaElement) && !(active instanceof HTMLSelectElement)) {
       active.blur();
     }

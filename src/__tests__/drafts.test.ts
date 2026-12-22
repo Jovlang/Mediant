@@ -497,7 +497,7 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   await boot();
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
   el(".draft-open").click();
-  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
+  expect(el("#add-project").textContent).toBe("Remove project status");
   expect(el<HTMLSelectElement>("#add-project-mode").value).toBe("parallel");
   expect(writes).toHaveLength(0);
   if (changed) {
@@ -508,7 +508,7 @@ it.each([false, true])("restores subproject intent and verifies the destination 
     type("#add-destination-search", "Kitchen");
     el(".destination-choice").click();
   }
-  expect(el("#inbox-destination").textContent).toContain("Kitchen");
+  expect(el(".project-trigger").textContent).toContain("Kitchen");
   el(".draft-actions button").click();
   await vi.waitFor(() => expect(source).toContain("** Wiring\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: parallel"));
   expect(writes).toHaveLength(1);

@@ -415,9 +415,9 @@ Open **Projects** with **3**. Choose **Needs attention** to find active projects
 
 New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
 
-In the shared editor, open **More options** → **+ Project**. Choose **Make a project** to turn the heading into a project in place. A heading without a status gets Commitment. Existing states and children stay in place. Open **Is a project** below the title to change execution mode or **Remove project status**.
+In the shared editor, open **+ Project** beside **+ Tags**. Choose **Make a project** to turn the heading into a project in place. A heading without a status gets Commitment. Existing states and children stay in place. Open **Is a project** to change execution mode or **Remove project status**.
 
-When projects are available, choose **Assign to existing project…** to search by name. To change an existing assignment, select **Belongs to project** below the title. A subproject shows both its parent and **Is a project**. Confirm with **Move** for an existing heading. To leave a project, use **More options** → **+ Location** and move outside it.
+When projects are available, choose **Belongs to project…** to search by name. The parent’s name replaces **+ Project**. Select it to change the assignment or manage a subproject’s settings. Confirm with **Move** for an existing heading. To leave a project, use **More options** → **+ Location** and move outside it.
 
 Choose **Execution** in the project editor to control which actions appear under **Next**.
 

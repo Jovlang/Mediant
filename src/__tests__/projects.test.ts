@@ -181,20 +181,23 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
   click(".projects-link");
   click(".project-new");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
-  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
+  expect(el(".detail-buttons .project-trigger").textContent).toBe("Is a project");
   enter("Kitchen");
   cancel();
   await vi.waitFor(() => expect(inbox()).toContain("* Kitchen\n" + marker));
   click(".project-row > summary");
   click(".project-add-action");
-  expect(el(".add-section-details #inbox-destination").textContent).toContain("Kitchen");
+  expect(el(".detail-buttons .project-trigger").textContent).toContain("Kitchen");
   enter("NEXT Measure");
   enter("Paint");
   cancel();
   await vi.waitFor(() => expect(inbox()).toContain("** NEXT Measure\n** TODO Paint"));
   click(".project-add-child");
-  expect(el(".add-section-details #inbox-destination").textContent).toContain("Kitchen");
-  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
+  expect(el(".detail-buttons .project-trigger").textContent).toContain("Kitchen");
+  click(".project-trigger");
+  expect(el(".project-relations small").hidden).toBe(false);
+  expect(el(".project-relations small").textContent).toBe("Is a project");
+  click(".project-trigger");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
   enter("Wiring");
   cancel();
@@ -211,21 +214,26 @@ it("converts in place and preserves the wait, dates and descendants on removal",
   click(".item-title");
   const more = el(".more-options") as HTMLDetailsElement;
   expect(more.open).toBe(false);
-  for (const selector of ["#add-project", "#add-project-mode", ".summon-project"]) {
-    expect(el(selector).closest(".more-options")).toBe(more);
-  }
-  click(".more-options summary");
-  expect(el(".project-relations summary").textContent).toBe("+ Project");
-  click(".project-relations summary");
+  const trigger = el(".detail-buttons .project-trigger");
+  expect(trigger.textContent).toBe("+ Project");
+  trigger.click();
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  el("#add-project").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+  expect((el(".add-panel") as HTMLDialogElement).open).toBe(true);
+  trigger.click();
   expect(el(".summon-project").hidden).toBe(true);
   expect(el("#add-project").textContent).toBe("Make a project");
   click("#add-project");
-  expect(el(".add-section-details .project-relations summary").textContent).toBe("Is a project");
+  expect(el(".detail-buttons .project-trigger").textContent).toBe("Is a project");
+  expect(more.open).toBe(false);
   expect(el("#add-project").textContent).toBe("Remove project status");
   field("sched", "11/01/2027");
   field("dead", "15/01/2027");
   await vi.waitFor(() => expect(main()).toContain(":ID: keep\n:PROJECT: t"));
   expect(el('label[for="add-sched"]').textContent).toBe("Start");
+  click(".project-trigger");
   click("#add-project");
   cancel();
   await vi.waitFor(() => expect(main()).not.toContain(":PROJECT:"));
@@ -240,14 +248,10 @@ it("requires Move, excludes the edited subtree and reassigns with children acros
   await load(["* TODO Work", "** TODO Nested", marker, "* TODO Kitchen", marker, ""].join("\n"));
   const select = (name: string, owner?: string) => {
     click(".item-title");
-    if (owner) {
-      expect(el(".add-section-details .summon-project").textContent).toBe("Belongs to project · " + owner);
-    } else {
-      click(".more-options summary");
-      click(".project-relations summary");
-      expect(all(".project-relations button").map(button => button.textContent))
-        .toEqual(["Assign to existing project…", "Make a project"]);
-    }
+    expect(el(".project-trigger").textContent).toBe(owner ?? "+ Project");
+    click(".project-trigger");
+    expect(all(".project-relations button").map(button => button.textContent))
+      .toEqual(["Belongs to project…", "Make a project"]);
     click(".summon-project");
     expect(all(".destination-choice").map(e => e.firstChild?.textContent)).not.toContain("Nested");
     field("destination-search", name);
@@ -279,11 +283,12 @@ it("reveals the new parent after a same-file move shifts its line", async () => 
   click(".projects-link");
   click(".project-row > summary");
   click(".project-action .project-edit");
-  expect(el(".add-section-details .summon-project").textContent).toBe("Belongs to project · First");
+  expect(el(".project-trigger").textContent).toBe("First");
+  click(".project-trigger");
   click(".summon-project");
   field("destination-search", "Second");
   click(".destination-choice");
-  expect(el(".add-section-details #inbox-destination").textContent).toContain("Second");
+  expect(el(".detail-buttons .project-trigger").textContent).toContain("Second");
   click(".inbox-file");
   await vi.waitFor(() => expect(document.body.inert).toBe(false));
   expect(main()).toContain("* TODO Second\n" + marker + "\n** NEXT Reassign\n*** Note");
@@ -295,8 +300,7 @@ it("keeps a plain Inbox heading and its descendants in place when converted", as
   await load("");
   click(".inbox-link");
   click(".inbox-row");
-  click(".more-options summary");
-  click(".project-relations summary");
+  click(".project-trigger");
   click("#add-project");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("TODO");
   expect(el(".inbox-link").textContent).toBe("Inbox · 0");
@@ -309,11 +313,12 @@ it("keeps a plain Inbox heading and its descendants in place when converted", as
 it("disambiguates nested projects by parent and excludes ordinary headings in project search", async () => {
   await load(["* North", marker, "** Setup", marker, "* South", marker, "** Setup", marker, "* Setup", ""].join("\n"));
   click(".inbox-capture");
+  click(".project-trigger");
   click(".summon-project");
   field("destination-search", "Setup");
   expect(all(".destination-choice small").map(n => n.textContent)).toEqual(["North", "South"]);
   all(".destination-choice")[1].click();
-  expect(el("#inbox-destination").textContent).toBe("Setup · South");
+  expect(el(".project-trigger").textContent).toBe("Setup · South");
   enter("TODO Book");
   cancel();
   await vi.waitFor(() => expect(main()).toContain("* South\n" + marker + "\n** Setup\n" + marker + "\n*** TODO Book\n* Setup"));

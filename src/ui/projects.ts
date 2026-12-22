@@ -19,7 +19,7 @@ export interface Controls {
   document(entry: OrgEntry): void;
 }
 
-export function button(label: string, className: string, click: () => void) {
+export function button(label: string, className: string, click: (() => void) | null) {
   const node = document.createElement("button");
   node.type = "button";
   node.className = className;
@@ -90,8 +90,16 @@ export function menu(text: string, className: string, options: HTMLButtonElement
   const panel = document.createElement("span");
   panel.className = "project-menu";
   panel.append(...options);
+  const trigger = button(text, className, null);
+  wrapper.append(trigger, panel);
+  attachPopover(trigger, panel);
+  return wrapper;
+}
+
+export function attachPopover(trigger: HTMLButtonElement, panel: HTMLElement) {
   const native = typeof panel.showPopover === "function";
-  const trigger = button(text, className, () => {
+  trigger.onclick = event => {
+    event.preventDefault();
     if (trigger.getAttribute("aria-expanded") === "true") return close();
     if (native) panel.showPopover();
     else panel.hidden = false;
@@ -102,8 +110,10 @@ export function menu(text: string, className: string, options: HTMLButtonElement
       ? rect.bottom + 4 : rect.top - panel.offsetHeight - 4;
     panel.style.left = Math.max(8, left) + "px";
     panel.style.top = Math.max(8, top) + "px";
-    options[0].focus({ preventScroll: true });
-  });
+    const first = Array.from(panel.querySelectorAll<HTMLElement>("button:enabled, select:enabled"))
+      .find(item => !item.closest("[hidden]") && getComputedStyle(item).display !== "none");
+    (first ?? panel).focus({ preventScroll: true });
+  };
   trigger.setAttribute("aria-expanded", "false");
   function close() {
     if (native) panel.hidePopover();
@@ -112,25 +122,28 @@ export function menu(text: string, className: string, options: HTMLButtonElement
   }
   if (native) {
     panel.popover = "auto";
+    trigger.popoverTargetElement = panel;
     panel.onbeforetoggle = event => {
       if (event.newState === "closed") trigger.setAttribute("aria-expanded", "false");
     };
   } else {
     panel.hidden = true;
-    wrapper.addEventListener("focusout", event => {
-      if (!wrapper.contains(event.relatedTarget as Node | null)) close();
+    panel.addEventListener("focusout", event => {
+      if (event.relatedTarget !== trigger && !panel.contains(event.relatedTarget as Node | null)) close();
     });
   }
-  panel.addEventListener("click", close, true);
+  panel.addEventListener("click", event => {
+    if ((event.target as Element).closest("button")) close();
+  }, true);
   panel.onkeydown = event => {
     if (event.key === "Escape") {
+      event.preventDefault();
       event.stopPropagation();
       close();
       trigger.focus();
     }
   };
-  wrapper.append(trigger, panel);
-  return wrapper;
+  return close;
 }
 
 export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {

@@ -1576,36 +1576,38 @@ body:has(.add-panel[open]) {
   display: none;
 }
 
-.project-relations > summary {
-  list-style: none;
-  width: fit-content;
-  padding-inline: .15rem;
+.detail-buttons .project-trigger {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.project-relations > summary::-webkit-details-marker { display: none; }
-.project-relations > summary::after {
+.detail-buttons .project-trigger.assigned { padding-inline: .55rem; }
+.detail-buttons .project-trigger.assigned,
+.detail-buttons .project-trigger[aria-expanded="true"] {
+  color: var(--project-link);
+  background: var(--bg-state);
+  border-color: transparent;
+  border-radius: .65rem;
+}
+
+.project-trigger.assigned::after {
   content: "";
   display: inline-block;
-  width: .36rem;
-  height: .36rem;
-  margin-inline: .55rem .2rem;
+  width: .4em;
+  height: .4em;
+  margin: 0 .2em .2em .65em;
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-.project-relations[open] > summary::after { transform: rotate(45deg); }
-
-.project-relations > div {
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
-  margin: .35rem 0 .6rem .65rem;
-  padding-inline-start: .5rem;
-  border-inline-start: var(--panel-rule);
+  transform: rotate(45deg);
 }
 
-.project-relations button { text-align: start; }
+.project-relations > small:not([hidden]),
+.project-relations > .add-field:not([hidden]) { padding: .5rem .75rem; }
+.project-relations > small:not([hidden]) { display: block; color: var(--text-dim); }
+.project-relations button { text-align: start; border: none; }
 .project-relations button:disabled { opacity: .55; cursor: not-allowed; }
+.project-relations > .add-field[hidden] { display: none; }
 
 .add-section-dates {
   padding-block: .9rem;
@@ -1619,8 +1621,7 @@ body:has(.add-panel[open]) {
 }
 
 .add-section-dates .field-summon-btn,
-.add-form .summon-project,
-.detail-buttons .field-summon-btn,
+.detail-buttons > .field-summon-btn,
 .add-form .area-location {
   padding-inline: .15rem;
   min-height: 1.9rem;
@@ -2981,7 +2982,7 @@ body:has(.add-panel[open]) {
   overflow-y: auto;
   z-index: 10;
 }
-.project-menu button { display: block; width: 100%; color: var(--text); padding: .6rem .75rem; border-radius: .5rem; font-size: .92rem; }
+.project-menu button:not([hidden]) { display: block; width: 100%; color: var(--text); padding: .6rem .75rem; border-radius: .5rem; font-size: .92rem; }
 .project-menu button:hover { background: var(--bg-state); text-decoration: none; }
 @media (max-width: 540px) {
   .view-nav { row-gap: .3rem; }

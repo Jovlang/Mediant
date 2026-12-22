@@ -25,7 +25,7 @@ function button(text: string, label: string, action: () => void) {
   return node;
 }
 
-export function createDestinationPicker(onChange: () => void) {
+export function createDestinationPicker(onChange: () => void, projectTrigger: HTMLButtonElement) {
   const container = document.createElement("div");
   container.className = "add-field inbox-destination";
   const label = document.createElement("label");
@@ -103,7 +103,7 @@ export function createDestinationPicker(onChange: () => void) {
 
   function close() {
     dialog.close();
-    trigger.focus();
+    (container.style.display === "none" ? projectTrigger : trigger).focus();
   }
 
   function browse(id: number | null) {
