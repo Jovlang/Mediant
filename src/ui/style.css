@@ -1579,7 +1579,7 @@ body:has(.add-panel[open]) {
 .project-relations {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  margin-block: .7rem;
   gap: .6rem;
 }
 
@@ -2765,12 +2765,6 @@ body:has(.add-panel[open]) {
   display: none;
 }
 
-/* Once all fields are visible, there is nothing left to disclose. */
-.edit-checkboxes:not(:empty) ~ .more-options:not(:has(button:not([hidden], .summon-checklist))),
-.add-panel.is-recovering.is-editing .edit-checkboxes:not(:empty) ~ .more-options:not(:has(button:not([hidden], .summon-checklist, .summon-location))) {
-  display: none;
-}
-
 #inbox-destination {
   text-align: left;
   white-space: nowrap;
@@ -3042,7 +3036,7 @@ body:has(.add-panel[open]) {
   color: var(--text);
   text-transform: none;
 }
-.add-panel.new-area :is(.add-section-icon, .add-section-dates, .edit-checkboxes),
+.add-panel.new-area :is(.add-section-icon, .add-section-dates, .edit-checkboxes, .project-relations),
 .add-panel.new-area .add-section-details > :not(.add-section-title, #add-title, .capture-error) {
   display: none !important;
 }

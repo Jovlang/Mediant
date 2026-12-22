@@ -515,8 +515,9 @@ function buildAddPanel(): void {
   }
   const projectOptions = document.createElement("div");
   projectOptions.className = "project-relations";
-  projectOptions.append(projectLabel, projectPicker);
-  detailsSection.append(statusButton, taskState.container, waitingFor.container, projectOptions, projectWarning, mode.container);
+  projectOptions.append(projectLabel, projectWarning, mode.container, projectPicker);
+  moreOptions.insertBefore(projectOptions, optionButtons);
+  detailsSection.append(statusButton, taskState.container, waitingFor.container);
 
   // Active date, independent of planning and status.
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -691,8 +692,8 @@ function buildAddPanel(): void {
     }
     if (enabled && !homes.size) {
       moreOptions.insertBefore(advanced, optionButtons);
-      for (const field of [statusButton, taskState.container, waitingFor.container, projectOptions,
-        projectWarning, mode.container, datesSection, tagPicker.container, priorityGroup.container,
+      for (const field of [statusButton, taskState.container, waitingFor.container,
+        datesSection, tagPicker.container, priorityGroup.container,
         checkboxSection]) {
         const home = document.createComment("editor field");
         field.before(home);
@@ -706,17 +707,17 @@ function buildAddPanel(): void {
     }
   }
 
-  function updateAreaSummary() {
+  function updateOptionsSummary() {
     const fields = area.checked ? [
       taskState.select.value && taskState.select.selectedOptions[0]?.textContent,
       project.checked && t("project"),
       whenInput.input.value && t("when"),
       schedInput.input.value && t("scheduled"),
       deadInput.input.value && t("deadlineField"),
-    ].filter(Boolean) : [];
+    ].filter(Boolean) : project.checked ? [t("project")] : [];
     summary.textContent = [t("moreOptions"), ...fields].join(" · ");
   }
-  form.addEventListener("input", updateAreaSummary);
+  form.addEventListener("input", updateOptionsSummary);
 
   const syncVisibility = (): void => {
     const isTodo = !!taskState.select.value;
@@ -748,7 +749,7 @@ function buildAddPanel(): void {
     optionButtons.style.display = creatingArea ? "none" : "";
     const editingArea = editingLine !== null && area.checked;
     areaLayout(editingArea);
-    updateAreaSummary();
+    updateOptionsSummary();
     areaOption.hidden = creatingArea || !area.value;
     titleInput.input.placeholder = t(creatingArea ? "areaName" : "titlePlaceholder");
     titleInput.input.setAttribute("aria-label", t(creatingArea ? "areaName" : "title"));

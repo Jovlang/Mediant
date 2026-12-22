@@ -207,7 +207,14 @@ it("creates projects, repeats actions under the same Inbox project and resets gl
 it("converts in place and preserves the wait, dates and descendants on removal", async () => {
   await load("* WAITING Foretak\n:PROPERTIES:\n:WAITING_FOR: Ada\n:ID: keep\n:END:\n** Notes\n");
   click(".item-title");
+  const more = el(".more-options") as HTMLDetailsElement;
+  expect(more.open).toBe(false);
+  for (const selector of ["#add-project", "#add-project-mode", ".summon-project"]) {
+    expect(el(selector).closest(".more-options")).toBe(more);
+  }
+  click(".more-options summary");
   click("#add-project");
+  expect(el(".more-options summary").textContent).toContain("Project");
   field("sched", "11/01/2027");
   field("dead", "15/01/2027");
   await vi.waitFor(() => expect(main()).toContain(":ID: keep\n:PROJECT: t"));

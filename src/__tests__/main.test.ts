@@ -876,7 +876,7 @@ DEADLINE: <2027-01-03 sø.>
     const more = document.querySelector<HTMLDetailsElement>(".more-options")!;
     expect(more.open).toBe(false);
     expect(more.contains(document.querySelector(".summon-status"))).toBe(false);
-    expect(Array.from(more.querySelectorAll("button"), b => b.textContent)).toEqual([
+    expect(Array.from(more.querySelectorAll("button:not([hidden])"), b => b.textContent)).toEqual([
       "+ Description", "+ Tags", "+ Priority", "+ Checklist", "+ Location",
     ]);
     more.open = true;
