@@ -877,13 +877,6 @@ body {
   text-underline-offset: 0.2em;
 }
 
-.waiting-filter {
-  margin-bottom: 0.65rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-}
-
 .undated-section [aria-expanded="false"] ~ .waiting-group,
 .undated-section [aria-expanded="false"] ~ .waiting-group-toggle,
 .undated-section [aria-expanded="false"] ~ .undated-item {

@@ -112,7 +112,7 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
-  it("groups waiting names and filters across dated and undated tasks", async () => {
+  it("groups waiting names and captures new waits from dated and undated tasks", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const name = (value: string) => "\n:PROPERTIES:\n:WAITING_FOR: " + value + "\n:END:";
     const source = [
@@ -128,18 +128,38 @@ describe("main.ts integration", () => {
     const texts = (selector: string) => [...document.querySelectorAll(selector)].map(el => el.textContent);
     click(".input-load-btn");
     expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other", "Due", "Today"]);
+    const expectCapture = (name: string) => {
+      expect(document.querySelector<HTMLDialogElement>(".add-panel")?.open).toBe(true);
+      expect(document.querySelector<HTMLSelectElement>("#add-task-state")?.value).toBe("WAITING");
+      expect(document.querySelector<HTMLInputElement>("#add-waiting-for")?.value).toBe(name);
+      const title = document.querySelector<HTMLInputElement>("#add-title")!;
+      expect(title.value).toBe("");
+      expect(document.activeElement).toBe(title);
+      expect(texts(".item-title")).toHaveLength(9);
+      expect(localStorage.getItem("mediant-org-source")).toBe(source);
+    };
+    const cancel = () => document.querySelector(".add-panel")!.dispatchEvent(new Event("cancel"));
+    click(".waiting-section .waiting-name");
+    expectCapture("Zoe");
+    cancel();
     click(".waiting-group-toggle");
     expect(texts(".waiting-group")).toEqual(["Anna Smith", "Zoe", "Ikke angitt"]);
     expect(localStorage.getItem("mediant-group-waiting")).toBe("true");
+    click(".waiting-group .waiting-name");
+    expectCapture("Anna Smith");
+    cancel();
     click(".deadline-item .waiting-name");
-    expect(texts(".item-title")).toEqual(["Due", "First", "Second", "Due"]);
-    click(".waiting-filter");
+    expectCapture("Zoe");
+    cancel();
     click(".days-card .waiting-name");
-    expect(texts(".item-title")).toEqual(["Today", "Other", "Today"]);
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
-    expect(texts(".item-title")).toHaveLength(9);
+    expectCapture("Anna Smith");
+    const title = document.querySelector<HTMLInputElement>("#add-title")!;
+    title.value = "New response";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* WAITING New response\n:PROPERTIES:\n:WAITING_FOR: Anna Smith\n:END:");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
     const input = document.querySelector<HTMLInputElement>("#add-title")!;
     input.value = "Call :w=z";
     input.dispatchEvent(new Event("input", { bubbles: true }));

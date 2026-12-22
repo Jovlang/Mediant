@@ -70,7 +70,6 @@ let recoveryRequired = false;
 let archiveFile = "";
 let serverMode = false;
 let agendaLoaded = false;
-let activeWaitingFor: string | null = null;
 let groupByWaiting = localStorage.getItem("mediant-group-waiting") === "true";
 let activeTagFilters = new Set<string>();
 let activeTaskState: TaskState | null = null;
@@ -2232,7 +2231,7 @@ function submitCapture() {
 
 let repeatedAction = false;
 type CapturePreset = { parent?: Destination } & (
-  { kind: "project" | "action" | "event" | "area" } | { kind: "member"; tag: string }
+  { kind: "project" | "action" | "event" | "area" } | { kind: "member"; tag: string } | { kind: "waiting"; name: string }
 );
 
 function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset): void {
@@ -2280,11 +2279,11 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.showYears.checked = false;
   refs.setTitle("");
   resetShorthand();
-  refs.waitingFor.value = "";
+  refs.waitingFor.value = preset?.kind === "waiting" ? preset.name : "";
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
-  refs.taskState.value = preset?.kind === "action" ? "TODO" : "";
+  refs.taskState.value = preset?.kind === "waiting" ? "WAITING" : preset?.kind === "action" ? "TODO" : "";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -3194,9 +3193,8 @@ function closeSearch(): void {
 
 function clearFilters(): void {
   closeSearch();
-  if (!activeWaitingFor && activeTagFilters.size === 0 && activePriorityFilter === null && activeTaskState === null) return;
+  if (activeTagFilters.size === 0 && activePriorityFilter === null && activeTaskState === null) return;
   activeTaskState = null;
-  activeWaitingFor = null;
   activeTagFilters.clear();
   activePriorityFilter = null;
   render();
@@ -3873,7 +3871,7 @@ function render(reveal?: OrgEntry): void {
     expandedChecklists,
     unclosedLocations,
     activeTaskState,
-    activeWaitingFor, groupByWaiting,
+    groupByWaiting,
     activeTagFilters: [...activeTagFilters].sort(),
     activePriorityFilter,
     hideTags,
@@ -3955,10 +3953,9 @@ function setupNavigation(): void {
       toggleMonthAhead();
     } else if (action === "toggle-hide-deadlines") {
       toggleHideDeadlines();
-    } else if (action === "toggle-waiting-filter") {
+    } else if (action === "add-waiting-for") {
       const name = btn.dataset.name;
-      activeWaitingFor = name && name.toLowerCase() !== activeWaitingFor?.toLowerCase() ? name : null;
-      render();
+      if (name && !addPanelEl.open) openAddPanel(null, { kind: "waiting", name });
     } else if (action === "group-waiting") {
       groupByWaiting = !groupByWaiting;
       localStorage.setItem("mediant-group-waiting", String(groupByWaiting));

@@ -23,7 +23,6 @@ export interface RenderAgendaOptions {
   readonly expandedChecklists?: Set<string>;
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
-  readonly activeWaitingFor?: string | null;
   readonly groupByWaiting?: boolean;
   readonly activeTagFilters?: readonly string[];
   readonly activePriorityFilter?: "A" | "B" | "C" | null;
@@ -117,12 +116,6 @@ export function renderAgenda(
   if (!header.parentElement) container.append(header);
   renderHeader(header, week[0].date, week[week.length - 1].date, options, updateResults);
 
-  if (options.activeWaitingFor) {
-    const clear = waitingButton(options.activeWaitingFor, true);
-    clear.classList.add("waiting-filter");
-    clear.textContent += " ×";
-    container.append(clear);
-  }
   if (options.unclosedLocations?.length) {
     const warning = el("aside", "source-warning");
     warning.setAttribute("role", "status");
@@ -168,7 +161,6 @@ function renderSections(
   const hideSkipped = options.hideCompletedAndSkipped ?? false;
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);
   function matches({ entry, elapsedYears }: { entry: OrgEntry; elapsedYears?: number }) {
-    if (options.activeWaitingFor && waitingName(entry)?.toLowerCase() !== options.activeWaitingFor.toLowerCase()) return false;
     if (options.activeTaskState && effectiveState(entry) !== options.activeTaskState) return false;
     if (!words.length) return true;
     const fields = [displayTitle(entry, elapsedYears).toLowerCase()];
@@ -876,8 +868,9 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
 
 function waitingButton(name: string, prefix = false) {
   const button = el("button", "waiting-name");
-  button.dataset.action = "toggle-waiting-filter";
+  button.dataset.action = "add-waiting-for";
   button.dataset.name = name;
+  button.title = t("addLabel") + " · " + t("waitingFor") + " " + name;
   button.textContent = prefix ? t("waitingFor") + " " + name : name;
   return button;
 }

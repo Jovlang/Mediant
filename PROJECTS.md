@@ -105,7 +105,7 @@ Two projects with **0 actions** illustrate why the review reason matters.
 ** DONE Audio-synced page turns
 ```
 
-- **Foretak** appears under Waiting for in Projects and alongside ordinary waits in Agenda. Show Brønnøysundregisteret and support the same name filter and grouping as any other wait. Adding a start or deadline gives the outcome its own dated appearance. Zero actions alone gives no reason to flag this wait.
+- **Foretak** appears under Waiting for in Projects and alongside ordinary waits in Agenda. Show Brønnøysundregisteret and support the same name-based capture and grouping as any other wait. Adding a start or deadline gives the outcome its own dated appearance. Zero actions alone gives no reason to flag this wait.
 - **Partitura** remains active. Show **Review outcome** in the collapsed row and include it in **Needs attention**. Expanding the row reveals a Done section with the completed action, even when Agenda hides completed items. Offer **Add action** and **Complete project** here. Opening the row changes nothing in the document.
 
 ### Elapsed waiting time

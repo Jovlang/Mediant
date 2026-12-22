@@ -527,7 +527,7 @@ Concert :t :s 01/02/2027 :d 10/02/2027 :a 12/02/2027 19:00
 
 Use `:w` alone for **Waiting for** or follow it with a name, including spaces. Click a suggestion or use the arrow keys and Enter to insert it. The older forms `:w=Posten` and `:w="Oslo kommune"` still work. Use the quoted form if a name contains a marker such as `#42`. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting for editor to remove the property.
 
-Click a name to filter the whole agenda. Click it again or press `x` to clear the selection. In the Waiting for list, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
+Click a name in the agenda to open Write with the Waiting for status and that name already filled in. Enter a title to capture a new task. In the Waiting for list, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
 
 Ordinary text is enough. The shorthand is a convenience, not a requirement.
 
