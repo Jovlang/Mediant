@@ -19,9 +19,18 @@ describe("i18n", () => {
     expect(t("save")).toBe("Lagre");
     expect(t("delete")).toBe("Slett");
     expect(t("typeTodo")).toBe("Oppgave");
-    expect(t("summonWhen")).toBe("+ Skjer");
-    expect(t("when")).toBe("Skjer");
     expect(getLocale()).toBe("nb");
+  });
+
+  it.each([
+    ["en", "Takes place"],
+    ["nb", "Skjer"],
+    ["it", "Si svolge"],
+    ["de", "Findet statt"],
+  ] as const)("uses the same event date label on the button and field in %s", (locale, label) => {
+    setLocale(locale);
+    expect(t("summonWhen")).toBe(`+ ${label}`);
+    expect(t("when")).toBe(label);
   });
 
   it("distinguishes all three repeat rules without showing Org notation", () => {

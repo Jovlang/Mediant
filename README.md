@@ -486,7 +486,7 @@ Completing a task hides its planning dates when **Hide completed & skipped** is 
 
 Tap the pencil beside any heading in **Documents**. The agenda opens the same editor. Choose a task status to turn a note or event into a task, or choose **No status** to remove the task keyword. Changes save in place. The heading keeps its dates, checklist, properties and children. Custom task keywords declared in the file are displayed but cannot be changed in the panel.
 
-Use **+ Date and time**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Changing status leaves the recurrence rules in place.
+Use **+ Takes place**, **+ Scheduled** and **+ Deadline** independently. For example, a concert can have a performance time, a date to start rehearsing and a deadline for submitting the programme. Removing the task status leaves all three dates in the document. Changing status leaves the recurrence rules in place.
 
 Press `a` or tap **Write** to start with an empty title field. Use **+ Status** to make it a task. Open **More options** to add a description, tags, priority or a checklist. Existing fields stay visible when you collapse the options. Opening the panel from a calendar day fills in that date. You can clear it or choose another day. Click **Save** or click outside the panel to save a valid new entry. A title alone is enough.
 
