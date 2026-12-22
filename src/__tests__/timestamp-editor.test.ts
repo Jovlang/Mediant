@@ -48,7 +48,12 @@ it("edits the clicked inline timestamp, rebinds after saves and deletes only the
     const changed = initial.slice(0, offset) + initial.slice(offset).replace(stamp, "<2026-04-21 11:30 +3w -2d>");
     expect(localStorage.getItem(storage)).toBe(changed);
     expect(el<HTMLInputElement>(".edit-checkbox-text").value).toContain("<2026-04-21 11:30 +3w -2d>");
-    input("#add-title", "Revised 🐟");
+    const title = el<HTMLTextAreaElement>("textarea#add-title");
+    const enter = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+    title.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    input("#add-title", "Revised\n🐟");
+    expect(title.value).toBe("Revised 🐟");
     await vi.waitFor(() => expect(localStorage.getItem(storage)).toBe(changed.replace("TODO 🐟", "TODO Revised 🐟")));
 
     expect(document.querySelector("#edit-timestamp")).toBeNull();

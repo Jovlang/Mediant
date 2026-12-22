@@ -2706,6 +2706,10 @@ body:has(.add-panel[open]) {
 }
 
 #add-title {
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
   font-size: 1.25rem;
   font-weight: 500;
   padding: 0.7rem;

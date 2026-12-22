@@ -139,7 +139,8 @@ interface AddPanelRefs {
   captureDestination: () => Destination | undefined;
   priorityGroup: HTMLElement;
   captureError: HTMLElement;
-  titleInput: HTMLInputElement;
+  titleInput: HTMLTextAreaElement;
+  setTitle: (value: string) => void;
   area: HTMLInputElement;
   areaChoice: HTMLInputElement;
   waitingFor: HTMLInputElement;
@@ -405,23 +406,48 @@ function buildAddPanel(): void {
   }
 
   // Title
-  const titleInput = makeTextInput(t("title"), "add-title");
-  titleInput.input.placeholder = t("titlePlaceholder");
-  titleInput.input.setAttribute("aria-label", t("title"));
-  detailsSection.appendChild(titleInput.input);
+  const titleInput = document.createElement("textarea");
+  titleInput.id = "add-title";
+  titleInput.className = "add-input";
+  titleInput.rows = 1;
+  titleInput.enterKeyHint = "done";
+  titleInput.addEventListener("input", () => {
+    // Visual wrapping must never introduce a new Org line.
+    if (!titleInput.value.includes("\n")) return;
+    const { selectionStart, selectionEnd } = titleInput;
+    titleInput.value = titleInput.value.replaceAll("\n", " ");
+    titleInput.setSelectionRange(selectionStart, selectionEnd);
+  });
+  let fitTitle: (() => void) | undefined;
+  if (typeof ResizeObserver !== "undefined" && !CSS.supports("field-sizing", "content")) {
+    fitTitle = () => {
+      titleInput.style.height = "auto";
+      titleInput.style.height = (titleInput.scrollHeight + 2) + "px";
+    };
+    titleInput.addEventListener("input", fitTitle);
+    let width = 0;
+    new ResizeObserver(([entry]) => {
+      if (width === entry.contentRect.width) return;
+      width = entry.contentRect.width;
+      if (width) fitTitle?.();
+    }).observe(titleInput);
+  }
+  titleInput.placeholder = t("titlePlaceholder");
+  titleInput.setAttribute("aria-label", t("title"));
+  detailsSection.appendChild(titleInput);
   const captureError = document.createElement("div");
   captureError.className = "capture-error";
   captureError.setAttribute("role", "alert");
   detailsSection.append(captureError);
-  closeWaitingSuggestions = attachWaitingSuggestions(titleInput.input, waitingNames, () => editingLine === null);
-  titleInput.input.addEventListener("keydown", event => {
-    if (editingLine !== null || event.defaultPrevented || event.isComposing || event.key !== "Enter") return;
+  closeWaitingSuggestions = attachWaitingSuggestions(titleInput, waitingNames, () => editingLine === null);
+  titleInput.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.key !== "Enter") return;
     event.preventDefault();
-    if (!event.repeat) submitCapture();
+    if (editingLine === null && !event.repeat) submitCapture();
   });
   // Some browsers do not focus buttons when clicked.
   function transferTitle(event: Event) {
-    if (editingLine === null && event.target !== titleInput.input) commitShorthand();
+    if (editingLine === null && event.target !== titleInput) commitShorthand();
   }
   form.addEventListener("focusin", transferTitle);
   form.addEventListener("click", event => {
@@ -758,8 +784,8 @@ function buildAddPanel(): void {
     areaLayout(editingArea);
     updateOptionsSummary();
     areaOption.hidden = creatingArea || !area.value;
-    titleInput.input.placeholder = t(creatingArea ? "areaName" : "titlePlaceholder");
-    titleInput.input.setAttribute("aria-label", t(creatingArea ? "areaName" : "title"));
+    titleInput.placeholder = t(creatingArea ? "areaName" : "titlePlaceholder");
+    titleInput.setAttribute("aria-label", t(creatingArea ? "areaName" : "title"));
     if (creatingArea && destination.container.parentElement !== moreOptions) {
       moreOptions.append(destination.container);
       const defined = new Set(entries.map(e => e.areaTag));
@@ -781,8 +807,8 @@ function buildAddPanel(): void {
     syncProjectHints();
     if (editingArea) {
       detailsSection.querySelector(".add-section-label")!.textContent = t("area");
-      titleInput.input.placeholder = t("areaName");
-      titleInput.input.setAttribute("aria-label", t("areaName"));
+      titleInput.placeholder = t("areaName");
+      titleInput.setAttribute("aria-label", t("areaName"));
     } else if (project.checked) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
     schedInput.container.querySelector("label")!.textContent = t(project.checked ? "projectStart" : "scheduled");
     schedSummonBtn.textContent = project.checked ? "+ " + t("projectStart") : t("summonScheduled");
@@ -817,7 +843,7 @@ function buildAddPanel(): void {
     updateDateTimePreview(schedInput.input, schedInput.preview);
     updateDateTimePreview(deadInput.input, deadInput.preview);
   };
-  titleInput.input.addEventListener("input", () => {
+  titleInput.addEventListener("input", () => {
     if (editingLine !== null) return scheduleEditAutosave();
     captureError.textContent = "";
     previewShorthand();
@@ -1037,7 +1063,11 @@ function buildAddPanel(): void {
     populateDestinations, selectedDestination, captureDestination, destinationSnapshot,
     priorityGroup: priorityGroup.container,
     captureError,
-    titleInput: titleInput.input,
+    titleInput,
+    setTitle(value) {
+      titleInput.value = value;
+      fitTitle?.();
+    },
     area, areaChoice: areaChoice.input, waitingFor: waitingFor.input,
     taskState: taskState.select,
     when: whenInput,
@@ -2009,7 +2039,7 @@ function applyPanelEdits(): void {
     addPanelRefs!.bodyTextarea.value = after.body;
   }
   const title = visibleTitle(after);
-  if (addPanelRefs!.titleInput.value.trim() !== title) addPanelRefs!.titleInput.value = title;
+  if (addPanelRefs!.titleInput.value.trim() !== title) addPanelRefs!.setTitle(title);
   boxes.forEach((b, i) => {
     b.sourceIndex = i;
     if (after.checkboxItems[i] && b.text.trimEnd() !== after.checkboxItems[i].text) {
@@ -2145,7 +2175,7 @@ function previewShorthand() {
 
 function commitShorthand() {
   if (!shorthand?.valid) return;
-  addPanelRefs!.titleInput.value = shorthand.heading;
+  addPanelRefs!.setTitle(shorthand.heading);
   resetShorthand();
   rememberPanel();
 }
@@ -2214,7 +2244,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.projectWarning.hidden = true;
   refs.project.checked = preset?.kind === "project";
   refs.showYears.checked = false;
-  refs.titleInput.value = "";
+  refs.setTitle("");
   resetShorthand();
   refs.waitingFor.value = "";
   refs.taskState.disabled = false;
@@ -2315,7 +2345,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.projectMode.disabled = !!(entry.projectConflict || entry.projectModeConflict);
   refs.projectMode.value = entry.projectMode ?? "";
   refs.showYears.checked = !!entry.showYears;
-  refs.titleInput.value = visibleTitle(entry);
+  refs.setTitle(visibleTitle(entry));
   resetShorthand();
   refs.waitingFor.value = entry.waitingFor ?? "";
   refs.taskState.disabled = !!entry.customStatus;
@@ -2628,7 +2658,7 @@ async function toggleOccurrenceSkipped(): Promise<void> {
   if (reset && addPanelRefs) {
     const after = findEditingEntry();
     if (after) {
-      if (addPanelRefs.titleInput.value === visibleTitle(entry)) addPanelRefs.titleInput.value = visibleTitle(after);
+      if (addPanelRefs.titleInput.value === visibleTitle(entry)) addPanelRefs.setTitle(visibleTitle(after));
       for (const box of editingCheckboxItems) {
         if (box.sourceIndex === undefined) continue;
         const item = after.checkboxItems[box.sourceIndex];
@@ -2824,7 +2854,7 @@ function restoreForm(form: PanelSnapshot) {
   r.project.checked = form.isProject ?? r.project.checked;
   r.projectMode.value = form.projectMode ?? r.projectMode.value;
   r.showYears.checked = form.showYears ?? false;
-  r.titleInput.value = form.title;
+  r.setTitle(form.title);
   previewedTitle = form.title;
   r.waitingFor.value = form.waitingFor ?? "";
   // Earlier event drafts carried a hidden default TODO and mapped planning to When.
@@ -2882,7 +2912,7 @@ function openDraft(draft: Draft) {
     openAddPanel();
     panelDraft = draft;
     recovering = true;
-    addPanelRefs!.titleInput.value = draft.quick;
+    addPanelRefs!.setTitle(draft.quick);
     delete draft.quick;
     previewShorthand();
     rememberPanel(true);

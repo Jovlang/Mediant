@@ -1,7 +1,7 @@
 import { waitingCompletion, waitingExpression } from "../org/sourceEdit.ts";
 import { t } from "../i18n.ts";
 
-export function attachWaitingSuggestions(input: HTMLInputElement, names: () => string[], enabled: () => boolean = () => true) {
+export function attachWaitingSuggestions(input: HTMLTextAreaElement, names: () => string[], enabled: () => boolean = () => true) {
   const list = document.createElement("div");
   list.id = "quick-waiting-names";
   list.hidden = true;
