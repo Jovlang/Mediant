@@ -1559,7 +1559,9 @@ DEADLINE: <2026-04-21 Tue>
     document.querySelector<HTMLElement>(".tag[data-tag=jobb]")!.click();
     expect(titles()).toEqual(["Blå rapport", "Blå rapport"]);
     expect(document.querySelector("#agenda-search")).toBe(input);
-    for (const query of ["2026", "jobb", "TODO", ".*"]) {
+    search("jobb");
+    expect(titles()).toEqual(["Blå rapport", "Blå rapport", "Blå plan", "Rød rapport"]);
+    for (const query of ["2026", "TODO", ".*"]) {
       search(query);
       expect(document.querySelector("#agenda > section")).toBeNull();
       expect(document.querySelector(".search-status")?.textContent).toBe("Ingen treff");

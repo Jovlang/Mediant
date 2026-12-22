@@ -524,17 +524,20 @@ it("filters dated parallel actions by availability without duplicating rows", as
   expect(el(".project-summary-meta").textContent).toContain("2 next actions");
 });
 
-it("searches agenda titles and enclosing projects together across lists and dates", async () => {
+it("searches agenda titles, tags and enclosing projects together across lists and dates", async () => {
   const today = formatYMD(new Date());
-  await load(["* Juleferie", marker, "** TODO Pakk alt", "** WAITING Svar", "** SOMEDAY Skitur",
-    "** Reise", marker, "*** Tog til Oslo", "<" + today + " 13:02>", "*** TODO Betal",
+  await load(["#+FILETAGS: :privat:", "* Juleferie :vinter:", marker, "** TODO Pakk alt", "** WAITING Svar", "** SOMEDAY Skitur",
+    "** Reise", marker, "*** Tog til Oslo :billetter:", "<" + today + " 13:02>", "*** TODO Betal",
     "DEADLINE: <" + today + ">", "* Jobb", marker, "** TODO Tog til Bergen",
     "* Juleferie notes", "** TODO Unrelated"].join("\n"));
   const titles = () => all(".item-title-text").map(e => e.textContent).sort();
   search("jULEferie");
   expect(titles()).toEqual(["Betal", "Pakk alt", "Skitur", "Svar", "Tog til Oslo"]);
   const input = el("#agenda-search") as HTMLInputElement;
-  input.value = "tog juleferie reise";
+  input.value = "BILLETT";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(titles()).toEqual(["Tog til Oslo"]);
+  input.value = "tog juleferie reise #VINTER privat";
   input.dispatchEvent(new Event("input", { bubbles: true }));
   expect(titles()).toEqual(["Tog til Oslo"]);
   expect(el(".project-link").textContent).toBe("Reise");

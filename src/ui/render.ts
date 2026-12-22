@@ -171,13 +171,14 @@ function renderSections(
     if (options.activeWaitingFor && waitingName(entry)?.toLowerCase() !== options.activeWaitingFor.toLowerCase()) return false;
     if (options.activeTaskState && effectiveState(entry) !== options.activeTaskState) return false;
     if (!words.length) return true;
-    const titles = [displayTitle(entry, elapsedYears).toLowerCase()];
+    const fields = [displayTitle(entry, elapsedYears).toLowerCase()];
+    for (const tag of entry.effectiveTags) fields.push(`#${tag.toLowerCase()}`);
     let owner = options.projects?.membership(entry.sourceFile, entry.sourceLineNumber)?.owner;
     while (owner) {
-      titles.push(visibleTitle(owner).toLowerCase());
+      fields.push(visibleTitle(owner).toLowerCase());
       owner = options.projects?.membership(owner.sourceFile, owner.sourceLineNumber)?.owner;
     }
-    return words.every(word => titles.some(title => title.includes(word)));
+    return words.every(word => fields.some(field => field.includes(word)));
   }
   // Count each heading once across occurrences and sections, before applying tags.
   const seen = new Set<string>();

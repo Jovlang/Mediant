@@ -438,7 +438,7 @@ You can also create a project directly in Org. Each action belongs to its neares
 ** TODO Choose cabinets
 ```
 
-In Agenda, press `s` to search item titles and enclosing project names, including parent projects. For example, `Juleferie` finds the trip’s actions and events, while `Juleferie tog` narrows the results to matching train entries. The current date range and filters still apply.
+In Agenda, press `s` to search item titles, tags and enclosing project names, including parent projects. For example, `Juleferie` finds the trip’s actions and events, while `Juleferie tog` narrows the results to matching train entries. The current date range and filters still apply.
 
 Select the project name beside an agenda item to open its project. In Projects, use the chevron to expand the card and the title to edit the outcome. The **···** menu contains **Show in document** and **Complete project**.
 
@@ -551,7 +551,7 @@ Use **Occurrence controls** to move, skip or annotate individual dates without d
 
 ### Filtering
 
-Use the magnifying glass to filter the current agenda by title. Combine this with existing tag, status and priority filters.
+Use the magnifying glass to search titles, projects and tags. Both `work` and `#work` match the work tag, including inherited and file tags, even when tags are hidden. Combine this with existing tag, status and priority filters.
 
 Open **Filters** beside Search and look under **Tags** to see how many distinct headings have each tag in the current agenda. Counts reflect your search and other filters before tag selection. Select multiple tags to require all of them, or choose **Untagged** for headings without local, inherited or file tags. Press `x` to clear all filters.
 
