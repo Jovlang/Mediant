@@ -267,9 +267,11 @@ export function createProjectsView() {
       node.className = "project-row";
       node.dataset.project = key(entry);
       const summary = document.createElement("summary");
-      const title = button(name(entry), "project-title", () => controls.edit(entry));
-      title.setAttribute("aria-label", t("editProject") + " · " + name(entry));
-      const options = [button(t("showDocument"), "project-document", () => controls.document(entry))];
+      const title = label(name(entry), "project-title");
+      const options = [
+        button(t("editProject"), "project-edit-outcome", () => controls.edit(entry)),
+        button(t("showDocument"), "project-document", () => controls.document(entry)),
+      ];
       if (entry.todo) options.push(button(t(isClosedTask(entry.todo) ? "markNotDone" : "completeProject"),
         "project-complete", () => controls.toggle(entry)));
       const more = menu("···", "project-more", options);

@@ -440,7 +440,7 @@ You can also create a project directly in Org. Each action belongs to its neares
 
 In Agenda, press `s` to search item titles, tags and enclosing project names, including parent projects. For example, `Juleferie` finds the trip’s actions and events, while `Juleferie tog` narrows the results to matching train entries. The current date range and filters still apply.
 
-Select the project name beside an agenda item to open its project. In Projects, use the chevron to expand the card and the title to edit the outcome. The **···** menu contains **Show in document** and **Complete project**.
+Select the project name beside an agenda item to open its project. In Projects, click the title or chevron to expand or collapse the card. Choose **··· → Edit project** to edit the outcome. The menu also offers **Show in document** and **Complete project**.
 
 Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select the Possibilities heading to collapse or expand possibilities. Completing the last action leaves the outcome open for review. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
 

@@ -19,6 +19,11 @@ async function load(source: string) {
   click(".input-load-btn");
 }
 
+function editProject() {
+  click(".project-more");
+  click(".project-edit-outcome");
+}
+
 function search(query: string) {
   click(".search-toggle");
   const input = el("#agenda-search") as HTMLInputElement;
@@ -377,7 +382,7 @@ it("separates events from actions, hides empty sections and edits the selected t
   all(".project-event")[1].click();
   expect((el("#add-when") as HTMLInputElement).value).toContain("17:15");
   cancel();
-  click(".project-title");
+  editProject();
   expect((el("#add-title") as HTMLInputElement).value).toBe("Holiday");
 });
 
@@ -466,7 +471,7 @@ it("offers ideas after editor completion and leaves them untouched by default", 
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   try {
     click(".projects-link");
-    click(".project-title");
+    editProject();
     const state = el("#add-task-state") as HTMLSelectElement;
     state.value = "DONE";
     state.dispatchEvent(new Event("change", { bubbles: true }));
@@ -478,11 +483,25 @@ it("offers ideas after editor completion and leaves them untouched by default", 
   }
 });
 
+it("folds with the project title and edits from More without changing the fold", async () => {
+  await load(["* TODO Trip", marker].join("\n"));
+  click(".projects-link");
+  const row = el(".project-row") as HTMLDetailsElement;
+  click(".project-title");
+  expect(row.open).toBe(true);
+  expect(el(".add-panel[open]")).toBeNull();
+  click(".project-title");
+  expect(row.open).toBe(false);
+  editProject();
+  expect(row.open).toBe(false);
+  expect((el(".add-panel[open] #add-title") as HTMLInputElement).value).toBe("Trip");
+});
+
 it("shares automatic Next across filters and project groups while editing the real status", async () => {
   const source = ["* TODO Trip", "DEADLINE: <2099-12-20 Sun>", marker, "** TODO Pack", "** TODO Print", "** NEXT Call"].join("\n");
   await load(source);
   click(".projects-link");
-  click(".project-title");
+  editProject();
   field("project-mode", "sequential");
   cancel();
   await vi.waitFor(() => expect(main()).toBe(source.replace(":END:", ":PROJECT-MODE: sequential\n:END:")));
@@ -505,7 +524,7 @@ it("shares automatic Next across filters and project groups while editing the re
   expect(el(".automatic-next").hidden).toBe(false);
   cancel();
   click(".projects-link");
-  click(".project-title");
+  editProject();
   field("project-mode", "parallel");
   expect(el(".project-summary-meta").textContent).toContain("3 next actions");
   field("project-mode", "");
@@ -518,7 +537,7 @@ it("preserves unsupported execution properties on unrelated edits", async () => 
   await load(source);
   click(".projects-link");
   expect(el(".project-attention").textContent).toBe("No next action");
-  click(".project-title");
+  editProject();
   expect((el("#add-project-mode") as HTMLSelectElement).disabled).toBe(true);
   field("title", "Tour");
   await vi.waitFor(() => expect(main()).toBe(source.replace("Trip", "Tour")));
