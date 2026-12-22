@@ -953,7 +953,12 @@ function renderStateBadge(
   fallback?: string,
 ): HTMLElement {
   const state = el("span", "item-state");
-  state.textContent = effectiveState(entry) ?? fallback ?? "";
+  const status = effectiveState(entry) ?? fallback ?? "";
+  state.textContent = status === "MAYBE" ? taskStateLabel("MAYBE") : status;
+  if (status === "MAYBE") {
+    state.title = state.textContent;
+    state.setAttribute("aria-description", state.textContent);
+  }
   if (entry.todo) {
     state.classList.add("is-toggleable");
     state.dataset.action = "toggle-done";
@@ -963,8 +968,8 @@ function renderStateBadge(
     state.setAttribute("tabindex", "0");
     state.setAttribute("aria-label", isClosedTask(entry.todo) ? t("markNotDone") : t("markDone"));
   }
-  if (state.textContent) {
-    state.dataset.state = state.textContent;
+  if (status) {
+    state.dataset.state = status;
     const mark = el("span", "item-state-mark");
     mark.setAttribute("aria-hidden", "true");
     state.prepend(mark);

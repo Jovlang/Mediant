@@ -424,6 +424,27 @@ describe("Documents", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it.each([
+    ["en", "Someday/Maybe", "Commitment", "18 December 2026"],
+    ["nb", "Mulighet", "Forpliktelse", "18. desember 2026"],
+  ])("localizes all Someday/Maybe keywords in document status history in %s", async (locale, label, commitment, date) => {
+    localStorage.setItem("mediant-locale", locale);
+    const source = ["* SOMEDAY/MAYBE Travel",
+      '- State "MAYBE" from "TODO" [2026-12-18 Fri 16:24]',
+      '- State "TODO" from "SOMEDAY" [2026-12-18 Fri 16:25]',
+      '- State "SOMEDAY/MAYBE" from "TODO" [2026-12-18 Fri 16:26]',
+    ].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(el(".document-status").textContent).toBe(label);
+    expect(all(".document-planning").map(n => n.textContent)).toEqual([
+      `${commitment} → ${label} · ${date} 16:24`,
+      `${label} → ${commitment} · ${date} 16:25`,
+      `${commitment} → ${label} · ${date} 16:26`,
+    ]);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("shows the single-file basename and opens the existing event editor for an off-agenda date", async () => {
     const source = "* Conference\n<2035-12-22 Sat 12:00-13:00>\n* TODO Travel\nDEADLINE: <2035-12-21 Fri>";
     localStorage.setItem("mediant-locale", "nb");

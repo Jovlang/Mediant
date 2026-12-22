@@ -455,6 +455,21 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });
 
+  it.each([
+    ["en", "Someday/Maybe"],
+    ["nb", "Mulighet"],
+  ] as const)("localizes Someday/Maybe status marks in %s", (locale, label) => {
+    setLocale(locale);
+    const container = document.createElement("div");
+    const entry = makeEntry({ todo: "MAYBE", title: "Travel" });
+    renderAgenda(container, makeWeek([]), [], [], [{ section: "someday", entry }], new Date(2026, 3, 20));
+    const mark = container.querySelector<HTMLElement>(".someday-section .item-state")!;
+    expect(mark.textContent).toBe(label);
+    expect(mark.title).toBe(label);
+    expect(mark.getAttribute("aria-description")).toBe(label);
+    expect(mark.dataset.state).toBe("MAYBE");
+  });
+
   it("remembers all undated section folds independently in a fresh agenda", () => {
     setLocale("nb");
     let container = document.createElement("div");
