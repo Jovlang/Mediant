@@ -517,7 +517,9 @@ function buildAddPanel(): void {
   projectOptions.className = "project-relations";
   projectOptions.append(projectLabel, projectWarning, mode.container, projectPicker);
   moreOptions.insertBefore(projectOptions, optionButtons);
-  detailsSection.append(statusButton, taskState.container, waitingFor.container);
+  const detailButtons = document.createElement("div");
+  detailButtons.className = "field-summon-row detail-buttons";
+  detailsSection.append(detailButtons, taskState.container, waitingFor.container);
 
   // Active date, independent of planning and status.
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -667,7 +669,8 @@ function buildAddPanel(): void {
   checklistButton.className = "field-summon-btn summon-checklist";
   checklistButton.textContent = "+ " + t("sectionChecklist");
   checklistButton.onclick = () => addChecklistItem(checkboxSection);
-  optionButtons.append(descriptionSummonBtn, etiketterSummonBtn, prioritySummonBtn, checklistButton, locationButton);
+  detailButtons.append(statusButton, etiketterSummonBtn);
+  optionButtons.append(descriptionSummonBtn, prioritySummonBtn, checklistButton, locationButton);
   form.append(checkboxSection, destination.container, destination.dialog, moreOptions);
 
   // Reuse the live controls so dates, checklist edits and draft bindings survive
@@ -692,7 +695,7 @@ function buildAddPanel(): void {
     }
     if (enabled && !homes.size) {
       moreOptions.insertBefore(advanced, optionButtons);
-      for (const field of [statusButton, taskState.container, waitingFor.container,
+      for (const field of [detailButtons, taskState.container, waitingFor.container,
         datesSection, tagPicker.container, priorityGroup.container,
         checkboxSection]) {
         const home = document.createComment("editor field");
@@ -803,6 +806,7 @@ function buildAddPanel(): void {
     descriptionWrapper.style.display = showDescription ? "" : "none";
     descriptionSummonBtn.hidden = showDescription;
     etiketterSummonBtn.hidden = showTags;
+    detailButtons.style.display = statusButton.hidden && showTags ? "none" : "";
     prioritySummonBtn.hidden = showPriority;
     metadataSection.style.display = showDescription || showTags || showPriority ? "" : "none";
     updateDateTimePreview(whenInput.input, whenInput.preview);

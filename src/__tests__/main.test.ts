@@ -875,9 +875,10 @@ DEADLINE: <2027-01-03 sø.>
     expect(location.style.display).toBe("none");
     const more = document.querySelector<HTMLDetailsElement>(".more-options")!;
     expect(more.open).toBe(false);
-    expect(more.contains(document.querySelector(".summon-status"))).toBe(false);
+    const buttons = document.querySelectorAll(".add-section-details .detail-buttons button");
+    expect(Array.from(buttons, b => b.textContent)).toEqual(["+ Status", "+ Tags"]);
     expect(Array.from(more.querySelectorAll("button:not([hidden])"), b => b.textContent)).toEqual([
-      "+ Description", "+ Tags", "+ Priority", "+ Checklist", "+ Location",
+      "+ Description", "+ Priority", "+ Checklist", "+ Location",
     ]);
     more.open = true;
     more.querySelector<HTMLButtonElement>(".summon-location")!.click();

@@ -1589,13 +1589,14 @@ body:has(.add-panel[open]) {
   gap: .6rem;
 }
 
+.detail-buttons,
 .add-section-dates > .field-summon-row {
   gap: .25rem .9rem;
 }
 
 .add-section-dates .field-summon-btn,
 .project-relations .summon-project,
-.add-form .summon-status,
+.detail-buttons .field-summon-btn,
 .add-form .area-location {
   padding-inline: .15rem;
   min-height: 1.9rem;
@@ -2708,10 +2709,6 @@ body:has(.add-panel[open]) {
   font-size: 1.25rem;
   font-weight: 500;
   padding: 0.7rem;
-}
-
-.summon-status {
-  align-self: flex-start;
 }
 
 .add-panel.is-recovering.is-editing .summon-location {
