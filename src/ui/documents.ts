@@ -1,6 +1,6 @@
 import { attachDocumentSearch } from "./documentSearch.ts";
 import { formatDayMonth } from "../dateLabels.ts";
-import { priorityMarks } from "./render.ts";
+import { prependPriority } from "./render.ts";
 import { closingEndpoint, readTimestamp, toDate, type OrgTimestamp } from "../org/timestamp.ts";
 import { repeatLabel, t, taskStateLabel } from "../i18n.ts";
 import { description, slice, type Heading, type OrgDocument } from "../org/document.ts";
@@ -202,13 +202,7 @@ export function createDocumentReader() {
         section.className = "document-section";
         const node = fold(JSON.stringify([file, index]), entry.title || "…", true);
         const summary = node.querySelector("summary")!;
-        if (entry.priority) {
-          const priority = document.createElement("span");
-          priority.className = "item-priority priority-" + entry.priority;
-          priority.title = t("priority") + " " + entry.priority;
-          priority.textContent = priorityMarks(entry.priority);
-          summary.prepend(priority, " ");
-        }
+        prependPriority(summary, entry.priority);
         if (h.status) {
           const status = document.createElement("span");
           status.className = "document-status";

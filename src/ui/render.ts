@@ -1157,6 +1157,14 @@ function renderTag(
   return span;
 }
 
+export function prependPriority(node: HTMLElement, priority: OrgEntry["priority"]) {
+  if (!priority) return;
+  const badge = el("span", `item-priority priority-${priority}`);
+  badge.title = t("priority") + " " + priority;
+  badge.textContent = priorityMarks(priority);
+  node.prepend(badge, " ");
+}
+
 function renderPriorityBadge(
   priority: "A" | "B" | "C",
   options: { selected?: boolean } = {},

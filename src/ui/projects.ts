@@ -4,7 +4,7 @@ import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
-import { createSearchToggle } from "./render.ts";
+import { createSearchToggle, prependPriority } from "./render.ts";
 
 const groups: readonly [ProjectState, MessageKey][] = [
   ["active", "projectActive"], ["upcoming", "projectUpcoming"], ["waiting", "taskStateWaiting"],
@@ -19,19 +19,27 @@ export interface Controls {
   document(entry: OrgEntry): void;
 }
 
-export function button(label: string, className: string, click: (() => void) | null) {
+function setLabel(node: HTMLElement, value: string | OrgEntry) {
+  if (typeof value === "string") node.textContent = value;
+  else {
+    node.textContent = name(value);
+    prependPriority(node, value.priority);
+  }
+}
+
+export function button(label: string | OrgEntry, className: string, click: (() => void) | null) {
   const node = document.createElement("button");
   node.type = "button";
   node.className = className;
-  node.textContent = label;
+  setLabel(node, label);
   node.onclick = click;
   return node;
 }
 
-export function label(text: string, className: string) {
+export function label(text: string | OrgEntry, className: string) {
   const node = document.createElement("span");
   node.className = className;
-  node.textContent = text;
+  setLabel(node, text);
   return node;
 }
 
@@ -167,7 +175,7 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
   const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
-  details.append(button(name(entry), "project-edit", () => controls.edit(entry)));
+  details.append(button(entry, "project-edit", () => controls.edit(entry)));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
   row.append(toggle, details);
   return row;
@@ -177,7 +185,7 @@ export function eventRow(event: ProjectEvent, controls: Controls) {
   const row = button("", "project-event", () => controls.edit(event.entry, event));
   const icon = label("", "project-calendar");
   icon.setAttribute("aria-hidden", "true");
-  const details = label(name(event.entry), "project-event-title");
+  const details = label(event.entry, "project-event-title");
   const day = DAY_NAMES[event.date.getDay()] + " " + dateLabel(event.date);
   details.append(label([day, event.startTime].filter(Boolean).join(" · "), "project-meta"));
   row.append(icon, details);
@@ -268,7 +276,7 @@ export function createProjectsView() {
       node.className = "project-row";
       node.dataset.project = key(entry);
       const summary = document.createElement("summary");
-      const title = label(name(entry), "project-title");
+      const title = label(entry, "project-title");
       const options = [
         button(t("editProject"), "project-edit-outcome", () => controls.edit(entry)),
         button(t("showDocument"), "project-document", () => controls.document(entry)),
@@ -338,7 +346,7 @@ export function createProjectsView() {
       }
       if (p.subprojects.length) {
         const group = section(t("subprojects"));
-        for (const child of p.subprojects) group.append(button(name(child), "project-link", () => update(child)));
+        for (const child of p.subprojects) group.append(button(child, "project-link", () => update(child)));
       }
       content.append(...history);
       content.append(menu("＋ " + t("projectAdd"), "project-add", [

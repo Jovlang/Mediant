@@ -2706,7 +2706,8 @@ body:has(.add-panel[open]) {
 .document-prose label, .document-prose input { cursor: pointer; }
 .document-prose input { margin: 0; vertical-align: middle; width: .9em; height: .9em; }
 .document-prose label:has(input:checked) { color: var(--text-done); }
-.documents .item-priority { cursor: inherit; pointer-events: none; }
+.documents .item-priority,
+.projects .item-priority { cursor: inherit; pointer-events: none; }
 .document-literal {
   padding: .7rem;
   overflow-x: auto;

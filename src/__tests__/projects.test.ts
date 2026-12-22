@@ -658,6 +658,18 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("shows agenda priority marks on titles in Projects and Areas without adding filter controls", async () => {
+  await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:",
+    "* TODO [#A] Exhibit :art:", marker, "** NEXT [#B] Paint", "** [#C] Opening", "<2099-01-01>"].join("\n"));
+  for (const [link, project] of [[".projects-link", ".project-title"], [".areas-link", ".project-link"]]) {
+    click(link);
+    expect(el(project + " .priority-A").textContent).toBe("!!!");
+    expect(el(".project-edit .priority-B").textContent).toBe("!!");
+    expect(el(".project-event-title .priority-C").textContent).toBe("!");
+    expect(el(".item-priority[data-action]")).toBeNull();
+  }
+});
+
 it("keeps Someday/Maybe open in Areas across consecutive completions", async () => {
   await load(["* Art :art:", ":PROPERTIES:", ":AREA: art", ":END:",
     "** MAYBE Sketch", "** SOMEDAY Paint", "** SOMEDAY/MAYBE Draw"].join("\n"));

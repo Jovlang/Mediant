@@ -66,7 +66,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       button(t("removeArea"), "area-remove", () => actions.remove(entry)),
     ]);
     more.firstElementChild!.setAttribute("aria-label", t("moreOptions") + " · " + name(entry));
-    summary.append(label(name(entry), "project-title"), more);
+    summary.append(label(entry, "project-title"), more);
     summary.onclick = event => {
       if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
     };
@@ -83,12 +83,12 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       group.append(heading, ...rows);
       content.append(group);
     }
-    section(t("activeProjects"), active.map(p => button(name(p.entry), "project-link", () => actions.project(p.entry))));
+    section(t("activeProjects"), active.map(p => button(p.entry, "project-link", () => actions.project(p.entry))));
     for (const key of ["NEXT", "TODO", "WAITING", "later", "MAYBE", "notes", "DONE", "CANCELLED"] as const) {
       if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls)));
       const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
-        if (key === "notes") return button(name(item), "area-note", () => controls.edit(item));
+        if (key === "notes") return button(item, "area-note", () => controls.edit(item));
         const row = actionRow(item, controls, index.effectiveState(item) !== item.todo);
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));
@@ -96,7 +96,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       }), key !== "NEXT" && key !== "TODO" && key !== "WAITING" ? key : undefined);
     }
     section(t("otherProjects"), projects.filter(p => p.state !== "active" || p.blockedBy)
-      .map(p => button(name(p.entry), "project-link", () => actions.project(p.entry))), "otherProjects");
+      .map(p => button(p.entry, "project-link", () => actions.project(p.entry))), "otherProjects");
     content.append(button("+ " + t("projectAdd"), "project-add", () => actions.add(tag)));
     card.append(summary, content);
     list.append(card);
