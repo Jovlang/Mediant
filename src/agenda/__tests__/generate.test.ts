@@ -1203,12 +1203,12 @@ it("derives Inbox membership from the root while projecting every heading indepe
     "* Plan", "SCHEDULED: <2026-04-09 Thu>", "* Due", "DEADLINE: <2026-04-10 Fri>",
     "* COMMENT Private", "** Hidden",
   ].join("\n"), "inbox.org");
-  expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([["Third", "Fourth"]]);
+  expect(collectInboxItems(entries).map(group => group.map(e => e.title))).toEqual([["Filed", "Child note"], ["Third", "Fourth"]]);
   expect(collectUndatedTasks(entries, APRIL_6).map(item => item.entry.title)).toContain("Undated");
   expect(collectDeadlines(entries, APRIL_6).map(item => item.entry.title)).toEqual(["First", "Due"]);
   expect(collectOverdueItems(entries, APRIL_6).map(item => item.entry.title)).toEqual(["Fourth"]);
   expect(generateWeek(entries, APRIL_6).flatMap(day => day.items.map(item => item.entry.title)))
     .toEqual(["Child", "First", "Event", "Plan", "Due"]);
-  expect(collectInboxItems(parseOrg("#+FILETAGS: :home:\n* Filed", "inbox.org"))).toEqual([]);
+  expect(collectInboxItems(parseOrg("#+FILETAGS: :home:\n* Filed", "inbox.org"))).toHaveLength(1);
   expect(collectInboxItems(parseOrg("* Other :inbox:", "notes.org"))).toEqual([]);
 });

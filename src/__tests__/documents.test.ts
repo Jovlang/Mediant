@@ -149,7 +149,7 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(captured + "* Journal\n"));
   });
 
-  it("keeps tagged captures in their source and area without counting them in Inbox", async () => {
+  it("keeps tagged captures in both Inbox and their area until filed", async () => {
     await loadStatic("* Music\n:PROPERTIES:\n:AREA: music\n:END:\n");
     click(".inbox-capture");
     change("title", "Concert #music");
@@ -157,8 +157,15 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toContain("* Concert :music:"));
     click(".add-panel");
     click(".inbox-link");
-    expect(el(".inbox-link").textContent).toBe("Inbox · 0");
-    expect(all(".inbox-row")).toHaveLength(0);
+    expect(el(".inbox-link").textContent).toBe("Inbox · 1");
+    expect(el(".inbox-title").textContent).toBe("Concert");
+    click(".areas-link");
+    expect(el(".area-note").textContent).toBe("Concert");
+    click(".inbox-link");
+    click(".inbox-row");
+    click(".inbox-file");
+    await vi.waitFor(() => expect(el(".inbox-link").textContent).toBe("Inbox · 0"));
+    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert :music:");
     click(".areas-link");
     expect(el(".area-note").textContent).toBe("Concert");
     click(".documents-link");
@@ -169,7 +176,7 @@ describe("Documents", () => {
     await loadStatic("* Archive\n");
     click(".inbox-capture");
     const quick = el<HTMLInputElement>("#add-title");
-    quick.value = "Concert";
+    quick.value = "Concert #music";
     quick.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await vi.waitFor(() => expect(el(".inbox-link").textContent).toBe("Inbox · 1"));
     click(".add-panel");
@@ -192,7 +199,7 @@ describe("Documents", () => {
     click(".inbox-row");
     click(".inbox-file");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-inbox.org")).toBe(""));
-    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert");
+    expect(localStorage.getItem("mediant-org-source")).toContain("* Concert :music:");
     expect(el(".inbox-link").textContent).toBe("Inbox · 0");
   });
 

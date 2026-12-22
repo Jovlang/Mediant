@@ -380,9 +380,9 @@ Scheduled dates and deadlines have independent meanings. A task can have both.
 
 Press `q` in any view, type a thought and press Enter. Mediant saves a top-level heading in `inbox.org` and leaves the field ready for another thought. Static mode keeps the same Org text in [browser storage](docs/BROWSER.md#local-storage).
 
-**Inbox** shows top-level headings in `inbox.org` that have no tags, project or area designation, task status, active timestamp, scheduled date or deadline. Each counts once and includes its children. Priority and checklists leave the heading in Inbox. Both local tags and file tags count, including `:inbox:`.
+**Inbox** shows top-level headings in `inbox.org` that have no project or area designation, task status, active timestamp, scheduled date or deadline. Each counts once and includes its children. Tags, priority and checklists leave the heading in Inbox. For example, capture `Try an Emacs backend #mediant` to keep the idea in Inbox while also showing it in the area linked to `mediant`.
 
-- Add a tag, status or date to the root and it leaves the view. Clear them all and the note returns. These edits save in place.
+- Add a status or date to the root and it leaves the view. Clear them all and the note returns. These edits save in place.
 - Every heading in the file follows the usual agenda and reminder rules. For example, a dated child can appear in the calendar while its parent remains in Inbox.
 - To organise a subtree, open **More options** → **+ Location**, choose a destination and click **Move**. The default destination is `Mediant.org` or the selected file in single-file mode. A heading filed elsewhere stays out of Inbox even if you clear its status and dates.
 - Confirming deletion in the Inbox view removes the selected heading and all its children.
