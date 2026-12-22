@@ -1028,6 +1028,23 @@ function buildAddPanel(): void {
   });
   addPanelDeleteBtnEl = deleteBtn;
 
+  const sourceBtn = document.createElement("button");
+  sourceBtn.type = "button";
+  sourceBtn.className = "add-source-btn";
+  sourceBtn.textContent = t("goToSource");
+  sourceBtn.onclick = () => {
+    if (editingLine === null || recovering) return;
+    const entry = findEditingEntry();
+    if (!entry) return;
+    closeAddPanel();
+    if (activeView === "documents") {
+      closeSearch();
+      render(entry);
+    } else {
+      navigateView("documents", entry);
+    }
+  };
+
   const btnRow = document.createElement("div");
   btnRow.className = "add-btn-row";
   const fileButton = document.createElement("button");
@@ -1064,7 +1081,7 @@ function buildAddPanel(): void {
   closeArea.className = "area-close field-summon-btn";
   closeArea.textContent = t("close");
   closeArea.onclick = cancelPanel;
-  btnRow.append(deleteBtn, closeArea, fileButton);
+  btnRow.append(deleteBtn, sourceBtn, closeArea, fileButton);
   form.appendChild(btnRow);
 
   addPanelEl.appendChild(form);

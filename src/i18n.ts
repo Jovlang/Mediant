@@ -130,6 +130,7 @@ const messages = {
     editEvent: "Edit event",
     save: "Save",
     delete: "Delete",
+    goToSource: "Go to source",
     deleteSubtree: "Tap again to delete this item and its children",
     tapAgainToDelete: "Tap again to delete",
 
@@ -417,6 +418,7 @@ const messages = {
     editEvent: "Rediger hendelse",
     save: "Lagre",
     delete: "Slett",
+    goToSource: "Gå til kilde",
     deleteSubtree: "Trykk igjen for å slette innholdet og alle underpunkter",
     tapAgainToDelete: "Trykk igjen for å slette",
 
@@ -697,6 +699,7 @@ const messages = {
     editEvent: "Modifica evento",
     save: "Salva",
     delete: "Elimina",
+    goToSource: "Vai alla fonte",
     deleteSubtree: "Tocca di nuovo per eliminare anche le sottovoci",
     tapAgainToDelete: "Tocca di nuovo per eliminare",
 
@@ -977,6 +980,7 @@ const messages = {
     editEvent: "Ereignis bearbeiten",
     save: "Speichern",
     delete: "Löschen",
+    goToSource: "Zur Quelle",
     deleteSubtree: "Erneut tippen, um den Eintrag samt Unterpunkten zu löschen",
     tapAgainToDelete: "Erneut tippen zum Löschen",
 

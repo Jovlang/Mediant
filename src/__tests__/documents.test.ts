@@ -27,6 +27,19 @@ describe("Documents", () => {
     field.dispatchEvent(new Event(id === "task-state" ? "change" : "input", { bubbles: true }));
   }
 
+  it("opens the edited source under its parent from the panel footer", async () => {
+    await loadStatic("* Parent\n** TODO Original\n");
+    click(".item-title");
+    change("title", "Updated");
+    click(".add-delete-btn + .add-source-btn");
+    expect(el(".add-panel[open]")).toBeNull();
+    expect(document.activeElement?.textContent).toContain("Updated");
+    expect(document.activeElement?.matches(".document-file[open] details[open] details[open] > summary")).toBe(true);
+    click(".document-section .document-section .document-edit");
+    click(".add-source-btn");
+    expect(document.activeElement?.textContent).toContain("Updated");
+  });
+
   it("promotes and demotes a plain heading in place, keeping all three date roles", async () => {
     const tail = ":PROPERTIES:\n:ID: keep\n:END:\n";
     const body = "Prose\n- [ ] Music\n** Child\n";

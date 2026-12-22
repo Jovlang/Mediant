@@ -458,6 +458,8 @@ A future scheduled start defers the project until that day. Waiting, Possibility
 
 ### Documents
 
+Choose **Go to source** beside **Delete** in the editor to open the heading in **Documents** with its ancestors expanded.
+
 Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
 
 In the agenda, click the completion count to collapse or expand a checklist. The count includes hidden completed items. Folds last until you reload the page.
