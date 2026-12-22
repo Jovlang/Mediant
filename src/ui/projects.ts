@@ -291,7 +291,8 @@ export function createProjectsView() {
       for (const state of TASK_STATES) {
         const actions = p.actions.filter(action => index.effectiveState(action) === state);
         if (!actions.length) continue;
-        const title = taskGroupLabel(state);
+        const title = state === "NEXT" ? t("projectNextActions")
+          : state === "TODO" ? t("projectOtherActions") : taskGroupLabel(state);
         let group: HTMLElement;
         if (state === "MAYBE" || isClosedTask(state)) {
           const list = fold(state + id, false);

@@ -341,7 +341,7 @@ it("captures a dated event under the project without turning it into an action",
   expect(el(".project-filter").classList.contains("has-attention")).toBe(false);
   click(".project-row > summary");
   expect(el(".project-event-count")).toBeNull();
-  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Next"]);
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Next actions"]);
   click(".project-add");
   click(".project-add-event");
   expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
@@ -352,7 +352,7 @@ it("captures a dated event under the project without turning it into an action",
   await vi.waitFor(() => expect(main()).toContain("** Train\n<2099-12-21 Mon 13:02>"));
   expect(el(".project-count").textContent).toBe("1 action");
   expect(el(".project-event-count").textContent).toBe("1 event");
-  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Next", "Upcoming events"]);
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Next actions", "Upcoming events"]);
 });
 
 it("groups project actions by status without reordering the source", async () => {
@@ -367,7 +367,7 @@ it("groups project actions by status without reordering the source", async () =>
   const summary = () => el(".project-summary-meta").textContent;
   expect(summary()).toContain("1 next action");
   expect(summary()).toContain("Waiting for Ada");
-  expect(headings()).toEqual(["Next", "Commitments", "Waiting"]);
+  expect(headings()).toEqual(["Next actions", "Other actions", "Waiting"]);
   expect(titles()).toEqual(["Book", "Pack", "Reply"]);
   expect(el(".project-action .project-meta").textContent).toBe("Ada");
   expect(all(".project-content > details > summary").map(e => e.textContent))
@@ -379,7 +379,7 @@ it("groups project actions by status without reordering the source", async () =>
   all(".project-action .project-edit")[1].click();
   field("task-state", "NEXT");
   cancel();
-  expect(headings()).toEqual(["Next", "Waiting"]);
+  expect(headings()).toEqual(["Next actions", "Waiting"]);
   expect(titles()).toEqual(["Pack", "Book", "Reply"]);
   expect(all(".project-content > details[open] .project-edit")).toHaveLength(2);
   click(".project-content > details > summary");
