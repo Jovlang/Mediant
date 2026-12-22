@@ -3781,7 +3781,7 @@ function openProject(entry: OrgEntry, link: HTMLButtonElement) {
   navigateView("projects", entry);
 }
 
-const foldedChecklists = new Set<string>();
+const expandedChecklists = new Set<string>();
 let editingAppearance: string | undefined;
 
 function highlightEditedTitle(): void {
@@ -3858,7 +3858,7 @@ function render(reveal?: OrgEntry): void {
   renderAgenda(container, week, deadlines, overdue, undated, today, {
     projects,
     projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
-    foldedChecklists,
+    expandedChecklists,
     unclosedLocations,
     activeTaskState,
     activeWaitingFor, groupByWaiting,

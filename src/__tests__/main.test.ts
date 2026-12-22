@@ -44,23 +44,25 @@ describe("main.ts integration", () => {
     get(".input-load-btn").click();
     const toggle = ".waiting-section .checkbox-list button";
     expect(get(toggle).textContent).toBe("1 av 2 fullført");
+    expect(get(toggle).getAttribute("aria-expanded")).toBe("false");
+    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(true);
     get(toggle).click();
     expect(document.querySelector(".add-panel[open]")).toBeNull();
-    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(true);
-    expect(get(".days-card .checkbox-list-items").hidden).toBe(false);
+    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(false);
+    expect(get(".days-card .checkbox-list-items").hidden).toBe(true);
     get(".waiting-section .undated-item").click();
     expect(get(".add-section-details .add-section-label").textContent).toBe("Rediger");
     const field = get("#add-title") as HTMLInputElement;
     field.value = "Weekly Review";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
-    expect(get(toggle).getAttribute("aria-expanded")).toBe("false");
+    expect(get(toggle).getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelectorAll(".item-title.is-editing")).toHaveLength(1);
     expect(get(".waiting-section .item-title.is-editing").textContent).toContain("Weekly Review");
     get(".add-panel").click();
     expect(document.querySelector(".item-title.is-editing")).toBeNull();
     get(toggle).click();
-    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(false);
+    expect(get(".waiting-section .checkbox-list-items").hidden).toBe(true);
   });
 
   it("keeps the concert visible after completing a quick capture with all three dates", async () => {

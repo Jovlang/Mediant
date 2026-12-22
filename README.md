@@ -462,7 +462,7 @@ Choose **Go to source** beside **Delete** in the editor to open the heading in *
 
 Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
 
-In the agenda, click the completion count to collapse or expand a checklist. The count includes hidden completed items. Folds last until you reload the page.
+Agenda checklists start collapsed. Click the completion count to expand or collapse a checklist. The count includes hidden completed items. Folds last until you reload the page.
 
 Click a checkbox or its label in **Documents** to check or uncheck an item. The change saves to the original file and appears in the agenda.
 

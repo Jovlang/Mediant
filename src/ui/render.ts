@@ -20,7 +20,7 @@ import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPOR
 export interface RenderAgendaOptions {
   readonly projects?: ProjectIndex;
   readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
-  readonly foldedChecklists?: Set<string>;
+  readonly expandedChecklists?: Set<string>;
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
   readonly activeWaitingFor?: string | null;
@@ -1053,7 +1053,7 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
   }
 
   const key = JSON.stringify([parentSourceFile, parentSourceLine, title.dataset.appearance, parent.dataset.timestamp, title.dataset.baseDate]);
-  const folded = currentRenderOptions.foldedChecklists;
+  const expandedLists = currentRenderOptions.expandedChecklists;
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.textContent = progress;
@@ -1061,17 +1061,17 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
     toggle.setAttribute("aria-expanded", String(expanded));
     rows.hidden = !expanded;
   }
-  setExpanded(!folded?.has(key));
+  setExpanded(expandedLists?.has(key) ?? false);
   toggle.addEventListener("click", () => {
-    if (rows.hidden) folded?.delete(key);
-    else folded?.add(key);
+    if (rows.hidden) expandedLists?.add(key);
+    else expandedLists?.delete(key);
     setExpanded(rows.hidden);
   });
   list.append(toggle, rows);
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "foldedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "expandedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,
