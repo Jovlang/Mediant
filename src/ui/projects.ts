@@ -190,7 +190,7 @@ function key(entry: OrgEntry) {
 
 export function createProjectsView() {
   const changedFolds = new Set<string>();
-  let projectFiles = new Map<string, string>();
+  let previousIds = new Set<string>();
   const header = document.createElement("div");
   header.className = "document-search";
   let attention = false;
@@ -213,11 +213,6 @@ export function createProjectsView() {
     changedFolds.delete("CANCELLED" + id);
   }
 
-  function invalidate(file: string) {
-    rememberFolds();
-    for (const [id, source] of projectFiles) if (source === file) forget(id);
-  }
-
   function renderProjects(container: HTMLElement, nav: HTMLElement, index: ProjectIndex,
     controls: Controls, reveal?: OrgEntry) {
     rememberFolds();
@@ -225,16 +220,17 @@ export function createProjectsView() {
     // keeping all navigation and edits addressed by the latest source line.
     const positions = new Map<string, number>();
     const foldIds = new Map<OrgEntry, string>();
-    const files = new Map<string, string>();
+    const currentIds = new Set<string>();
     for (const { entry } of index.projects) {
       const position = positions.get(entry.sourceFile) ?? 0;
       positions.set(entry.sourceFile, position + 1);
       const id = JSON.stringify([entry.sourceFile, position, entry.title]);
       foldIds.set(entry, id);
-      files.set(id, entry.sourceFile);
+      currentIds.add(id);
     }
-    for (const id of projectFiles.keys()) if (!files.has(id)) forget(id);
-    projectFiles = files;
+    // A server refresh can update actions without changing their project.
+    for (const id of previousIds) if (!currentIds.has(id)) forget(id);
+    previousIds = currentIds;
     if (!header.isConnected) container.replaceChildren(header);
     container.querySelector(".view-nav")?.remove();
     container.querySelector(".projects")?.remove();
@@ -397,7 +393,7 @@ export function createProjectsView() {
     }
     update(reveal);
   }
-  return { render: renderProjects, invalidate, rememberFolds };
+  return { render: renderProjects, rememberFolds };
 }
 
 export function offerPossibilities(project: Project, ideas: readonly OrgEntry[], move: (lines: number[]) => void) {

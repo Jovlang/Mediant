@@ -456,6 +456,38 @@ describe("main.ts server mode", () => {
     expect(writes[0]).toBe(content + "** TODO Send\n");
   });
 
+  it("keeps Someday/Maybe open when the server refreshes the project after completion", async () => {
+    let content = "* Trip\n:PROPERTIES:\n:PROJECT: t\n:END:\n** MAYBE Visit\n** MAYBE Hike";
+    let version = "1";
+    let event!: { onmessage?: (event: { data: string }) => void };
+    vi.stubGlobal("EventSource", class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { event = this; }
+    });
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        content = JSON.parse(String(init.body)).content;
+        version = "2";
+        return makePutResponse(version);
+      }
+      return makeMockResponse(200, JSON.stringify({ content, version }));
+    }));
+    await import("../main.ts");
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    await waitFor(() => !!find(".projects-link"));
+    find(".projects-link").click();
+    find(".project-row > summary").click();
+    find(".project-content details > summary").click();
+    find(".project-content details .project-toggle").click();
+    await flush();
+    expect(content).toContain("** DONE Visit");
+    content = content.replace("Hike", "Hike north");
+    version = "3";
+    event.onmessage!({ data: "refresh" });
+    await waitFor(() => find(".project-content").textContent!.includes("Hike north"));
+    expect(find(".project-row[open] details[open] .project-edit")?.textContent).toBe("Hike north");
+  });
+
   it("combines pending project actions with external changes in another file", async () => {
     const project = "* TODO Release\n:PROPERTIES:\n:PROJECT: t\n:END:\n";
     let event!: { onmessage?: (event: { data: string }) => void };

@@ -1973,7 +1973,6 @@ async function drainSourceSaves(file: string, save: SourceSave): Promise<boolean
 function invalidateSourceSave(file: string, external = true): void {
   if (documentReturn?.file === file) documentReturn = undefined;
   if (agendaReturn?.file === file) agendaReturn = undefined;
-  projectView.invalidate(file);
   const save = sourceSaves.get(file);
   const editing = editingLine !== null && editingSourceFile === file;
   if (editing) rememberPanel(true);

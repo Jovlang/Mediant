@@ -372,6 +372,20 @@ it("retains open rows across immediate review changes and restores temporarily e
   expect(el(".project-row").hasAttribute("open")).toBe(true);
 });
 
+it("keeps remaining Someday/Maybe actions open after completing one in Projects", async () => {
+  await load(["* Trip", marker, "** SOMEDAY/MAYBE Visit", "** MAYBE Hike", "** SOMEDAY Swim"].join("\n"));
+  click(".projects-link");
+  click(".project-row > summary");
+  click(".project-content > details > summary");
+  const open = ".project-row[open] .project-content > details[open]";
+  for (const title of ["Visit", "Hike"]) {
+    click(open + " .project-toggle");
+    await vi.waitFor(() => expect(main()).toContain("** DONE " + title));
+    expect(el(open + " > summary")?.textContent).toContain("Someday/Maybe");
+  }
+  expect(el(open + " .project-edit").textContent).toBe("Swim");
+});
+
 it("keeps later subprojects open when an earlier action inserts a state log", async () => {
   await load(["* TODO Kitchen", marker, "** NEXT Measure", "** TODO Wiring", marker, "*** NEXT Book"].join("\n"));
   click(".projects-link");
