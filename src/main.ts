@@ -27,7 +27,7 @@ import {
 import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
 import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { buildProjectIndex } from "./agenda/projects.ts";
-import { renderAreas } from "./ui/areas.ts";
+import { rememberAreaFolds, renderAreas } from "./ui/areas.ts";
 import { type Controls as ProjectControls, agendaProjectLink, attachPopover, createProjectsView, offerPossibilities } from "./ui/projects.ts";
 import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
@@ -3758,6 +3758,7 @@ function navigateView(view: View, reveal?: OrgEntry): void {
   if (activeView === view) return;
   const previous = activeView;
   if (previous === "projects") projectView.rememberFolds();
+  if (previous === "areas") rememberAreaFolds();
   activeView = view;
   const container = document.getElementById("agenda")!;
   container.replaceChildren();

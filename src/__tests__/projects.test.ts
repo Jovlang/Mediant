@@ -658,6 +658,23 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("keeps Someday/Maybe open in Areas across consecutive completions", async () => {
+  await load(["* Art :art:", ":PROPERTIES:", ":AREA: art", ":END:",
+    "** MAYBE Sketch", "** SOMEDAY Paint", "** SOMEDAY/MAYBE Draw"].join("\n"));
+  click(".areas-link");
+  click(".areas .project-row > summary");
+  click(".areas .project-content details > summary");
+  const open = ".areas .project-row[open] .project-content > details[open]";
+  for (const title of ["Sketch", "Paint"]) {
+    click(open + " .project-toggle");
+    await vi.waitFor(() => expect(main()).toContain("** DONE " + title));
+    expect(all(open + " > summary").map(node => node.textContent)).toEqual([
+      "Someday/Maybe · " + (title === "Sketch" ? 2 : 1),
+    ]);
+  }
+  expect(el(open + " .project-edit").textContent).toBe("Draw");
+});
+
 it("edits a note directly from its area without leaving the view", async () => {
   const area = "* Art :art:\n:PROPERTIES:\n:AREA: art\n:END:\n";
   await load(area + "** Sketchbook\n");

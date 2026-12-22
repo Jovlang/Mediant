@@ -5,6 +5,24 @@ import type { OrgEntry } from "../org/model.ts";
 import { actionRow, button, eventRow, label, menu, name, type Controls } from "./projects.ts";
 
 const expanded = new Set<string>();
+const folds = new Map<string, HTMLDetailsElement>();
+
+// A completion can replace the list before the browser dispatches toggle.
+export function rememberAreaFolds() {
+  for (const [id, node] of folds) {
+    if (node.open) expanded.add(id);
+    else expanded.delete(id);
+  }
+  folds.clear();
+}
+
+function fold(tag: string, group?: string) {
+  const id = JSON.stringify([tag, group]);
+  const node = document.createElement("details");
+  node.open = expanded.has(id);
+  folds.set(id, node);
+  return node;
+}
 
 export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[], index: ProjectIndex,
   today: Date, controls: Controls, actions: {
@@ -13,6 +31,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     declare(): void;
     remove(entry: OrgEntry): void;
   }) {
+  rememberAreaFolds();
   const { areas, conflicts } = buildAreas(entries, index, today);
   const list = document.createElement("section");
   list.className = "projects areas";
@@ -31,14 +50,8 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
   }
 
   for (const { entry, tag, groups, projects, events } of areas) {
-    const card = document.createElement("details");
+    const card = fold(tag);
     card.className = "project-row";
-    card.open = expanded.has(tag);
-    card.ontoggle = () => {
-      if (!card.isConnected) return;
-      if (card.open) expanded.add(tag);
-      else expanded.delete(tag);
-    };
     const summary = document.createElement("summary");
     const active = projects.filter(p => p.state === "active" && !p.blockedBy);
     const next = groups.get("NEXT")?.length ?? 0;
@@ -62,10 +75,10 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     const content = document.createElement("div");
     content.className = "project-content";
     if (entry.body) content.append(label(entry.body, "project-description"));
-    function section(title: string, rows: HTMLElement[], folded = false) {
+    function section(title: string, rows: HTMLElement[], foldKey?: string) {
       if (!rows.length) return;
-      const group = document.createElement(folded ? "details" : "section");
-      const heading = document.createElement(folded ? "summary" : "h3");
+      const group = foldKey ? fold(tag, foldKey) : document.createElement("section");
+      const heading = document.createElement(foldKey ? "summary" : "h3");
       heading.textContent = title + " · " + rows.length;
       group.append(heading, ...rows);
       content.append(group);
@@ -80,13 +93,14 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));
         return row;
-      }), key !== "NEXT" && key !== "TODO" && key !== "WAITING");
+      }), key !== "NEXT" && key !== "TODO" && key !== "WAITING" ? key : undefined);
     }
     section(t("otherProjects"), projects.filter(p => p.state !== "active" || p.blockedBy)
-      .map(p => button(name(p.entry), "project-link", () => actions.project(p.entry))), true);
+      .map(p => button(name(p.entry), "project-link", () => actions.project(p.entry))), "otherProjects");
     content.append(button("+ " + t("projectAdd"), "project-add", () => actions.add(tag)));
     card.append(summary, content);
     list.append(card);
   }
+  for (const id of expanded) if (!folds.has(id)) expanded.delete(id);
   container.replaceChildren(list);
 }
