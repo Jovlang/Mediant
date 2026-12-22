@@ -391,7 +391,7 @@ Mediant moves the entire subtree, including drawers, prose, descriptions, dates 
 
 ### Areas
 
-Open **Areas** with **4**. Select **New area**, enter a name and save. Mediant suggests a lowercase tag from the name, joining words with underscores. Use **More options** to choose a different tag or filing location. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
+Open **Areas** with **3**. Select **New area**, enter a name and save. Mediant suggests a lowercase tag from the name, joining words with underscores. Use **More options** to choose a different tag or filing location. The new heading goes in the default filing document unless you choose another location. Existing entries stay where they are.
 
 ```org
 * Mediant :mediant:
@@ -405,13 +405,13 @@ My personal planning system.
 
 The property creates the card. The ordinary tag on the heading lets children inherit membership. You can omit that tag and still have a permanent card. Entries anywhere in the loaded files can belong to several areas through local, inherited or file tags.
 
-Expand a card to see projects, actions, waits, upcoming events, possibilities, notes and history. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
+Expand a card to see projects, actions, waits, upcoming events, possibilities, notes and history. Select a note to edit it directly in Areas. **+ Add** opens Write with the tag selected. Project rules still determine automatic Next and suspension. Future and suspended actions appear separately. An empty area needs no review.
 
 Use the **···** menu to edit the name or description, show the heading in Documents or remove the area. The area editor shows the name, linked tag, description and location. Expand **More options** to edit task status, project settings, dates, local tags, priority or a checklist. Removing an area keeps the heading, tags and members. If multiple headings declare the same tag, Areas lists the conflicts and withholds that card until only one declaration remains.
 
 ### Projects
 
-Open **Projects** with **3**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. Possibilities appear separately. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
+Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. Possibilities appear separately. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
 
 New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
 

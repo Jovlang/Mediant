@@ -3077,6 +3077,7 @@ body:has(.add-panel[open]) {
 .add-panel.new-area .add-section-details > :not(.add-section-title, #add-title, .capture-error) {
   display: none !important;
 }
+.areas .area-note { display: block; color: var(--text); }
 .areas .project-link { display: block; font-size: .85rem; }
 
 .add-panel:not(.new-area) .area-close { display: none; }

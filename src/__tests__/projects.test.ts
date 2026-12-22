@@ -584,6 +584,18 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("edits a note directly from its area without leaving the view", async () => {
+  const area = "* Art :art:\n:PROPERTIES:\n:AREA: art\n:END:\n";
+  await load(area + "** Sketchbook\n");
+  click(".areas-link");
+  click(".areas .project-row > summary");
+  click(".areas .area-note");
+  expect((el(".add-panel[open] #add-title") as HTMLInputElement).value).toBe("Sketchbook");
+  field("title", "Studies");
+  await vi.waitFor(() => expect(main()).toBe(area + "** Studies\n"));
+  expect(el(".areas .area-note").textContent).toBe("Studies");
+});
+
 it("shows empty areas without review and exposes every conflicting declaration", async () => {
   const area = ":PROPERTIES:\n:AREA: art\n:END:";
   localStorage.setItem("mediant-inbox.org", "* Other\n" + area);

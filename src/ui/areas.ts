@@ -75,7 +75,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls)));
       const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
-        if (key === "notes") return button(name(item), "project-link", () => controls.document(item));
+        if (key === "notes") return button(name(item), "area-note", () => controls.edit(item));
         const row = actionRow(item, controls, index.effectiveState(item) !== item.todo);
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));
