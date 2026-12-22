@@ -100,6 +100,7 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
     if (children.some(c => c.state === "active" || c.state === "waiting" || c.state === "upcoming")) return "subprojects";
     // Custom workflows give no evidence that the child's outcome was achieved.
     if (somedayCount || children.some(c => c.state === "someday" || c.state === "custom")) return "no-next";
+    if (project.events.length) return "events";
     return project.actions.length || children.length ? "review-outcome" : "empty";
   }
 
@@ -149,7 +150,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     } else if (entry.todo) parent?.actions.push(entry);
 
     // An event belongs to the nearest outcome, including its own heading.
-    // Only explicit task states participate in action counts and review.
+    // Only explicit task states participate in action counts.
     const outcome = stack.at(-1);
     if (!outcome || entry.todo === "CANCELLED") continue;
     for (const event of upcomingEvents(entry, referenceDate)) outcome.events.push(event);

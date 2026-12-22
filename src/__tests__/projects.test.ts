@@ -372,9 +372,9 @@ it("keeps later subprojects open when an earlier action inserts a state log", as
 it("separates events from actions, hides empty sections and edits the selected timestamp", async () => {
   await load(["* TODO Holiday", marker, "** Train", "<2099-12-21 Mon 13:02>", "<2099-12-22 Tue 17:15>"].join("\n"));
   click(".projects-link");
-  expect(el(".project-filter").classList.contains("has-attention")).toBe(true);
-  expect(el(".project-count").textContent).toBe("0 actions");
-  expect(el(".project-event-count").textContent).toBe("2 events");
+  expect(el(".project-filter").classList.contains("has-attention")).toBe(false);
+  expect(el(".project-count")).toBeNull();
+  expect(el(".project-summary-meta").textContent).toBe("2 events");
   click(".project-row > summary");
   expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Upcoming events"]);
   expect(el(".project-event").textContent).toContain("13:02");

@@ -62,6 +62,7 @@ function reason(p: Project) {
     case "next": return p.nextCount === 1 ? t("oneNextAction") : t("nextActionCount", { n: p.nextCount });
     case "no-next": return t("noNext");
     case "empty": return t("noActions");
+    case "events": return undefined; // The summary already shows the event count.
     case "review-outcome": return t("reviewOutcome");
     case "subprojects": return t("subprojects") + " · " + p.subprojects.length;
     case "scheduled": {
@@ -76,8 +77,13 @@ function possibilities(n: number) {
   return n === 1 ? t("onePossibility") : t("possibilityCount", { n });
 }
 
+function eventCount(p: Project) {
+  return p.events.length === 1 ? t("oneEvent") : t("eventCount", { n: p.events.length });
+}
+
 function count(p: Project) {
   const n = p.openCount;
+  if (!n && p.events.length) return p.somedayCount ? possibilities(p.somedayCount) : "";
   const actions = n === 1 ? t("oneAction") : t("actionCount", { n });
   if (!p.somedayCount) return actions;
   return actions + " · " + possibilities(p.somedayCount);
@@ -88,9 +94,10 @@ export function agendaProjectLink(index: ProjectIndex, entry: OrgEntry, title: H
   const project = entry.isProject ? entry : index.membership(entry.sourceFile, entry.sourceLineNumber)?.owner;
   if (!project) return;
   const summary = index.project(project.sourceFile, project.sourceLineNumber)!;
-  const link = button(entry.isProject ? count(summary) : name(project), "project-link", () => open(project, link));
+  const counts = count(summary) || eventCount(summary);
+  const link = button(entry.isProject ? counts : name(project), "project-link", () => open(project, link));
   link.dataset.origin = JSON.stringify([entry.sourceFile, entry.sourceLineNumber, title.dataset.appearance, title.dataset.baseDate]);
-  link.setAttribute("aria-label", [t("projects"), name(project), count(summary)].join(" · "));
+  link.setAttribute("aria-label", [t("projects"), name(project), counts].join(" · "));
   return link;
 }
 
@@ -277,9 +284,9 @@ export function createProjectsView() {
       const more = menu("···", "project-more", options);
       more.firstElementChild!.setAttribute("aria-label", t("moreOptions") + " · " + name(entry));
       const meta = label("", "project-summary-meta");
-      meta.append(label(count(p), "project-count"));
-      if (p.events.length) meta.append(label(p.events.length === 1 ? t("oneEvent") :
-        t("eventCount", { n: p.events.length }), "project-event-count"));
+      const counts = count(p);
+      if (counts) meta.append(label(counts, "project-count"));
+      if (p.events.length) meta.append(label(eventCount(p), "project-event-count"));
       const status = reason(p);
       if (status) meta.append(label(status, p.review?.needsAttention ? "project-attention" : "project-meta"));
       summary.append(title, more, meta);

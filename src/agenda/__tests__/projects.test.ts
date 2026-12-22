@@ -136,15 +136,24 @@ describe("weekly review", () => {
 });
 
 describe("upcoming project events", () => {
-  it("keeps events independent of review and assigns each date to its nearest project", () => {
+  it("assigns events to the nearest project and defers empty project review", () => {
     const result = index([root, "** Notes", "*** Train", "<2027-01-13 Wed 13:02>",
       "** Past", "<2027-01-11 Mon>", "** CANCELLED Cancelled", "<2027-01-14 Thu>",
       "** Child", marker, "*** Return", "<2027-05-01 Sat>", "* Outside", "<2027-01-14 Thu>"].join("\n"));
     const [parent, child] = result.projects;
     expect(parent.events.map(e => e.entry.title)).toEqual(["Train"]);
     expect(child.events.map(e => e.entry.title)).toEqual(["Return"]);
-    expect(child).toMatchObject({ openCount: 0, nextCount: 0, review: { reason: "empty", needsAttention: true } });
+    expect(child).toMatchObject({ openCount: 0, nextCount: 0, review: { reason: "events", needsAttention: false } });
     expect(parent.openCount).toBe(0);
+  });
+
+  it("defers outcome review only while an upcoming event remains", () => {
+    const source = [root, "** DONE Book", "** Train"].join("\n");
+    const upcoming = index(source + "\n<2027-01-13 Wed>");
+    expect(upcoming.needsAttention).toHaveLength(0);
+    expect(upcoming.projects[0].review?.reason).toBe("events");
+    expect(index(source + "\n<2027-01-11 Mon>").needsAttention[0].review?.reason).toBe("review-outcome");
+    expect(index(source + "\n<2027-01-13 Wed>\n** TODO Pack").needsAttention[0].review?.reason).toBe("no-next");
   });
 
   it("orders effective starts and keeps the original slot for edits within the 30-day window", () => {
@@ -158,7 +167,7 @@ describe("upcoming project events", () => {
     ]);
     expect(project.events[1].date.getDate()).toBe(13);
     expect(project.openCount).toBe(0);
-    expect(project.review?.needsAttention).toBe(true);
+    expect(project.review?.needsAttention).toBe(false);
   });
 });
 
