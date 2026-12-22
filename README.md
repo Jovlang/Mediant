@@ -219,7 +219,7 @@ Mediant is an orientation tool first. Open it to see what needs attention, what 
 - **Deadlines** — things that exert pressure
 - **Calendar** — things that have a place in time
 - **Tasks** — undated work you have committed to
-- **Waiting** — things that depend on something else
+- **Waiting for** — things that depend on something else
 - **Someday/Maybe** — ideas you have set aside
 
 A single, curated view brings these different kinds of information together, using placement, typography and colour to communicate relevance rather than requiring you to navigate between separate lists.
@@ -454,13 +454,13 @@ During review, look at the reason beside the count. Two projects with zero actio
 
 | Project | What you see | What to do |
 |---|---|---|
-| Waiting for a response, with no actions | Waiting and the contact name, if recorded | Follow up from Waiting when appropriate. |
+| Waiting for a response, with no actions | Waiting for and the contact name, if recorded | Follow up from the Waiting for list when appropriate. |
 | Active, with no recorded work | No actions | Define a first action. |
 | Active, with only closed work | Review outcome | Complete the project or add the next step. |
 
 **No next action** means there is work to consider. In Explicit mode, an outstanding Commitment alongside a wait still warrants review. Select **Next** in the action editor when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
 
-A future scheduled start defers the project until that day. **Waiting**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
+A future scheduled start defers the project until that day. **Waiting for**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 
 ### Documents
 
@@ -478,7 +478,7 @@ Tap a filename or heading to fold or unfold it. The page remembers folds while y
 
 ### Dates and task lists
 
-Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Commitment** and **Waiting** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting** task stays in the Waiting list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Someday/Maybe** task also returns to its list after its planning dates pass.
+Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Commitment** and **Waiting for** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting for** task stays in the Waiting for list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Someday/Maybe** task also returns to its list after its planning dates pass.
 
 Completing a task hides its planning dates when **Hide completed & skipped** is on. Its events remain visible. For example, finishing the preparations for a concert leaves the performance on the calendar. **Cancelled** applies to the whole heading, including its events.
 
@@ -525,9 +525,9 @@ Send report ! :s mon :d fri #work
 Concert :t :s 01/02/2027 :d 10/02/2027 :a 12/02/2027 19:00
 ```
 
-Use `:w` alone for Waiting or follow it with a name, including spaces. Click a suggestion or use the arrow keys and Enter to insert it. The older forms `:w=Posten` and `:w="Oslo kommune"` still work. Use the quoted form if a name contains a marker such as `#42`. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting editor to remove the property.
+Use `:w` alone for **Waiting for** or follow it with a name, including spaces. Click a suggestion or use the arrow keys and Enter to insert it. The older forms `:w=Posten` and `:w="Oslo kommune"` still work. Use the quoted form if a name contains a marker such as `#42`. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting for editor to remove the property.
 
-Click a name to filter the whole agenda. Click it again or press `x` to clear the selection. In Waiting, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
+Click a name to filter the whole agenda. Click it again or press `x` to clear the selection. In the Waiting for list, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
 
 Ordinary text is enough. The shorthand is a convenience, not a requirement.
 

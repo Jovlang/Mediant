@@ -7,6 +7,7 @@ export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "nb", "it", "de"] as 
 
 const LOCALE_STORAGE_KEY = "mediant-locale";
 const SOMEDAY_MAYBE = "Someday/Maybe";
+const WAITING_FOR = "Waiting for";
 
 const messages = {
   en: {
@@ -287,11 +288,11 @@ const messages = {
     taskStateOpen: "Commitment",
     taskStateNext: "Next",
     taskNextMeta: "next",
-    taskStateWaiting: "Waiting",
+    taskStateWaiting: WAITING_FOR,
     taskStateDone: "Done",
     taskStateCancelled: "Cancelled",
-    taskWaitingMeta: "waiting",
-    waitingFor: "Waiting for",
+    taskWaitingMeta: WAITING_FOR.toLowerCase(),
+    waitingFor: WAITING_FOR,
     groupWaiting: "Group by name",
     waitingUnknown: "Unspecified",
     taskSomedayMeta: SOMEDAY_MAYBE,

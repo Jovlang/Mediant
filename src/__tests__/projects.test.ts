@@ -432,7 +432,7 @@ it("groups project actions by status without reordering the source", async () =>
   const summary = () => el(".project-summary-meta").textContent;
   expect(summary()).toContain("1 next action");
   expect(summary()).toContain("Waiting for Ada");
-  expect(headings()).toEqual(["Next actions", "Other actions", "Waiting"]);
+  expect(headings()).toEqual(["Next actions", "Other actions", "Waiting for"]);
   expect(titles()).toEqual(["Book", "Pack", "Reply"]);
   expect(el(".project-action .project-meta").textContent).toBe("Ada");
   expect(all(".project-content > details > summary").map(e => e.textContent))
@@ -444,7 +444,7 @@ it("groups project actions by status without reordering the source", async () =>
   all(".project-action .project-edit")[1].click();
   field("task-state", "NEXT");
   cancel();
-  expect(headings()).toEqual(["Next actions", "Waiting"]);
+  expect(headings()).toEqual(["Next actions", "Waiting for"]);
   expect(titles()).toEqual(["Pack", "Book", "Reply"]);
   expect(all(".project-content > details[open] .project-edit")).toHaveLength(2);
   click(".project-content > details > summary");

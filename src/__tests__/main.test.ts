@@ -1653,18 +1653,21 @@ DEADLINE: <2026-04-21 Tue>
     const visibleTitles = () => [...document.querySelectorAll(".item-title-text")].map(el => el.textContent);
     const deadline = document.querySelector<HTMLElement>(".deadline-item .item-title")!;
     expect(deadline.textContent).toBe("Permit");
-    expect(deadline.closest(".deadline-item")?.querySelector(".item-meta-text")?.textContent).toBe("waiting");
+    expect(deadline.closest(".deadline-item")?.querySelector(".item-meta-text")?.textContent).toBe("waiting for");
 
     document.querySelector<HTMLElement>(".deadline-item .tag[data-tag='work']")!.click();
     const filter = document.querySelector<HTMLSelectElement>("#agenda-task-state")!;
     filter.value = "WAITING";
+    expect(filter.selectedOptions[0].textContent).toBe("Waiting for");
     filter.dispatchEvent(new Event("change", { bubbles: true }));
     expect(visibleTitles()).toEqual(["Permit", "Permit"]);
     expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Permit");
+    expect(document.querySelector(".waiting-section .day-header")?.textContent).toBe("Waiting for");
 
     document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
     const editor = document.querySelector<HTMLSelectElement>("#add-task-state")!;
     expect(editor.value).toBe("WAITING");
+    expect(editor.selectedOptions[0].textContent).toBe("Waiting for");
     editor.value = "MAYBE";
     editor.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();

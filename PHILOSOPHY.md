@@ -28,7 +28,7 @@ Mediant should not reward task counts, streaks or arbitrary daily targets. Once 
 
 A good day may involve completing fifteen tasks, one task or none. It may involve deciding that several commitments are no longer worth keeping. The application is not in a position to judge.
 
-**Someday/Maybe** gives you a place to keep an interesting idea without making a commitment. The Org keywords `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` express that same choice. **Waiting** records matters that depend on something outside your immediate control. A long wait need not feel like a personal failure.
+**Someday/Maybe** gives you a place to keep an interesting idea without making a commitment. The Org keywords `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` express that same choice. **Waiting for** records matters that depend on something outside your immediate control. A long wait need not feel like a personal failure.
 
 Even accurate information has an attentional cost. Show counts, indicators and other metadata when they help the user make a decision, not merely because they are available.
 
@@ -36,7 +36,7 @@ Even accurate information has an attentional cost. Show counts, indicators and o
 
 There is a difference between an application that can accommodate a GTD workflow and one that understands its underlying semantics.
 
-A GTD-compatible task manager may use tags to represent Waiting and Someday/Maybe, require custom filtered lists to separate them from active commitments, and leave the user responsible for keeping those tags mutually exclusive. If the model provides only one date field, the user must choose whether it represents a scheduled date or a deadline; both cannot be represented independently as structured data. Such conventions can work, but their meaning is maintained by the user rather than understood by the software.
+A GTD-compatible task manager may use tags to represent Waiting for and Someday/Maybe, require custom filtered lists to separate them from active commitments, and leave the user responsible for keeping those tags mutually exclusive. If the model provides only one date field, the user must choose whether it represents a scheduled date or a deadline; both cannot be represented independently as structured data. Such conventions can work, but their meaning is maintained by the user rather than understood by the software.
 
 Mediant makes these distinctions part of its data model. Task states express different kinds of commitment, while tags describe contexts. A scheduled date indicates when something is intended to happen; a deadline indicates when it must be done. Both are independent of task state, and an event need not be a task at all. The agenda draws on these semantics to organise information without requiring the user to construct and maintain a separate workflow.
 

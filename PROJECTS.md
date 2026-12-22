@@ -59,14 +59,14 @@ Write new projects as `TODO` with a local property in a closed PROPERTIES drawer
 |---|---|---|
 | `TODO` | Active | Default for new projects |
 | `NEXT` | Active | Preserve the keyword. The outcome does not count as its own next action |
-| `WAITING` | Waiting | Show the existing waiting-for name and include the outcome once in Waiting |
+| `WAITING` | Waiting for | Show the existing waiting-for name and include the outcome once in Waiting for |
 | `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE` | Someday/Maybe | Include the outcome under the usual Someday/Maybe list rules |
 | `DONE` | Completed | Close the outcome explicitly |
 | `CANCELLED` | Cancelled | Retain the outline and allow reopening |
 | No keyword | Active | Accept a property-only heading. Offer a status without rewriting on read |
 | File-defined keyword | Separate status label | Preserve the keyword and show the project for manual review. Infer no custom workflow |
 
-A future outstanding SCHEDULED date defers an active project until that local calendar day. Show **Starts [date]** and group it under Upcoming. When several outstanding starts exist on a heading, use the earliest effective local date. A deadline alone never defers availability. A past start follows the existing overdue rules. Waiting, Someday/Maybe and closed states take precedence over Upcoming. Use the current day even when viewing a different agenda range.
+A future outstanding SCHEDULED date defers an active project until that local calendar day. Show **Starts [date]** and group it under Upcoming. When several outstanding starts exist on a heading, use the earliest effective local date. A deadline alone never defers availability. A past start follows the existing overdue rules. Waiting for, Someday/Maybe and closed states take precedence over Upcoming. Use the current day even when viewing a different agenda range.
 
 - Completing or reopening the outcome uses existing task completion semantics, including advancing a repeating plan and reopening as TODO. A direct status edit changes only the keyword. Never reset children for a new cycle.
 - Show the number of outstanding actions and open subprojects before closing an outcome with remaining work. Allow the user to proceed. Preserve every descendant's keyword, date and text. Reopening restores eligibility from the current outline.
@@ -79,8 +79,8 @@ Build the project index from all visible parsed entries before filtering, date e
 
 - Each project appears once in the overview. Show its parent path for context. In detail link to immediate subprojects separately. Count a child's actions only in that child. An ordinary task can itself have task descendants. Each counts independently.
 - Keep notes, checklists and statusless events accessible as supporting material. Only non-project headings with recognised task keywords count as actions. A checkbox never supplies a next action.
-- Apart from Waiting, an action is available for ordinary undated lists only when all enclosing projects are active and started. Apply existing list rules after that check. Keep suspended work visible inside Projects and Documents. Show the enclosing reason on affected subprojects and omit them from active review. Treat unknown custom states conservatively by leaving descendant availability unchanged.
-- Keep project outcomes out of the general Tasks groups, including NEXT and TODO. Preserve the dedicated Waiting and Someday/Maybe appearances described above for eligible outcomes. Show every WAITING heading once in Waiting, even under a suspended project. Keep the ancestor check for Someday/Maybe.
+- Apart from Waiting for items, an action is available for ordinary undated lists only when all enclosing projects are active and started. Apply existing list rules after that check. Keep suspended work visible inside Projects and Documents. Show the enclosing reason on affected subprojects and omit them from active review. Treat unknown custom states conservatively by leaving descendant availability unchanged.
+- Keep project outcomes out of the general Tasks groups, including NEXT and TODO. Preserve the dedicated Waiting for and Someday/Maybe appearances described above for eligible outcomes. Show every WAITING heading once in Waiting for, even under a suspended project. Keep the ancestor check for Someday/Maybe.
 - Continue projecting each descendant's calendar events, planning dates, overdue items, deadlines and reminders independently, even under a closed project. Show project context so users can resolve remaining commitments. Never silence a reminder through an agenda filter.
 - Exclude a designated level-one project in inbox.org from Inbox and its count. Preserve the complete subtree of an otherwise eligible Inbox root, including any nested project.
 - Tags, priority and waiting names follow existing rules. Only tags already inherited through Org flow down the outline.
@@ -105,14 +105,14 @@ Two projects with **0 actions** illustrate why the review reason matters.
 ** DONE Audio-synced page turns
 ```
 
-- **Foretak** appears under Waiting in Projects and alongside ordinary waits in Agenda. Show Brønnøysundregisteret and support the same name filter and grouping as any other wait. Adding a start or deadline gives the outcome its own dated appearance. Zero actions alone gives no reason to flag this wait.
+- **Foretak** appears under Waiting for in Projects and alongside ordinary waits in Agenda. Show Brønnøysundregisteret and support the same name filter and grouping as any other wait. Adding a start or deadline gives the outcome its own dated appearance. Zero actions alone gives no reason to flag this wait.
 - **Partitura** remains active. Show **Review outcome** in the collapsed row and include it in **Needs attention**. Expanding the row reveals a Done section with the completed action, even when Agenda hides completed items. Offer **Add action** and **Complete project** here. Opening the row changes nothing in the document.
 
 ### Elapsed waiting time
 
 The example records who owes a response. It contains no evidence of when the wait began. Leave the duration blank in that case. Never infer it from a scheduled date, deadline, file modification time or first browser visit.
 
-Consider an optional local `:WAITING_SINCE: YYYY-MM-DD` for both actions and projects in a separate persistence decision. With a known start yesterday, show one day using local calendar days. Before enabling writes, specify how entering, leaving and re-entering Waiting affects the date, including changes made in Emacs. Phase 1 introduces only PROJECT.
+Consider an optional local `:WAITING_SINCE: YYYY-MM-DD` for both actions and projects in a separate persistence decision. With a known start yesterday, show one day using local calendar days. Before enabling writes, specify how entering, leaving and re-entering the Waiting for state affects the date, including changes made in Emacs. Phase 1 introduces only PROJECT.
 
 ## Weekly review
 
@@ -125,18 +125,18 @@ For each active, started project with active ancestors, classify its own open ac
 | At least one available NEXT | Number of next actions | No |
 | Sequential first step waiting or scheduled | Wait or start of that step | No |
 | At least one remaining TODO | No next action | Yes |
-| Outstanding waits | Waiting, with names where available | No |
+| Outstanding waits | Waiting for, with names where available | No |
 | Future starts | Earliest start | No |
 | Open committed subprojects | In progress through subprojects | No, review each child separately |
 | Only possible work remains | No next action | Yes |
 | No recorded actions or subprojects | No actions | Yes |
 | All recorded work closed or cancelled | Review outcome | Yes |
 
-Treat active, upcoming and waiting subprojects as committed. Treat **Someday/Maybe** subprojects as ideas. If only a subproject with a custom keyword remains, show **No next action** on the parent and leave the child for manual review. Surface children needing attention in their own rows even when the parent has a NEXT. Keep Waiting and Upcoming groups directly accessible for review. No automatic completion, review timestamps, progress percentages or persisted review flags.
+Treat active, upcoming and waiting subprojects as committed. Treat **Someday/Maybe** subprojects as ideas. If only a subproject with a custom keyword remains, show **No next action** on the parent and leave the child for manual review. Surface children needing attention in their own rows even when the parent has a NEXT. Keep Waiting for and Upcoming groups directly accessible for review. No automatic completion, review timestamps, progress percentages or persisted review flags.
 
 ## Interaction design
 
-1. **Find projects.** Add Projects between Inbox and Documents. Retain shortcuts 1–3 and assign 4 to Projects. Use shared navigation, keyboard focus, mobile layout and translated labels. Show Active first, followed by Upcoming, Waiting, Someday/Maybe, Completed and Cancelled. Show custom states in a separate group. Collapse closed groups initially. Keep filename and outline order within groups.
+1. **Find projects.** Add Projects between Inbox and Documents. Retain shortcuts 1–3 and assign 4 to Projects. Use shared navigation, keyboard focus, mobile layout and translated labels. Show Active first, followed by Upcoming, Waiting for, Someday/Maybe, Completed and Cancelled. Show custom states in a separate group. Collapse closed groups initially. Keep filename and outline order within groups.
 2. **Review.** Put **Needs attention** and its count above compact rows. Show title, open action count, review reason, relevant dates and waiting name without expansion. Keep several projects open together. Use existing list typography and spacing. Avoid large cards and progress charts. Offer Needs attention and title search, with a clear empty state. Expand a row in place. Show the description, actions grouped by status with dates and outline order within each group, subproject links and a link to the heading in Documents. Allow completed work to be revealed. Preserve search, scroll and focus on return.
 3. **Act.** Use existing completion and edit controls for actions. Keep outcome completion separate and clearly labelled. Open the action editor to change a TODO to NEXT. Reserve the circle for completion and reopening. Updating an action refreshes the summary immediately.
    - Use the chevron to expand a project and the title to edit it. Put **Show in document** and outcome completion in **···**.
@@ -144,11 +144,11 @@ Treat active, upcoming and waiting subprojects as committed. Treat **Someday/May
 4. **Capture.** Offer action, event and subproject under **+ Add**. Events default to today without a task status. New project opens the shared editor with Project enabled and TODO selected. Keep the normal Inbox root destination unless changed. Add action from a project presets its location and offers NEXT or TODO, defaulting to TODO. Keep global Write unchanged. Preserve the selected project for repeated captures from its detail view. Reset to global defaults when leaving that flow.
 5. **Clarify.** Enable Project on an existing heading in place. Preserve an existing state, including custom keywords. Offer TODO for a heading without a state and make the proposed change visible. Disable Project to remove only the property. Keep checklist conversion outside this release.
 6. **File.** Offer a searchable **Belongs to project** field by name backed by the existing Location picker and move operation. Show parent project names for duplicate titles and source context only when still ambiguous. Keep Location available for precise placement. Selecting a destination for an existing heading still requires **Move**. Exclude self and descendants. Moving to a location outside the project removes membership. Preserve intermediate structure unless the user explicitly moves it.
-7. **Work in Agenda.** Show a compact, accessible link to the nearest project on action and event rows, including Waiting, deadlines and overdue. A project outcome links to its own detail. Keep the title's existing edit behaviour. Defer a separate agenda project filter until the core workflow is tested.
+7. **Work in Agenda.** Show a compact, accessible link to the nearest project on action and event rows, including Waiting for, deadlines and overdue. A project outcome links to its own detail. Keep the title's existing edit behaviour. Defer a separate agenda project filter until the core workflow is tested.
 
 ### One editor, independent choices
 
-Switching on Project adapts the shared panel in place. Preserve unsaved values and keep title, description and tags editable. Label the scheduled date **Start** and keep **Deadline** independent. Show the waiting-for field when Waiting is selected. Derive Upcoming from the start date so a waiting project can also have a start and a deadline. Use a separate execution choice for explicit, parallel or sequential actions. Changing execution must leave dates and lifecycle intact.
+Switching on Project adapts the shared panel in place. Preserve unsaved values and keep title, description and tags editable. Label the scheduled date **Start** and keep **Deadline** independent. Show the waiting-for field when Waiting for is selected. Derive Upcoming from the start date so a waiting project can also have a start and a deadline. Use a separate execution choice for explicit, parallel or sequential actions. Changing execution must leave dates and lifecycle intact.
 
 ## Implementation sequence and acceptance tests
 

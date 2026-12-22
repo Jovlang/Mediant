@@ -456,18 +456,20 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
   });
 
   it.each([
-    ["en", "Someday/Maybe"],
-    ["nb", "Mulighet"],
-  ] as const)("localizes Someday/Maybe status marks in %s", (locale, label) => {
+    ["en", "MAYBE", "someday", "Someday/Maybe"],
+    ["nb", "MAYBE", "someday", "Mulighet"],
+    ["en", "WAITING", "waiting", "Waiting for"],
+    ["nb", "WAITING", "waiting", "Venter"],
+  ] as const)("localizes status marks in %s for %s", (locale, todo, section, label) => {
     setLocale(locale);
     const container = document.createElement("div");
-    const entry = makeEntry({ todo: "MAYBE", title: "Travel" });
-    renderAgenda(container, makeWeek([]), [], [], [{ section: "someday", entry }], new Date(2026, 3, 20));
-    const mark = container.querySelector<HTMLElement>(".someday-section .item-state")!;
+    const entry = makeEntry({ todo, title: "Travel" });
+    renderAgenda(container, makeWeek([]), [], [], [{ section, entry }], new Date(2026, 3, 20));
+    const mark = container.querySelector<HTMLElement>(`.${section}-section .item-state`)!;
     expect(mark.textContent).toBe(label);
     expect(mark.title).toBe(label);
     expect(mark.getAttribute("aria-description")).toBe(label);
-    expect(mark.dataset.state).toBe("MAYBE");
+    expect(mark.dataset.state).toBe(todo);
   });
 
   it("remembers all undated section folds independently in a fresh agenda", () => {

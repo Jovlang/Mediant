@@ -338,6 +338,15 @@ describe("Documents", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("shows Waiting for in document headings and status history", async () => {
+    const source = '* WAITING Reply\n- State "WAITING" from "TODO" [2026-12-18 Fri 16:24]';
+    await loadStatic(source);
+    click(".documents-link");
+    expect(el(".document-status").textContent).toBe("Waiting for");
+    expect(el(".document-planning").textContent).toBe("Commitment → Waiting for · 18 December 2026 16:24");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("finds a refiled note with its descendants, keeps folds and edits tasks at their source spans", async () => {
     localStorage.setItem("mediant-inbox.org", "* Decision\nKeep the old bridge\n** Survey\nSite notes\n");
     await loadStatic("* Project\n** TODO Call\n* Archive\nOld notes\n");

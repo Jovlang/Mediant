@@ -954,10 +954,12 @@ function renderStateBadge(
 ): HTMLElement {
   const state = el("span", "item-state");
   const status = effectiveState(entry) ?? fallback ?? "";
-  state.textContent = status === "MAYBE" ? taskStateLabel("MAYBE") : status;
-  if (status === "MAYBE") {
+  if (status === "MAYBE" || status === "WAITING") {
+    state.textContent = taskStateLabel(status);
     state.title = state.textContent;
     state.setAttribute("aria-description", state.textContent);
+  } else {
+    state.textContent = status;
   }
   if (entry.todo) {
     state.classList.add("is-toggleable");
