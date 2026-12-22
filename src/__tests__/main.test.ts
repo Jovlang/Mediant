@@ -875,8 +875,11 @@ DEADLINE: <2027-01-03 sø.>
     expect(location.style.display).toBe("none");
     const more = document.querySelector<HTMLDetailsElement>(".more-options")!;
     expect(more.open).toBe(false);
-    const buttons = document.querySelectorAll(".add-section-details .detail-buttons > button");
+    const buttons = document.querySelectorAll<HTMLButtonElement>(".add-section-details .detail-buttons > button");
     expect(Array.from(buttons, b => b.textContent)).toEqual(["+ Status", "+ Tags", "+ Project"]);
+    buttons[1].click();
+    expect(document.activeElement).toBe(document.querySelector(".add-section-details #add-tags"));
+    expect(document.querySelector<HTMLElement>(".add-section-metadata")!.style.display).toBe("none");
     expect(Array.from(more.querySelectorAll(":scope > .field-summon-row button:not([hidden])"), b => b.textContent)).toEqual([
       "+ Description", "+ Priority", "+ Checklist", "+ Location",
     ]);
@@ -970,7 +973,7 @@ DEADLINE: <2027-01-03 sø.>
     expect(document.querySelector<HTMLDetailsElement>(".more-options")?.open).toBe(false);
     expect(checkboxSection?.closest("details")).toBeNull();
     expect(document.querySelector("input[name='add-type']")).toBeNull();
-    expect(tagInput).not.toBeNull();
+    expect(tagInput?.closest(".add-section-details")).toBeTruthy();
     expect(schedInput?.value).toBe("21/04/2026 17:00");
     expect(schedPreview?.textContent).toBe("Tue 21 Apr 2026, 17:00");
     expect(document.querySelector(".add-panel")?.classList.contains("is-editing")).toBe(true);

@@ -662,7 +662,7 @@ function buildAddPanel(): void {
 
   // Tags (summoned on demand)
   const tagPicker = makeTagPicker(t("tags"), "add-tags");
-  metadataSection.appendChild(tagPicker.container);
+  detailsSection.appendChild(tagPicker.container);
 
   // Priority (summoned on demand)
   const priorityGroup = makePriorityStepper();
@@ -746,7 +746,7 @@ function buildAddPanel(): void {
     if (enabled && !homes.size) {
       moreOptions.insertBefore(advanced, optionButtons);
       for (const field of [detailButtons, taskState.container, waitingFor.container,
-        datesSection, tagPicker.container, priorityGroup.container,
+        tagPicker.container, datesSection, priorityGroup.container,
         checkboxSection]) {
         const home = document.createComment("editor field");
         field.before(home);
@@ -859,7 +859,7 @@ function buildAddPanel(): void {
     descriptionSummonBtn.hidden = showDescription;
     etiketterSummonBtn.hidden = showTags;
     prioritySummonBtn.hidden = showPriority;
-    metadataSection.style.display = showDescription || showTags || showPriority ? "" : "none";
+    metadataSection.style.display = showDescription || showPriority ? "" : "none";
     updateDateTimePreview(whenInput.input, whenInput.preview);
     updateDateTimePreview(schedInput.input, schedInput.preview);
     updateDateTimePreview(deadInput.input, deadInput.preview);
