@@ -32,6 +32,7 @@ describe("scheduleNotifications", () => {
     ["", ["09:00", "12:00", "19:00"]],
     ["WAITING ", ["09:00", "12:00", "19:00"]],
     ["SOMEDAY ", ["19:00"]],
+    ["SOMEDAY/MAYBE ", ["19:00"]],
     ["MAYBE ", ["19:00"]],
     ["DONE ", ["19:00"]],
     ["CANCELLED ", []],

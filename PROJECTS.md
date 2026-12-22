@@ -53,14 +53,14 @@ After measuring, the kitchen still has a decision to make about cabinets. Show *
 
 ## Source and lifecycle
 
-Write new projects as `TODO` with a local property in a closed PROPERTIES drawer immediately after planning. Reuse the six task states. `SOMEDAY` and `MAYBE` are equivalent. Preserve the keyword when the state is unchanged and use `MAYBE` when assigning **Someday/Maybe**. Keep project designation independent of status, dates and location.
+Write new projects as `TODO` with a local property in a closed PROPERTIES drawer immediately after planning. Reuse the six task states. `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` are equivalent. Preserve the keyword when the state is unchanged and use `SOMEDAY/MAYBE` when assigning **Someday/Maybe**. Keep project designation independent of status, dates and location.
 
 | Source on the project | Projects view | Behaviour |
 |---|---|---|
 | `TODO` | Active | Default for new projects |
 | `NEXT` | Active | Preserve the keyword. The outcome does not count as its own next action |
 | `WAITING` | Waiting | Show the existing waiting-for name and include the outcome once in Waiting |
-| `SOMEDAY` or `MAYBE` | Someday/Maybe | Include the outcome under the usual Someday/Maybe list rules |
+| `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE` | Someday/Maybe | Include the outcome under the usual Someday/Maybe list rules |
 | `DONE` | Completed | Close the outcome explicitly |
 | `CANCELLED` | Cancelled | Retain the outline and allow reopening |
 | No keyword | Active | Accept a property-only heading. Offer a status without rewriting on read |

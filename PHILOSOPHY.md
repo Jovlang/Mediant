@@ -28,7 +28,7 @@ Mediant should not reward task counts, streaks or arbitrary daily targets. Once 
 
 A good day may involve completing fifteen tasks, one task or none. It may involve deciding that several commitments are no longer worth keeping. The application is not in a position to judge.
 
-**Someday/Maybe** gives you a place to keep an interesting idea without making a commitment. The Org keywords `SOMEDAY` and `MAYBE` express that same choice. **Waiting** records matters that depend on something outside your immediate control. A long wait need not feel like a personal failure.
+**Someday/Maybe** gives you a place to keep an interesting idea without making a commitment. The Org keywords `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` express that same choice. **Waiting** records matters that depend on something outside your immediate control. A long wait need not feel like a personal failure.
 
 Even accurate information has an attentional cost. Show counts, indicators and other metadata when they help the user make a decision, not merely because they are available.
 

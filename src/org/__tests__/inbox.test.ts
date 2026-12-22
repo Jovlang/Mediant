@@ -9,7 +9,7 @@ describe("Inbox capture and refile", () => {
     ["TODO: Reply", "* TODO Reply"],
     ["Reply :t", "* TODO Reply"],
     [":t Reply :a tomorrow", "* TODO Reply"],
-    ["Visit :m", "* MAYBE Visit"],
+    ["Visit :m", "* SOMEDAY/MAYBE Visit"],
     ['Ask :w="A B"', "* WAITING Ask"],
     ["Meeting :a tomorrow 10:00", "* Meeting"],
     ["Attend :s tomorrow", "* TODO Attend"],
@@ -46,7 +46,7 @@ describe("Inbox capture and refile", () => {
     expect(deleteSubtree(head + block + tail, 2)).toBe(head + tail);
   });
 
-  it.each(["SOMEDAY", "MAYBE"])("keeps %s when filing without a status change", keyword => {
+  it.each(["SOMEDAY", "MAYBE", "SOMEDAY/MAYBE"])("keeps %s when filing without a status change", keyword => {
     const source = `* ${keyword} Visit\n`;
     const moved = refileSubtree(source, 1, "", { kind: "task", state: "MAYBE" });
     expect(moved.destination).toBe("* Tasks\n*" + source);

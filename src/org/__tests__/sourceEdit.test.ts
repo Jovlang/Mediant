@@ -586,7 +586,7 @@ describe("quick task capture", () => {
     ["!! Kjøp skjorte :s mon #shopping", "TODO [#B] Kjøp skjorte  :shopping:\nSCHEDULED: <2026-04-27 Mon>"],
     ["Øve sang :n #music", "NEXT Øve sang  :music:"],
     ["Spania-solariebrillene :w Posten", "WAITING Spania-solariebrillene\n:PROPERTIES:\n:WAITING_FOR: Posten\n:END:"],
-    ["Elisp backend :m", "MAYBE Elisp backend"],
+    ["Elisp backend :m", "SOMEDAY/MAYBE Elisp backend"],
     ["Tannlege :a tue 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
     ["Tannlege :a tir 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
     ["Tannlege :a 28 apr 14:00", "TODO Tannlege\n<2026-04-28 Tue 14:00>"],
@@ -611,7 +611,7 @@ describe("quick task capture", () => {
     expect(captureTask("", "Prepare rehearsal :n #music !"))
       .toContain("* NEXT [#C] Prepare rehearsal  :music:");
     expect(captureTask("", "Implement Elisp backend :m !!"))
-      .toContain("* MAYBE [#B] Implement Elisp backend");
+      .toContain("* SOMEDAY/MAYBE [#B] Implement Elisp backend");
   });
 
   it("writes planning before active timestamps across the year boundary", () => {
@@ -806,14 +806,15 @@ describe("moveSubtreesToRoot", () => {
   });
 });
 
-it.each(["SOMEDAY", "MAYBE"])("keeps %s when editing or reselecting Someday/Maybe", keyword => {
+it.each(["SOMEDAY", "MAYBE", "SOMEDAY/MAYBE"])("keeps %s when editing or reselecting Someday/Maybe", keyword => {
   const source = `* ${keyword} Idea`;
   expect(parseOrg(source)[0].todo).toBe("MAYBE");
   expect(replaceOrgBlockInSource(source, 1, "* MAYBE Trip")).toBe(`* ${keyword} Trip`);
   expect(setTaskStateInSource(source, 1, "MAYBE")).toBe(source);
+  expect(setTaskStateInSource("* TODO Idea", 1, "MAYBE")).toBe("* SOMEDAY/MAYBE Idea");
   expect(setTaskStateInSource(source, 1, "NEXT")).toBe("* NEXT Idea");
 });
 
-it.each(["SOMEDAY: Trip", "MAYBE: Trip", "Trip :m"])("captures %s as MAYBE", raw => {
-  expect(appendQuickCapture("", parseQuickCapture(raw)!).trim()).toBe("* MAYBE Trip");
+it.each(["SOMEDAY/MAYBE: Trip", "SOMEDAY: Trip", "MAYBE: Trip", "Trip :m"])("captures %s as SOMEDAY/MAYBE", raw => {
+  expect(appendQuickCapture("", parseQuickCapture(raw)!).trim()).toBe("* SOMEDAY/MAYBE Trip");
 });

@@ -49,9 +49,9 @@ PROMPT overrides the default minibuffer prompt."
           (let ((completion-extra-properties
                  (list :annotation-function
                        (lambda (keyword)
-                         (when (equal keyword "MAYBE") "  Someday/Maybe")))))
+                         (when (equal keyword "SOMEDAY/MAYBE") "  Someday/Maybe")))))
             (completing-read "Task status: "
-                             '("NEXT" "TODO" "WAITING" "MAYBE" "DONE" "CANCELLED")
+                             '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED")
                              nil t nil nil "TODO")))
          (name (when (equal status "WAITING")
                  (string-trim (read-string "Waiting for (optional): "))))

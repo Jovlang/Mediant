@@ -11,7 +11,7 @@ Set `org-directory` before loading [the templates](../elisp/mediant-capture-temp
 
 Choose a key, answer the prompts, then type the title at the cursor. Finish with `C-c C-c` or cancel with `C-c C-k`.
 
-To register both **Someday/Maybe** keywords in Emacs, add `#+TODO: NEXT TODO WAITING MAYBE SOMEDAY | DONE CANCELLED` near the top of each relevant Org file. Mediant recognises `SOMEDAY` and `MAYBE` automatically and treats them identically. You can mix them freely. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
+To register all three **Someday/Maybe** keywords in Emacs, add `#+TODO: NEXT TODO WAITING SOMEDAY/MAYBE MAYBE SOMEDAY | DONE CANCELLED` near the top of each relevant Org file. Mediant recognises `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` automatically and treats them identically. You can mix them freely. In Emacs’s own global TODO list, putting `todo-state-up` first in the `todo` entry of `org-agenda-sorting-strategy` sorts open tasks by this keyword order.
 
 All templates append top-level headings to `inbox.org`.
 
@@ -26,7 +26,7 @@ All templates append top-level headings to `inbox.org`.
 | `m` | Monthly event                | repeating timestamp (`+1m`) |
 | `y` | Yearly event                 | repeating timestamp (`+1y`) |
 
-All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `NEXT`, `WAITING`, `MAYBE`, `DONE`, or `CANCELLED`. The completion list labels `MAYBE` as **Someday/Maybe**. Choosing it writes `MAYBE` in the new heading. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
+All task templates (`t`, `d`, `s`, and `b`) ask for a status first. Press Enter to accept `TODO`, or choose `NEXT`, `WAITING`, `SOMEDAY/MAYBE`, `DONE`, or `CANCELLED`. The completion list labels `SOMEDAY/MAYBE` as **Someday/Maybe**. Choosing it writes `SOMEDAY/MAYBE` in the new heading. Each date prompt uses `org-read-date` to produce a timestamp in the format Mediant expects.
 
 For `b`, enter the deadline first and the scheduled date second. Both planning fields share one line. Event templates skip the status prompt. Dates can include a start time and an optional end time. This example shows a weekly event.
 

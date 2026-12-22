@@ -201,10 +201,10 @@ See [capture template documentation](docs/EMACS-CAPTURE.md).
 To let Emacs recognise all the task keywords Mediant supports, add this line near the top of your Org file.
 
 ```org
-#+TODO: NEXT TODO WAITING MAYBE SOMEDAY | DONE CANCELLED
+#+TODO: NEXT TODO WAITING SOMEDAY/MAYBE MAYBE SOMEDAY | DONE CANCELLED
 ```
 
-Mediant recognises these keywords without a declaration. It treats `SOMEDAY` and `MAYBE` as the same status.
+Mediant recognises these keywords without a declaration. It treats `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` as the same status.
 
 ## Mediant Web
 
@@ -252,7 +252,7 @@ Mediant reads and edits ordinary Org files.
 * Public holiday :holiday:
   <2027-05-17 Mon>
 
-* MAYBE Read Shakespeare :books:
+* SOMEDAY/MAYBE Read Shakespeare :books:
 ```
 
 There is no proprietary document format, agenda database, account or built-in cloud service.
@@ -372,11 +372,11 @@ Task status describes your relationship to the work.
 | `NEXT` | An action you intend to tackle next |
 | `TODO` | Work you have committed to |
 | `WAITING` | Work that depends on something else (optional `WAITING_FOR` property) |
-| `SOMEDAY` or `MAYBE` | **Someday/Maybe** — an idea you might pursue |
+| `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE` | **Someday/Maybe** — an idea you might pursue |
 | `DONE` | Completed work |
 | `CANCELLED` | Work you no longer intend to do |
 
-Use either `SOMEDAY` or `MAYBE`, even in the same file. Both appear under **Someday/Maybe** and match the same status filter. Mediant preserves each heading’s keyword when you edit it without changing its status. When you choose **Someday/Maybe** for a new entry or switch an existing task to that status, Mediant writes `MAYBE`.
+Use `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE`, even in the same file. All three appear under **Someday/Maybe** and match the same status filter. Mediant preserves each heading’s keyword when you edit it without changing its status. When you choose **Someday/Maybe** for a new entry or switch an existing task to that status, Mediant writes `SOMEDAY/MAYBE`.
 
 Scheduled dates and deadlines have independent meanings. A task can have both.
 
@@ -502,7 +502,7 @@ Press `q` or `a` in any view to open the same **Write** panel. Type ordinary tex
 
 Press **Enter** in the title to save and start another entry immediately. Each new entry defaults to the top level of `inbox.org`. Press **Escape** to cancel a new entry and keep your input as a local draft. Escape closes an existing entry with its autosaved edits intact.
 
-For **Someday/Maybe**, type `SOMEDAY: Learn Italian`, `MAYBE: Learn Italian` or `Learn Italian :m`. All three save `* MAYBE Learn Italian`.
+For **Someday/Maybe**, type `SOMEDAY/MAYBE: Learn Italian`, `SOMEDAY: Learn Italian`, `MAYBE: Learn Italian` or `Learn Italian :m`. All four save `* SOMEDAY/MAYBE Learn Italian`.
 
 Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 

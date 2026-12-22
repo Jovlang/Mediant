@@ -456,6 +456,24 @@ TIMESTAMP defaults to a weekly 2026-04-21 17:00 timestamp."
           (should (string-match-p (regexp-quote "<2027-01-01 Fri 19:00 +1w>") (buffer-string)))))
     (mediant-org-agenda-mode -1)))
 
+(ert-deftest mediant-org-agenda-someday-keywords ()
+  (unwind-protect
+      (progn
+        (mediant-org-agenda-mode 1)
+        (dolist (keyword '("SOMEDAY" "MAYBE" "SOMEDAY/MAYBE"))
+          (with-temp-buffer
+            (insert "#+TODO: NEXT TODO WAITING SOMEDAY/MAYBE MAYBE SOMEDAY | DONE CANCELLED\n"
+                    "* " keyword " Report\nDEADLINE: <2027-01-29 Fri>\n"
+                    ":PROPERTIES:\n:RRULE: FREQ=WEEKLY\n:END:\n")
+            (org-mode)
+            (goto-char (point-min))
+            (forward-line)
+            (should (equal keyword (org-get-todo-state)))
+            (org-todo "DONE")
+            (should (equal keyword (org-get-todo-state)))
+            (should (string-match-p "<2027-02-05 Fri>" (buffer-string))))))
+    (mediant-org-agenda-mode -1)))
+
 (ert-deftest mediant-org-agenda-task-rules ()
   (unwind-protect
       (progn

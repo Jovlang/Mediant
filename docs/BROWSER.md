@@ -14,7 +14,7 @@ Mediant writes after a short pause, during sustained typing and when a page is h
 
 ## Someday/Maybe
 
-Choose **Someday/Maybe** in **Write**, the editor or the status filter. The same group in Agenda, Projects and Areas includes both `SOMEDAY` and `MAYBE` headings. In Norwegian, the status is **Mulighet** and the group is **Muligheter**. Editing a title, date or tag keeps the existing keyword. New entries with this status use `MAYBE`.
+Choose **Someday/Maybe** in **Write**, the editor or the status filter. The same group in Agenda, Projects and Areas includes `SOMEDAY/MAYBE`, `SOMEDAY` and `MAYBE` headings. In Norwegian, the status is **Mulighet** and the group is **Muligheter**. Editing a title, date or tag keeps the existing keyword. New entries with this status use `SOMEDAY/MAYBE`.
 
 ## Project review
 

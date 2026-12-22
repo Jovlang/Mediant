@@ -124,6 +124,10 @@ export interface EntryFields {
   readonly deadline: string;
 }
 
+function taskKeyword(state: string): string {
+  return taskState(state) === "MAYBE" ? "SOMEDAY/MAYBE" : state;
+}
+
 // A literal COMMENT keyword would hide the heading and its entire subtree.
 function escapeTitle(title: string): string {
   return title.replace(/^COMMENT(?=\s|$)/, ",COMMENT");
@@ -131,7 +135,7 @@ function escapeTitle(title: string): string {
 
 /** Choose a conventional layout only when creating new source. */
 export function formatCapture(fields: EntryFields, level: number): string {
-  const lines = [[ "*".repeat(level), fields.status, fields.priority, escapeTitle(fields.title), fields.tags ].filter(Boolean).join(" ")];
+  const lines = [[ "*".repeat(level), taskKeyword(fields.status), fields.priority, escapeTitle(fields.title), fields.tags ].filter(Boolean).join(" ")];
   const planning = [];
   if (fields.deadline) planning.push("DEADLINE: " + fields.deadline);
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
@@ -257,9 +261,10 @@ export function editEntryFields(source: string, number: number, next: EntryField
   const bodyEnd = doc.unclosed.find(c => c.open.start >= h.line.end && c.open.start < h.sectionEnd)?.open.start ?? h.sectionEnd;
   const value = (doc: OrgDocument, field?: Span) => field ? slice(doc.source, field) : "";
   for (const key of ["status", "priority", "title", "tags"] as const) {
-    const wanted = key === "title" ? escapeTitle(next.title) : next[key];
+    let wanted = key === "title" ? escapeTitle(next.title) : next[key];
     const original = h[key];
     if (wanted === before[key] || wanted === value(doc, original)) continue;
+    if (key === "status") wanted = taskKeyword(wanted);
     if (key === "status" && target.locale && original && isClosedTask(wanted)) {
       edits.push(stateLog(doc, h, wanted, target.locale));
     }
@@ -490,7 +495,7 @@ function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale:
   if (!h.status) return doc.source;
   const previous = taskState(slice(doc.source, h.status));
   if (!previous || previous === state) return doc.source;
-  const edits = [replace(h.status, state)];
+  const edits = [replace(h.status, taskKeyword(state))];
   if (isClosedTask(state)) edits.push(stateLog(doc, h, state, locale));
   return applyEdits(doc.source, edits);
 }
@@ -766,7 +771,7 @@ export function parseQuickCapture(rawText: string) {
   const priorityStr = priority ? `[#${priority}] ` : "";
   const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
   const task = status || dates.has(":s") || dates.has(":d");
-  const prefix = task ? "* " + (status || "TODO") + " " : "* ";
+  const prefix = task ? "* " + taskKeyword(status || "TODO") + " " : "* ";
   const lines = [`${prefix}${priorityStr}${heading}${tagsStr}`];
   const planning = [];
   if (dates.has(":s")) planning.push(`SCHEDULED: ${dates.get(":s")}`);
@@ -887,9 +892,9 @@ export function refileSubtree(source: string, number: number, destination: strin
     const state = action.kind === "task" ? action.state : "";
     if (root.status && taskState(slice(source, root.status)) !== state) {
       const after = root.status.end;
-      edits.push({ start: root.status.start - start, end: after - start + (!state && /[ \t]/.test(source[after] ?? "") ? 1 : 0), text: state });
+      edits.push({ start: root.status.start - start, end: after - start + (!state && /[ \t]/.test(source[after] ?? "") ? 1 : 0), text: taskKeyword(state) });
     } else if (!root.status && state) {
-      edits.push(insert(root.level, " " + state));
+      edits.push(insert(root.level, " " + taskKeyword(state)));
     }
   }
   let block = applyEdits(source.slice(start, end), edits);

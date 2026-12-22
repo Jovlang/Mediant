@@ -96,12 +96,12 @@
 
 (ert-deftest mediant-capture-templates-test-task-statuses ()
   "Every task template prompts for status and writes the expected planning."
-  (dolist (status '("NEXT" "TODO" "WAITING" "MAYBE" "DONE" "CANCELLED"))
+  (dolist (status '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED"))
     (cl-letf (((symbol-function 'completing-read)
                (lambda (_prompt choices _predicate require-match _initial _history default)
-                 (should (equal choices '("NEXT" "TODO" "WAITING" "MAYBE" "DONE" "CANCELLED")))
+                 (should (equal choices '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED")))
                  (let ((annotate (plist-get completion-extra-properties :annotation-function)))
-                   (should (equal (funcall annotate "MAYBE") "  Someday/Maybe"))
+                   (should (equal (funcall annotate "SOMEDAY/MAYBE") "  Someday/Maybe"))
                    (should-not (funcall annotate "TODO")))
                  (should require-match)
                  (should (equal default "TODO"))
