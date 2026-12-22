@@ -569,7 +569,8 @@ function buildAddPanel(): void {
   const closeProjectMenu = attachPopover(projectSummary, projectActions);
   const detailButtons = document.createElement("div");
   detailButtons.className = "field-summon-row detail-buttons";
-  detailsSection.append(detailButtons, taskState.container, waitingFor.container);
+  const tagPicker = makeTagPicker(t("tags"), "add-tags");
+  detailsSection.append(detailButtons, tagPicker.container, taskState.container, waitingFor.container);
 
   // Active date, independent of planning and status.
   const whenInput = makeDateTimeInput(t("when"), "add-when", {
@@ -660,10 +661,6 @@ function buildAddPanel(): void {
   datesSummonRow.append(whenSummonBtn, schedSummonBtn, deadSummonBtn, schedRepeatSummonRow, deadRepeatSummonRow);
   datesSection.appendChild(datesSummonRow);
 
-  // Tags (summoned on demand)
-  const tagPicker = makeTagPicker(t("tags"), "add-tags");
-  detailsSection.appendChild(tagPicker.container);
-
   // Priority (summoned on demand)
   const priorityGroup = makePriorityStepper();
   metadataSection.appendChild(priorityGroup.container);
@@ -719,7 +716,7 @@ function buildAddPanel(): void {
   checklistButton.className = "field-summon-btn summon-checklist";
   checklistButton.textContent = "+ " + t("sectionChecklist");
   checklistButton.onclick = () => addChecklistItem(checkboxSection);
-  detailButtons.append(statusButton, etiketterSummonBtn, projectSummary, projectActions);
+  detailButtons.append(projectSummary, projectActions, etiketterSummonBtn, statusButton);
   optionButtons.append(descriptionSummonBtn, prioritySummonBtn, checklistButton, locationButton);
   form.append(checkboxSection, destination.container, destination.dialog, moreOptions);
 
@@ -745,8 +742,8 @@ function buildAddPanel(): void {
     }
     if (enabled && !homes.size) {
       moreOptions.insertBefore(advanced, optionButtons);
-      for (const field of [detailButtons, taskState.container, waitingFor.container,
-        tagPicker.container, datesSection, priorityGroup.container,
+      for (const field of [detailButtons, tagPicker.container, taskState.container, waitingFor.container,
+        datesSection, priorityGroup.container,
         checkboxSection]) {
         const home = document.createComment("editor field");
         field.before(home);

@@ -876,7 +876,7 @@ DEADLINE: <2027-01-03 sø.>
     const more = document.querySelector<HTMLDetailsElement>(".more-options")!;
     expect(more.open).toBe(false);
     const buttons = document.querySelectorAll<HTMLButtonElement>(".add-section-details .detail-buttons > button");
-    expect(Array.from(buttons, b => b.textContent)).toEqual(["+ Status", "+ Tags", "+ Project"]);
+    expect(Array.from(buttons, b => b.textContent)).toEqual(["+ Project", "+ Tags", "+ Status"]);
     buttons[1].click();
     expect(document.activeElement).toBe(document.querySelector(".add-section-details #add-tags"));
     expect(document.querySelector<HTMLElement>(".add-section-metadata")!.style.display).toBe("none");
@@ -888,6 +888,9 @@ DEADLINE: <2027-01-03 sø.>
     expect(location.style.display).toBe("");
     document.querySelector<HTMLButtonElement>(".summon-status")!.click();
     expect(document.activeElement).toBe(document.querySelector("#add-task-state"));
+    expect(document.querySelector('label[for="add-task-state"]')?.textContent).toBe("Status");
+    const fields = document.querySelectorAll(".add-section-details :is(#add-tags, #add-task-state)");
+    expect(Array.from(fields, field => field.id)).toEqual(["add-tags", "add-task-state"]);
     expect(document.querySelector(".edit-checkboxes h2")).toBeNull();
     more.querySelector<HTMLButtonElement>(".summon-checklist")!.click();
     more.open = false;

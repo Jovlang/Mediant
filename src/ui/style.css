@@ -2735,7 +2735,7 @@ body:has(.add-panel[open]) {
   resize: none;
   overflow-wrap: anywhere;
   flex-shrink: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 500;
   padding: 0.7rem;
 }
