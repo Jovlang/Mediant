@@ -16,13 +16,21 @@ your documents or adopt a Mediant-specific file structure.
 
 A local `:AREA: mediant` in a closed PROPERTIES drawer declares one case-sensitive Org tag as a focus area. The heading title supplies its display name. Only ordinary tags supply membership. Invalid values and duplicate keys give a conflict. Separate declarations of the same tag across loaded headings also produce a conflict. The area heading supplies the description and is omitted from its own notes. See [Areas](README.md#areas).
 
-Tags are inherited from parent headings and then from `#+FILETAGS: :work:project:` in the same file. The agenda shows each tag once. The editor changes only local tags. Emacs-specific inheritance settings are not supported.
+Tags are inherited from parent headings and then from `#+FILETAGS: :work:project:` in the same file. The agenda shows each tag once. The editor changes only local tags.
 
-## Current limitations
+## How Mediant Web reads your Org setup
 
-- Custom TODO workflows
-- Habit-style and hourly repeaters
-- Emacs-specific agenda configuration
+**Task states.** If you declare a keyword such as `REVIEW` in `#+TODO`,
+Mediant recognizes it as a keyword and keeps it separate from the heading
+title. Only built-in states determine how Mediant groups tasks in its lists.
+
+**Recurrence.** Hourly repeaters such as `+2h` and habit intervals such as
+`.+2d/4d` stay in the file. Mediant does not generate agenda entries from
+these timestamps. Other supported dates on the same heading still appear.
+
+**Agenda views.** Mediant builds its agenda from the Org files you open.
+Custom agenda commands, filters and tag inheritance settings in your Emacs
+configuration apply only in Emacs.
 
 ## Deliberately outside scope
 
