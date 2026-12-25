@@ -16,20 +16,36 @@ your documents or adopt a Mediant-specific file structure.
 
 A local `:AREA: mediant` in a closed PROPERTIES drawer declares one case-sensitive Org tag as a focus area. The heading title supplies its display name. Only ordinary tags supply membership. Invalid values and duplicate keys give a conflict. Separate declarations of the same tag across loaded headings also produce a conflict. The area heading supplies the description and is omitted from its own notes. See [Areas](README.md#areas).
 
-Tags are inherited from parent headings and then from `#+FILETAGS: :work:project:` in the same file. The agenda shows each tag once. The editor changes only local tags. Emacs-specific inheritance settings are not supported.
+Tags are inherited from parent headings and then from `#+FILETAGS: :work:project:` in the same file. The agenda shows each tag once. The editor changes only local tags.
 
-## Current limitations
+## How Mediant Web reads your Org setup
 
-- Custom TODO workflows
-- Habit-style and hourly repeaters
-- Emacs-specific agenda configuration
+**Task states.** If you declare a keyword such as `REVIEW` in `#+TODO`,
+Mediant recognizes it as a keyword and keeps it separate from the heading
+title. Only built-in states determine how Mediant groups tasks in its lists.
+
+**Recurrence.** Hourly repeaters such as `+2h` and habit intervals such as
+`.+2d/4d` stay in the file. Mediant does not generate agenda entries from
+these timestamps. Other supported dates on the same heading still appear.
+
+**Agenda views.** Mediant builds its agenda from the Org files you open.
+Custom agenda commands, filters and tag inheritance settings in your Emacs
+configuration apply only in Emacs.
 
 ## Deliberately outside scope
 
-Diary sexp evaluation, including individual diary functions, is not a planned
-compatibility feature. Mediant preserves these expressions without evaluating
-them. It models declarative calendar data that can participate in semantic
-editing, rather than arbitrary executable calendar expressions.
+### Preserved but ignored
+
+Mediant Web keeps these constructs in the Org source when editing a heading.
+
+| Construct | Behavior in Mediant Web |
+| --- | --- |
+| Babel source blocks | Mediant does not execute the code or create agenda entries from dates inside the block. |
+| Diary sexps | Mediant does not evaluate the expressions or generate occurrences from them. |
+| Warning cookies on `DEADLINE` (e.g. `-7d`) | The cookie has no effect on how far in advance the agenda shows the deadline. |
+| Delay cookies on `SCHEDULED` (e.g. `-3d` or `--3d`) | The agenda uses the planned date without applying the delay. |
+
+Neither type of cookie changes notification timing.
 
 Ordinary Org repeaters remain the preferred representation for simple
 recurrence. Events and [planned tasks](#advanced-task-recurrence) can also use a documented [RRULE subset](#advanced-event-recurrence).
