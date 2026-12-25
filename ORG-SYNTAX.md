@@ -26,10 +26,18 @@ Tags are inherited from parent headings and then from `#+FILETAGS: :work:project
 
 ## Deliberately outside scope
 
-Diary sexp evaluation, including individual diary functions, is not a planned
-compatibility feature. Mediant preserves these expressions without evaluating
-them. It models declarative calendar data that can participate in semantic
-editing, rather than arbitrary executable calendar expressions.
+### Preserved but ignored
+
+Mediant Web keeps these constructs in the Org source when editing a heading.
+
+| Construct | Behavior in Mediant Web |
+| --- | --- |
+| Babel source blocks | Mediant does not execute the code or create agenda entries from dates inside the block. |
+| Diary sexps | Mediant does not evaluate the expressions or generate occurrences from them. |
+| Warning cookies on `DEADLINE` (e.g. `-7d`) | The cookie has no effect on how far in advance the agenda shows the deadline. |
+| Delay cookies on `SCHEDULED` (e.g. `-3d` or `--3d`) | The agenda uses the planned date without applying the delay. |
+
+Neither type of cookie changes notification timing.
 
 Ordinary Org repeaters remain the preferred representation for simple
 recurrence. Events and [planned tasks](#advanced-task-recurrence) can also use a documented [RRULE subset](#advanced-event-recurrence).
