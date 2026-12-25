@@ -867,19 +867,20 @@ body {
   content: "▸";
 }
 
-.waiting-section {
+.waiting-section,
+.someday-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
 }
 
-.waiting-section > .day-header,
-.waiting-section > .waiting-group-toggle {
+:is(.waiting-section, .someday-section) > .day-header,
+.undated-section > .group-toggle {
   grid-area: 1 / 1;
 }
 
 .waiting-name,
-.waiting-group-toggle {
+.group-toggle {
   background: none;
   border: 0;
   color: var(--text-dim);
@@ -890,28 +891,30 @@ body {
   overflow-wrap: anywhere;
 }
 
-.waiting-group-toggle {
+.group-toggle {
+  max-width: 48%;
   justify-self: end;
   margin-right: calc(var(--section-padding-x) + 1.25rem);
   text-align: right;
   font-size: 0.82rem;
 }
 
-.waiting-group {
+.task-group {
+  overflow-wrap: anywhere;
   margin: 0.8rem 1rem 0.3rem;
   font-size: 0.82rem;
   color: var(--text-dim);
 }
 
 .waiting-name:hover,
-.waiting-group-toggle:hover,
-.waiting-group-toggle[aria-pressed="true"] {
+.group-toggle:hover,
+.group-toggle[aria-pressed="true"] {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.undated-section [aria-expanded="false"] ~ .waiting-group,
-.undated-section [aria-expanded="false"] ~ .waiting-group-toggle,
+.undated-section [aria-expanded="false"] ~ .task-group,
+.undated-section [aria-expanded="false"] ~ .group-toggle,
 .undated-section [aria-expanded="false"] ~ .undated-item {
   display: none;
 }

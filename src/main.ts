@@ -70,6 +70,7 @@ let recoveryRequired = false;
 let archiveFile = "";
 let serverMode = false;
 let agendaLoaded = false;
+let groupSomedayByTag = localStorage.getItem("mediant-group-someday") === "true";
 let groupByWaiting = localStorage.getItem("mediant-group-waiting") === "true";
 let activeTagFilters = new Set<string>();
 let activeTaskState: TaskState | null = null;
@@ -3878,6 +3879,7 @@ function render(reveal?: OrgEntry): void {
     unclosedLocations,
     activeTaskState,
     groupByWaiting,
+    groupSomedayByTag,
     activeTagFilters: [...activeTagFilters].sort(),
     activePriorityFilter,
     hideTags,
@@ -3969,6 +3971,10 @@ function setupNavigation(): void {
     } else if (action === "add-waiting-for") {
       const name = btn.dataset.name;
       if (name && !addPanelEl.open) openAddPanel(null, { kind: "waiting", name });
+    } else if (action === "group-someday") {
+      groupSomedayByTag = !groupSomedayByTag;
+      localStorage.setItem("mediant-group-someday", String(groupSomedayByTag));
+      render();
     } else if (action === "group-waiting") {
       groupByWaiting = !groupByWaiting;
       localStorage.setItem("mediant-group-waiting", String(groupByWaiting));

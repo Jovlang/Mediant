@@ -172,6 +172,37 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("groups possibilities by effective tag without changing the source or Waiting view", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = [
+      "* MAYBE Loose", "* Ideas :tur:", "** SOMEDAY Trip :bok:tur:", "** SOMEDAY/MAYBE Walk",
+      "* MAYBE Book :bok:", "* WAITING Reply",
+    ].join("\n");
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    const texts = (selector: string) => Array.from(document.querySelectorAll(selector), node => node.textContent);
+    const rows = ".someday-section .item-title-text";
+    click(".input-load-btn");
+    expect(texts(rows)).toEqual(["Loose", "Trip", "Walk", "Book"]);
+    expect(texts(".someday-group-toggle")).toEqual(["Grupper etter etikett"]);
+    click(".someday-group-toggle");
+    expect(localStorage.getItem("mediant-group-someday")).toBe("true");
+    expect(document.querySelector(".someday-group-toggle")?.getAttribute("aria-pressed")).toBe("true");
+    expect(texts(".someday-group")).toEqual(["#bok", "#tur", "Uten etiketter"]);
+    expect(texts(rows)).toEqual(["Trip", "Book", "Trip", "Walk", "Loose"]);
+    expect(texts(".waiting-group")).toEqual([]);
+    click(".someday-section .tag[data-tag='tur']");
+    expect(texts(".someday-group")).toEqual(["#bok", "#tur"]);
+    expect(texts(rows)).toEqual(["Trip", "Trip", "Walk"]);
+    click(".someday-section .tag[data-tag='tur']");
+    click(".someday-group-toggle");
+    expect(localStorage.getItem("mediant-group-someday")).toBe("false");
+    expect(texts(rows)).toEqual(["Loose", "Trip", "Walk", "Book"]);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("groups waiting names and captures new waits from dated and undated tasks", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const name = (value: string) => "\n:PROPERTIES:\n:WAITING_FOR: " + value + "\n:END:";

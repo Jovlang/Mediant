@@ -1,5 +1,5 @@
 import { views } from "./navigation.ts";
-import { groupWaiting, waitingName } from "../agenda/waiting.ts";
+import { groupTasks, waitingName } from "../agenda/taskGroups.ts";
 import { formatHHMM } from "../org/timestamp.ts";
 import { visibleTitle } from "../org/title.ts";
 /**
@@ -27,6 +27,7 @@ export interface RenderAgendaOptions {
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
   readonly groupByWaiting?: boolean;
+  readonly groupSomedayByTag?: boolean;
   readonly activeTagFilters?: readonly string[];
   readonly activePriorityFilter?: PriorityFilter;
   readonly hideTags?: boolean;
@@ -768,30 +769,34 @@ function renderUndatedTaskSection(
   header.appendChild(label);
   section.appendChild(header);
 
-  const grouped = kind === "waiting" && currentRenderOptions.groupByWaiting;
-  if (kind === "waiting") {
-    const toggle = el("button", "waiting-group-toggle");
-    toggle.dataset.action = "group-waiting";
-    toggle.setAttribute("aria-pressed", String(!!grouped));
-    toggle.textContent = t("groupWaiting");
+  const grouping = kind === "waiting" && currentRenderOptions.groupByWaiting ? "name"
+    : kind === "someday" && currentRenderOptions.groupSomedayByTag ? "tag" : null;
+  if (kind === "waiting" || kind === "someday") {
+    const toggle = el("button", `${kind}-group-toggle group-toggle`);
+    toggle.dataset.action = "group-" + kind;
+    toggle.setAttribute("aria-pressed", String(!!grouping));
+    toggle.textContent = t(kind === "waiting" ? "groupWaiting" : "groupSomeday");
     section.append(toggle);
   }
-  const groups = grouped ? groupWaiting(items, getLocale()) : [{ name: "", items }];
+  const groups = grouping ? groupTasks(items, grouping, getLocale()) : [{ name: "", items }];
   for (const group of groups) {
-    if (grouped) {
-      const heading = el("h3", "waiting-group");
-      heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
+    if (grouping) {
+      const heading = el("h3", `${kind}-group task-group`);
+      if (grouping === "tag") heading.textContent = group.name ? "#" + group.name : t("untagged");
+      else heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
       section.append(heading);
     }
-    for (const item of group.items) appendTask(item);
+    // Keep edits and checklist folds specific to the clicked copy of a multi-tag task.
+    const appearance = grouping === "tag" ? "someday:" + group.name : "list";
+    for (const item of group.items) appendTask(item, appearance);
   }
   return section;
 
-  function appendTask(item: UndatedTaskItem) {
+  function appendTask(item: UndatedTaskItem, appearance: string) {
     const row = el("div", "undated-item agenda-row");
     if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
     const state = renderStateBadge(item.entry, "TODO");
-    const title = renderTitle(item.entry, "list");
+    const title = renderTitle(item.entry, appearance);
     const checklist = item.entry.checkboxItems.length > 0
       ? renderCheckboxItems(item.entry, title, row)
       : null;
@@ -802,7 +807,7 @@ function renderUndatedTaskSection(
     }
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
     const name = waitingName(item.entry);
-    if (!grouped && name) metadata.push(waitingButton(name));
+    if (!grouping && name) metadata.push(waitingButton(name));
     row.append(state, renderTitleWithTags(title, item.entry, null, checklist, metadata));
     section.appendChild(row);
   }
@@ -1175,7 +1180,7 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "expandedChecklists" | "groupByWaiting" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "expandedChecklists" | "groupByWaiting" | "groupSomedayByTag" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,

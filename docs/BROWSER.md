@@ -107,6 +107,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | Key | Value or effect |
 | --- | --- |
 | `mediant-hide-tags` | Hide tag labels while retaining active filters. |
+| `mediant-group-someday` | Group Someday/Maybe by effective tag. Defaults to source order. |
 | `mediant-group-waiting` | Group undated waiting tasks by name. Defaults to source order. |
 | `mediant-show-time-grid` | Show guides every two hours from 08:00 through 20:00 on days with visible timed entries. Entries starting exactly on a guide replace it. Today’s grid also shows a current-time arrow that moves every minute. Off by default. |
 | `mediant-hide-empty-days` | Hide days with no visible items after filtering. |

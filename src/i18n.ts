@@ -300,6 +300,7 @@ const messages = {
     taskWaitingMeta: WAITING_FOR.toLowerCase(),
     waitingFor: WAITING_FOR,
     groupWaiting: "Group by name",
+    groupSomeday: "Group by tag",
     waitingUnknown: "Unspecified",
     taskSomedayMeta: SOMEDAY_MAYBE,
 
@@ -591,6 +592,7 @@ const messages = {
     taskWaitingMeta: "venter",
     waitingFor: "Venter på",
     groupWaiting: "Grupper etter navn",
+    groupSomeday: "Grupper etter etikett",
     waitingUnknown: "Ikke angitt",
     taskSomedayMeta: "mulighet",
 
@@ -881,6 +883,7 @@ const messages = {
     taskWaitingMeta: "in attesa",
     waitingFor: "In attesa di",
     groupWaiting: "Raggruppa per nome",
+    groupSomeday: "Raggruppa per etichetta",
     waitingUnknown: "Non specificato",
     taskSomedayMeta: "possibilità",
 
@@ -1171,6 +1174,7 @@ const messages = {
     taskWaitingMeta: "wartet",
     waitingFor: "Wartet auf",
     groupWaiting: "Nach Namen gruppieren",
+    groupSomeday: "Nach Tag gruppieren",
     waitingUnknown: "Nicht angegeben",
     taskSomedayMeta: "Möglichkeit",
 
