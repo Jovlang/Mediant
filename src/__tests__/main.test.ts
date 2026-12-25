@@ -192,6 +192,7 @@ describe("main.ts integration", () => {
     expect(document.querySelector(".someday-group-toggle")?.getAttribute("aria-pressed")).toBe("true");
     expect(texts(".someday-group")).toEqual(["#bok", "#tur", "Uten etiketter"]);
     expect(texts(rows)).toEqual(["Trip", "Book", "Trip", "Walk", "Loose"]);
+    expect(texts(".someday-section .item-metadata")).toEqual(["#tur", "#bok"]);
     expect(texts(".waiting-group")).toEqual([]);
     click(".someday-section .tag[data-tag='tur']");
     expect(texts(".someday-group")).toEqual(["#bok", "#tur"]);
@@ -199,6 +200,7 @@ describe("main.ts integration", () => {
     click(".someday-section .tag[data-tag='tur']");
     click(".someday-group-toggle");
     expect(localStorage.getItem("mediant-group-someday")).toBe("false");
+    expect(texts(".someday-section .tag")).toEqual(["#bok", "#tur", "#tur", "#bok"]);
     expect(texts(rows)).toEqual(["Loose", "Trip", "Walk", "Book"]);
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });

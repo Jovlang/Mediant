@@ -786,13 +786,13 @@ function renderUndatedTaskSection(
       else heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
       section.append(heading);
     }
-    // Keep edits and checklist folds specific to the clicked copy of a multi-tag task.
-    const appearance = grouping === "tag" ? "someday:" + group.name : "list";
-    for (const item of group.items) appendTask(item, appearance);
+    for (const item of group.items) appendTask(item, grouping === "tag" ? group.name : undefined);
   }
   return section;
 
-  function appendTask(item: UndatedTaskItem, appearance: string) {
+  function appendTask(item: UndatedTaskItem, groupTag?: string) {
+    // Keep edits and checklist folds specific to the clicked copy of a multi-tag task.
+    const appearance = groupTag !== undefined ? "someday:" + groupTag : "list";
     const row = el("div", "undated-item agenda-row");
     if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
     const state = renderStateBadge(item.entry, "TODO");
@@ -808,7 +808,7 @@ function renderUndatedTaskSection(
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
     const name = waitingName(item.entry);
     if (!grouping && name) metadata.push(waitingButton(name));
-    row.append(state, renderTitleWithTags(title, item.entry, null, checklist, metadata));
+    row.append(state, renderTitleWithTags(title, item.entry, null, checklist, metadata, groupTag));
     section.appendChild(row);
   }
 }
@@ -1188,8 +1188,9 @@ function renderTitleWithTags(
   instanceNote: string | null = null,
   checklist: HTMLElement | null = null,
   metadata: readonly MetadataPart[] = [],
+  groupTag?: string,
 ): HTMLElement {
-  const tags = entry.effectiveTags;
+  const tags = groupTag ? entry.effectiveTags.filter(tag => tag !== groupTag) : entry.effectiveTags;
   const link = currentRenderOptions.projectLink?.(entry, title);
   if (link) metadata = [link, ...metadata];
   if (currentRenderOptions.hideTags && !instanceNote && !checklist && metadata.length === 0) return title;
