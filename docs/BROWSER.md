@@ -26,6 +26,10 @@ In **Execution**, choose **Explicit** for manual control, **Parallel** for all s
 
 The agenda status filter and project groups use the same effective state. The action editor shows the saved status with a hint when the project supplies Next automatically. Changing the mode leaves the original statuses, dates and history intact.
 
+Within each status group, the earliest scheduled start or deadline sets the action’s position. Moves and skips apply before sorting. Untimed dates precede times on the same day. Equal dates and times keep document order, as do actions without planning dates at the end of the group. Event dates have their own list.
+
+Each deadline on a heading without a status appears under **Deadlines** in the nearest project. Select a row to edit that date, even if the heading has several deadlines. These rows have no completion control and do not affect review. Deadlines on actions stay with their actions. Each project’s own deadlines stay in its summary.
+
 Use the project name beside an agenda item to open its project directly. Return with `1` to resume the previous agenda search and range. **··· → Show in document** opens the project’s source heading. Returning with `3` restores the project overview. External edits can invalidate these return positions.
 
 **+ Add → Add event** opens the shared editor with today's date. Select the date to change it or add a time. Upcoming events include one-off starts from today onward and recurring starts in the next 30 calendar days including today. The list uses effective dates after moves, omits skipped occurrences and counts a range once on its opening day. A task with an independent event can appear in both sections. Only its task status contributes to the action count.

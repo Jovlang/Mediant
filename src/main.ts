@@ -3833,8 +3833,8 @@ function render(reveal?: OrgEntry): void {
           if (parent && !destination) return alert(t("selectLocation"));
           openAddPanel(kind === "event" ? formatYMD(new Date()) : null, { kind, parent: destination });
         },
-        edit: (entry, event) => openEditPanel(entry.sourceLineNumber, entry.sourceFile, {
-          baseDate: event?.baseDate, offset: event?.timestamp.offset,
+        edit: (entry, occurrence) => openEditPanel(entry.sourceLineNumber, entry.sourceFile, {
+          baseDate: occurrence?.baseDate, offset: occurrence?.timestamp.offset,
         }),
         document: entry => navigateView("documents", entry),
         toggle: entry => void toggleDone(entry.sourceLineNumber, entry.sourceFile),

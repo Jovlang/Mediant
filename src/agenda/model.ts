@@ -1,5 +1,5 @@
-import type { OrgEntry } from "../org/model.ts";
-import type { OrgTimestamp } from "../org/timestamp.ts";
+import type { OrgEntry, OrgPlanning } from "../org/model.ts";
+import type { OccurrenceInstance, OrgTimestamp } from "../org/timestamp.ts";
 
 /**
  * Display categories — determined at agenda generation time,
@@ -137,8 +137,20 @@ export interface ProjectEvent {
   readonly timestamp: OrgTimestamp;
 }
 
+export interface ProjectPlan extends OrgPlanning {
+  readonly entry: OrgEntry;
+  readonly slot: OccurrenceInstance;
+}
+
+export interface ProjectActionRow {
+  readonly entry: OrgEntry;
+  readonly plans: readonly ProjectPlan[];
+}
+
 export interface Project extends ProjectMembership {
   readonly events: readonly ProjectEvent[];
+  /** Informational deadlines on directly owned headings without a status. */
+  readonly deadlines: readonly ProjectPlan[];
   readonly entry: OrgEntry;
   readonly state: ProjectState;
   readonly start: string | null;

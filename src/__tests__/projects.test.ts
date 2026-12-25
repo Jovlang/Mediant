@@ -112,7 +112,7 @@ it("shows an outcome deadline once in either placement and keeps its title edita
   expect((el("#add-title") as HTMLInputElement).value).toBe("Due");
 });
 
-it("keeps action times on rows and the project deadline in the summary", async () => {
+it("orders actions by time and keeps only the project deadline in the summary", async () => {
   await load(["* Launch", "DEADLINE: <2099-12-23 16:45>", marker,
     "** TODO Later", "SCHEDULED: <2099-12-20 14:00>",
     "** TODO First", "SCHEDULED: <2099-12-20 09:15-10:30>",
@@ -123,9 +123,96 @@ it("keeps action times on rows and the project deadline in the summary", async (
   expect(summary).not.toContain("14:00");
   expect(summary).toContain("16:45");
   const rows = all(".project-action .project-meta").map(row => row.textContent);
-  expect(rows[0]).toContain("14:00");
-  expect(rows[1]).toContain("09:15–10:30");
+  expect(rows[0]).toContain("09:15–10:30");
+  expect(rows[1]).toContain("14:00");
   expect(rows[2]).not.toContain("00:00");
+});
+
+it("orders each action group by its earliest effective plan and leaves ties and undated work in outline order", async () => {
+  const source = ["* Trip", marker,
+    "** TODO Unplanned", "** TODO Evening", "SCHEDULED: <2099-02-20 18:00>",
+    "** TODO Morning", "DEADLINE: <2099-02-23> SCHEDULED: <2099-02-20 09:00>",
+    "** TODO Same time", "DEADLINE: <2099-02-20 09:00>",
+    "** TODO Untimed", "SCHEDULED: <2099-02-22> DEADLINE: <2099-02-20>",
+    "** TODO Event only", "<2099-02-01>", "** NEXT Later", "** NEXT Earlier", "DEADLINE: <2099-03-01>",
+    "** WAITING Reply", "** WAITING Call", "SCHEDULED: <2099-02-28>",
+    "** MAYBE Explore", "** MAYBE Apply", "DEADLINE: <2099-03-02>"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  const titles = () => all(".project-action .project-edit").map(e => e.textContent);
+  expect(titles()).toEqual(["Earlier", "Later", "Untimed", "Morning", "Same time", "Evening", "Unplanned",
+    "Event only", "Call", "Reply", "Apply", "Explore"]);
+  expect(main()).toBe(source);
+  all(".project-action .project-edit")[4].click();
+  field("dead", "19/02/2099 09:00");
+  cancel();
+  expect(titles().slice(2, 6)).toEqual(["Same time", "Untimed", "Morning", "Evening"]);
+  await vi.waitFor(() => expect(main()).toContain("** TODO Same time\nDEADLINE: <2099-02-19"));
+});
+
+it("keeps sequential availability in outline order when an explicit Next sorts first", async () => {
+  const source = ["* Trip", marker.replace(":END:", ":PROJECT-MODE: sequential\n:END:"),
+    "** TODO Pack", "DEADLINE: <2099-03-14>", "** TODO Print", "DEADLINE: <2099-03-01>",
+    "** NEXT Call", "DEADLINE: <2099-03-03>"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  expect(all(".project-action .project-edit").map(e => e.textContent)).toEqual(["Call", "Pack", "Print"]);
+  expect(all(".project-action .project-meta")[1].textContent).toContain("Next automatically");
+  expect(main()).toBe(source);
+});
+
+it("shows statusless deadlines in Frister and opens the selected planning date without a completion control", async () => {
+  localStorage.setItem("mediant-locale", "nb");
+  const source = ["* Tur", marker, "** [#B] Påmelding", "DEADLINE: <2099-03-02> DEADLINE: <2099-02-14 09:00-10:30>",
+    "** Svarfrist", "DEADLINE: <2099-02-10 12:00 +1w>", ":PROPERTIES:",
+    ":EXCEPTION-2099-02-10: reschedule 2099-02-17 08:30", ":END:", "<2099-02-25>"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  expect(all(".project-content h3").map(e => e.textContent)).toEqual(["Frister", "Kommende hendelser"]);
+  expect(el(".project-toggle, .project-action")).toBeNull();
+  expect(all(".project-event")).toHaveLength(1);
+  const deadlines = all(".project-deadline");
+  expect(deadlines.map(e => e.querySelector(".project-meta")?.textContent)).toEqual([
+    "14. februar 2099 09:00–10:30", "17. februar 2099 08:30", "2. mars 2099",
+  ]);
+  expect(deadlines[0].querySelector(".priority-B")?.textContent).toBe("!!");
+  deadlines[1].click();
+  expect((el("#add-title") as HTMLInputElement).value).toBe("Svarfrist");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
+  expect(el(".add-panel.has-occurrence")).toBeTruthy();
+  expect((el("#add-dead") as HTMLInputElement).value).toBe("10/02/2099 12:00");
+  cancel();
+  expect(main()).toBe(source);
+  click(".project-deadline");
+  expect((el("#add-dead") as HTMLInputElement).value).toBe("14/02/2099 09:00-10:30");
+  field("dead", "18/02/2099 09:00-10:30");
+  cancel();
+  await vi.waitFor(() => expect(main()).toBe(source.replace("2099-02-14", "2099-02-18")));
+  expect(el(".project-deadline").textContent).toContain("Svarfrist");
+});
+
+it("moves a deadline between the project deadline list and its action when the status changes", async () => {
+  const source = ["* Trip", marker, "** Apply", "DEADLINE: <2099-03-02>"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  expect(el(".project-content h3").textContent).toBe("Deadlines");
+  expect(el(".project-count").textContent).toBe("0 actions");
+  click(".project-deadline");
+  field("task-state", "TODO");
+  cancel();
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Other actions"]);
+  expect(el(".project-action .project-meta").textContent).toBe("Deadline 2 March 2099");
+  expect(el(".project-count").textContent).toBe("1 action");
+  click(".project-edit");
+  field("task-state", "");
+  cancel();
+  expect(all(".project-content h3").map(h => h.textContent)).toEqual(["Deadlines"]);
+  expect(el(".project-toggle")).toBeNull();
+  await vi.waitFor(() => expect(main()).toBe(source));
 });
 
 it("summarizes a started project with counts and keeps future project starts visible", async () => {

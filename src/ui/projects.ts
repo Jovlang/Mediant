@@ -1,5 +1,5 @@
-import type { Project, ProjectEvent, ProjectIndex, ProjectState } from "../agenda/model.ts";
-import { outstandingPlan } from "../agenda/planning.ts";
+import type { Project, ProjectEvent, ProjectIndex, ProjectPlan, ProjectState } from "../agenda/model.ts";
+import { projectActionRows, projectPlans } from "../agenda/projects.ts";
 import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
@@ -14,7 +14,7 @@ const groups: readonly [ProjectState, MessageKey][] = [
 
 export interface Controls {
   capture(kind: "project" | "action" | "event", parent?: OrgEntry): void;
-  edit(entry: OrgEntry, event?: ProjectEvent): void;
+  edit(entry: OrgEntry, occurrence?: Pick<ProjectEvent, "timestamp" | "baseDate">): void;
   toggle(entry: OrgEntry): void;
   document(entry: OrgEntry): void;
 }
@@ -51,17 +51,16 @@ function dateLabel(date: Date) {
   return formatDayMonth(date) + (date.getFullYear() === new Date().getFullYear() ? "" : " " + date.getFullYear());
 }
 
-function planLabel(date: Date, time?: { startTime: string | null; endTime: string | null }) {
+function planLabel({ date, startTime, endTime }: ProjectPlan["slot"]) {
   const day = dateLabel(date);
-  if (!time?.startTime) return day;
-  return day + " " + time.startTime + (time.endTime ? "–" + time.endTime : "");
+  if (!startTime) return day;
+  return day + " " + startTime + (endTime ? "–" + endTime : "");
 }
 
-function dates(entry: OrgEntry, startsAfter?: Date) {
-  return entry.planning.flatMap(plan => {
-    const slot = outstandingPlan(entry, plan.timestamp);
-    if (!slot || (plan.kind === "scheduled" && startsAfter && slot.date <= startsAfter)) return [];
-    return [t(plan.kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot.date, slot)];
+function dates(plans: readonly ProjectPlan[], startsAfter?: Date) {
+  return plans.flatMap(({ kind, slot }) => {
+    if (kind === "scheduled" && startsAfter && slot.date <= startsAfter) return [];
+    return [t(kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot)];
   });
 }
 
@@ -167,17 +166,23 @@ export function attachPopover(trigger: HTMLButtonElement, panel: HTMLElement) {
   return close;
 }
 
-export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean) {
+export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, plans = projectPlans(entry)) {
   const row = document.createElement("div");
   row.className = "project-action";
   const closed = isClosedTask(entry.todo);
   const toggle = button(closed ? "✓" : "", "project-toggle", () => controls.toggle(entry));
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
-  const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(entry)].filter(Boolean);
+  const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(plans)].filter(Boolean);
   details.append(button(entry, "project-edit", () => controls.edit(entry)));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
   row.append(toggle, details);
+  return row;
+}
+
+function deadlineRow({ entry, timestamp, slot }: ProjectPlan, controls: Controls) {
+  const row = button(entry, "project-deadline", () => controls.edit(entry, { timestamp, baseDate: slot.baseDate }));
+  row.append(label(planLabel(slot), "project-meta"));
   return row;
 }
 
@@ -301,7 +306,7 @@ export function createProjectsView() {
       const names = new Set([entry.todo === "WAITING" && entry.waitingFor,
         ...p.waiting.map(a => a.waitingFor)].filter(Boolean));
       const waiting = names.size ? t("waitingFor") + " " + [...names].join(", ") : null;
-      const extra = [entry.customStatus, waiting, ...dates(entry, now), p.owner && name(p.owner)];
+      const extra = [entry.customStatus, waiting, ...dates(projectPlans(entry), now), p.owner && name(p.owner)];
       if (titleCounts.get(name(entry))! > 1) extra.push(entry.sourceFile || t("documentLabel"));
       if (p.blockedBy) {
         const blocker = index.project(p.blockedBy.sourceFile, p.blockedBy.sourceLineNumber)!;
@@ -338,7 +343,13 @@ export function createProjectsView() {
         } else {
           group = section(title);
         }
-        for (const action of actions) group.append(actionRow(action, controls, state !== action.todo));
+        for (const { entry, plans } of projectActionRows(actions)) {
+          group.append(actionRow(entry, controls, state !== entry.todo, plans));
+        }
+      }
+      if (p.deadlines.length) {
+        const group = section(t("projectDeadlines"));
+        for (const deadline of p.deadlines) group.append(deadlineRow(deadline, controls));
       }
       if (p.events.length) {
         const group = section(t("upcomingEvents"));

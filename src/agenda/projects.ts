@@ -1,21 +1,49 @@
 import type { OrgEntry } from "../org/model.ts";
 import { expandOccurrences, formatYMD, toDate } from "../org/timestamp.ts";
-import type { Project, ProjectEvent, ProjectIndex, ProjectMembership, ProjectReview, ProjectState } from "./model.ts";
+import type {
+  Project, ProjectActionRow, ProjectEvent, ProjectIndex, ProjectMembership, ProjectPlan, ProjectReview, ProjectState,
+} from "./model.ts";
 import { outstandingPlan } from "./planning.ts";
 
-function scheduledSlot(entry: OrgEntry) {
-  let first: ReturnType<typeof outstandingPlan> = null;
+export function projectPlans(entry: OrgEntry, kind?: ProjectPlan["kind"]): readonly ProjectPlan[] {
+  const plans: ProjectPlan[] = [];
   for (const plan of entry.planning) {
-    if (plan.kind !== "scheduled") continue;
+    if (kind && plan.kind !== kind) continue;
     const slot = outstandingPlan(entry, plan.timestamp);
-    if (slot && (!first || slot.date < first.date)) first = slot;
+    if (slot) plans.push({ entry, ...plan, slot });
+  }
+  return plans;
+}
+
+function comparePlans(a: ProjectPlan, b: ProjectPlan) {
+  // A shift can change the hour on an untimed Date without giving it a display time.
+  return formatYMD(a.slot.date).localeCompare(formatYMD(b.slot.date)) ||
+    (a.slot.startTime ?? "").localeCompare(b.slot.startTime ?? "");
+}
+
+function earliestPlan(plans: readonly ProjectPlan[]) {
+  let first: ProjectPlan | undefined;
+  for (const plan of plans) {
+    if (!first || comparePlans(plan, first) < 0) first = plan;
   }
   return first;
 }
 
+/** Sort display rows only. Sequential availability and subtree moves use outline order. */
+export function projectActionRows(actions: readonly OrgEntry[]): readonly ProjectActionRow[] {
+  const rows = actions.map(entry => {
+    const plans = projectPlans(entry);
+    return { entry, plans, first: earliestPlan(plans) };
+  });
+  return rows.sort((a, b) => {
+    if (!a.first || !b.first) return Number(!a.first) - Number(!b.first);
+    return comparePlans(a.first, b.first);
+  });
+}
+
 export function scheduledStart(entry: OrgEntry): string | null {
-  const slot = scheduledSlot(entry);
-  return slot ? formatYMD(slot.date) : null;
+  const first = earliestPlan(projectPlans(entry, "scheduled"));
+  return first ? formatYMD(first.slot.date) : null;
 }
 
 function stateOf(entry: OrgEntry, start: string | null, today: string): ProjectState {
@@ -54,21 +82,23 @@ interface OutlineProject extends ProjectMembership {
   state: ProjectState;
   start: string | null;
   actions: OrgEntry[];
+  deadlines: ProjectPlan[];
   events: ProjectEvent[];
   children: OutlineProject[];
 }
 
 function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntry>): Project {
   const { children, ...details } = project;
+  project.deadlines.sort(comparePlans);
   project.events.sort((a, b) => a.date.getTime() - b.date.getTime() ||
     (a.startTime ?? "").localeCompare(b.startTime ?? ""));
   const waiting: OrgEntry[] = [];
   let nextCount = 0, todoCount = 0, somedayCount = 0, scheduledCount = 0;
-  let earliest: ReturnType<typeof scheduledSlot> = null;
+  let earliestStart: string | null = null;
   const mode = project.state === "active" && !project.blockedBy ? project.entry.projectMode : undefined;
   let first = true;
   let waitingFirst = false;
-  let sequenceSlot: ReturnType<typeof scheduledSlot> = null;
+  let sequenceStart: string | null = null;
   for (const action of project.actions) {
     if (action.todo === "WAITING") {
       if (first && mode === "sequential") waitingFirst = true;
@@ -76,11 +106,11 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
       first = false;
     } else if (action.todo === "MAYBE") somedayCount++;
     else if (action.todo === "NEXT" || action.todo === "TODO") {
-      const slot = scheduledSlot(action);
-      if (slot && formatYMD(slot.date) > today) {
-        if (first && mode === "sequential") sequenceSlot = slot;
+      const start = scheduledStart(action);
+      if (start && start > today) {
+        if (first && mode === "sequential") sequenceStart = start;
         scheduledCount++;
-        if (!earliest || slot.date < earliest.date) earliest = slot;
+        if (!earliestStart || start < earliestStart) earliestStart = start;
       } else if (action.todo === "NEXT") nextCount++;
       else if (mode === "parallel" || (mode === "sequential" && first)) {
         promoted.add(action);
@@ -93,7 +123,7 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   function reviewReason(): ProjectReview["reason"] {
     if (nextCount) return "next";
     if (waitingFirst) return "waiting";
-    if (sequenceSlot) return "scheduled";
+    if (sequenceStart) return "scheduled";
     if (todoCount) return "no-next";
     if (waiting.length) return "waiting";
     if (scheduledCount) return "scheduled";
@@ -109,11 +139,11 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   return {
     ...details, subprojects: children.map(c => c.entry),
     openCount: nextCount + todoCount + waiting.length + scheduledCount,
-    nextCount, todoCount, waiting, scheduledCount, earliestStart: earliest ? formatYMD(earliest.date) : null, somedayCount,
+    nextCount, todoCount, waiting, scheduledCount, earliestStart, somedayCount,
     review: project.state === "active" && !project.blockedBy
       ? {
           reason, needsAttention,
-          ...(reason === "scheduled" && sequenceSlot && { sequenceStart: formatYMD(sequenceSlot.date) }),
+          ...(reason === "scheduled" && sequenceStart && { sequenceStart }),
         } : null,
   };
 }
@@ -140,12 +170,17 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     if (entry.isProject) {
       const start = scheduledStart(entry);
       const project: OutlineProject = {
-        entry, owner, blockedBy, start, state: stateOf(entry, start, today), actions: [], children: [], events: [],
+        entry, owner, blockedBy, start, state: stateOf(entry, start, today),
+        actions: [], children: [], deadlines: [], events: [],
       };
       parent?.children.push(project);
       outlines.push(project);
       stack.push(project);
-    } else if (entry.todo) parent?.actions.push(entry);
+    } else if (entry.todo) {
+      parent?.actions.push(entry);
+    } else if (parent && !entry.customStatus) {
+      for (const plan of projectPlans(entry, "deadline")) parent.deadlines.push(plan);
+    }
 
     // An event belongs to the nearest outcome, including its own heading.
     // Only explicit task states participate in action counts.

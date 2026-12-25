@@ -415,7 +415,7 @@ Use the **···** menu to edit the name or description, show the heading in Doc
 
 ### Projects
 
-Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. **Someday/Maybe** items have a separate count. Subprojects have their own counters. Actions appear under their status in document order. Expand **Done** or **Cancelled** to see closed actions.
+Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. **Someday/Maybe** items have a separate count. Subprojects have their own counters. Expand **Done** or **Cancelled** to see closed actions.
 
 New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
 
@@ -446,7 +446,9 @@ In Agenda, press `s` to search item titles, tags and enclosing project names, in
 
 Select the project name beside an agenda item to open its project. In Projects, click the title or chevron to expand or collapse the card. Choose **··· → Edit project** to edit the outcome. The menu also offers **Show in document** and **Complete project**.
 
-Project summaries show the project’s own future start and deadlines. Expand the project to see dates and times for each action.
+Project summaries show the project’s own future start and deadlines. Expand a project to see actions grouped by status. Within each group, actions appear in order of their earliest scheduled start or deadline. Ties keep document order. Actions without either date come last. **Sequential** still follows document order.
+
+The **Deadlines** section lists deadlines on headings without a task status. Select a deadline to edit it. These rows have no completion button and leave action counts and review unchanged.
 
 Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select **Someday/Maybe** to show or hide the project’s ideas. After the last action closes, upcoming events defer outcome review. The project shows its event count and omits the zero action count. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
 

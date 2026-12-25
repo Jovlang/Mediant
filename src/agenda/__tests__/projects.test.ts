@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseOrg } from "../../org/parser.ts";
 import { toggleDoneInSource } from "../../org/sourceEdit.ts";
-import { buildProjectIndex } from "../projects.ts";
+import { buildProjectIndex, projectActionRows } from "../projects.ts";
 
 const today = new Date(2027, 0, 12, 12);
 const marker = ":PROPERTIES:\n:PROJECT: t\n:END:";
@@ -59,6 +59,50 @@ describe("project ownership", () => {
     expect(result.membership("", 13)?.blockedBy).toBe(parent.entry);
     expect(inner.review).toBeNull();
     expect(result.needsAttention).toEqual([active]);
+  });
+});
+
+describe("project dates", () => {
+  it("sorts the displayed plans after skips and moves without changing the outline or sequence", () => {
+    const source = [root.replace(":END:", ":PROJECT-MODE: sequential\n:END:"),
+      "** TODO First", "SCHEDULED: <2027-01-11 Mon +1w>", ":PROPERTIES:",
+      ":EXCEPTION-2027-01-11: cancelled", ":END:",
+      "** TODO Expired", "DEADLINE: <2027-01-10 Sun +1w>", ":PROPERTIES:",
+      ":SERIES-UNTIL: 2027-01-10", ":END:",
+      "** TODO Moved", "DEADLINE: <2027-02-01 Mon 10:00 +1w>", ":PROPERTIES:",
+      ":EXCEPTION-2027-02-01: reschedule 2027-01-15 08:00", ":END:",
+      "** TODO Later", "DEADLINE: <2027-01-15 Fri 09:00>",
+      "** TODO Untimed", "SCHEDULED: <2027-01-16 Sat +1w>", ":PROPERTIES:",
+      ":EXCEPTION-2027-01-16: shift -12h", ":END:"].join("\n");
+    const result = index(source);
+    const [project] = result.projects;
+    const rows = projectActionRows(project.actions);
+    expect(rows.map(row => row.entry.title)).toEqual(["Untimed", "Moved", "Later", "First", "Expired"]);
+    expect(project.actions.map(a => a.title)).toEqual(["First", "Expired", "Moved", "Later", "Untimed"]);
+    expect(project.review).toEqual({ reason: "scheduled", sequenceStart: "2027-01-18", needsAttention: false });
+  });
+
+  it("keeps statusless deadlines with the nearest project, separate from actions, events and outcomes", () => {
+    const source = ["#+TODO: OPEN | FILED", "* Parent", "DEADLINE: <2027-02-20>", marker,
+      "** Notes", "*** Cutoff", "DEADLINE: <2027-02-01> DEADLINE: <2027-01-17 09:00>",
+      "** Registration", "SCHEDULED: <2027-01-14> DEADLINE: <2027-01-15 10:00 +1d>",
+      ":PROPERTIES:", ":EXCEPTION-2027-01-15: cancelled",
+      ":EXCEPTION-2027-01-16: reschedule 2027-01-17 08:30-09:00", ":END:",
+      "** Start only", "SCHEDULED: <2027-01-13>", "** TODO Submit", "DEADLINE: <2027-01-18>",
+      "** OPEN Custom", "DEADLINE: <2027-01-19>", "** Child", "DEADLINE: <2027-01-21>", marker,
+      "*** Ruling", "DEADLINE: <2027-01-20>", "*** Ended", "DEADLINE: <2027-01-16 +1d>",
+      ":PROPERTIES:", ":SERIES-UNTIL: 2027-01-16", ":END:", "* Outside", "DEADLINE: <2027-01-22>"].join("\n");
+    const [parent, child] = index(source).projects;
+    expect(parent.deadlines.map(d => [d.entry.title, d.slot.baseDate])).toEqual([
+      ["Registration", "2027-01-16"], ["Cutoff", "2027-01-17"], ["Cutoff", "2027-02-01"],
+    ]);
+    const [moved, early, late] = parent.deadlines;
+    expect(moved.slot).toMatchObject({ date: new Date(2027, 0, 17, 8, 30), startTime: "08:30", endTime: "09:00" });
+    expect(early.timestamp).toBe(early.entry.planning[1].timestamp);
+    expect(late.timestamp).toBe(late.entry.planning[0].timestamp);
+    expect(parent).toMatchObject({ openCount: 1, actions: [{ title: "Submit" }], events: [], review: { reason: "no-next" } });
+    expect(child).toMatchObject({ openCount: 0, actions: [], events: [], deadlines: [{ entry: { title: "Ruling" } }],
+      review: { reason: "empty", needsAttention: true } });
   });
 });
 
