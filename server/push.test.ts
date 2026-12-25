@@ -176,7 +176,7 @@ it("displays a background notification and opens the agenda on click", async () 
   const waitUntil = (promise: Promise<void>) => { pending = promise; };
   events.get("push")({ data: { json: () => message }, waitUntil });
   await pending;
-  expect(showNotification).toHaveBeenCalledWith("Review", { body: message.body, tag: "123", icon: "/icon.svg" });
+  expect(showNotification).toHaveBeenCalledWith("Review", { body: message.body, tag: "123", icon: "/rabbit-192.png" });
   events.get("notificationclick")({ notification: { close: vi.fn() }, waitUntil });
   await pending;
   expect(openWindow).toHaveBeenCalledWith(scope);

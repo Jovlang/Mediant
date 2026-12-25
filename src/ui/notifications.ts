@@ -49,7 +49,7 @@ export function scheduleNotifications(
     if (delay > 0) {
       const timer = setTimeout(() => {
         new Notification(item.title, {
-          icon: "/icon.svg",
+          icon: "/rabbit-192.png",
           body: item.startTime ? t(item.category === "deadline" ? "notificationDueIn1Hour"
             : item.category === "scheduled" ? "notificationScheduledIn1Hour"
             : "notificationStartsIn1Hour", { time: item.startTime }) : "",
