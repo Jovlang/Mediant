@@ -3206,6 +3206,12 @@ function toggleHideTags(): void {
   render();
 }
 
+function toggleTimeGrid(): void {
+  showTimeGrid = !showTimeGrid;
+  localStorage.setItem("mediant-show-time-grid", String(showTimeGrid));
+  render();
+}
+
 function toggleHideEmptyDays(): void {
   hideEmptyDays = !hideEmptyDays;
   localStorage.setItem("mediant-hide-empty-days", hideEmptyDays ? "true" : "false");
@@ -3237,7 +3243,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return Boolean(el.closest("input, textarea, select, [contenteditable='true']"));
 }
 
-type ShortcutAction = View | "next" | "prev" | "today" | "add" | "search" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
+type ShortcutAction = View | "next" | "prev" | "today" | "add" | "search" | "time-grid" | "hide-empty-days" | "hide-completed" | "hide-deadlines" | "month-ahead" | "clear-filters";
 
 const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   ...Object.fromEntries(views.map(([view], index) => [index + 1, view])),
@@ -3247,6 +3253,7 @@ const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   a: "add",
   q: "add",
   s: "search",
+  g: "time-grid",
   h: "hide-empty-days",
   d: "hide-completed",
   u: "hide-deadlines",
@@ -3319,6 +3326,9 @@ async function init(): Promise<void> {
       const input = document.getElementById("agenda-search");
       if (input) input.focus();
       else document.querySelector<HTMLButtonElement>(".search-toggle")?.click();
+    } else if (action === "time-grid") {
+      e.preventDefault();
+      toggleTimeGrid();
     } else if (action === "hide-empty-days") {
       e.preventDefault();
       toggleHideEmptyDays();
@@ -3949,9 +3959,7 @@ function setupNavigation(): void {
     } else if (action === "toggle-hide-empty-days") {
       toggleHideEmptyDays();
     } else if (action === "toggle-time-grid") {
-      showTimeGrid = !showTimeGrid;
-      localStorage.setItem("mediant-show-time-grid", String(showTimeGrid));
-      render();
+      toggleTimeGrid();
     } else if (action === "toggle-hide-completed") {
       toggleHideCompletedAndSkipped();
     } else if (action === "toggle-month-ahead") {

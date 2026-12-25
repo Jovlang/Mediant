@@ -579,6 +579,7 @@ Open **… → Help** in the agenda for keyboard shortcuts and quick capture exa
 | `t` | Today |
 | `n` / `p` | Next / previous period |
 | `m` | Toggle 30-day view |
+| `g` | Toggle the time grid |
 | `h` | Toggle empty days |
 | `d` | Toggle completed and skipped items |
 | `u` | Toggle deadline placement |

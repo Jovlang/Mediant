@@ -768,6 +768,14 @@ DEADLINE: <2027-01-03 sø.>
     expect(localStorage.getItem("mediant-hide-tags")).toBe("false");
     expect(document.querySelector(".scheduled-item .tag[data-tag='work']")).not.toBeNull();
 
+    keydownHandler!(makeKeydownEvent("g", document.body));
+    expect(document.querySelector(".time-grid-line")).not.toBeNull();
+    expect(document.querySelector(".time-grid-toggle")?.getAttribute("aria-pressed")).toBe("true");
+    keydownHandler!(makeKeydownEvent("g", document.querySelector("#add-title")!));
+    expect(localStorage.getItem("mediant-show-time-grid")).toBe("true");
+    keydownHandler!(makeKeydownEvent("g", document.body));
+    expect(document.querySelector(".time-grid-line")).toBeNull();
+
     const hideEmptyDaysBtn = document.querySelector<HTMLButtonElement>(".hide-empty-days-toggle");
     expect(hideEmptyDaysBtn).not.toBeNull();
     hideEmptyDaysBtn!.click();

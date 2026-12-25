@@ -522,6 +522,7 @@ function openHelp(trigger: HTMLElement): void {
     [views.map((_, i) => i + 1).join(" / "), views.map(([, label]) => t(label)).join(" / ")],
     ["q / a", t("addLabel")], ["s", t("helpSearch")],
     ["t", t("today")], ["p / n", t("helpPeriod")], ["m", t("helpRange")],
+    ["g", t("showTimeGrid")],
     ["h", t("hideEmptyDays")], ["d", t("hideCompletedAndSkipped")],
     ["u", t("hideDeadlines")], ["x", t("helpClear")],
   ], "kbd");
