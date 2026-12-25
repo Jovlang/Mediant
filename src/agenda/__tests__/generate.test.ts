@@ -1141,7 +1141,11 @@ describe("collectUndatedTasks", () => {
       "** NEXT next second\n",
     );
 
-    expect(collectUndatedTasks(entries, APRIL_6).map(item => item.entry.title)).toEqual([
+    const rows = collectUndatedTasks(entries, APRIL_6);
+    expect(rows.map(item => item.section)).toEqual([
+      "tasks", "tasks", "tasks", "tasks", "done", "done", "cancelled",
+    ]);
+    expect(rows.map(item => item.entry.title)).toEqual([
       "next first",
       "next second",
       "todo first",

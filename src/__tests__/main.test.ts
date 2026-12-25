@@ -127,6 +127,30 @@ describe("main.ts integration", () => {
     expect(document.querySelector<HTMLInputElement>("#add-when")?.value).toBe("24/04/2026 19:00");
   });
 
+  it("keeps finished waits and possibilities out of the open task list", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-org-source", "* TODO Les\n* WAITING Svar\n* MAYBE Tur\n* CANCELLED Kurs");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    for (const section of ["waiting", "someday"]) {
+      click("." + section + "-section .item-state");
+      await flush();
+    }
+    const titles = (section: string) => Array.from(
+      document.querySelectorAll("." + section + "-section .item-title-text"), node => node.textContent);
+    expect(titles("tasks")).toEqual(["Les"]);
+    expect(titles("done")).toEqual(["Svar", "Tur"]);
+    expect(titles("cancelled")).toEqual(["Kurs"]);
+    expect(document.querySelector(".done-section .date-label")?.textContent).toBe("Ferdig");
+    expect(document.querySelector(".cancelled-section .date-label")?.textContent).toBe("Avlyst");
+    click(".done-section .item-state");
+    await flush();
+    expect(titles("tasks")).toEqual(["Les", "Svar"]);
+    expect(titles("done")).toEqual(["Tur"]);
+  });
+
   it("edits a local waiting name and preserves unrelated properties", async () => {
     const source = "* WAITING Refund\n:PROPERTIES:\n:ID: keep\n:END:\n* DONE Old\n:PROPERTIES:\n:WAITING_FOR: Janus\n:END:";
     localStorage.setItem("mediant-org-source", source);

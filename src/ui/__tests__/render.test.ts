@@ -521,8 +521,8 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     ]);
     const undated: UndatedTaskItem[] = [
       { section: "tasks", entry: makeEntry({ title: "Pending idea", todo: "TODO", sourceLineNumber: 30 }) },
-      { section: "tasks", entry: makeEntry({ title: "Done idea", todo: "DONE", sourceLineNumber: 31 }) },
-      { section: "tasks", entry: makeEntry({ title: "Dropped idea", todo: "CANCELLED", sourceLineNumber: 32 }) },
+      { section: "done", entry: makeEntry({ title: "Done idea", todo: "DONE", sourceLineNumber: 31 }) },
+      { section: "cancelled", entry: makeEntry({ title: "Dropped idea", todo: "CANCELLED", sourceLineNumber: 32 }) },
     ];
 
     renderAgenda(container, week, [], [], undated, new Date(2026, 3, 20, 8, 30), {
@@ -537,6 +537,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
 
     const somedayTitles = Array.from(container.querySelectorAll<HTMLElement>(".tasks-section .item-title")).map((el) => el.textContent);
     expect(somedayTitles).toEqual(["Pending idea"]);
+    expect(container.querySelector(".done-section, .cancelled-section")).toBeNull();
 
     const toggle = container.querySelector<HTMLButtonElement>(".hide-completed-toggle");
     expect(toggle?.textContent).toBe("Show completed & skipped");

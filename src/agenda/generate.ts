@@ -199,7 +199,7 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
 export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, projects = buildProjectIndex(entries, referenceDate)): UndatedTaskItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const day = formatYMD(today);
-  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "tasks", CANCELLED: "tasks", WAITING: "waiting", MAYBE: "someday" } as const;
+  const sections = { NEXT: "tasks", TODO: "tasks", DONE: "done", CANCELLED: "cancelled", WAITING: "waiting", MAYBE: "someday" } as const;
   const order = { NEXT: 0, TODO: 1, WAITING: 1, MAYBE: 1, DONE: 2, CANCELLED: 3 };
   const results: UndatedTaskItem[] = [];
 

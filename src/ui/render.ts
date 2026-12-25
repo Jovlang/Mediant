@@ -210,7 +210,7 @@ function renderSections(
   }
 
   const visibleUndated = undated.filter(item => (!hideCompleted || !isClosedTask(item.entry.todo)) && include(item));
-  for (const section of ["tasks", "waiting", "someday"] as const) {
+  for (const section of ["tasks", "waiting", "someday", "done", "cancelled"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
     if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items, words.length > 0));
   }
@@ -760,7 +760,10 @@ function renderUndatedTaskSection(
     header.setAttribute("aria-expanded", String(!collapse));
   };
   const label = el("span", "date-label");
-  const labels = { tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday" } as const;
+  const labels = {
+    tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday",
+    done: "taskStateDone", cancelled: "taskStateCancelled",
+  } as const;
   label.textContent = t(labels[kind]);
   header.appendChild(label);
   section.appendChild(header);
