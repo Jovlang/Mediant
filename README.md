@@ -444,6 +444,8 @@ You can also create a project directly in Org. Each action belongs to its neares
 
 In Agenda, press `s` to search item titles, tags and enclosing project names, including parent projects. For example, `Juleferie` finds the trip’s actions and events, while `Juleferie tog` narrows the results to matching train entries. The current date range and filters still apply.
 
+In **Projects** and **Documents**, open **Filters** beside Search to filter by tag. Counts reflect the current search and **Needs attention** selection before tag filtering. Each project or document heading counts once per tag. Select multiple tags to require all of them, or **Untagged** to find items without local, inherited or file tags. Each view keeps its own selection until you reload the page.
+
 Select the project name beside an agenda item to open its project. In Projects, click the title or chevron to expand or collapse the card. Choose **··· → Edit project** to edit the outcome. The menu also offers **Show in document** and **Complete project**.
 
 Project summaries show the project’s own future start and deadlines. Expand a project to see actions grouped by status. Within each group, actions appear in order of their earliest scheduled start or deadline. Ties keep document order. Actions without either date come last. **Sequential** still follows document order.
@@ -474,7 +476,7 @@ Agenda checklists start collapsed. Click the completion count to expand or colla
 
 Click a checkbox or its label in **Documents** to check or uncheck an item. The change saves to the original file and appears in the agenda.
 
-Press `s` or tap the magnifying glass to search headings and body text across all loaded documents. Search ignores case. All words must appear in the same section, in any order. Matching branches open automatically and the matching text is highlighted. Clear the field or press Escape to restore your previous folds.
+Press `s` or tap the magnifying glass to search headings and body text across all loaded documents. Search ignores case. All words must appear in the same section, in any order. Matching branches open automatically and the matching text is highlighted. Clear the search and any tag filters to restore your previous folds.
 
 Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
 

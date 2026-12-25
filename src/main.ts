@@ -32,7 +32,7 @@ import { type Controls as ProjectControls, agendaProjectLink, attachPopover, cre
 import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
-import { renderAgenda, type PriorityFilter } from "./ui/render.ts";
+import { toggleTag, renderAgenda, type PriorityFilter } from "./ui/render.ts";
 import { scheduleNotifications } from "./ui/notifications.ts";
 import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
 import { withYears, getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
@@ -3177,12 +3177,7 @@ function navigateWeek(direction: "prev" | "next" | "today"): void {
 }
 
 function toggleTagFilter(tag: string): void {
-  if (activeTagFilters.has(tag)) activeTagFilters.delete(tag);
-  else {
-    if (!tag) activeTagFilters.clear();
-    else activeTagFilters.delete("");
-    activeTagFilters.add(tag);
-  }
+  toggleTag(activeTagFilters, tag);
   render();
 }
 

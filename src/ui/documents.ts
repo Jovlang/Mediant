@@ -162,6 +162,7 @@ function editButton(entry: OrgEntry, edit: (entry: OrgEntry) => void) {
 /** Fold preferences live only for this page. Ordinals survive title edits
  * and inserted body lines. All editor addresses come from the fresh entry. */
 export function createDocumentReader() {
+  const selected = new Set<string>();
   const folds = new Map<string, boolean>();
   function fold(key: string, label: string, expanded: boolean) {
     const details = document.createElement("details");
@@ -177,6 +178,8 @@ export function createDocumentReader() {
 
   return function renderDocuments(container: HTMLElement, nav: HTMLElement, documents: ReadonlyMap<string, DocumentSource>,
     singleName: string, edit: (entry: OrgEntry) => void, reveal?: OrgEntry) {
+    if (reveal) selected.clear();
+    const headings = new Map<HTMLDetailsElement, OrgEntry>();
     const list = document.createElement("section");
     list.className = "documents";
     // Retain the search input and its focus across saves and external edits.
@@ -201,6 +204,7 @@ export function createDocumentReader() {
         const section = document.createElement("section");
         section.className = "document-section";
         const node = fold(JSON.stringify([file, index]), entry.title || "…", true);
+        headings.set(node, entry);
         const summary = node.querySelector("summary")!;
         prependPriority(summary, entry.priority);
         if (h.status) {
@@ -230,6 +234,6 @@ export function createDocumentReader() {
       }
       if (fileNode.childElementCount === 1) textBlock(fileNode, "prose", t("emptyDocument"));
     }
-    attachDocumentSearch(nav, header, list);
+    attachDocumentSearch(nav, header, list, headings, selected);
   };
 }

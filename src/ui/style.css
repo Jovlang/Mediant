@@ -2728,7 +2728,8 @@ body:has(.add-panel[open]) {
   .document-prose, .document-literal, .document-planning, .document-title, .document-drawer { margin-inline-start: .35rem; }
 }
 .view-nav .search-toggle { margin-inline-start: auto; padding: 0; }
-.view-nav .search-toggle + .inbox-capture { margin-inline-start: 0; }
+.view-nav .agenda-actions { --control-size: 2.5rem; }
+.view-nav :is(.search-toggle, .agenda-actions) + .inbox-capture { margin-inline-start: 0; }
 .document-search:not(:empty) { margin-top: .75rem; }
 .search-path > :is(.document-prose, .document-literal, .document-planning) { display: none; }
 .documents mark {
@@ -2741,6 +2742,7 @@ body:has(.add-panel[open]) {
   .view-nav .inbox-capture { display: none; }
   .view-nav, .view-nav:has(.search-toggle) { gap: .1rem; }
   .view-nav button, .view-nav:has(.search-toggle) button { font-size: .83rem; padding-inline: .2rem; }
+  .view-nav .agenda-actions { --control-size: 2rem; }
   .view-nav .search-toggle { width: 2rem; height: 2rem; }
 }
 

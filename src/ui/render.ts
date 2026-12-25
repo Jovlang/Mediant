@@ -544,7 +544,7 @@ function openHelp(trigger: HTMLElement): void {
   dialog.showModal();
 }
 
-function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selected: readonly string[]) {
+function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selected: readonly string[], name = "agenda-tag") {
   const menu = header.querySelector<HTMLElement>(".agenda-tag-menu")!;
   const heading = el("legend", "add-label");
   heading.textContent = t("tags");
@@ -554,7 +554,7 @@ function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selecte
     const label = el("label");
     const input = el("input");
     input.type = "checkbox";
-    input.name = "agenda-tag";
+    input.name = name;
     input.value = tag;
     input.checked = selected.includes(tag);
     const count = el("span");
@@ -564,27 +564,71 @@ function updateTagMenu(header: HTMLElement, counts: Map<string, number>, selecte
   }
 }
 
-function renderFilterMenu(options: RenderAgendaOptions): HTMLElement {
-  const menu = el("details", "agenda-filter-menu");
-  const summary = el("summary", "filter-toggle");
-  summary.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8Z"/></svg>';
-  const active = (options.activeTagFilters ?? []).map(tag => tag || t("untagged"));
-  const priority = options.activePriorityFilter;
-  if (priority) active.unshift(priority === "any" ? t("withPriority") : t("priority") + " " + priority);
-  if (options.activeTaskState) active.unshift(taskStateLabel(options.activeTaskState));
+export function toggleTag(selected: Set<string>, tag: string) {
+  if (selected.has(tag)) selected.delete(tag);
+  else {
+    if (!tag) selected.clear();
+    else selected.delete("");
+    selected.add(tag);
+  }
+}
+
+export function attachViewFilters(nav: HTMLElement, header: HTMLElement, searchLabel: string,
+  selected: Set<string>, update: () => void) {
+  const actions = el("div", "agenda-actions");
+  const menu = renderFilterMenu();
+  actions.append(createSearchToggle(header, update, searchLabel), menu);
+  nav.insertBefore(actions, nav.querySelector(".inbox-capture"));
+  menu.onchange = event => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    toggleTag(selected, input.value);
+    update();
+    Array.from(menu.querySelectorAll("input")).find(item => item.value === input.value)?.focus();
+  };
+
+  // Count distinct headings after text and view filters, before applying tags.
+  return (entries: Iterable<OrgEntry>) => {
+    const counts = new Map<string, number>();
+    const matches = new Set<OrgEntry>();
+    const active = [...selected];
+    for (const entry of new Set(entries)) {
+      const tags = entry.effectiveTags.length ? entry.effectiveTags : [""];
+      for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      if (active.every(tag => tags.includes(tag))) matches.add(entry);
+    }
+    labelFilter(menu.querySelector("summary")!, active.map(tag => tag || t("untagged")));
+    updateTagMenu(menu, counts, active, "view-tag");
+    return matches;
+  };
+}
+
+function labelFilter(summary: HTMLElement, active: string[]) {
   summary.classList.toggle("is-active", active.length > 0);
   summary.title = [t("filters"), ...active].join(" · ");
   summary.setAttribute("aria-label", summary.title);
+}
 
+function renderFilterMenu(options?: RenderAgendaOptions): HTMLElement {
+  const menu = el("details", "agenda-filter-menu");
+  const summary = el("summary", "filter-toggle");
+  summary.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8Z"/></svg>';
   const panel = el("div", "agenda-filter-panel");
-  panel.append(
-    createFilterSelect("agenda-task-state", t("taskStatus"), t("allTaskStatuses"),
-      TASK_STATES, taskStateLabel, options.activeTaskState),
-    createFilterSelect("agenda-priority", t("priority"), t("noPriorityFilter"),
-      ["any", "A", "B", "C"] as const,
-      value => value === "any" ? t("withPriority") : value + " · " + priorityMarks(value), priority),
-    el("fieldset", "agenda-tag-menu"),
-  );
+  if (options) {
+    const active = (options.activeTagFilters ?? []).map(tag => tag || t("untagged"));
+    const priority = options.activePriorityFilter;
+    if (priority) active.unshift(priority === "any" ? t("withPriority") : t("priority") + " " + priority);
+    if (options.activeTaskState) active.unshift(taskStateLabel(options.activeTaskState));
+    labelFilter(summary, active);
+    panel.append(
+      createFilterSelect("agenda-task-state", t("taskStatus"), t("allTaskStatuses"),
+        TASK_STATES, taskStateLabel, options.activeTaskState),
+      createFilterSelect("agenda-priority", t("priority"), t("noPriorityFilter"),
+        ["any", "A", "B", "C"] as const,
+        value => value === "any" ? t("withPriority") : value + " · " + priorityMarks(value), priority),
+    );
+  }
+  panel.append(el("fieldset", "agenda-tag-menu"));
   menu.append(summary, panel);
   return menu;
 }

@@ -1,9 +1,11 @@
 import { t } from "../i18n.ts";
-import { createSearchToggle } from "./render.ts";
+import type { OrgEntry } from "../org/model.ts";
+import { attachViewFilters } from "./render.ts";
 
 interface Branch {
   node: HTMLDetailsElement;
   parent?: Branch;
+  entry?: OrgEntry;
   open: boolean;
   text: Text[];
   content: string;
@@ -11,11 +13,12 @@ interface Branch {
 
 // Each piece of visible text belongs to its nearest fold. In particular,
 // siblings cannot supply different words of the same multi-word match.
-function indexBranches(list: HTMLElement) {
+function indexBranches(list: HTMLElement, headings: ReadonlyMap<HTMLDetailsElement, OrgEntry>) {
   const branches = new Map<HTMLDetailsElement, Branch>();
   for (const node of list.querySelectorAll("details")) {
-    const parent = node.parentElement?.closest("details");
-    branches.set(node, { node, parent: parent ? branches.get(parent) : undefined,
+    const ancestor = node.parentElement?.closest("details");
+    const parent = ancestor ? branches.get(ancestor) : undefined;
+    branches.set(node, { node, parent, entry: headings.get(node) ?? parent?.entry,
       open: node.open, text: [], content: "" });
   }
   const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
@@ -45,26 +48,32 @@ function highlight(text: Text, pattern: RegExp, undo: (() => void)[]) {
   undo.push(() => wrapper.replaceWith(text));
 }
 
-export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list: HTMLElement) {
+export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list: HTMLElement,
+  headings: ReadonlyMap<HTMLDetailsElement, OrgEntry>, selected: Set<string>) {
   let branches: Branch[] | undefined;
   const undo: (() => void)[] = [];
   function update() {
     const query = header.querySelector<HTMLInputElement>("input")?.value ?? "";
     const words = searchTerms(query);
-    const searching = !!words.length;
+    const searching = !!words.length || !!selected.size;
     for (const restore of undo) restore();
     undo.length = 0;
-    if (!searching && !branches) return;
-    branches ??= indexBranches(list);
+    if (!searching) {
+      filterTags(headings.values());
+      if (!branches) return;
+    }
+    branches ??= indexBranches(list, headings);
     list.classList.toggle("is-searching", searching);
     const visible = new Set<Branch>();
     const matches = new Set<Branch>();
     if (searching) {
-      const pattern = new RegExp(words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "giu");
-      for (const branch of branches) {
-        if (!words.every(word => branch.content.includes(word))) continue;
+      const candidates = branches.filter(branch => words.every(word => branch.content.includes(word)));
+      const tagged = filterTags(candidates.flatMap(branch => branch.entry ? [branch.entry] : []));
+      const pattern = words.length && new RegExp(words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "giu");
+      for (const branch of candidates) {
+        if (selected.size && (!branch.entry || !tagged.has(branch.entry))) continue;
         matches.add(branch);
-        for (const text of branch.text) highlight(text, pattern, undo);
+        if (pattern) for (const text of branch.text) highlight(text, pattern, undo);
         for (let p: Branch | undefined = branch; p && !visible.has(p); p = p.parent) visible.add(p);
       }
     }
@@ -73,17 +82,22 @@ export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list
       const row = node.parentElement!.classList.contains("document-section") ? node.parentElement! : node;
       row.hidden = searching && !visible.has(branch);
       node.classList.toggle("search-path", visible.has(branch) && !matches.has(branch));
-      node.open = searching ? visible.has(branch) : branch.open;
+      const expand = searching && (words.length || !node.classList.contains("document-drawer"));
+      node.open = expand ? visible.has(branch) : branch.open;
     }
     const empty = searching && !visible.size;
-    list.hidden = empty;
-    const status = header.querySelector(".search-status");
-    if (status) status.textContent = empty ? t("noMatches") : "";
+    const status = header.querySelector(".search-status") ?? fallback;
+    list.hidden = empty && status !== fallback;
+    fallback.hidden = status !== fallback || !empty;
+    status.textContent = empty ? t("noMatches") : "";
     if (!searching) branches = undefined;
   }
 
-  const toggle = createSearchToggle(header, update, t("searchDocuments"));
-  nav.insertBefore(toggle, nav.querySelector(".inbox-capture"));
+  const filterTags = attachViewFilters(nav, header, t("searchDocuments"), selected, update);
+  const fallback = document.createElement("p");
+  fallback.hidden = true;
+  fallback.setAttribute("role", "status");
+  list.append(fallback);
   update();
 }
 

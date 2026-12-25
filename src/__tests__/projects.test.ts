@@ -245,6 +245,28 @@ it("refreshes project availability at local midnight independently of the agenda
   }
 });
 
+it("counts project tags independently of actions and combines them with name search", async () => {
+  await load(["* Group :work:", "** Alpha :urgent:", marker, "*** TODO Task :other:", "** Beta", marker,
+    "* Gamma", marker].join("\n"));
+  click(".projects-link");
+  click(".filter-toggle");
+  const labels = () => all(".agenda-tag-menu label").map(label => label.textContent);
+  expect(labels()).toEqual(["Untagged1", "urgent1", "work2"]);
+  click('input[value="work"]');
+  expect(all(".project-row")).toHaveLength(2);
+  click('input[value="urgent"]');
+  expect(el(".projects").textContent).toContain("Alpha");
+  expect(all(".project-row")).toHaveLength(1);
+  click('.agenda-tag-menu input[value=""]');
+  expect(el(".projects").textContent).toContain("Gamma");
+  expect(all(".agenda-tag-menu input:checked")).toHaveLength(1);
+  search("Beta");
+  expect(labels()).toEqual(["Untagged0", "work1"]);
+  expect(all(".project-row")).toHaveLength(0);
+  click('.agenda-tag-menu input[value=""]');
+  expect(el(".projects").textContent).toContain("Beta");
+});
+
 it("keeps project review independent of agenda tag selection and supports several open rows", async () => {
   await load(["* TODO Alpha", marker, "** NEXT One :work:", "* TODO Beta", marker, "** TODO Two :home:"].join("\n"));
   click('[data-action="toggle-tag-filter"][data-tag="work"]');

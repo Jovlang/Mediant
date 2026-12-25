@@ -477,6 +477,36 @@ describe("Documents", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("counts headings once and keeps ancestor paths while filtering documents by tag", async () => {
+    await loadStatic(["* Root", "** Trip :work:", ":PROPERTIES:", ":ID: map", ":END:",
+      "*** Map", "** Other", "Map"].join("\n"));
+    click(".documents-link");
+    const sections = all(".document-section");
+    const root = el<HTMLDetailsElement>(".document-section details");
+    root.open = false;
+    click(".filter-toggle");
+    const labels = () => all(".agenda-tag-menu label").map(label => label.textContent);
+    expect(labels()).toEqual(["Untagged2", "work2"]);
+    click('.agenda-tag-menu input[value="work"]');
+    expect(root.open).toBe(true);
+    expect(root.classList.contains("search-path")).toBe(true);
+    expect(sections.map(row => row.hidden)).toEqual([false, false, false, true]);
+    expect(el<HTMLDetailsElement>(".document-drawer").open).toBe(false);
+    click(".search-toggle");
+    const input = el<HTMLInputElement>("#agenda-search");
+    input.value = "map";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(labels()).toEqual(["Untagged1", "work2"]);
+    expect(all(".documents mark")).toHaveLength(2);
+    click('.agenda-tag-menu input[value=""]');
+    expect(sections.map(row => row.hidden)).toEqual([false, true, true, false]);
+    click(".search-toggle");
+    expect(sections[1].hidden).toBe(true);
+    click('.agenda-tag-menu input[value=""]');
+    expect(root.open).toBe(false);
+    expect(sections.every(row => !row.hidden)).toBe(true);
+  });
+
   it("searches headings and body together, revealing only matching paths and restoring prior folds", async () => {
     const source = [
       "* Trips", "** Fjord", "*** Blå plan", "#+begin_src description", "  Take [maps] to Oslo", "#+end_src",

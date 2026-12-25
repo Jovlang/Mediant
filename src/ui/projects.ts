@@ -4,7 +4,7 @@ import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
-import { createSearchToggle, prependPriority } from "./render.ts";
+import { attachViewFilters, prependPriority } from "./render.ts";
 
 const groups: readonly [ProjectState, MessageKey][] = [
   ["active", "projectActive"], ["upcoming", "projectUpcoming"], ["waiting", "taskStateWaiting"],
@@ -207,6 +207,7 @@ export function createProjectsView() {
   const header = document.createElement("div");
   header.className = "document-search";
   let attention = false;
+  const selected = new Set<string>();
 
   // A save or filter can replace the rows before the browser dispatches
   // the queued toggle event. Read the live state while the rows still exist.
@@ -255,13 +256,12 @@ export function createProjectsView() {
     });
     filter.classList.toggle("has-attention", index.needsAttention.length > 0);
     const rows = document.createElement("div");
-    const search = createSearchToggle(header, () => update(), t("searchProjects"));
     const toolbar = document.createElement("div");
     toolbar.className = "project-toolbar";
     toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture("project")));
     list.append(toolbar, rows);
     container.append(list);
-    nav.insertBefore(search, nav.querySelector(".inbox-capture"));
+    const filterTags = attachViewFilters(nav, header, t("searchProjects"), selected, update);
 
     function fold(id: string, initial: boolean) {
       const node = document.createElement("details");
@@ -372,6 +372,7 @@ export function createProjectsView() {
     function update(target?: OrgEntry) {
       if (target) {
         attention = false;
+        selected.clear();
         const input = header.querySelector("input");
         if (input?.value) {
           input.value = "";
@@ -380,8 +381,10 @@ export function createProjectsView() {
       }
       filter.setAttribute("aria-pressed", String(attention));
       const words = header.querySelector("input")?.value.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
-      const matches = (attention ? index.needsAttention : index.projects)
+      const candidates = (attention ? index.needsAttention : index.projects)
         .filter(p => words.every(word => name(p.entry).toLowerCase().includes(word)));
+      const tagged = filterTags(candidates.map(p => p.entry));
+      const matches = candidates.filter(p => tagged.has(p.entry));
       rememberFolds();
       rows.replaceChildren();
       if (!matches.length) rows.textContent = t(index.projects.length ? "noMatches" : "noProjects");
@@ -390,7 +393,7 @@ export function createProjectsView() {
         if (!members.length) continue;
         const group = fold(state, state !== "completed" && state !== "cancelled");
         group.className = "project-group";
-        if (words.length || attention) {
+        if (words.length || attention || selected.size) {
           group.open = true;
           folds.delete(state); // Temporary expansion while filtering.
         }
