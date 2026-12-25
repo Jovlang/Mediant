@@ -601,7 +601,7 @@ Edits preserve unrelated prose, whitespace, line endings and document structure.
 
 Mediant Web supports a deliberate subset of Org semantics. It is not intended to reproduce every feature of Emacs or evaluate arbitrary Elisp.
 
-In particular, diary sexps are outside the scope of the web app. They can describe arbitrary calendar computations, but evaluating an expression is not the same as understanding and editing the calendar semantics it represents.
+Babel source blocks, diary sexps, deadline warning cookies and scheduling delay cookies are [preserved but ignored](ORG-SYNTAX.md#preserved-but-ignored). Mediant Web keeps them in the Org file without executing code, evaluating expressions or applying cookie offsets to the agenda or notifications.
 
 Mediant instead provides a declarative recurrence model that both the web editor and the Emacs package can interpret and manipulate.
 
