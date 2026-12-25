@@ -255,6 +255,7 @@ it("keeps project review independent of agenda tag selection and supports severa
   expect(all(".project-row[open]")).toHaveLength(2);
   key("s");
   expect(document.activeElement).toBe(el("#agenda-search"));
+  expect(el("#agenda-search").getAttribute("placeholder")).toBe("Search project names");
   key("Escape");
   expect(el("#agenda-search")).toBeNull();
   click(".agenda-link");

@@ -255,7 +255,7 @@ export function createProjectsView() {
     });
     filter.classList.toggle("has-attention", index.needsAttention.length > 0);
     const rows = document.createElement("div");
-    const search = createSearchToggle(header, () => update());
+    const search = createSearchToggle(header, () => update(), t("searchProjects"));
     const toolbar = document.createElement("div");
     toolbar.className = "project-toolbar";
     toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture("project")));
