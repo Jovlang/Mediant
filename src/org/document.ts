@@ -199,6 +199,14 @@ function scanRegion(source: string, lines: readonly Line[], region: ObjectRegion
   }
 }
 
+/** Scan a display fragment without interpreting it as a heading or list. */
+export function inlineObjects(text: string): readonly OrgObject[] {
+  const lines = sourceLines(text);
+  const objects: OrgObject[] = [];
+  if (lines.length) scanRegion(text, lines, { start: 0, end: text.length, line: lines[0], context: "text" }, objects);
+  return objects;
+}
+
 function scanPlanning(line: Line, h: HeadingBuilder, objects: OrgObject[]): boolean {
   if (!/^\s*(?:DEADLINE|SCHEDULED|CLOSED):/.test(line.text)) return false;
   const pair = new RegExp("[ \t]*(SCHEDULED|DEADLINE|CLOSED):[ \t]*(" + timestampCandidate.source + ")", "y");

@@ -1,3 +1,4 @@
+import { linkDocuments } from "./documentLinks.ts";
 import { attachDocumentSearch } from "./documentSearch.ts";
 import { formatDayMonth } from "../dateLabels.ts";
 import { prependPriority } from "./render.ts";
@@ -179,6 +180,7 @@ export function createDocumentReader() {
   return function renderDocuments(container: HTMLElement, nav: HTMLElement, documents: ReadonlyMap<string, DocumentSource>,
     singleName: string, edit: (entry: OrgEntry) => void, reveal?: OrgEntry) {
     if (reveal) selected.clear();
+    const files = new Map<string, HTMLDetailsElement>();
     const headings = new Map<HTMLDetailsElement, OrgEntry>();
     const list = document.createElement("section");
     list.className = "documents";
@@ -193,6 +195,8 @@ export function createDocumentReader() {
     for (const [file, { doc, entries }] of documents) {
       const fileNode = fold(JSON.stringify([file]), file || singleName || t("documentLabel"), documents.size === 1);
       fileNode.className = "document-file";
+      fileNode.id = "document-" + files.size;
+      files.set(file || singleName, fileNode);
       list.append(fileNode);
       renderSection(fileNode, doc, 0, (doc.headings[0]?.line.number ?? doc.elements.length + 1) - 1);
       const parents = new Map<Heading, HTMLElement>();
@@ -234,6 +238,7 @@ export function createDocumentReader() {
       }
       if (fileNode.childElementCount === 1) textBlock(fileNode, "prose", t("emptyDocument"));
     }
-    attachDocumentSearch(nav, header, list, headings, selected);
+    linkDocuments(list, files, () => clearFilters());
+    const clearFilters = attachDocumentSearch(nav, header, list, headings, selected);
   };
 }

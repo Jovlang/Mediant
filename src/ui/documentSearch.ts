@@ -99,6 +99,15 @@ export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list
   fallback.setAttribute("role", "status");
   list.append(fallback);
   update();
+  return () => {
+    if (!list.classList.contains("is-searching")) return;
+    selected.clear();
+    const input = header.querySelector<HTMLInputElement>("input");
+    if (input) {
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+    } else update();
+  };
 }
 
 export function searchTerms(query: string) {

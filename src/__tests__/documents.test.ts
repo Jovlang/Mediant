@@ -304,6 +304,48 @@ describe("Documents", () => {
     expect(active()).toBe("agenda-link");
   });
 
+  it("follows a file link from a highlighted heading to a folded, filtered document", async () => {
+    vi.stubGlobal("EventSource", class {});
+    const files = [
+      { path: "A.org", version: "1", content: "* Read [[file:AI.org][Research]]!\n[[./AI.org]]" },
+      { path: "AI.org", version: "2", content: "* Notes" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ files, inbox: "Mediant.org" })));
+    await import("../main.ts");
+    await vi.waitFor(() => expect(el(".documents-link")).toBeTruthy());
+    click(".documents-link");
+    expect(el(".document-section summary").textContent).toBe("Read Research!");
+    expect(el(".document-prose a").textContent).toBe("AI.org");
+    click(".search-toggle");
+    const input = el<HTMLInputElement>(".document-search input");
+    input.value = "research";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const target = all(".document-file")[1] as HTMLDetailsElement;
+    expect(target.hidden).toBe(true);
+    click(".document-section summary a mark");
+    expect(target.hidden).toBe(false);
+    expect(target.open).toBe(true);
+    expect(document.activeElement).toBe(target.querySelector("summary"));
+  });
+
+  it("links web addresses and Org labels while keeping unsafe, literal and missing targets inert", async () => {
+    await loadStatic([
+      "* See [[https://example.org/path?q=1&x=2][Site]]",
+      "Visit (http://example.org).",
+      "- [ ] [[https://example.org/help]]",
+      "[[javascript:alert(1)][Bad]] [[file:Missing.org][Missing]] [[file:../AI.org]]",
+      "~https://example.org/code~ =[[https://example.org/raw]]= ",
+      "#+begin_src text", "https://example.org/source", "#+end_src",
+    ].join("\n"));
+    click(".documents-link");
+    const links = all(".documents a") as HTMLAnchorElement[];
+    expect(links.map(a => a.textContent)).toEqual(["Site", "http://example.org", "https://example.org/help"]);
+    expect(links[0].href).toBe("https://example.org/path?q=1&x=2");
+    expect(links.every(a => a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
+    expect(el(".document-prose").textContent).toContain("Visit (http://example.org).");
+    expect(el(".documents").textContent).toContain("[[file:Missing.org][Missing]]");
+  });
+
   it("reads notes in source order and keeps code, tables and drawers inert", async () => {
     const source = [
       "#+TITLE: Journal", "Opening notes", "* Project :notes:", "First paragraph", "",
