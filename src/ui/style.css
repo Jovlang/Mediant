@@ -651,6 +651,21 @@ body {
   border-top: 1px dashed var(--border);
 }
 
+.time-grid-line.now-line {
+  color: var(--border-today);
+  font-weight: 650;
+}
+
+.now-line::before {
+  content: "";
+  border-block: 0.32rem solid transparent;
+  border-left: 0.5rem solid currentColor;
+}
+
+.now-line::after {
+  border-top: 1px solid currentColor;
+}
+
 .timed-item,
 .scheduled-item,
 .day-deadline-item {

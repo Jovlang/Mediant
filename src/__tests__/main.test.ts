@@ -56,10 +56,16 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-show-time-grid")).toBe("true");
     expect(toggle().textContent).toBe("Skjul timerutenett");
     expect(toggle().getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelectorAll(".time-grid-line")).toHaveLength(6);
+    expect(document.querySelectorAll(".time-grid-line")).toHaveLength(7);
+    expect(document.querySelectorAll(".now-line")).toHaveLength(1);
     const rows = document.querySelectorAll(".is-today .timed-section > *");
     expect(Array.from(rows, row => row.querySelector(".item-title")?.textContent ?? row.textContent))
-      .toEqual(["Plan", "Early", "08:00", "Call", "12:00", "Lunch", "14:00", "16:00", "18:00", "20:00", "Late"]);
+      .toEqual(["Plan", "Early", "08:00", "Nå 10:00", "Call", "12:00", "Lunch", "14:00", "16:00", "18:00", "20:00", "Late"]);
+    vi.advanceTimersByTime(60_000);
+    const now = document.querySelector(".now-line")!;
+    expect(now.textContent).toBe("Nå 10:01");
+    expect(now.previousElementSibling?.textContent).toContain("Call");
+    expect(now.nextElementSibling?.textContent).toBe("12:00");
     toggle().click();
     expect(localStorage.getItem("mediant-show-time-grid")).toBe("false");
     expect(document.querySelector(".time-grid-line")).toBeNull();

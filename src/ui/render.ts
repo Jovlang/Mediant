@@ -1,5 +1,6 @@
 import { views } from "./navigation.ts";
 import { groupWaiting, waitingName } from "../agenda/waiting.ts";
+import { formatHHMM } from "../org/timestamp.ts";
 import { visibleTitle } from "../org/title.ts";
 /**
  * DOM rendering: AgendaDay[] + DeadlineItem[] → HTML.
@@ -808,10 +809,15 @@ function renderUndatedTaskSection(
 
 const GRID_TIMES = ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"];
 
-function renderTimeGridLine(time: string): HTMLElement {
+function renderTimeGridLine(time: string, now: string | null): HTMLElement {
   const line = el("div", "time-grid-line");
-  line.textContent = time;
-  line.setAttribute("aria-hidden", "true");
+  if (time === now) {
+    line.classList.add("now-line");
+    line.textContent = t("now") + " " + time;
+  } else {
+    line.textContent = time;
+    line.setAttribute("aria-hidden", "true");
+  }
   return line;
 }
 
@@ -853,15 +859,20 @@ function renderDay(day: AgendaDay, today: Date, showTimeGrid = false): HTMLEleme
   if (rest.length > 0) {
     const section = el("div", "timed-section");
 
-    const grid = showTimeGrid && rest.some(item => item.startTime) ? GRID_TIMES : [];
+    const starts = showTimeGrid && rest.some(item => item.startTime)
+      ? new Set(rest.map(item => item.startTime)) : null;
+    // A timed entry replaces its guide, but the now arrow always stays visible.
+    const grid = starts ? GRID_TIMES.filter(time => !starts.has(time)) : [];
+    const now = starts && isToday ? formatHHMM(today) : null;
+    if (now && !grid.includes(now)) {
+      grid.push(now);
+      grid.sort();
+    }
+
     let next = 0;
     for (const item of rest) {
-      // A row starting on a grid line already labels that time.
-      if (item.startTime) {
-        while (next < grid.length && grid[next] < item.startTime) {
-          section.appendChild(renderTimeGridLine(grid[next++]));
-        }
-        if (grid[next] === item.startTime) next++;
+      while (item.startTime && next < grid.length && grid[next] <= item.startTime) {
+        section.appendChild(renderTimeGridLine(grid[next++], now));
       }
       const itemRow = renderItemForCategory(item);
       section.appendChild(itemRow);
@@ -875,7 +886,7 @@ function renderDay(day: AgendaDay, today: Date, showTimeGrid = false): HTMLEleme
     }
 
     while (next < grid.length) {
-      section.appendChild(renderTimeGridLine(grid[next++]));
+      section.appendChild(renderTimeGridLine(grid[next++], now));
     }
     card.appendChild(section);
   }

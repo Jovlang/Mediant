@@ -108,7 +108,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | --- | --- |
 | `mediant-hide-tags` | Hide tag labels while retaining active filters. |
 | `mediant-group-waiting` | Group undated waiting tasks by name. Defaults to source order. |
-| `mediant-show-time-grid` | Show guides every two hours from 08:00 through 20:00 on days with visible timed entries. Entries starting exactly on a guide replace it. Off by default. |
+| `mediant-show-time-grid` | Show guides every two hours from 08:00 through 20:00 on days with visible timed entries. Entries starting exactly on a guide replace it. Today’s grid also shows a current-time arrow that moves every minute. Off by default. |
 | `mediant-hide-empty-days` | Hide days with no visible items after filtering. |
 | `mediant-collapse-tasks` | Keep the Tasks list collapsed. |
 | `mediant-collapse-waiting` | Keep the Waiting for list collapsed. |
