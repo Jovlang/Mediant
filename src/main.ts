@@ -75,6 +75,7 @@ let activeTagFilters = new Set<string>();
 let activeTaskState: TaskState | null = null;
 let activePriorityFilter: PriorityFilter = null;
 let hideTags = localStorage.getItem("mediant-hide-tags") === "true";
+let showTimeGrid = localStorage.getItem("mediant-show-time-grid") === "true";
 let hideEmptyDays = localStorage.getItem("mediant-hide-empty-days") === "true";
 let hideCompletedAndSkipped = localStorage.getItem("mediant-hide-completed") === "true";
 let monthAhead = localStorage.getItem("mediant-month-ahead") === "true";
@@ -3871,6 +3872,7 @@ function render(reveal?: OrgEntry): void {
     activePriorityFilter,
     hideTags,
     hideEmptyDays,
+    showTimeGrid,
     hideCompletedAndSkipped,
     monthAhead,
     hideDeadlines,
@@ -3946,6 +3948,10 @@ function setupNavigation(): void {
       toggleHideTags();
     } else if (action === "toggle-hide-empty-days") {
       toggleHideEmptyDays();
+    } else if (action === "toggle-time-grid") {
+      showTimeGrid = !showTimeGrid;
+      localStorage.setItem("mediant-show-time-grid", String(showTimeGrid));
+      render();
     } else if (action === "toggle-hide-completed") {
       toggleHideCompletedAndSkipped();
     } else if (action === "toggle-month-ahead") {

@@ -30,6 +30,7 @@ export interface RenderAgendaOptions {
   readonly activePriorityFilter?: PriorityFilter;
   readonly hideTags?: boolean;
   readonly hideEmptyDays?: boolean;
+  readonly showTimeGrid?: boolean;
   readonly hideCompletedAndSkipped?: boolean;
   readonly monthAhead?: boolean;
   readonly hideDeadlines?: boolean;
@@ -203,7 +204,7 @@ function renderSections(
       && (!hideSkipped || !item.skipped) && include(item)),
   })).filter(day => day.items.length > 0 || (!words.length && !options.hideEmptyDays));
   if (visibleDays.length > 0) {
-    for (const day of visibleDays) daysCard.appendChild(renderDay(day, today));
+    for (const day of visibleDays) daysCard.appendChild(renderDay(day, today, options.showTimeGrid));
     container.appendChild(daysCard);
   }
 
@@ -347,6 +348,15 @@ export function createSearchToggle(header: HTMLElement, updateResults: () => voi
   };
   syncControls();
   return toggle;
+}
+
+function createTimeGridToggle({ showTimeGrid = false }: RenderAgendaOptions): HTMLButtonElement {
+  const button = el("button", "time-grid-toggle");
+  button.textContent = t(showTimeGrid ? "hideTimeGrid" : "showTimeGrid");
+  button.dataset.action = "toggle-time-grid";
+  button.setAttribute("aria-pressed", String(showTimeGrid));
+  button.classList.toggle("is-on", showTimeGrid);
+  return button;
 }
 
 function createHideEmptyDaysToggle(options: RenderAgendaOptions): HTMLButtonElement {
@@ -652,6 +662,7 @@ function renderSettingsMenu(options: RenderAgendaOptions): HTMLElement {
     createHideCompletedToggle(options),
     createHideDeadlinesToggle(options),
     createMonthAheadToggle(options),
+    createTimeGridToggle(options),
     el("hr"),
     createNotificationToggle({ label: true }),
     ...(pushEnabled() && !updatingPush ? [createPushTestButton()] : []),
@@ -794,7 +805,16 @@ function renderUndatedTaskSection(
 
 // ── Day card ─────────────────────────────────────────────────────────
 
-function renderDay(day: AgendaDay, today: Date): HTMLElement {
+const GRID_TIMES = ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"];
+
+function renderTimeGridLine(time: string): HTMLElement {
+  const line = el("div", "time-grid-line");
+  line.textContent = time;
+  line.setAttribute("aria-hidden", "true");
+  return line;
+}
+
+function renderDay(day: AgendaDay, today: Date, showTimeGrid = false): HTMLElement {
   const card = el("article", "day-block");
 
   const isToday = isSameDate(day.date, today);
@@ -832,7 +852,16 @@ function renderDay(day: AgendaDay, today: Date): HTMLElement {
   if (rest.length > 0) {
     const section = el("div", "timed-section");
 
+    const grid = showTimeGrid && rest.some(item => item.startTime) ? GRID_TIMES : [];
+    let next = 0;
     for (const item of rest) {
+      // A row starting on a grid line already labels that time.
+      if (item.startTime) {
+        while (next < grid.length && grid[next] < item.startTime) {
+          section.appendChild(renderTimeGridLine(grid[next++]));
+        }
+        if (grid[next] === item.startTime) next++;
+      }
       const itemRow = renderItemForCategory(item);
       section.appendChild(itemRow);
 
@@ -844,6 +873,9 @@ function renderDay(day: AgendaDay, today: Date): HTMLElement {
       }
     }
 
+    while (next < grid.length) {
+      section.appendChild(renderTimeGridLine(grid[next++]));
+    }
     card.appendChild(section);
   }
 

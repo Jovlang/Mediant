@@ -35,6 +35,36 @@ describe("main.ts integration", () => {
     }));
   });
 
+  it("toggles time guides around visible timed rows and saves the preference", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-org-source", [
+      "* TODO Plan", "SCHEDULED: <2026-04-20 Mon>",
+      "* Early", "<2026-04-20 Mon 07:30>",
+      "* TODO Call", "SCHEDULED: <2026-04-20 Mon 10:00>",
+      "* Lunch", "<2026-04-20 Mon 12:30>",
+      "* Late", "<2026-04-20 Mon 21:00>",
+      "* Holiday", "<2026-04-21 Tue>",
+      "* TODO Read", "SCHEDULED: <2026-04-22 Wed>",
+    ].join("\n"));
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    document.querySelector<HTMLButtonElement>(".input-load-btn")!.click();
+    const toggle = () => document.querySelector<HTMLButtonElement>(".agenda-settings-panel .time-grid-toggle")!;
+    expect(toggle().textContent).toBe("Vis timerutenett");
+    expect(document.querySelector(".time-grid-line")).toBeNull();
+    toggle().click();
+    expect(localStorage.getItem("mediant-show-time-grid")).toBe("true");
+    expect(toggle().textContent).toBe("Skjul timerutenett");
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelectorAll(".time-grid-line")).toHaveLength(6);
+    const rows = document.querySelectorAll(".is-today .timed-section > *");
+    expect(Array.from(rows, row => row.querySelector(".item-title")?.textContent ?? row.textContent))
+      .toEqual(["Plan", "Early", "08:00", "Call", "12:00", "Lunch", "14:00", "16:00", "18:00", "20:00", "Late"]);
+    toggle().click();
+    expect(localStorage.getItem("mediant-show-time-grid")).toBe("false");
+    expect(document.querySelector(".time-grid-line")).toBeNull();
+  });
+
   it("keeps checklist folds and the edited title specific to the chosen appearance", async () => {
     localStorage.setItem("mediant-locale", "nb");
     localStorage.setItem("mediant-org-source", "* WAITING Review\nSCHEDULED: <2026-04-20 Mon 09:00>\n- [X] First\n- [ ] Second");

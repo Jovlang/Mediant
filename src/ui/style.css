@@ -633,6 +633,24 @@ body {
 
 /* ── Timed items ──────────────────────────────────────────────────── */
 
+.time-grid-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.15rem var(--section-padding-x);
+  padding-left: calc(var(--section-padding-x) + var(--item-indent-x));
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.time-grid-line::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--border);
+}
+
 .timed-item,
 .scheduled-item,
 .day-deadline-item {
@@ -1138,6 +1156,7 @@ body {
 
 .hide-tags-toggle,
 .hide-empty-days-toggle,
+.time-grid-toggle,
 .hide-completed-toggle,
 .month-ahead-toggle,
 .clear-tag-filters {

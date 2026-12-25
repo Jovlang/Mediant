@@ -13,7 +13,6 @@ Reviewed on 2026-12-17. Checked items are complete. Unchecked items describe rem
 
 - [ ] Warn or block a move if the destination’s TODO keywords would hide a subtree. For example, moving `** BESØK COMMENT museum` into a file with `#+TODO: BESØK | FERDIG` turns `COMMENT` into a comment marker and hides its children, including `*** TODO Bestill billetter`.
 
-- [ ] Time-grid view
 - [ ] Event locations
 
 ## Notifications
