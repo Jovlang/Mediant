@@ -859,12 +859,17 @@ body {
   cursor: pointer;
 }
 
-.undated-section button.day-header::after {
-  content: "▾";
+.undated-section > .day-header::after {
+  content: "›";
+  align-self: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
-.undated-section button.day-header[aria-expanded="false"]::after {
-  content: "▸";
+.undated-section > .day-header[aria-expanded="true"]::after {
+  transform: rotate(90deg);
 }
 
 .waiting-section,
