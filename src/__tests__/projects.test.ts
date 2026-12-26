@@ -768,6 +768,20 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("tints open actions scheduled today in Projects and Areas independently of deadlines", async () => {
+  const today = formatYMD(new Date());
+  await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:", "* TODO Exhibit :art:", marker,
+    "** NEXT Paint", `SCHEDULED: <${today}>`,
+    "** TODO Frame", `SCHEDULED: <${today} 16:30> DEADLINE: <2099-12-21>`,
+    "** TODO Pack", `DEADLINE: <${today}> SCHEDULED: <2099-12-21>`,
+    "** DONE Sketch", `SCHEDULED: <${today}>`].join("\n"));
+  for (const link of [".projects-link", ".areas-link"]) {
+    click(link);
+    expect(all(".project-action.is-today .project-edit").map(row => row.textContent)).toEqual(["Paint", "Frame"]);
+    expect(el(".project-deadline.is-today")).toBeNull();
+  }
+});
+
 it("highlights only today's upcoming events in Projects and Areas", async () => {
   const today = formatYMD(new Date());
   await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:",

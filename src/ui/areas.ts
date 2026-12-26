@@ -89,7 +89,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
         if (key === "notes") return button(item, "area-note", () => controls.edit(item));
-        const row = actionRow(item, controls, index.effectiveState(item) !== item.todo);
+        const row = actionRow(item, controls, index.effectiveState(item) !== item.todo, today);
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));
         return row;

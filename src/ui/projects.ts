@@ -166,10 +166,13 @@ export function attachPopover(trigger: HTMLButtonElement, panel: HTMLElement) {
   return close;
 }
 
-export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, plans = projectPlans(entry)) {
+export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, today: Date, plans = projectPlans(entry)) {
   const row = document.createElement("div");
   row.className = "project-action";
   const closed = isClosedTask(entry.todo);
+  if (!closed && plans.some(({ kind, slot }) => kind === "scheduled" && isSameDate(slot.date, today))) {
+    row.classList.add("is-today");
+  }
   const toggle = button(closed ? "✓" : "", "project-toggle", () => controls.toggle(entry));
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
@@ -345,7 +348,7 @@ export function createProjectsView() {
           group = section(title);
         }
         for (const { entry, plans } of projectActionRows(actions)) {
-          group.append(actionRow(entry, controls, state !== entry.todo, plans));
+          group.append(actionRow(entry, controls, state !== entry.todo, now, plans));
         }
       }
       if (p.deadlines.length) {

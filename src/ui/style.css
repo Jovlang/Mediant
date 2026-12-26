@@ -532,12 +532,12 @@ body {
 }
 
 .day-block.is-today,
-.project-event.is-today {
+:is(.project-event, .project-action).is-today {
   background: color-mix(in srgb, var(--border-today) 4%, var(--bg-card));
 }
 
 .day-block.is-today .date-label,
-.project-event.is-today .project-meta {
+:is(.project-event, .project-action).is-today .project-meta {
   color: var(--border-today);
 }
 
@@ -3066,7 +3066,7 @@ body:has(.add-panel[open]) {
 .projects .project-edit, .project-event-title, .projects .project-deadline { color: var(--text); font-weight: 550; padding: 0; }
 .projects .project-deadline { display: block; padding: .3rem 0 .3rem 1.8rem; }
 :is(.project-action, .project-event, .project-deadline) .project-meta { display: block; margin-top: .08rem; }
-.projects .project-event.is-today {
+.projects :is(.project-event, .project-action).is-today {
   width: calc(100% + 1rem);
   margin-inline: -.5rem;
   padding-inline: .5rem;
