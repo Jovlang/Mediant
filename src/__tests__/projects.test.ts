@@ -1035,3 +1035,26 @@ it("captures Earliest independently of a plan and resets the next capture", asyn
   expect((el("#add-earliest") as HTMLInputElement).value).toBe("");
   expect(all(".later-section .undated-item")).toHaveLength(1);
 });
+
+it("combines matching availability and scheduled labels across views while retaining distinct plans", async () => {
+  localStorage.setItem("mediant-locale", "nb");
+  const source = ["* Hjem", ":PROPERTIES:", ":AREA: hjem", ":END:",
+    "* Hage :hjem:", "SCHEDULED: <2099-01-01 21:00>", marker.replace(":END:", ":EARLIEST: 2099-01-01 21:00\n:END:"),
+    "** TODO Vanne", "SCHEDULED: <2099-01-01 21:00> DEADLINE: <2099-01-01 21:00>",
+    "** TODO Plante", "SCHEDULED: <2099-01-01 21:30>",
+    "** TODO Luke", "SCHEDULED: <2099-01-01 21:00-22:00>"].join("\n");
+  await load(source);
+  const shared = "Tidligst og planlagt 1. januar 2099 21:00";
+  expect(el(".later-section .undated-item").textContent).toContain(shared);
+  click(".projects-link");
+  expect(el(".project-summary-meta").textContent).toContain(shared);
+  for (const view of [".projects", ".areas"]) {
+    if (view === ".areas") click(".areas-link");
+    const meta = (title: string) => all(view + " .project-action")
+      .find(row => row.querySelector(".project-edit")?.textContent === title)?.querySelector(".project-meta")?.textContent;
+    expect(meta("Vanne")).toBe(shared + " · Frist 1. januar 2099 21:00");
+    expect(meta("Plante")).toBe("Tidligst 1. januar 2099 21:00 · Planlagt 1. januar 2099 21:30");
+    expect(meta("Luke")).toContain("Planlagt 1. januar 2099 21:00–22:00");
+  }
+  expect(main()).toBe(source);
+});

@@ -1,7 +1,8 @@
+import { earliestLabel } from "./earliest.ts";
 import { withDescription } from "./description.ts";
 import type { Project, ProjectEvent, ProjectIndex, ProjectPlan, ProjectState } from "../agenda/model.ts";
 import { projectActionRows, projectPlans } from "../agenda/projects.ts";
-import { DAY_NAMES, formatLocalDay, formatDayMonth } from "../dateLabels.ts";
+import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
@@ -58,11 +59,16 @@ function planLabel({ date, startTime, endTime }: ProjectPlan["slot"]) {
   return day + " " + startTime + (endTime ? "–" + endTime : "");
 }
 
-function dates(plans: readonly ProjectPlan[], startsAfter?: Date) {
-  return plans.flatMap(({ kind, slot }) => {
-    if (kind === "scheduled" && startsAfter && slot.date <= startsAfter) return [];
-    return [t(kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot)];
-  });
+function dates(plans: readonly ProjectPlan[], laterDate: string | null, startsAfter?: Date) {
+  const earliest = laterDate && earliestLabel(laterDate, plans);
+  const labels = earliest ? [earliest.label] : [];
+  for (const plan of plans) {
+    const { kind, slot } = plan;
+    if (earliest && plan === earliest.match) continue;
+    if (kind === "scheduled" && startsAfter && slot.date <= startsAfter) continue;
+    labels.push(t(kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot));
+  }
+  return labels;
 }
 
 function reason(p: Project) {
@@ -178,7 +184,7 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
   const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor,
-    laterDate && t("earliest") + " " + formatLocalDay(laterDate), ...dates(plans)].filter(Boolean);
+    ...dates(plans, laterDate)].filter(Boolean);
   details.append(withDescription(button(entry, "project-edit", () => controls.edit(entry)), entry, scope, "action"));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
   row.append(toggle, details);
@@ -319,7 +325,7 @@ export function createProjectsView() {
         ...p.waiting.map(a => a.waitingFor)].filter(Boolean));
       const waiting = names.size ? t("waitingFor") + " " + [...names].join(", ") : null;
       const laterDate = index.laterDate(entry);
-      const extra = [entry.customStatus, waiting, laterDate && t("earliest") + " " + formatLocalDay(laterDate), ...dates(projectPlans(entry), now), p.owner && name(p.owner)];
+      const extra = [entry.customStatus, waiting, ...dates(projectPlans(entry), laterDate, now), p.owner && name(p.owner)];
       if (titleCounts.get(name(entry))! > 1) extra.push(entry.sourceFile || t("documentLabel"));
       if (p.blockedBy) {
         const blocker = index.project(p.blockedBy.sourceFile, p.blockedBy.sourceLineNumber)!;

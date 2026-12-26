@@ -1,3 +1,5 @@
+import { earliestLabel } from "./earliest.ts";
+import { projectPlans } from "../agenda/projects.ts";
 import { withDescription } from "./description.ts";
 import { views } from "./navigation.ts";
 import { groupTasks, waitingName } from "../agenda/taskGroups.ts";
@@ -16,7 +18,7 @@ import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
 import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
-import { DAY_NAMES, MONTH_ABBREVS, formatLocalDay, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
+import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export type PriorityFilter = OrgEntry["priority"] | "any";
@@ -827,7 +829,7 @@ function renderUndatedTaskSection(
       state.setAttribute("aria-description", state.title);
     }
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
-    if (item.laterDate) metadata.push(t("earliest") + " " + formatLocalDay(item.laterDate));
+    if (item.laterDate) metadata.push(earliestLabel(item.laterDate, projectPlans(item.entry, "scheduled")).label);
     const name = waitingName(item.entry);
     if (!grouping && name) metadata.push(waitingButton(name));
     row.append(state, renderTitleWithTags(row, title, item.entry, null, checklist, metadata, groupTag));

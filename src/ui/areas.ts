@@ -1,4 +1,5 @@
-import { formatLocalDay } from "../dateLabels.ts";
+import { earliestLabel } from "./earliest.ts";
+import { projectPlans } from "../agenda/projects.ts";
 import { withDescription } from "./description.ts";
 import { buildAreas } from "../agenda/areas.ts";
 import type { ProjectIndex } from "../agenda/model.ts";
@@ -101,7 +102,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       .map(p => {
         const link = button(p.entry, "project-link", () => actions.project(p.entry));
         const date = index.laterDate(p.entry);
-        if (date) link.append(" · " + t("earliest") + " " + formatLocalDay(date));
+        if (date) link.append(" · " + earliestLabel(date, projectPlans(p.entry, "scheduled")).label);
         return link;
       }), "otherProjects");
     content.append(button("+ " + t("projectAdd"), "project-add", () => actions.add(tag)));
