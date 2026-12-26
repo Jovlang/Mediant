@@ -2294,7 +2294,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refreshDateTimeInput(refs.when);
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
-  refs.tagPicker.setTags(preset && "tag" in preset ? [preset.tag] : []);
+  refs.tagPicker.setTags(preset && "tag" in preset && preset.tag ? [preset.tag] : []);
   resetRepeatFields(refs);
   rebuildCheckboxUI(refs.checkboxSection);
   syncPriorityStepper(refs.priorityGroup);
@@ -3972,7 +3972,7 @@ function setupNavigation(): void {
       toggleHideDeadlines();
     } else if (action === "add-someday") {
       const tag = btn.dataset.tag;
-      if (tag && !addPanelEl.open) openAddPanel(null, { kind: "someday", tag });
+      if (tag !== undefined && !addPanelEl.open) openAddPanel(null, { kind: "someday", tag });
     } else if (action === "add-waiting-for") {
       const name = btn.dataset.name;
       if (name && !addPanelEl.open) openAddPanel(null, { kind: "waiting", name });

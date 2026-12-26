@@ -782,7 +782,7 @@ function renderUndatedTaskSection(
   for (const group of groups) {
     if (grouping) {
       const heading = el("h3", `${kind}-group task-group`);
-      if (grouping === "tag") heading.append(group.name ? somedayButton(group.name) : t("untagged"));
+      if (grouping === "tag") heading.append(somedayButton(group.name));
       else heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
       section.append(heading);
     }
@@ -980,7 +980,7 @@ function somedayButton(tag: string) {
   button.type = "button";
   button.dataset.action = "add-someday";
   button.dataset.tag = tag;
-  button.textContent = "#" + tag;
+  button.textContent = tag ? "#" + tag : t("untagged");
   button.title = t("addLabel") + " · " + taskStateLabel("MAYBE") + " " + button.textContent;
   button.setAttribute("aria-label", button.title);
   return button;

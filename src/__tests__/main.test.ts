@@ -205,25 +205,25 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
-  it("captures a possibility with only the clicked group tag", async () => {
+  it.each(["tur", ""])("captures a possibility from the group with tag %j", async tag => {
     localStorage.setItem("mediant-group-someday", "true");
     const source = "* Ideas :tur:\n** MAYBE Trip :bok:\n* MAYBE Loose";
     localStorage.setItem("mediant-org-source", source);
     await import("../main.ts");
     await waitFor(() => !!document.querySelector(".input-load-btn"));
     document.querySelector<HTMLElement>(".input-load-btn")!.click();
-    expect(document.querySelectorAll(".someday-group button")).toHaveLength(2);
-    document.querySelector<HTMLButtonElement>('.someday-group button[data-tag="tur"]')!.click();
+    expect(document.querySelectorAll(".someday-group button")).toHaveLength(3);
+    document.querySelector<HTMLButtonElement>(`.someday-group button[data-tag="${tag}"]`)!.click();
     const title = document.querySelector<HTMLInputElement>("#add-title")!;
     expect(document.activeElement).toBe(title);
     expect(document.querySelector<HTMLSelectElement>("#add-task-state")!.value).toBe("MAYBE");
-    expect(document.querySelectorAll(".tag-picker-pill")).toHaveLength(1);
-    expect(document.querySelector(".tag-picker-pill")?.textContent).toContain("tur");
+    expect(document.querySelectorAll(".tag-picker-pill")).toHaveLength(tag ? 1 : 0);
+    if (tag) expect(document.querySelector(".tag-picker-pill")?.textContent).toContain(tag);
     title.value = "Walk";
     title.dispatchEvent(new Event("input", { bubbles: true }));
     title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
-    expect(localStorage.getItem("mediant-inbox.org")?.trim()).toBe("* SOMEDAY/MAYBE Walk :tur:");
+    expect(localStorage.getItem("mediant-inbox.org")?.trim()).toBe(tag ? "* SOMEDAY/MAYBE Walk :tur:" : "* SOMEDAY/MAYBE Walk");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
