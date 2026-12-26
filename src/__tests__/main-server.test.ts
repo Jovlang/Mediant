@@ -437,9 +437,9 @@ describe("main.ts server mode", () => {
     await waitFor(() => !!find(".projects-link"));
     find(".projects-link").click();
     find(".project-row > summary").click();
-    find(".project-add-action").click();
+    find(".project-add").click();
     const title = find("#add-title") as HTMLInputElement;
-    title.value = "Send";
+    title.value = "TODO Send";
     title.dispatchEvent(new Event("input", { bubbles: true }));
     content = project + "** NEXT Replacement\n";
     events.onmessage!({ data: "change" });

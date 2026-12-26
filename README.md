@@ -417,7 +417,7 @@ Use the **···** menu to edit the name or description, show the heading in Doc
 
 Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. **Someday/Maybe** items have a separate count. Subprojects have their own counters. Expand **Done** or **Cancelled** to see closed actions.
 
-New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Expand a project and choose **+ Add** to create an action, event or subproject. A new event starts with today’s date and no task status. Enter in the action title keeps the same project selected for the next action. Global **Write** keeps its usual Inbox default.
+New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Choose **+ Add** inside a project to open a blank editor with that project selected. A title alone creates a note. Choose a status for an action, **+ Takes place** for an event, or the parent name and **Make a project** for a subproject. Enter in the title keeps the project selected for the next entry. Global **Write** keeps its usual Inbox default.
 
 In the shared editor, open **+ Project** beside **+ Tags**. Choose **Make a project** to turn the heading into a project in place. A heading without a status gets Commitment. Existing states and children stay in place. Open **Is a project** to change execution mode or **Remove project status**.
 

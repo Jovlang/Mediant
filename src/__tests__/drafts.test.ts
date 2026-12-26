@@ -478,7 +478,9 @@ it.each([false, true])("restores subproject intent and verifies the destination 
   await boot();
   el(".projects-link").click();
   el(".project-row > summary").click();
-  el(".project-add-child").click();
+  el(".project-add").click();
+  el(".project-trigger").click();
+  el("#add-project").click();
   el<HTMLSelectElement>("#add-project-mode").value = "parallel";
   el("#add-project-mode").dispatchEvent(new Event("change", { bubbles: true }));
   type("#add-title", "Wiring");

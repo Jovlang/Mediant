@@ -14,7 +14,7 @@ const groups: readonly [ProjectState, MessageKey][] = [
 ];
 
 export interface Controls {
-  capture(kind: "project" | "action" | "event", parent?: OrgEntry): void;
+  capture(parent?: OrgEntry): void;
   edit(entry: OrgEntry, occurrence?: Pick<ProjectEvent, "timestamp" | "baseDate">): void;
   toggle(entry: OrgEntry): void;
   document(entry: OrgEntry): void;
@@ -269,7 +269,7 @@ export function createProjectsView() {
     const rows = document.createElement("div");
     const toolbar = document.createElement("div");
     toolbar.className = "project-toolbar";
-    toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture("project")));
+    toolbar.append(filter, button("+ " + t("newProject"), "project-new", () => controls.capture()));
     list.append(toolbar, rows);
     container.append(list);
     const filterTags = attachViewFilters(nav, header, t("searchProjects"), selected, update);
@@ -375,11 +375,7 @@ export function createProjectsView() {
         for (const child of p.subprojects) group.append(button(child, "project-link", () => update(child)));
       }
       content.append(...history);
-      content.append(menu("＋ " + t("projectAdd"), "project-add", [
-        button(t("addAction"), "project-add-action", () => controls.capture("action", entry)),
-        button(t("addEvent"), "project-add-event", () => controls.capture("event", entry)),
-        button(t("newSubproject"), "project-add-child", () => controls.capture("project", entry)),
-      ]));
+      content.append(button("+ " + t("projectAdd"), "project-add", () => controls.capture(entry)));
       node.append(content);
       return node;
     }

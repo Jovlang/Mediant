@@ -544,7 +544,7 @@ function buildAddPanel(): void {
   projectWarning.hidden = true;
   changeProject.onclick = () => {
     project.active = !project.active;
-    if (project.active && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
+    if (project.active && !(editingLine === null && addingToProject) && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
     syncVisibility();
     projectSummary.focus();
     scheduleEditAutosave();
@@ -2229,13 +2229,13 @@ function submitCapture() {
   if (opts.areaTag) return closeInvalidatedEditPanel();
   // The queue owns the submitted draft. Start a fresh one without closing
   // the dialog or waiting for disk/network acknowledgement.
-  const parent = repeatedAction ? r.selectedDestination() : undefined;
-  openAddPanel(null, parent?.parent != null ? { kind: "action", parent } : undefined);
+  const parent = addingToProject ? r.selectedDestination() : undefined;
+  openAddPanel(null, parent?.parent != null ? { kind: "child", parent } : undefined);
 }
 
-let repeatedAction = false;
+let addingToProject = false;
 type CapturePreset = { parent?: Destination } & (
-  { kind: "project" | "action" | "event" | "area" } | { kind: "member" | "someday"; tag: string } | { kind: "waiting"; name: string }
+  { kind: "project" | "child" | "area" } | { kind: "member" | "someday"; tag: string } | { kind: "waiting"; name: string }
 );
 
 function loadDescription(field: HTMLTextAreaElement, value: string): void {
@@ -2276,7 +2276,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
 
   const refs = addPanelRefs;
   refs.moreOptions.open = false;
-  repeatedAction = preset?.kind === "action";
+  addingToProject = preset?.kind === "child";
   refs.populateDestinations(preset?.parent);
   addPanelEl.classList.toggle("new-area", preset?.kind === "area");
   addPanelEl.setAttribute("aria-label", t(preset?.kind === "area" ? "newArea" : "addLabel"));
@@ -2296,8 +2296,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
   refs.taskState.value = preset?.kind === "waiting" ? "WAITING"
-    : preset?.kind === "someday" ? "MAYBE"
-    : preset?.kind === "action" ? "TODO" : "";
+    : preset?.kind === "someday" ? "MAYBE" : "";
   loadDescription(refs.bodyTextarea, "");
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -3849,10 +3848,11 @@ function render(reveal?: OrgEntry): void {
       renderDocuments(container, nav, documents, singleName, entry => openEditPanel(entry.sourceLineNumber, entry.sourceFile), reveal);
     } else if (activeView === "projects" || activeView === "areas") {
       const controls: ProjectControls = {
-        capture: (kind, parent) => {
-          const destination = parent && refileDestinations(null).find(t => t.file === parent.sourceFile && t.parent === parent.sourceLineNumber);
-          if (parent && !destination) return alert(t("selectLocation"));
-          openAddPanel(kind === "event" ? formatYMD(new Date()) : null, { kind, parent: destination });
+        capture: parent => {
+          if (!parent) return openAddPanel(null, { kind: "project" });
+          const destination = refileDestinations(null).find(t => t.file === parent.sourceFile && t.parent === parent.sourceLineNumber);
+          if (!destination) return alert(t("selectLocation"));
+          openAddPanel(null, { kind: "child", parent: destination });
         },
         edit: (entry, occurrence) => openEditPanel(entry.sourceLineNumber, entry.sourceFile, {
           baseDate: occurrence?.baseDate, offset: occurrence?.timestamp.offset,
