@@ -184,10 +184,11 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
   return row;
 }
 
-function deadlineRow({ entry, timestamp, slot }: ProjectPlan, controls: Controls) {
-  const row = button(entry, "project-deadline", () => controls.edit(entry, { timestamp, baseDate: slot.baseDate }));
+function planRow({ entry, kind, timestamp, slot }: ProjectPlan, controls: Controls, today: Date) {
+  const row = button(entry, "project-plan project-" + kind, () => controls.edit(entry, { timestamp, baseDate: slot.baseDate }));
+  if (kind === "scheduled" && isSameDate(slot.date, today)) row.classList.add("is-today");
   row.append(label(planLabel(slot), "project-meta"));
-  return withDescription(row, entry, "deadline", timestamp.offset, slot.baseDate);
+  return withDescription(row, entry, kind, timestamp.offset, slot.baseDate);
 }
 
 export function eventRow(event: ProjectEvent, controls: Controls, today: Date, scope: string) {
@@ -351,9 +352,10 @@ export function createProjectsView() {
           group.append(actionRow(entry, controls, state !== entry.todo, now, "projects", plans));
         }
       }
-      if (p.deadlines.length) {
-        const group = section(t("projectDeadlines"));
-        for (const deadline of p.deadlines) group.append(deadlineRow(deadline, controls));
+      for (const [title, plans] of [[t("scheduled"), p.scheduled], [t("projectDeadlines"), p.deadlines]] as const) {
+        if (!plans.length) continue;
+        const group = section(title);
+        for (const plan of plans) group.append(planRow(plan, controls, now));
       }
       if (p.events.length) {
         const group = section(t("upcomingEvents"));

@@ -93,6 +93,9 @@ describe("project dates", () => {
       "*** Ruling", "DEADLINE: <2027-01-20>", "*** Ended", "DEADLINE: <2027-01-16 +1d>",
       ":PROPERTIES:", ":SERIES-UNTIL: 2027-01-16", ":END:", "* Outside", "DEADLINE: <2027-01-22>"].join("\n");
     const [parent, child] = index(source).projects;
+    expect(parent.scheduled.map(p => [p.entry.title, p.slot.baseDate])).toEqual([
+      ["Start only", "2027-01-13"], ["Registration", "2027-01-14"],
+    ]);
     expect(parent.deadlines.map(d => [d.entry.title, d.slot.baseDate])).toEqual([
       ["Registration", "2027-01-16"], ["Cutoff", "2027-01-17"], ["Cutoff", "2027-02-01"],
     ]);

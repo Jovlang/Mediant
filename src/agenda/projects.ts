@@ -82,6 +82,7 @@ interface OutlineProject extends ProjectMembership {
   state: ProjectState;
   start: string | null;
   actions: OrgEntry[];
+  scheduled: ProjectPlan[];
   deadlines: ProjectPlan[];
   events: ProjectEvent[];
   children: OutlineProject[];
@@ -89,6 +90,7 @@ interface OutlineProject extends ProjectMembership {
 
 function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntry>): Project {
   const { children, ...details } = project;
+  project.scheduled.sort(comparePlans);
   project.deadlines.sort(comparePlans);
   project.events.sort((a, b) => a.date.getTime() - b.date.getTime() ||
     (a.startTime ?? "").localeCompare(b.startTime ?? ""));
@@ -171,7 +173,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
       const start = scheduledStart(entry);
       const project: OutlineProject = {
         entry, owner, blockedBy, start, state: stateOf(entry, start, today),
-        actions: [], children: [], deadlines: [], events: [],
+        actions: [], children: [], scheduled: [], deadlines: [], events: [],
       };
       parent?.children.push(project);
       outlines.push(project);
@@ -179,7 +181,10 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     } else if (entry.todo) {
       parent?.actions.push(entry);
     } else if (parent && !entry.customStatus) {
-      for (const plan of projectPlans(entry, "deadline")) parent.deadlines.push(plan);
+      for (const plan of projectPlans(entry)) {
+        const group = plan.kind === "scheduled" ? parent.scheduled : parent.deadlines;
+        group.push(plan);
+      }
     }
 
     // An event belongs to the nearest outcome, including its own heading.

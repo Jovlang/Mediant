@@ -163,6 +163,29 @@ it("keeps sequential availability in outline order when an explicit Next sorts f
   expect(main()).toBe(source);
 });
 
+it("shows statusless scheduled dates in Planlagt and edits them without creating tasks", async () => {
+  localStorage.setItem("mediant-locale", "nb");
+  const today = formatYMD(new Date());
+  const source = ["* Tur", marker, "** Reise", "SCHEDULED: <2099-02-14 09:00> DEADLINE: <2099-02-20>",
+    "** Pakking", `SCHEDULED: <${today}>`].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  expect(all(".project-content h3").map(e => e.textContent)).toEqual(["Planlagt", "Frister"]);
+  expect(el(".project-toggle, .project-action, .project-event")).toBeNull();
+  const rows = all(".project-scheduled");
+  expect(rows).toHaveLength(2);
+  expect(rows[0].matches(".is-today")).toBe(true);
+  expect(rows[0].textContent).toContain("Pakking");
+  expect(rows[1].matches(".is-today")).toBe(false);
+  rows[1].click();
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
+  expect((el("#add-sched") as HTMLInputElement).value).toBe("14/02/2099 09:00");
+  field("sched", "15/02/2099 09:00");
+  cancel();
+  await vi.waitFor(() => expect(main()).toBe(source.replace("2099-02-14", "2099-02-15")));
+});
+
 it("shows statusless deadlines in Frister and opens the selected planning date without a completion control", async () => {
   localStorage.setItem("mediant-locale", "nb");
   const source = ["* Tur", marker, "** [#B] Påmelding", "DEADLINE: <2099-03-02> DEADLINE: <2099-02-14 09:00-10:30>",

@@ -149,7 +149,8 @@ export interface ProjectActionRow {
 
 export interface Project extends ProjectMembership {
   readonly events: readonly ProjectEvent[];
-  /** Informational deadlines on directly owned headings without a status. */
+  /** Informational dates on directly owned headings without a status. */
+  readonly scheduled: readonly ProjectPlan[];
   readonly deadlines: readonly ProjectPlan[];
   readonly entry: OrgEntry;
   readonly state: ProjectState;
