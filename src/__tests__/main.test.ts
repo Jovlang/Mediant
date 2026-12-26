@@ -205,6 +205,28 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("captures a possibility with only the clicked group tag", async () => {
+    localStorage.setItem("mediant-group-someday", "true");
+    const source = "* Ideas :tur:\n** MAYBE Trip :bok:\n* MAYBE Loose";
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    expect(document.querySelectorAll(".someday-group button")).toHaveLength(2);
+    document.querySelector<HTMLButtonElement>('.someday-group button[data-tag="tur"]')!.click();
+    const title = document.querySelector<HTMLInputElement>("#add-title")!;
+    expect(document.activeElement).toBe(title);
+    expect(document.querySelector<HTMLSelectElement>("#add-task-state")!.value).toBe("MAYBE");
+    expect(document.querySelectorAll(".tag-picker-pill")).toHaveLength(1);
+    expect(document.querySelector(".tag-picker-pill")?.textContent).toContain("tur");
+    title.value = "Walk";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")?.trim()).toBe("* SOMEDAY/MAYBE Walk :tur:");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("groups waiting names and captures new waits from dated and undated tasks", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const name = (value: string) => "\n:PROPERTIES:\n:WAITING_FOR: " + value + "\n:END:";

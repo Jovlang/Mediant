@@ -782,7 +782,7 @@ function renderUndatedTaskSection(
   for (const group of groups) {
     if (grouping) {
       const heading = el("h3", `${kind}-group task-group`);
-      if (grouping === "tag") heading.textContent = group.name ? "#" + group.name : t("untagged");
+      if (grouping === "tag") heading.append(group.name ? somedayButton(group.name) : t("untagged"));
       else heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
       section.append(heading);
     }
@@ -973,6 +973,17 @@ function metadataForItem(item: AgendaItem, hasTime: boolean, stateBadge: HTMLEle
   else if (item.category === "all-day") parts.push(t("allDay"));
   if (item.range) parts.push(`(${item.range.day}/${item.range.total})`);
   return parts;
+}
+
+function somedayButton(tag: string) {
+  const button = el("button", "someday-tag");
+  button.type = "button";
+  button.dataset.action = "add-someday";
+  button.dataset.tag = tag;
+  button.textContent = "#" + tag;
+  button.title = t("addLabel") + " · " + taskStateLabel("MAYBE") + " " + button.textContent;
+  button.setAttribute("aria-label", button.title);
+  return button;
 }
 
 function waitingButton(name: string, prefix = false) {

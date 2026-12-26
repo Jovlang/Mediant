@@ -486,7 +486,7 @@ Tap a filename or heading to fold or unfold it. The page remembers folds while y
 
 Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Commitment** and **Waiting for** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting for** task stays in the Waiting for list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Someday/Maybe** task also returns to its list after its planning dates pass.
 
-In **Someday/Maybe**, choose **Group by tag** to list each task under every tag it carries, including inherited and file tags. Groups appear alphabetically with **Untagged** last. Within each group, tasks keep their source order. Turn grouping off to see each task once.
+In **Someday/Maybe**, choose **Group by tag** to list each task under every tag it carries, including inherited and file tags. Groups appear alphabetically with **Untagged** last. Within each group, tasks keep their source order. Click a tag heading to start a new **Someday/Maybe** task with that tag. Turn grouping off to see each task once.
 
 Undated tasks move to separate **Done** and **Cancelled** lists below **Someday/Maybe** when closed. Reopening a task returns it to **Tasks** as a commitment.
 

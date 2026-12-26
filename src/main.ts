@@ -2232,7 +2232,7 @@ function submitCapture() {
 
 let repeatedAction = false;
 type CapturePreset = { parent?: Destination } & (
-  { kind: "project" | "action" | "event" | "area" } | { kind: "member"; tag: string } | { kind: "waiting"; name: string }
+  { kind: "project" | "action" | "event" | "area" } | { kind: "member" | "someday"; tag: string } | { kind: "waiting"; name: string }
 );
 
 function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset): void {
@@ -2284,7 +2284,9 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.taskState.disabled = false;
   refs.taskState.options[0].hidden = false;
   refs.taskState.options[0].textContent = t("noStatus");
-  refs.taskState.value = preset?.kind === "waiting" ? "WAITING" : preset?.kind === "action" ? "TODO" : "";
+  refs.taskState.value = preset?.kind === "waiting" ? "WAITING"
+    : preset?.kind === "someday" ? "MAYBE"
+    : preset?.kind === "action" ? "TODO" : "";
   refs.bodyTextarea.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
@@ -2292,7 +2294,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refreshDateTimeInput(refs.when);
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
-  refs.tagPicker.setTags(preset?.kind === "member" ? [preset.tag] : []);
+  refs.tagPicker.setTags(preset && "tag" in preset ? [preset.tag] : []);
   resetRepeatFields(refs);
   rebuildCheckboxUI(refs.checkboxSection);
   syncPriorityStepper(refs.priorityGroup);
@@ -3968,6 +3970,9 @@ function setupNavigation(): void {
       toggleMonthAhead();
     } else if (action === "toggle-hide-deadlines") {
       toggleHideDeadlines();
+    } else if (action === "add-someday") {
+      const tag = btn.dataset.tag;
+      if (tag && !addPanelEl.open) openAddPanel(null, { kind: "someday", tag });
     } else if (action === "add-waiting-for") {
       const name = btn.dataset.name;
       if (name && !addPanelEl.open) openAddPanel(null, { kind: "waiting", name });
