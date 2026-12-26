@@ -92,6 +92,7 @@ export interface OrgEntry {
   readonly projectMode?: ProjectMode;
   readonly projectModeConflict?: boolean;
   readonly projectConflict?: "duplicate" | "unknown-value" | "unclosed-drawer";
+  /** Local YYYY-MM-DD with optional HH:MM, as written on this heading. */
   readonly earliest?: string;
   readonly reminders?: readonly import("./reminder.ts").Reminder[];
   readonly waitingFor?: string;

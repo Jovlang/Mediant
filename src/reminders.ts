@@ -66,9 +66,10 @@ export function reminders(entries: OrgEntry[], today: Date, days: number): Notif
       const minutes = rule.unit === "d" ? 0 : rule.amount * (rule.unit === "h" ? 60 : 1);
       if (rule.target === "earliest") {
         if (earliest && entry.todo !== "DONE" && entry.todo !== "MAYBE") {
-          const date = new Date(earliest + "T00:00");
+          const [day, time] = earliest.split(" ");
+          const date = new Date(day + "T00:00");
           if (rule.unit === "d") date.setDate(date.getDate() - rule.amount);
-          add(atTime(date, null) - minutes * 60000);
+          add(atTime(date, time ?? null) - minutes * 60000);
         }
         continue;
       }

@@ -71,6 +71,21 @@ describe("main.ts integration", () => {
     expect(document.querySelector(".time-grid-line")).toBeNull();
   });
 
+  it("moves a task from Later to Tasks at 21:00 without writing the source", async () => {
+    vi.setSystemTime(new Date(2027, 0, 5, 20, 59));
+    const source = "* NEXT Vanne plantene\n:PROPERTIES:\n:EARLIEST: 2027-01-05 21:00\n:END:";
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    expect(document.querySelector(".later-section")?.textContent).toContain("21:00");
+    expect(document.querySelector(".tasks-section")).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(document.querySelector(".later-section")).toBeNull();
+    expect(document.querySelector(".tasks-section")?.textContent).toContain("Vanne plantene");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("keeps checklist folds and the edited title specific to the chosen appearance", async () => {
     localStorage.setItem("mediant-locale", "nb");
     localStorage.setItem("mediant-org-source", "* WAITING Review\nSCHEDULED: <2026-04-20 Mon 09:00>\n- [X] First\n- [ ] Second");

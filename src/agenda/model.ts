@@ -172,7 +172,9 @@ export interface Project extends ProjectMembership {
 }
 
 export interface ProjectIndex {
-  /** Latest local or inherited date, even if it has passed. */
+  /** Next availability transition in milliseconds, or Infinity. */
+  readonly nextAvailability: number;
+  /** Latest local or inherited date and optional time, even if it has passed. */
   readonly effectiveEarliest: (entry: OrgEntry) => string | null;
   readonly laterDate: (entry: OrgEntry) => string | null;
   /** Effective task state for entries in this snapshot. The editor uses entry.todo. */

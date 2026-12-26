@@ -4,7 +4,7 @@ import { parseRule } from "./rrule.ts";
 import { isOrgTag, headingDescription, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
 import { taskState } from "./model.ts";
 import type { OrgEntry, OrgPlanning, Priority, RecurrenceException, RecurrenceOverride } from "./model.ts";
-import { readTimestamp, validDate, validTime, type OrgTimestamp } from "./timestamp.ts";
+import { readTimestamp, validDate, validEarliest, validTime, type OrgTimestamp } from "./timestamp.ts";
 
 export function parseOverride(raw: string): RecurrenceOverride | null {
   const text = raw.trim();
@@ -133,7 +133,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     ...(projectConflict && { projectConflict }),
     ...(modeConflict ? { projectModeConflict: true } :
       mode === "parallel" || mode === "sequential" ? { projectMode: mode } : {}),
-    earliest: validDate(pairs.get("EARLIEST") ?? "") ? pairs.get("EARLIEST") : undefined,
+    earliest: validEarliest(pairs.get("EARLIEST") ?? "") ? pairs.get("EARLIEST") : undefined,
     reminders: pairs.has("REMIND") ? parseReminders(pairs.get("REMIND")!) : undefined,
     waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",

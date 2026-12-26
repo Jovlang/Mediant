@@ -515,21 +515,21 @@ Tap a filename or heading to fold or unfold it. The page remembers folds while y
 
 ### Earliest and Later
 
-Choose **+ Earliest** to set the first day an action or project is available. **Scheduled** records when you intend to do the work. For example, this action is available on Monday even though you plan to do it on Friday.
+Choose **+ Earliest** to set when an action or project becomes available. Enter a date and optionally a time. **Scheduled** records when you intend to do the work. For example, this action is available at 21:00 on Monday even though you plan to do it on Friday.
 
 ```org
 * NEXT Submit application
 SCHEDULED: <2027-01-15 Fri> DEADLINE: <2027-01-20 Wed>
 :PROPERTIES:
-:EARLIEST: 2027-01-11
+:EARLIEST: 2027-01-11 21:00
 :END:
 ```
 
-**Later** in Agenda lists deferred Next actions and Commitments by availability date. Expand it to see the dates. At local midnight on the first available day the action leaves Later. Normal display rules apply, so a scheduled action can count as Next in project review while appearing only on its scheduled day in Agenda. Waiting for and Someday/Maybe keep their usual lists.
+**Later** in Agenda lists deferred Next actions and Commitments by availability time. The action leaves Later at the specified local time, or at midnight when you enter only a date. Normal display rules apply, so a scheduled action can count as Next in project review while appearing only on its scheduled day in Agenda. Waiting for and Someday/Maybe keep their usual lists.
 
-The latest date on the heading and all enclosing projects applies. Editing changes only the local date. Moving an action or changing a project date updates availability without copying dates into child headings. A repeating task keeps the same absolute Earliest date when completed.
+The latest date and time across the heading and all enclosing projects applies. Editing changes only the local date. Moving an action or changing a project date updates availability without copying dates into child headings. A repeating task keeps the same absolute Earliest value when completed.
 
-Earliest alone creates no calendar item, overdue item or notification. Events, plans, deadlines and reminders remain visible or fire as usual before that day. To request a reminder explicitly, choose **Before earliest date**. It uses 09:00 on the effective date as its reference.
+Earliest alone creates no calendar item, overdue item or notification. Events, plans, deadlines and reminders remain visible or fire as usual before then. To request a reminder explicitly, choose **Before earliest date**. It counts back from the effective time, using 09:00 when the date has no time.
 
 **Existing files.** A future `SCHEDULED` date no longer postpones project review or automatic next actions. If you previously used it to make work unavailable, set **Earliest**. Existing Org files are unchanged.
 
@@ -565,7 +565,7 @@ Press **Enter** in the title to save and start another entry immediately. Each n
 
 For **Someday/Maybe**, type `SOMEDAY/MAYBE: Learn Italian`, `SOMEDAY: Learn Italian`, `MAYBE: Learn Italian` or `Learn Italian :m`. All four save `* SOMEDAY/MAYBE Learn Italian`.
 
-Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Earliest (`:e`), scheduling (`:s`) and deadlines (`:d`) imply a task. Use a date without a time for `:e`. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
+Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Earliest (`:e`), scheduling (`:s`) and deadlines (`:d`) imply a task. Use a date with an optional time, for example `Water plants :e thu 21:00`. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 
 Use `!` for priority C, `!!` for B and `!!!` for A.
 

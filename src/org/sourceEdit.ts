@@ -9,7 +9,7 @@ import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, taskState, TASK_KEYWORDS, TASK_STATES, type CheckboxItem, type ProjectMode, type TaskState } from "./model.ts";
 import { interpretSection, parseOrg, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
-import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, validDate, type OrgTimestamp } from "./timestamp.ts";
+import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, validEarliest, type OrgTimestamp } from "./timestamp.ts";
 
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_KEYWORDS.join("|")}):?(?:\\s|$)`);
 function atLine(doc: OrgDocument, number: number) {
@@ -144,7 +144,7 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
   const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
-  if (fields.earliest && !validDate(fields.earliest)) throw new Error("Invalid earliest date");
+  if (fields.earliest && !validEarliest(fields.earliest)) throw new Error("Invalid earliest date");
   if (fields.areaTag && !isOrgTag(fields.areaTag)) throw new Error("Invalid area tag");
   if (fields.areaTag || fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor || fields.earliest || fields.reminders?.length) {
     lines.push(":PROPERTIES:");
@@ -439,7 +439,7 @@ export function editEntryFields(source: string, number: number, next: EntryField
     }
   }
   if (next.earliest !== undefined && next.earliest !== (entry.earliest ?? null)) {
-    if (next.earliest !== null && !validDate(next.earliest)) return source;
+    if (next.earliest !== null && !validEarliest(next.earliest)) return source;
     properties.set("EARLIEST", next.earliest);
   }
   if (next.reminders) {
@@ -758,7 +758,7 @@ export function captureFields(rawText: string) {
         waitingFor = value || undefined;
       } else {
         const parsed = parseDateTime(value);
-        if (!parsed?.date || dates.has(word) || (word === ":e" && parsed.time)) incomplete = true;
+        if (!parsed?.date || dates.has(word) || (word === ":e" && parsed.time.includes("-"))) incomplete = true;
         else dates.set(word, parsed);
       }
     } else {
@@ -785,7 +785,8 @@ export function parseQuickCapture(rawText: string) {
   }
   const priorityStr = priority ? `[#${priority}] ` : "";
   const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
-  const earliest = fields.dates.get(":e")?.date;
+  const start = fields.dates.get(":e");
+  const earliest = start && [start.date, start.time].filter(Boolean).join(" ");
   const task = status || earliest || dates.has(":s") || dates.has(":d");
   const prefix = task ? "* " + taskKeyword(status || "TODO") + " " : "* ";
   const lines = [`${prefix}${priorityStr}${heading}${tagsStr}`];

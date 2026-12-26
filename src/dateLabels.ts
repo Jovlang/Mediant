@@ -67,8 +67,9 @@ export function formatDayMonth(date: Date, monthNames: readonly string[] = MONTH
   return `${formatDayNumber(date.getDate())} ${monthNames[date.getMonth()]}`;
 }
 
-export function formatLocalDay(iso: string): string {
+export function formatLocalDay(value: string): string {
+  const [iso, time] = value.split(" ");
   const date = new Date(iso + "T00:00");
   const year = date.getFullYear();
-  return formatDayMonth(date) + (year === new Date().getFullYear() ? "" : " " + year);
+  return formatDayMonth(date) + (year === new Date().getFullYear() ? "" : " " + year) + (time ? " " + time : "");
 }

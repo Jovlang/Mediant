@@ -1933,8 +1933,8 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
 
   const checkboxItems = editingCheckboxItems.filter(ci => ci.sourceIndex !== undefined || ci.text.trim() !== "");
   const earliest = readDateTime(refs.earliest.input);
-  if (!earliest || earliest.time) {
-    refs.earliest.preview.textContent = t("dateOnlyHint");
+  if (!earliest || earliest.time.includes("-")) {
+    refs.earliest.preview.textContent = t("earliestHint");
     refs.earliest.preview.classList.add("is-visible");
     if (opts.focusInvalid) refs.earliest.input.focus();
     return null;
@@ -1964,7 +1964,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     heading,
     tags: tagsVal,
     areaTag,
-    earliest: earliest.date || null,
+    earliest: [earliest.date, earliest.time].filter(Boolean).join(" ") || null,
     reminders: rules,
     waitingFor: refs.taskState.value === "WAITING" ? refs.waitingFor.value.trim() : undefined,
     todoState,
@@ -2548,7 +2548,8 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.reminderFields.reset(entry.reminders?.map(rule => rule.target === "absolute"
     ? { target: rule.target, date: isoToDisplayDate(rule.date) + (rule.time ? " " + rule.time : ""), amount: "1", unit: "d" }
     : { target: rule.target, date: "", amount: String(rule.amount), unit: rule.unit }));
-  refs.earliest.input.value = isoToDisplayDate(entry.earliest ?? "");
+  const [earliestDay, earliestTime] = (entry.earliest ?? "").split(" ");
+  refs.earliest.input.value = [isoToDisplayDate(earliestDay), earliestTime].filter(Boolean).join(" ");
   refs.waitingFor.value = entry.waitingFor ?? "";
   refs.taskState.disabled = !!entry.customStatus;
   refs.taskState.options[0].textContent = entry.customStatus ?? t("noStatus");
@@ -3549,7 +3550,8 @@ function startClockTicker(): void {
   const tick = (): void => {
     if (!agendaLoaded || document.visibilityState !== "visible") return;
     if (reminderDay !== new Date().toDateString()) refreshLocalReminders();
-    if (activeView === "agenda" || ((activeView === "projects" || activeView === "areas") && projectDay !== new Date().toDateString())) render();
+    if (activeView === "agenda" || ((activeView === "projects" || activeView === "areas" || addPanelEl?.open)
+      && projectIndexExpired(new Date()))) render();
   };
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   setTimeout(() => {
@@ -3992,13 +3994,17 @@ function highlightEditedTitle(): void {
   }
 }
 
+function projectIndexExpired(now: Date): boolean {
+  return projectDay !== now.toDateString() || now.getTime() >= projects.nextAvailability;
+}
+
 function render(reveal?: OrgEntry): void {
   const container = document.getElementById("agenda");
   if (!container) return;
 
   agendaLoaded = true;
   const today = new Date();
-  if (projectDay !== today.toDateString()) {
+  if (projectIndexExpired(today)) {
     projects = buildProjectIndex(entries, today);
     if (addPanelEl?.open) addPanelRefs?.syncProjectHints();
     projectDay = today.toDateString();

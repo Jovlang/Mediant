@@ -289,7 +289,7 @@ A note-only exception is also valid when the occurrence still happens at its bas
 
 **Rules and edge cases:**
 
-- `:EARLIEST:` accepts one local date in `YYYY-MM-DD` form. Ignore invalid values and preserve them on unrelated edits. The agenda derives [availability](README.md#earliest-and-later) from the latest date across the entry and its enclosing projects.
+- `:EARLIEST:` accepts a local `YYYY-MM-DD` date with an optional `HH:MM` time, for example `2027-01-05 21:00`. Ranges are invalid. Ignore invalid values and preserve them on unrelated edits. The agenda derives [availability](README.md#earliest-and-later) from the latest date and time across the entry and its enclosing projects.
 - `:REMIND:` holds a comma-separated list of local dates (`YYYY-MM-DD` with optional `HH:MM`) or relative offsets such as `event -30m`, `earliest -1d`, `scheduled -1d` and `deadline -3d`. Use positive whole minutes, hours or days up to 365 days. Invalid lists leave automatic reminders in effect. See [Custom reminders](README.md#custom-reminders).
 - All other property keys inside the drawer are still gracefully ignored — the recurrence keys above and `EARLIEST`, `REMIND`, `PROJECT`, `PROJECT-MODE`, `WAITING_FOR`, `SHOW-YEARS`, `RRULE` and `RRULE-MODE` are recognized. Exception properties inside other drawers (e.g. `:LOGBOOK:`) are not parsed.
 - Exceptions on a non-repeating timestamp are parsed but **inert**: expansion never runs, so they never apply. Don't rely on this as a way to rewrite a one-off; edit the timestamp instead.

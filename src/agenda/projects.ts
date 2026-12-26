@@ -42,14 +42,14 @@ export function projectActionRows(actions: readonly OrgEntry[]): readonly Projec
   });
 }
 
-function stateOf(entry: OrgEntry, start: string | null, today: string): ProjectState {
+function stateOf(entry: OrgEntry, deferred: boolean): ProjectState {
   if (entry.customStatus) return "custom";
   switch (entry.todo) {
     case "WAITING": return "waiting";
     case "MAYBE": return "someday";
     case "DONE": return "completed";
     case "CANCELLED": return "cancelled";
-    default: return start && start > today ? "upcoming" : "active";
+    default: return deferred ? "upcoming" : "active";
   }
 }
 
@@ -149,13 +149,23 @@ function summarise(project: OutlineProject, laterDate: ProjectIndex["laterDate"]
 
 /** Supply complete, file-by-file outlines in source order, before agenda filtering. */
 export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: Date): ProjectIndex {
-  const today = formatYMD(referenceDate);
+  const now = referenceDate.getTime();
+  let nextAvailability = Infinity;
   const outlines: OutlineProject[] = [];
   const byEntry = new Map<OrgEntry, OutlineProject>();
   const files = new Map<string, Map<number, ProjectMembership & { project?: Project }>>();
-  const dates = new Map<OrgEntry, string | null>();
+  const dates = new Map<OrgEntry, string>();
+  const deferred = new Map<OrgEntry, string>();
   for (const { entry, owner, earliest } of availability(entries)) {
-    dates.set(entry, earliest);
+    if (earliest) {
+      dates.set(entry, earliest);
+      const [day, time = "00:00"] = earliest.split(" ");
+      const start = new Date(day + "T" + time).getTime();
+      if (start > now) {
+        deferred.set(entry, earliest);
+        nextAvailability = Math.min(nextAvailability, start);
+      }
+    }
     const file = entry.sourceFile;
     if (!files.has(file)) files.set(file, new Map());
     const parent = owner ? byEntry.get(owner) : undefined;
@@ -164,7 +174,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     files.get(file)!.set(entry.sourceLineNumber, { owner, blockedBy });
     if (entry.isProject) {
       const project: OutlineProject = {
-        entry, owner, blockedBy, earliest, state: stateOf(entry, earliest, today),
+        entry, owner, blockedBy, earliest, state: stateOf(entry, deferred.has(entry)),
         actions: [], notes: [], children: [], scheduled: [], deadlines: [], events: [],
       };
       parent?.children.push(project);
@@ -189,10 +199,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
 
   const promoted = new Set<OrgEntry>();
   const effectiveEarliest = (entry: OrgEntry) => dates.get(entry) ?? null;
-  const laterDate = (entry: OrgEntry) => {
-    const date = effectiveEarliest(entry);
-    return date && date > today ? date : null;
-  };
+  const laterDate = (entry: OrgEntry) => deferred.get(entry) ?? null;
   const projects = outlines.map(outline => summarise(outline, laterDate, promoted));
   for (const project of projects) {
     const { sourceFile, sourceLineNumber } = project.entry;
@@ -200,7 +207,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
   }
   const membership = (file: string, line: number) => files.get(file)?.get(line);
   return {
-    effectiveEarliest, laterDate,
+    effectiveEarliest, laterDate, nextAvailability,
     effectiveState: entry => promoted.has(entry) ? "NEXT" : entry.todo,
     projects, membership, project: (file, line) => membership(file, line)?.project,
     needsAttention: projects.filter(p => p.review?.needsAttention),

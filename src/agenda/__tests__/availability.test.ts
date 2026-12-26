@@ -49,12 +49,31 @@ it("keeps noncommitments in their own lists and never schedules an implicit aler
   expect(reminders(entries, day(15), 2)).toEqual([]);
 });
 
-it("keeps the absolute date through completion and validates date-only capture", () => {
+it("keeps the absolute date through completion and validates an optional single start time", () => {
   const source = "* NEXT Weekly\nSCHEDULED: <2027-01-12 Tue +1w>\n" + earliest(11);
   const next = toggleDoneInSource(source, 1);
   expect(next).toContain("2027-01-19");
   expect(next).toContain(earliest(11));
   expect(parseOrg("* TODO Bad\n" + earliest(32))[0].earliest).toBeUndefined();
   expect(parseQuickCapture("Pack :e 11/01/2027")?.text).toBe("* TODO Pack\n" + earliest(11));
-  expect(parseQuickCapture("Pack :e 11/01/2027 12:00")).toBeNull();
+  expect(parseQuickCapture("Pack :e 11/01/2027 12:00")?.text).toContain(":EARLIEST: 2027-01-11 12:00");
+  expect(parseQuickCapture("Pack :e 11/01/2027 12:00-13:00")).toBeNull();
+  expect(parseOrg("* TODO Bad\n" + earliest(11).replace("01-11", "01-11 24:00"))[0].earliest).toBeUndefined();
+});
+
+it("uses the latest inherited minute for availability, sorting and relative reminders", () => {
+  const entries = parseOrg(["* Home", project(11).replace("01-11", "01-11 21:00"),
+    "** TODO Later", earliest(11).replace("01-11", "01-11 21:15"),
+    "** TODO Plants", earliest(11).replace("01-11", "01-11 09:00").replace(":END:", ":REMIND: earliest -30m\n:END:"),
+    "** NEXT Kitchen", earliest(11)].join("\n"));
+  const at = (hour: number, minute: number) => new Date(2027, 0, 11, hour, minute);
+  const before = buildProjectIndex(entries, at(20, 59));
+  expect(before.nextAvailability).toBe(at(21, 0).getTime());
+  expect(before.projects[0].state).toBe("upcoming");
+  expect(collectUndatedTasks(entries, at(20, 59), before).map(row => row.entry.title)).toEqual(["Plants", "Kitchen", "Later"]);
+  expect(reminders(entries, day(11), 1).map(r => r.due)).toEqual([at(20, 30).getTime()]);
+  const open = buildProjectIndex(entries, at(21, 0));
+  expect(open.projects[0]).toMatchObject({ state: "active", nextCount: 2, laterCount: 1 });
+  expect(open.nextAvailability).toBe(at(21, 15).getTime());
+  expect(buildProjectIndex(entries, at(21, 15)).projects[0].nextCount).toBe(3);
 });

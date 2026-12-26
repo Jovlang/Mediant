@@ -1014,11 +1014,14 @@ it("folds Later by default, edits only the local date and restores inherited ava
   expect((el("#add-earliest") as HTMLInputElement).value).toBe("");
   expect(el(".inherited-earliest").textContent).toContain("10 January 2099");
   click("#add-earliest-summon");
-  field("earliest", "15/01/2099 10:00");
+  field("earliest", "15/01/2099 10:00-11:00");
   expect(main()).toBe(source);
-  field("earliest", "15/01/2099");
-  await vi.waitFor(() => expect(main()).toBe(source.replace(":ID: keep", ":ID: keep\n:EARLIEST: 2099-01-15")));
-  expect(el(".later-section .undated-item").textContent).toContain("15 January 2099");
+  field("earliest", "15/01/2099 21:00");
+  await vi.waitFor(() => expect(main()).toBe(source.replace(":ID: keep", ":ID: keep\n:EARLIEST: 2099-01-15 21:00")));
+  expect(el(".later-section .undated-item").textContent).toContain("15 January 2099 21:00");
+  cancel();
+  click(".later-section .item-title-text");
+  expect((el("#add-earliest") as HTMLInputElement).value).toBe("15/01/2099 21:00");
   field("earliest", "");
   await vi.waitFor(() => expect(main()).toBe(source));
   expect(el(".later-section .undated-item").textContent).toContain("10 January 2099");
@@ -1027,8 +1030,8 @@ it("folds Later by default, edits only the local date and restores inherited ava
 it("captures Earliest independently of a plan and resets the next capture", async () => {
   await load("* Notes");
   key("q");
-  enter("Pack :e 10/01/2099 :s 15/01/2099");
-  await vi.waitFor(() => expect(inbox()).toContain("* TODO Pack\nSCHEDULED: <2099-01-15 Thu>\n:PROPERTIES:\n:EARLIEST: 2099-01-10\n:END:"));
+  enter("Pack :e 10/01/2099 21:00 :s 15/01/2099");
+  await vi.waitFor(() => expect(inbox()).toContain("* TODO Pack\nSCHEDULED: <2099-01-15 Thu>\n:PROPERTIES:\n:EARLIEST: 2099-01-10 21:00\n:END:"));
   expect((el("#add-earliest") as HTMLInputElement).value).toBe("");
   expect(all(".later-section .undated-item")).toHaveLength(1);
 });

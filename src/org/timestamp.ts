@@ -86,6 +86,12 @@ export function validTime(value: string): boolean {
   return /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
+/** Fixed-width local values keep date and minute ordering consistent across project ancestry. */
+export function validEarliest(value: string): boolean {
+  return validDate(value.slice(0, 10)) && (value.length === 10 ||
+    (value.length === 16 && value[10] === " " && validTime(value.slice(11))));
+}
+
 // Named field extents let the editor retain tabs, weekday spelling, warnings
 // and an independently authored closing endpoint.
 const endpoint = /^<(?<date>\d{4}-\d{2}-\d{2})(?:[ \t]+(?<weekday>[^\s+\-\]><0-9:]+))?(?:[ \t]+(?<time>\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?))?(?:[ \t]+(?<earlyWarning>--?\d+[hdwmy]))?(?:[ \t]+(?<repeat>(?<mark>\.\+|\+\+|\+)(?<count>\d+)(?<unit>[dwmy])))?(?:[ \t]+(?<warning>--?\d+[hdwmy]))?[ \t]*>$/du;
