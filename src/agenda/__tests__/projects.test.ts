@@ -9,6 +9,15 @@ const root = "* TODO Outcome\n" + marker;
 const index = (source: string) => buildProjectIndex(parseOrg(source), today);
 
 describe("project ownership", () => {
+  it("lists undated notes under their nearest project without changing review", () => {
+    const [parent, child] = index(["#+TODO: OPEN | FILED", root, "** Reference", "*** Details",
+      "** Past", "<2026-01-01>", "** Scheduled", "SCHEDULED: <2027-01-13>", "** Due", "DEADLINE: <2027-01-15>",
+      "** OPEN Custom", "** Child", marker, "*** Ideas", "* Outside"].join("\n")).projects;
+    expect(parent.notes.map(e => e.title)).toEqual(["Reference", "Details"]);
+    expect(child.notes.map(e => e.title)).toEqual(["Ideas"]);
+    expect(child).toMatchObject({ openCount: 0, actions: [], review: { reason: "empty", needsAttention: true } });
+  });
+
   it("keeps kitchen actions, reference material and Wiring in their own contexts", () => {
     const source = [
       "* TODO Kitchen ready for use", "SCHEDULED: <2027-01-11 Mon> DEADLINE: <2027-03-01 Mon>", marker,

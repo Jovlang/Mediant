@@ -82,6 +82,7 @@ interface OutlineProject extends ProjectMembership {
   state: ProjectState;
   start: string | null;
   actions: OrgEntry[];
+  notes: OrgEntry[];
   scheduled: ProjectPlan[];
   deadlines: ProjectPlan[];
   events: ProjectEvent[];
@@ -173,7 +174,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
       const start = scheduledStart(entry);
       const project: OutlineProject = {
         entry, owner, blockedBy, start, state: stateOf(entry, start, today),
-        actions: [], children: [], scheduled: [], deadlines: [], events: [],
+        actions: [], notes: [], children: [], scheduled: [], deadlines: [], events: [],
       };
       parent?.children.push(project);
       outlines.push(project);
@@ -181,6 +182,7 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
     } else if (entry.todo) {
       parent?.actions.push(entry);
     } else if (parent && !entry.customStatus) {
+      if (!entry.timestamps.length && !entry.planning.length) parent.notes.push(entry);
       for (const plan of projectPlans(entry)) {
         const group = plan.kind === "scheduled" ? parent.scheduled : parent.deadlines;
         group.push(plan);

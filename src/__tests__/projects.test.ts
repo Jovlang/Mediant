@@ -163,6 +163,24 @@ it("keeps sequential availability in outline order when an explicit Next sorts f
   expect(main()).toBe(source);
 });
 
+it("expands and edits a project note without giving it a task status", async () => {
+  localStorage.setItem("mediant-locale", "nb");
+  const source = ["* Tur", marker, "** Pakkeliste", "Husk pass", "** Reiserute"].join("\n");
+  await load(source);
+  click(".projects-link");
+  click(".project-title");
+  expect(el(".project-content h3").textContent).toBe("Notater");
+  expect(all(".project-note").map(row => row.textContent)).toEqual(["Pakkeliste", "Reiserute"]);
+  expect(el(".project-toggle, .project-action")).toBeNull();
+  click(".project-note + .description-toggle");
+  expect(el(".project-content .item-body").textContent).toBe("Husk pass");
+  click(".project-note");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
+  field("title", "Bagasje");
+  await vi.waitFor(() => expect(main()).toBe(source.replace("Pakkeliste", "Bagasje")));
+  expect(el(".project-note").textContent).toBe("Bagasje");
+});
+
 it("shows statusless scheduled dates in Planlagt and edits them without creating tasks", async () => {
   localStorage.setItem("mediant-locale", "nb");
   const today = formatYMD(new Date());

@@ -148,6 +148,7 @@ export interface ProjectActionRow {
 }
 
 export interface Project extends ProjectMembership {
+  readonly notes: readonly OrgEntry[];
   readonly events: readonly ProjectEvent[];
   /** Informational dates on directly owned headings without a status. */
   readonly scheduled: readonly ProjectPlan[];

@@ -450,7 +450,9 @@ Select the project name beside an agenda item to open its project. In Projects, 
 
 Project summaries show the project’s own future start and deadlines. Expand a project to see actions grouped by status. Within each group, actions appear in order of their earliest scheduled start or deadline. Ties keep document order. Actions without either date come last. **Sequential** still follows document order.
 
-Headings without a task status appear under **Scheduled** and **Deadlines** in date order. Select a row to edit the corresponding date. These rows have no completion button and leave action counts and review unchanged.
+Headings without a status, active timestamp or planning date appear under **Notes** in their nearest project, in document order. Expand a description with the arrow or select the title to edit the note. Notes leave action counts and review unchanged.
+
+Scheduled dates and deadlines on headings without a task status appear under **Scheduled** and **Deadlines** in date order. Select a row to edit the corresponding date. These rows have no completion button and leave action counts and review unchanged.
 
 Use the circle beside an action to complete or reopen it. Select the action title to edit its status. Select **Someday/Maybe** to show or hide the project’s ideas. After the last action closes, upcoming events defer outcome review. The project shows its event count and omits the zero action count. Upcoming events have a calendar symbol and their own count. An event alone never supplies a next action.
 

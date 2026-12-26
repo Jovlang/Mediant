@@ -3,7 +3,7 @@ import { buildAreas } from "../agenda/areas.ts";
 import type { ProjectIndex } from "../agenda/model.ts";
 import { t, taskGroupLabel } from "../i18n.ts";
 import type { OrgEntry } from "../org/model.ts";
-import { actionRow, button, eventRow, label, menu, name, type Controls } from "./projects.ts";
+import { actionRow, button, eventRow, label, menu, name, noteRow, type Controls } from "./projects.ts";
 
 const expanded = new Set<string>();
 const folds = new Map<string, HTMLDetailsElement>();
@@ -87,9 +87,9 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     section(t("activeProjects"), active.map(p => button(p.entry, "project-link", () => actions.project(p.entry))));
     for (const key of ["NEXT", "TODO", "WAITING", "later", "MAYBE", "notes", "DONE", "CANCELLED"] as const) {
       if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls, today, scope)));
-      const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
+      const title = key === "notes" ? t("notes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
-        if (key === "notes") return withDescription(button(item, "area-note", () => controls.edit(item)), item, scope, "note");
+        if (key === "notes") return noteRow(item, controls, scope);
         const row = actionRow(item, controls, index.effectiveState(item) !== item.todo, today, scope);
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));

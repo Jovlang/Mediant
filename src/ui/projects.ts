@@ -184,6 +184,11 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
   return row;
 }
 
+export function noteRow(entry: OrgEntry, controls: Controls, scope: string) {
+  const row = button(entry, scope === "projects" ? "project-note" : "area-note", () => controls.edit(entry));
+  return withDescription(row, entry, scope, "note");
+}
+
 function planRow({ entry, kind, timestamp, slot }: ProjectPlan, controls: Controls, today: Date) {
   const row = button(entry, "project-plan project-" + kind, () => controls.edit(entry, { timestamp, baseDate: slot.baseDate }));
   if (kind === "scheduled" && isSameDate(slot.date, today)) row.classList.add("is-today");
@@ -360,6 +365,10 @@ export function createProjectsView() {
       if (p.events.length) {
         const group = section(t("upcomingEvents"));
         for (const event of p.events) group.append(eventRow(event, controls, now, "projects"));
+      }
+      if (p.notes.length) {
+        const group = section(t("notes"));
+        for (const note of p.notes) group.append(noteRow(note, controls, "projects"));
       }
       if (p.subprojects.length) {
         const group = section(t("subprojects"));
