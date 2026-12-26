@@ -3801,6 +3801,7 @@ function openProject(entry: OrgEntry, link: HTMLButtonElement) {
 }
 
 const expandedChecklists = new Set<string>();
+const foldedSomedayTags = new Set<string>();
 let editingAppearance: string | undefined;
 
 function highlightEditedTitle(): void {
@@ -3878,6 +3879,7 @@ function render(reveal?: OrgEntry): void {
     projects,
     projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
     expandedChecklists,
+    foldedSomedayTags,
     unclosedLocations,
     activeTaskState,
     groupByWaiting,

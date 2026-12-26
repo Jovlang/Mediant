@@ -24,6 +24,7 @@ export interface RenderAgendaOptions {
   readonly projects?: ProjectIndex;
   readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
   readonly expandedChecklists?: Set<string>;
+  readonly foldedSomedayTags?: Set<string>;
   readonly unclosedLocations?: readonly string[];
   readonly activeTaskState?: TaskState | null;
   readonly groupByWaiting?: boolean;
@@ -780,17 +781,36 @@ function renderUndatedTaskSection(
   }
   const groups = grouping ? groupTasks(items, grouping, getLocale()) : [{ name: "", items }];
   for (const group of groups) {
+    let rows = section;
     if (grouping) {
       const heading = el("h3", `${kind}-group task-group`);
-      if (grouping === "tag") heading.append(somedayButton(group.name));
-      else heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
       section.append(heading);
+      if (grouping === "tag") {
+        rows = el("div", "someday-rows");
+        const capture = somedayButton(group.name);
+        const fold = el("button", "someday-fold");
+        fold.type = "button";
+        fold.setAttribute("aria-label", capture.textContent!);
+        const folded = searching ? undefined : currentRenderOptions.foldedSomedayTags;
+        const setCollapsed = (collapsed: boolean) => {
+          rows.hidden = collapsed;
+          fold.setAttribute("aria-expanded", String(!collapsed));
+        };
+        setCollapsed(folded?.has(group.name) ?? false);
+        fold.onclick = () => {
+          setCollapsed(!rows.hidden);
+          if (rows.hidden) folded?.add(group.name);
+          else folded?.delete(group.name);
+        };
+        heading.append(fold, capture);
+        section.append(rows);
+      } else heading.append(group.name ? waitingButton(group.name) : t("waitingUnknown"));
     }
-    for (const item of group.items) appendTask(item, grouping === "tag" ? group.name : undefined);
+    for (const item of group.items) rows.append(taskRow(item, grouping === "tag" ? group.name : undefined));
   }
   return section;
 
-  function appendTask(item: UndatedTaskItem, groupTag?: string) {
+  function taskRow(item: UndatedTaskItem, groupTag?: string) {
     // Keep edits and checklist folds specific to the clicked copy of a multi-tag task.
     const appearance = groupTag !== undefined ? "someday:" + groupTag : "list";
     const row = el("div", "undated-item agenda-row");
@@ -809,7 +829,7 @@ function renderUndatedTaskSection(
     const name = waitingName(item.entry);
     if (!grouping && name) metadata.push(waitingButton(name));
     row.append(state, renderTitleWithTags(title, item.entry, null, checklist, metadata, groupTag));
-    section.appendChild(row);
+    return row;
   }
 }
 
@@ -1191,7 +1211,7 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
   return list;
 }
 
-let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "expandedChecklists" | "groupByWaiting" | "groupSomedayByTag" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
+let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "expandedChecklists" | "foldedSomedayTags" | "groupByWaiting" | "groupSomedayByTag" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
   title: HTMLElement,

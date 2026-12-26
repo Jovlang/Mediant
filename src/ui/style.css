@@ -912,6 +912,27 @@ body {
   color: var(--text-dim);
 }
 
+.someday-group {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+}
+
+.someday-fold {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  cursor: pointer;
+}
+
+.someday-fold::before { content: "▸"; }
+.someday-fold[aria-expanded="true"]::before { content: "▾"; }
+.someday-fold:hover { color: var(--text); }
+
 .someday-tag:is(:hover, :focus-visible),
 .waiting-name:hover,
 .group-toggle:hover,
@@ -920,9 +941,7 @@ body {
   text-underline-offset: 0.2em;
 }
 
-.undated-section [aria-expanded="false"] ~ .task-group,
-.undated-section [aria-expanded="false"] ~ .group-toggle,
-.undated-section [aria-expanded="false"] ~ .undated-item {
+.undated-section > .day-header[aria-expanded="false"] ~ * {
   display: none;
 }
 

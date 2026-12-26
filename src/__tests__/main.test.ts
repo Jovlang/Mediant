@@ -205,6 +205,36 @@ describe("main.ts integration", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("folds individual possibility groups and temporarily opens matches during search", async () => {
+    localStorage.setItem("mediant-group-someday", "true");
+    localStorage.setItem("mediant-org-source", "* MAYBE Trip :tur:bok:\n* MAYBE Loose");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    const folds = () => Array.from(document.querySelectorAll<HTMLElement>(".someday-fold"));
+    const hidden = () => Array.from(document.querySelectorAll<HTMLElement>(".someday-rows"), rows => rows.hidden);
+    click(".input-load-btn");
+    expect(hidden()).toEqual([false, false, false]);
+    folds()[0].click();
+    folds()[2].click();
+    expect(folds()[0].getAttribute("aria-expanded")).toBe("false");
+    expect(hidden()).toEqual([true, false, true]);
+    expect(document.querySelector(".add-panel[open]")).toBeNull();
+    click(".someday-group-toggle");
+    click(".someday-group-toggle");
+    expect(hidden()).toEqual([true, false, true]);
+    click(".search-toggle");
+    const input = document.querySelector<HTMLInputElement>("#agenda-search")!;
+    input.value = "Trip";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(hidden()).toEqual([false, false]);
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(hidden()).toEqual([true, false, true]);
+    folds()[0].click();
+    expect(hidden()).toEqual([false, false, true]);
+  });
+
   it.each(["tur", ""])("captures a possibility from the group with tag %j", async tag => {
     localStorage.setItem("mediant-group-someday", "true");
     const source = "* Ideas :tur:\n** MAYBE Trip :bok:\n* MAYBE Loose";
@@ -212,7 +242,7 @@ describe("main.ts integration", () => {
     await import("../main.ts");
     await waitFor(() => !!document.querySelector(".input-load-btn"));
     document.querySelector<HTMLElement>(".input-load-btn")!.click();
-    expect(document.querySelectorAll(".someday-group button")).toHaveLength(3);
+    expect(document.querySelectorAll(".someday-group .someday-tag")).toHaveLength(3);
     document.querySelector<HTMLButtonElement>(`.someday-group button[data-tag="${tag}"]`)!.click();
     const title = document.querySelector<HTMLInputElement>("#add-title")!;
     expect(document.activeElement).toBe(title);
