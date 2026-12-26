@@ -101,6 +101,35 @@ describe("main.ts integration", () => {
     expect(get(".waiting-section .checkbox-list-items").hidden).toBe(true);
   });
 
+  it("captures a reminder alone and resets the next capture", async () => {
+    localStorage.setItem("mediant-org-source", "* Notes");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const field = (selector: string) => document.querySelector<HTMLInputElement>(selector)!;
+    field(".input-load-btn").click();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
+    field("#add-title").value = "Mamma";
+    field("#add-reminder").click();
+    field(".reminder-row .datetime-text-input").value = "thu 12:00";
+    field("#add-title").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+    expect(localStorage.getItem("mediant-inbox.org")).toContain("* Mamma\n:PROPERTIES:\n:REMIND: 2026-04-23 12:00\n:END:");
+    expect(document.querySelector(".reminder-row")).toBeNull();
+  });
+
+  it("removes a relative reminder without changing the event", async () => {
+    localStorage.setItem("mediant-org-source", "* Visit\n:PROPERTIES:\n:REMIND: event -30m\n:END:\n<2026-04-20 12:00>");
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
+    click(".input-load-btn");
+    click(".timed-item");
+    expect(document.querySelector<HTMLSelectElement>(".reminder-row select")!.value).toBe("event");
+    click(".reminder-row .field-summon-btn");
+    await flush();
+    expect(localStorage.getItem("mediant-org-source")).toBe("* Visit\n<2026-04-20 12:00>");
+  });
+
   it("keeps the concert visible after completing a quick capture with all three dates", async () => {
     localStorage.setItem("mediant-org-source", "* Tasks\n");
     localStorage.setItem("mediant-hide-completed", "true");

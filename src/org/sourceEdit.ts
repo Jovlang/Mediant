@@ -1,4 +1,5 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
+import { formatReminders } from "./reminder.ts";
 import { parseDateTime } from "../dateInput.ts";
 import { DAY_ABBREVS_EN, STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
 import { isOrgTag, description, headingDescription, parseDocument, slice, type Heading, type OrgDocument, type Span } from "./document.ts";
@@ -108,6 +109,7 @@ export interface EntryFields {
   readonly rule?: string | null;
   readonly eventRule?: string | null;
   readonly skipMissed?: boolean;
+  readonly reminders?: readonly import("./reminder.ts").Reminder[];
   readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly areaTag?: string | null;
@@ -142,11 +144,12 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (planning.length) lines.push(planning.join(" "));
   const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
   if (fields.areaTag && !isOrgTag(fields.areaTag)) throw new Error("Invalid area tag");
-  if (fields.areaTag || fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor) {
+  if (fields.areaTag || fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor || fields.reminders?.length) {
     lines.push(":PROPERTIES:");
     if (fields.areaTag) lines.push(":AREA: " + fields.areaTag);
     if (fields.isProject) lines.push(":PROJECT: t");
     if (fields.isProject && fields.projectMode) lines.push(":PROJECT-MODE: " + fields.projectMode);
+    if (fields.reminders?.length) lines.push(":REMIND: " + formatReminders(fields.reminders));
     if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
     if (fields.eventRule && fields.when) {
@@ -431,6 +434,12 @@ export function editEntryFields(source: string, number: number, next: EntryField
     const bare = projectHeading(doc, h).timestamps.find(ts => ts.rule && ts.ruleKey === "RRULE");
     if (bare && !rules.some(r => r.offset === bare.offset)) {
       rules.push({ offset: bare.offset!, rule: bare.rule!.raw });
+    }
+  }
+  if (next.reminders) {
+    const value = formatReminders(next.reminders);
+    if (value !== formatReminders(projectHeading(doc, h).reminders ?? [])) {
+      properties.set("REMIND", value || null);
     }
   }
   if (next.status === "WAITING" && next.waitingFor !== undefined &&

@@ -92,6 +92,7 @@ export interface OrgEntry {
   readonly projectMode?: ProjectMode;
   readonly projectModeConflict?: boolean;
   readonly projectConflict?: "duplicate" | "unknown-value" | "unclosed-drawer";
+  readonly reminders?: readonly import("./reminder.ts").Reminder[];
   readonly waitingFor?: string;
   readonly showYears?: boolean;
   readonly level: number;

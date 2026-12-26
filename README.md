@@ -332,6 +332,31 @@ Paste an Org document into the input screen. The source and preferences are stor
 
 The bundled [Mediant.org](Mediant.org) contains examples of supported syntax.
 
+### Custom reminders
+
+Enable notifications in Settings, then choose **+ Remind me** in the editor. Use the usual date shorthand, such as `thu 12:00`, or choose how many minutes, hours or days before an event, scheduled date or deadline to receive a reminder. Add another row for each additional reminder. These rows replace the heading’s automatic reminders. Removing the last row restores the defaults.
+
+A reminder can stand alone. This note stays undated and has no task status or calendar appearance.
+
+```org
+* Mamma
+:PROPERTIES:
+:REMIND: 2027-01-07 12:00
+:END:
+```
+
+This application has a fixed reminder on January 5 at noon and another three days before the deadline at 09:00.
+
+```org
+* TODO Submit application
+SCHEDULED: <2027-01-08 Fri> DEADLINE: <2027-01-15 Fri>
+:PROPERTIES:
+:REMIND: 2027-01-05 12:00, deadline -3d
+:END:
+```
+
+Fixed reminders fire once. Relative reminders follow each matching occurrence, including moves. A missing target produces no reminder. Untimed dates use 09:00 local time. Days preserve the local clock time across daylight saving changes. Hours and minutes count elapsed time. Simultaneous reminders on the same heading are combined. Completing a task silences its fixed and planning reminders. Cancellation silences all reminders.
+
 ### Web Push notifications
 
 To receive reminders with the agenda closed, run Mediant continuously and configure Web Push:
@@ -347,7 +372,7 @@ npm start -- ~/org/
 3. Enable notifications in Mediant's settings.
 4. Send a test notification to verify delivery.
 
-Mediant sends a reminder one hour before each timed occurrence, including starts just after midnight. All-day events get a reminder at 09:00 local time on the event day. Multi-day events get one reminder based on the first day. Scheduled dates and deadlines without a time do not trigger reminders.
+By default, Mediant sends a reminder one hour before each timed occurrence, including starts just after midnight. All-day events get a reminder at 09:00 local time on the event day. Multi-day events get one reminder based on the first day. Scheduled dates and deadlines without a time do not trigger reminders.
 
 Reminders follow moved occurrences to their new date and time. `SHOW-YEARS` only changes the displayed title. It has no effect on which reminders are sent or when.
 

@@ -3275,3 +3275,16 @@ body:has(.add-panel[open]) {
   gap: 0.5rem;
   font-variant-numeric: tabular-nums;
 }
+
+.reminder-fields:empty { display: none; }
+.reminder-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+  margin-block: .5rem;
+}
+.reminder-row > select:first-child { flex: 1 1 9rem; min-width: 0; }
+.reminder-row > input { width: 4rem; }
+.reminder-row > select:not(:first-child) { width: auto; }
+.reminder-row > .add-field { flex-basis: 100%; }

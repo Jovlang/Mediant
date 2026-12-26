@@ -34,7 +34,7 @@ export function clearScheduled(): void {
 
 /** Include tomorrow's early starts whose reminders fall before midnight. */
 export function scheduleNotifications(
-  items: readonly { category: RenderCategory; title: string; due: number; id: string; startTime: string | null }[],
+  items: readonly { category: RenderCategory | "reminder"; title: string; due: number; id: string; startTime: string | null }[],
 ): void {
   clearScheduled();
 

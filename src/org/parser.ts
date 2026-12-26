@@ -1,3 +1,4 @@
+import { parseReminders } from "./reminder.ts";
 import { parseRule } from "./rrule.ts";
 // Semantic projection of a structural snapshot. The agenda consumes only these views.
 import { isOrgTag, headingDescription, parseDocument, slice, type Heading, type OrgDocument, type StampSyntax } from "./document.ts";
@@ -132,6 +133,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     ...(projectConflict && { projectConflict }),
     ...(modeConflict ? { projectModeConflict: true } :
       mode === "parallel" || mode === "sequential" ? { projectMode: mode } : {}),
+    reminders: pairs.has("REMIND") ? parseReminders(pairs.get("REMIND")!) : undefined,
     waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",
     level: h.level, title: text(h.title), titleStart: h.title.start,
