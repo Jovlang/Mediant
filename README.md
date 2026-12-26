@@ -334,7 +334,7 @@ The bundled [Mediant.org](Mediant.org) contains examples of supported syntax.
 
 ### Custom reminders
 
-Enable notifications in Settings, then choose **+ Remind me** in the editor. Use the usual date shorthand, such as `thu 12:00`, or choose how many minutes, hours or days before an event, scheduled date or deadline to receive a reminder. Add another row for each additional reminder. These rows replace the heading’s automatic reminders. Removing the last row restores the defaults.
+Enable notifications in Settings, then choose **+ Reminder** in the editor. Use the usual date shorthand, such as `thu 12:00`, or choose how many minutes, hours or days before an event, scheduled date or deadline to receive a reminder. Add another row for each additional reminder. These rows replace the heading’s automatic reminders. Removing the last row restores the defaults.
 
 A reminder can stand alone. This note stays undated and has no task status or calendar appearance.
 

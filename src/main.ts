@@ -1625,7 +1625,7 @@ function makeReminderFields() {
   button.type = "button";
   button.className = "field-summon-btn";
   button.id = "add-reminder";
-  button.textContent = "+ " + t("remindMe");
+  button.textContent = "+ " + t("reminder");
   type Raw = { target: string; date: string; amount: string; unit: string };
   const hint = document.createElement("small");
   const rows = new Map<HTMLElement, () => Raw>();
@@ -1649,8 +1649,8 @@ function makeReminderFields() {
     row.className = "reminder-row";
     const target = select({ absolute: t("onDate"), event: t("beforeEvent"),
       scheduled: t("beforeScheduled"), deadline: t("beforeDeadline") }, raw.target);
-    target.setAttribute("aria-label", t("remindMe"));
-    const date = makeDateTimeInput(t("remindMe"), "reminder-date-" + serial++, { onChange: scheduleEditAutosave });
+    target.setAttribute("aria-label", t("reminder"));
+    const date = makeDateTimeInput(t("reminder"), "reminder-date-" + serial++, { onChange: scheduleEditAutosave });
     date.input.value = raw.date;
     refreshDateTimeInput(date);
     const amount = document.createElement("input");
