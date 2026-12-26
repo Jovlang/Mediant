@@ -1386,6 +1386,7 @@ body {
   background: none;
   color: var(--text-dim);
   font: 600 1rem/1.25 var(--font-sans);
+  text-align: center;
   cursor: pointer;
   text-decoration: none;
 }
@@ -3006,7 +3007,7 @@ body:has(.add-panel[open]) {
   text-align: start;
   overflow-wrap: anywhere;
 }
-.projects button:hover, .project-link:hover { text-decoration: underline; }
+.projects button:where(:not(.description-toggle)):hover, .project-link:hover { text-decoration: underline; }
 .item-metadata .project-link {
   color: var(--project-link);
   font-size: .8rem;
@@ -3046,7 +3047,7 @@ body:has(.add-panel[open]) {
 .projects .project-title { font-size: 1.1rem; font-weight: 650; color: var(--text); justify-self: start; padding: 0; }
 .projects .project-more { font-size: 1.25rem; letter-spacing: .08em; line-height: 1; padding: .35rem .5rem; }
 .projects :is(.project-more, .project-add, .project-link) { color: var(--text-dim); }
-.projects :is(.project-more, .project-add):hover, .projects button[aria-expanded=true] {
+.projects :is(.project-more, .project-add):is(:hover, [aria-expanded="true"]) {
   text-decoration: none;
   background: var(--bg-state);
   border-radius: .5rem;
