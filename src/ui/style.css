@@ -929,8 +929,13 @@ body {
   cursor: pointer;
 }
 
-.someday-fold::before { content: "▸"; }
-.someday-fold[aria-expanded="true"]::before { content: "▾"; }
+.someday-fold::before {
+  content: "›";
+  display: inline-block;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.someday-fold[aria-expanded="true"]::before { transform: rotate(90deg); }
 .someday-fold:hover { color: var(--text); }
 
 .someday-tag:is(:hover, :focus-visible),
