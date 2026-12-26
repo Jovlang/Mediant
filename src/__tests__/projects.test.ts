@@ -263,7 +263,7 @@ it("summarizes a started project with counts and keeps future project starts vis
     "* Later", "SCHEDULED: <2099-02-01 12:30>", marker].join("\n"));
   click(".projects-link");
   const [holiday, later] = all(".project-summary-meta");
-  expect([...holiday.children].map(node => node.textContent)).toEqual(["1 action", "1 event"]);
+  expect([...holiday.children].map(node => node.textContent)).toEqual(["1 action", "1 event", "No next action"]);
   expect(later.textContent).toContain("12:30");
   click(".project-title");
   expect(el(".project-action .project-meta").textContent).toContain("21:00");
@@ -273,7 +273,7 @@ it("refreshes project availability at local midnight independently of the agenda
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     vi.setSystemTime(new Date(2027, 0, 11, 23, 59));
-    await load(["* TODO Launch", "SCHEDULED: <2027-01-12 Tue>", marker, "** NEXT Act"].join("\n"));
+    await load(["* TODO Launch", marker.replace(":END:", ":EARLIEST: 2027-01-12\n:END:"), "** NEXT Act"].join("\n"));
     key("n");
     key("2");
     expect(el(".project-group > summary").textContent).toContain("Upcoming");
@@ -421,7 +421,7 @@ it("converts in place and preserves the wait, dates and descendants on removal",
   field("sched", "11/01/2027");
   field("dead", "15/01/2027");
   await vi.waitFor(() => expect(main()).toContain(":ID: keep\n:PROJECT: t"));
-  expect(el('label[for="add-sched"]').textContent).toBe("Start");
+  expect(el('label[for="add-sched"]').textContent).toBe("Scheduled");
   click(".project-trigger");
   click("#add-project");
   cancel();
@@ -750,7 +750,7 @@ it("filters dated parallel actions by availability without duplicating rows", as
   expect(all(".item-title-text").map(e => e.textContent)).toEqual(["Today", "Open"]);
   expect(main()).toBe(source);
   click(".projects-link");
-  expect(el(".project-summary-meta").textContent).toContain("2 next actions");
+  expect(el(".project-summary-meta").textContent).toContain("3 next actions");
 });
 
 it("searches agenda titles, tags and enclosing projects together across lists and dates", async () => {
@@ -1000,4 +1000,35 @@ it("keeps an area's existing task fields behind More options and restores ordina
   expect(el("#add-task-state").closest(".more-options")).toBeNull();
   expect(el("#add-dead").closest(".more-options")).toBeNull();
   expect(el(".area-location").hidden).toBe(true);
+});
+
+it("folds Later by default, edits only the local date and restores inherited availability", async () => {
+  const source = ["* Trip", marker.replace(":END:", ":EARLIEST: 2099-01-10\n:END:"),
+    "** TODO Pack", ":PROPERTIES:", ":ID: keep", ":END:"].join("\n");
+  await load(source);
+  const header = ".later-section .day-header";
+  expect(el(header).getAttribute("aria-expanded")).toBe("false");
+  click(header);
+  expect(el(".later-section .undated-item").textContent).toContain("Earliest 10 January 2099");
+  click(".later-section .item-title-text");
+  expect((el("#add-earliest") as HTMLInputElement).value).toBe("");
+  expect(el(".inherited-earliest").textContent).toContain("10 January 2099");
+  click("#add-earliest-summon");
+  field("earliest", "15/01/2099 10:00");
+  expect(main()).toBe(source);
+  field("earliest", "15/01/2099");
+  await vi.waitFor(() => expect(main()).toBe(source.replace(":ID: keep", ":ID: keep\n:EARLIEST: 2099-01-15")));
+  expect(el(".later-section .undated-item").textContent).toContain("15 January 2099");
+  field("earliest", "");
+  await vi.waitFor(() => expect(main()).toBe(source));
+  expect(el(".later-section .undated-item").textContent).toContain("10 January 2099");
+});
+
+it("captures Earliest independently of a plan and resets the next capture", async () => {
+  await load("* Notes");
+  key("q");
+  enter("Pack :e 10/01/2099 :s 15/01/2099");
+  await vi.waitFor(() => expect(inbox()).toContain("* TODO Pack\nSCHEDULED: <2099-01-15 Thu>\n:PROPERTIES:\n:EARLIEST: 2099-01-10\n:END:"));
+  expect((el("#add-earliest") as HTMLInputElement).value).toBe("");
+  expect(all(".later-section .undated-item")).toHaveLength(1);
 });

@@ -209,6 +209,12 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, pr
       if (entry.isProject && entry.todo !== "MAYBE") continue;
       if (projects.membership(entry.sourceFile, entry.sourceLineNumber)?.blockedBy) continue;
     }
+    // Availability is independent of where an event or plan is displayed.
+    const laterDate = projects.laterDate(entry);
+    if (laterDate && (entry.todo === "NEXT" || entry.todo === "TODO")) {
+      results.push({ entry, section: "later", laterDate });
+      continue;
+    }
     if (entry.todo !== "WAITING" && (entry.timestamps.length || entry.planning.length)) {
       if (isClosedTask(entry.todo)) continue;
       // Past plans already have an overdue row, except for possibilities.
@@ -229,6 +235,10 @@ export function collectUndatedTasks(entries: OrgEntry[], referenceDate: Date, pr
   }
 
   results.sort((a, b) => {
+    if (a.laterDate || b.laterDate) {
+      if (!a.laterDate || !b.laterDate) return a.laterDate ? 1 : -1;
+      return a.laterDate.localeCompare(b.laterDate);
+    }
     return order[projects.effectiveState(a.entry)!] - order[projects.effectiveState(b.entry)!]
       || a.entry.sourceFile.localeCompare(b.entry.sourceFile)
       || a.entry.sourceLineNumber - b.entry.sourceLineNumber;

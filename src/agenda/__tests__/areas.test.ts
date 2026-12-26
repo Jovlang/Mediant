@@ -19,6 +19,10 @@ it("uses only effective tags across files, keeping project state and event excep
 ** TODO Second
 ** NEXT Future
 SCHEDULED: <2026-04-08 Wed>
+** TODO Deferred
+:PROPERTIES:
+:EARLIEST: 2026-04-09
+:END:
 ** WAITING Feedback
 ** MAYBE Idea
 ** DONE History
@@ -38,7 +42,7 @@ SCHEDULED: <2026-04-08 Wed>
   const { areas: [area] } = buildAreas(entries, index, today);
   expect(area.projects.map(p => p.entry.title)).toEqual(["Outcome", "Paused"]);
   expect(Object.fromEntries([...area.groups].map(([k, v]) => [k, v.map(e => e.title)]))).toEqual({
-    NEXT: ["Independent", "First"], TODO: ["Second"], later: ["Future", "Blocked"],
+    NEXT: ["Independent", "First", "Future"], TODO: ["Second"], later: ["Deferred", "Blocked"],
     WAITING: ["Feedback"], MAYBE: ["Idea"], DONE: ["History"], notes: ["Note"],
   });
   expect(area.events.map(e => e.date.getDate())).toEqual([14, 21, 28, 5]);

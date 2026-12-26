@@ -16,7 +16,7 @@ import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
 import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
-import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
+import { DAY_NAMES, MONTH_ABBREVS, formatLocalDay, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export type PriorityFilter = OrgEntry["priority"] | "any";
@@ -213,7 +213,7 @@ function renderSections(
   }
 
   const visibleUndated = undated.filter(item => (!hideCompleted || !isClosedTask(item.entry.todo)) && include(item));
-  for (const section of ["tasks", "waiting", "someday", "done", "cancelled"] as const) {
+  for (const section of ["tasks", "later", "waiting", "someday", "done", "cancelled"] as const) {
     const items = visibleUndated.filter(item => item.section === section);
     if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items, words.length > 0));
   }
@@ -536,7 +536,7 @@ function openHelp(trigger: HTMLElement): void {
     ["WAITING: / :w", taskStateLabel("WAITING")], [":w Anna Berg", t("waitingFor")],
     ["SOMEDAY/MAYBE: / :m / SOMEDAY: / MAYBE:", taskStateLabel("MAYBE")],
     ["DONE:", taskStateLabel("DONE")], ["CANCELLED:", taskStateLabel("CANCELLED")],
-    [":s", t("scheduled")],
+    [":e", t("earliest")], [":s", t("scheduled")],
     [":d", t("deadline")], [":a", t("typeEvent")],
     ["!", t("priority") + " C"], ["!!", t("priority") + " B"],
     ["!!!", t("priority") + " A"], ["#tag", t("tags")],
@@ -756,7 +756,7 @@ function renderUndatedTaskSection(
   const header = el("button", "day-header");
   header.type = "button";
   const key = `mediant-collapse-${kind}`;
-  header.setAttribute("aria-expanded", String(searching || localStorage.getItem(key) !== "true"));
+  header.setAttribute("aria-expanded", String(searching || (localStorage.getItem(key) ?? String(kind === "later")) !== "true"));
   header.onclick = () => {
     const collapse = header.getAttribute("aria-expanded") === "true";
     if (!searching) localStorage.setItem(key, String(collapse));
@@ -764,10 +764,10 @@ function renderUndatedTaskSection(
   };
   const label = el("span", "date-label");
   const labels = {
-    tasks: "undatedTasks", waiting: "taskStateWaiting", someday: "someday",
+    tasks: "undatedTasks", later: "later", waiting: "taskStateWaiting", someday: "someday",
     done: "taskStateDone", cancelled: "taskStateCancelled",
   } as const;
-  label.textContent = t(labels[kind]);
+  label.textContent = t(labels[kind]) + (kind === "later" ? " · " + items.length : "");
   header.appendChild(label);
   section.appendChild(header);
 
@@ -827,6 +827,7 @@ function renderUndatedTaskSection(
       state.setAttribute("aria-description", state.title);
     }
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
+    if (item.laterDate) metadata.push(t("earliest") + " " + formatLocalDay(item.laterDate));
     const name = waitingName(item.entry);
     if (!grouping && name) metadata.push(waitingButton(name));
     row.append(state, renderTitleWithTags(row, title, item.entry, null, checklist, metadata, groupTag));

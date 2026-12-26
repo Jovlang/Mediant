@@ -111,6 +111,7 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   await boot();
   el(".add-item-btn").click();
   type("#add-title", "New task");
+  type("#add-earliest", "14/0");
   const state = el<HTMLSelectElement>("#add-task-state");
   state.value = "TODO";
   state.dispatchEvent(new Event("change", { bubbles: true }));
@@ -128,6 +129,8 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   await vi.waitFor(() => expect(document.querySelector(".draft-open")).not.toBeNull());
   el(".draft-open").click();
   expect(el<HTMLInputElement>("#add-title").value).toBe("New task");
+  expect(el<HTMLInputElement>("#add-earliest").value).toBe("14/0");
+  type("#add-earliest", "14/01/2027");
   expect(el<HTMLInputElement>("#add-dead").value).toBe("31/0");
   expect(el<HTMLTextAreaElement>("#add-description").value).toBe("unfinished ");
   el(".draft-actions button").click();
@@ -138,6 +141,7 @@ it("persists incomplete capture during typing, flushes on pagehide and scopes it
   await vi.waitFor(async () => expect(await stored()).toEqual([]));
   expect(writes).toHaveLength(1);
   expect(inbox).toContain("* TODO New task");
+  expect(inbox).toContain(":EARLIEST: 2027-01-14");
 });
 
 it("keeps the editor on a network failure and retries only on request", async () => {

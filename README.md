@@ -334,7 +334,7 @@ The bundled [Mediant.org](Mediant.org) contains examples of supported syntax.
 
 ### Custom reminders
 
-Enable notifications in Settings, then choose **+ Reminder** in the editor. Use the usual date shorthand, such as `thu 12:00`, or choose how many minutes, hours or days before an event, scheduled date or deadline to receive a reminder. Add another row for each additional reminder. These rows replace the heading’s automatic reminders. Removing the last row restores the defaults.
+Enable notifications in Settings, then choose **+ Reminder** in the editor. Use the usual date shorthand, such as `thu 12:00`, or choose how many minutes, hours or days before an event, earliest date, scheduled date or deadline to receive a reminder. Add another row for each additional reminder. These rows replace the heading’s automatic reminders. Removing the last row restores the defaults.
 
 A reminder can stand alone. This note stays undated and has no task status or calendar appearance.
 
@@ -442,7 +442,7 @@ Use the **···** menu to edit the name or description, show the heading in Doc
 
 Open **Projects** with **2**. Choose **Needs attention** to find active projects that need a next action or a decision about the outcome. Expand several rows to review them together. The action count includes waits and scheduled work. **Someday/Maybe** items have a separate count. Subprojects have their own counters. Expand **Done** or **Cancelled** to see closed actions.
 
-New projects and subprojects start with no status selected. Set **Start** and **Deadline** independently. Choose **+ Add** inside a project to open a blank editor with that project selected. A title alone creates a note. Choose a status for an action, **+ Takes place** for an event, or the parent name and **Make a project** for a subproject. Enter in the title keeps the project selected for the next entry. Global **Write** keeps its usual Inbox default.
+New projects and subprojects start with no status selected. Set **Earliest**, **Scheduled** and **Deadline** independently. Choose **+ Add** inside a project to open a blank editor with that project selected. A title alone creates a note. Choose a status for an action, **+ Takes place** for an event, or the parent name and **Make a project** for a subproject. Enter in the title keeps the project selected for the next entry. Global **Write** keeps its usual Inbox default.
 
 In the shared editor, open **+ Project** beside **+ Tags**. Choose **Make a project** to turn the heading into a project in place. A heading without a status gets Commitment. Existing states and children stay in place. Open **Is a project** to change execution mode or **Remove project status**.
 
@@ -452,7 +452,7 @@ Choose **Execution** in the project editor to control which actions appear under
 
 - **Explicit** (default) leaves the choice to you.
 - **Parallel** makes every available Commitment a next action.
-- **Sequential** follows document order. A wait or future start holds the sequence. Actions and subprojects marked **Someday/Maybe** are skipped. You can still mark a later action Next yourself.
+- **Sequential** follows document order. A wait or a future **Earliest** date holds the sequence. Actions and subprojects marked **Someday/Maybe** are skipped. You can still mark a later action Next yourself.
 
 Automatic next actions retain Commitment in the editor and `TODO` in Org. Switching back to Explicit restores manual grouping immediately.
 
@@ -473,7 +473,7 @@ In **Projects** and **Documents**, open **Filters** beside Search to filter by t
 
 Select the project name beside an agenda item to open its project. In Projects, click the title or chevron to expand or collapse the card. Choose **··· → Edit project** to edit the outcome. The menu also offers **Show in document** and **Complete project**.
 
-Project summaries show the project’s own future start and deadlines. Expand a project to see actions grouped by status. Within each group, actions appear in order of their earliest scheduled start or deadline. Ties keep document order. Actions without either date come last. **Sequential** still follows document order.
+Project summaries show future availability, scheduled dates and deadlines. Expand a project to see actions grouped by status. Within each group, actions appear in order of their earliest scheduled start or deadline. Ties keep document order. Actions without either date come last. **Sequential** still follows document order.
 
 Headings without a status, active timestamp or planning date appear under **Notes** in their nearest project, in document order. Expand a description with the arrow or select the title to edit the note. Notes leave action counts and review unchanged.
 
@@ -491,7 +491,7 @@ During review, look at the reason beside the count. Two projects with zero actio
 
 **No next action** means there is work to consider. In Explicit mode, an outstanding Commitment alongside a wait still warrants review. Select **Next** in the action editor when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
 
-A future scheduled start defers the project until that day. **Waiting for**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
+A future [Earliest](#earliest-and-later) date defers the project and its actions until that day. **Waiting for**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 
 ### Documents
 
@@ -512,6 +512,26 @@ Click a checkbox or its label in **Documents** to check or uncheck an item. The 
 Press `s` or tap the magnifying glass to search headings and body text across all loaded documents. Search ignores case. All words must appear in the same section, in any order. Matching branches open automatically and the matching text is highlighted. Clear the search and any tag filters to restore your previous folds.
 
 Tap a filename or heading to fold or unfold it. The page remembers folds while you switch views. Tables and code blocks scroll horizontally on narrow screens. Mediant never executes code in a document.
+
+### Earliest and Later
+
+Choose **+ Earliest** to set the first day an action or project is available. **Scheduled** records when you intend to do the work. For example, this action is available on Monday even though you plan to do it on Friday.
+
+```org
+* NEXT Submit application
+SCHEDULED: <2027-01-15 Fri> DEADLINE: <2027-01-20 Wed>
+:PROPERTIES:
+:EARLIEST: 2027-01-11
+:END:
+```
+
+**Later** in Agenda lists deferred Next actions and Commitments by availability date. Expand it to see the dates. At local midnight on the first available day the action leaves Later. Normal display rules apply, so a scheduled action can count as Next in project review while appearing only on its scheduled day in Agenda. Waiting for and Someday/Maybe keep their usual lists.
+
+The latest date on the heading and all enclosing projects applies. Editing changes only the local date. Moving an action or changing a project date updates availability without copying dates into child headings. A repeating task keeps the same absolute Earliest date when completed.
+
+Earliest alone creates no calendar item, overdue item or notification. Events, plans, deadlines and reminders remain visible or fire as usual before that day. To request a reminder explicitly, choose **Before earliest date**. It uses 09:00 on the effective date as its reference.
+
+**Existing files.** A future `SCHEDULED` date no longer postpones project review or automatic next actions. If you previously used it to make work unavailable, set **Earliest**. Existing Org files are unchanged.
 
 ### Dates and task lists
 
@@ -545,7 +565,7 @@ Press **Enter** in the title to save and start another entry immediately. Each n
 
 For **Someday/Maybe**, type `SOMEDAY/MAYBE: Learn Italian`, `SOMEDAY: Learn Italian`, `MAYBE: Learn Italian` or `Learn Italian :m`. All four save `* SOMEDAY/MAYBE Learn Italian`.
 
-Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Scheduling (`:s`) and deadlines (`:d`) imply a task. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
+Use an explicit task state such as `TODO: Buy groceries` or `Buy groceries :t`. Earliest (`:e`), scheduling (`:s`) and deadlines (`:d`) imply a task. Use a date without a time for `:e`. An active date (`:a`) on its own creates an event. Include a state to give a task an active date.
 
 Use `!` for priority C, `!!` for B and `!!!` for A.
 
@@ -560,7 +580,7 @@ Permit reply :w Posten #work
 Refund :w
 Permit reply :w Oslo kommune :d mon #work
 Learn Italian :m
-Submit application :n :d 15.01
+Submit application :n :e 01.01 :s 08.01 :d 15.01
 Piano rehearsal :a tomorrow 14:00
 Send report ! :s mon :d fri #work
 Concert :t :s 01/02/2027 :d 10/02/2027 :a 12/02/2027 19:00

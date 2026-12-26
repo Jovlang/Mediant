@@ -1,7 +1,7 @@
 import { withDescription } from "./description.ts";
 import type { Project, ProjectEvent, ProjectIndex, ProjectPlan, ProjectState } from "../agenda/model.ts";
 import { projectActionRows, projectPlans } from "../agenda/projects.ts";
-import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
+import { DAY_NAMES, formatLocalDay, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
@@ -70,7 +70,7 @@ function reason(p: Project) {
     case "next": return p.nextCount === 1 ? t("oneNextAction") : t("nextActionCount", { n: p.nextCount });
     case "no-next": return t("noNext");
     case "empty": return t("noActions");
-    case "scheduled": // Action dates belong on the individual rows.
+    case "later": // Action dates belong on the individual rows.
     case "events": return undefined;
     case "review-outcome": return t("reviewOutcome");
     case "subprojects": return t("subprojects") + " · " + p.subprojects.length;
@@ -167,7 +167,7 @@ export function attachPopover(trigger: HTMLButtonElement, panel: HTMLElement) {
   return close;
 }
 
-export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, today: Date, scope: string, plans = projectPlans(entry)) {
+export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, today: Date, scope: string, laterDate: string | null, plans = projectPlans(entry)) {
   const row = document.createElement("div");
   row.className = "project-action";
   const closed = isClosedTask(entry.todo);
@@ -177,7 +177,8 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
   const toggle = button(closed ? "✓" : "", "project-toggle", () => controls.toggle(entry));
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
-  const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(plans)].filter(Boolean);
+  const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor,
+    laterDate && t("earliest") + " " + formatLocalDay(laterDate), ...dates(plans)].filter(Boolean);
   details.append(withDescription(button(entry, "project-edit", () => controls.edit(entry)), entry, scope, "action"));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
   row.append(toggle, details);
@@ -317,7 +318,8 @@ export function createProjectsView() {
       const names = new Set([entry.todo === "WAITING" && entry.waitingFor,
         ...p.waiting.map(a => a.waitingFor)].filter(Boolean));
       const waiting = names.size ? t("waitingFor") + " " + [...names].join(", ") : null;
-      const extra = [entry.customStatus, waiting, ...dates(projectPlans(entry), now), p.owner && name(p.owner)];
+      const laterDate = index.laterDate(entry);
+      const extra = [entry.customStatus, waiting, laterDate && t("earliest") + " " + formatLocalDay(laterDate), ...dates(projectPlans(entry), now), p.owner && name(p.owner)];
       if (titleCounts.get(name(entry))! > 1) extra.push(entry.sourceFile || t("documentLabel"));
       if (p.blockedBy) {
         const blocker = index.project(p.blockedBy.sourceFile, p.blockedBy.sourceLineNumber)!;
@@ -336,13 +338,16 @@ export function createProjectsView() {
         return section;
       }
       const history: HTMLDetailsElement[] = [];
-      for (const state of TASK_STATES) {
-        const actions = p.actions.filter(action => index.effectiveState(action) === state);
+      for (const state of [...TASK_STATES, "later"] as const) {
+        const actions = p.actions.filter(action => {
+          const status = index.effectiveState(action);
+          return ((status === "NEXT" || status === "TODO") && index.laterDate(action) ? "later" : status) === state;
+        });
         if (!actions.length) continue;
-        const title = state === "NEXT" ? t("projectNextActions")
+        const title = state === "later" ? t("later") : state === "NEXT" ? t("projectNextActions")
           : state === "TODO" ? t("projectOtherActions") : taskGroupLabel(state);
         let group: HTMLElement;
-        if (state === "MAYBE" || isClosedTask(state)) {
+        if (state === "MAYBE" || (state !== "later" && isClosedTask(state))) {
           const list = fold(state + id, false);
           const heading = document.createElement("summary");
           heading.textContent = title + " · " + actions.length;
@@ -354,7 +359,7 @@ export function createProjectsView() {
           group = section(title);
         }
         for (const { entry, plans } of projectActionRows(actions)) {
-          group.append(actionRow(entry, controls, state !== entry.todo, now, "projects", plans));
+          group.append(actionRow(entry, controls, index.effectiveState(entry) !== entry.todo, now, "projects", index.laterDate(entry), plans));
         }
       }
       for (const [title, plans] of [[t("scheduled"), p.scheduled], [t("projectDeadlines"), p.deadlines]] as const) {

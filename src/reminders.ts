@@ -1,3 +1,4 @@
+import { availability } from "./agenda/availability.ts";
 import { generateAgenda } from "./agenda/generate.ts";
 import { isClosedAppearance, type RenderCategory } from "./agenda/model.ts";
 import type { OrgEntry } from "./org/model.ts";
@@ -44,7 +45,7 @@ export function reminders(entries: OrgEntry[], today: Date, days: number): Notif
   const end = new Date(start);
   end.setDate(end.getDate() + days);
   const counts = new Map<string, number>();
-  for (const entry of entries) {
+  for (const { entry, earliest } of availability(entries)) {
     if (!entry.reminders || entry.todo === "CANCELLED") continue;
     const seen = new Set<number>();
     function add(due: number, elapsedYears?: number) {
@@ -63,6 +64,14 @@ export function reminders(entries: OrgEntry[], today: Date, days: number): Notif
       }
       // Project only the possible target days, even for long lead times.
       const minutes = rule.unit === "d" ? 0 : rule.amount * (rule.unit === "h" ? 60 : 1);
+      if (rule.target === "earliest") {
+        if (earliest && entry.todo !== "DONE" && entry.todo !== "MAYBE") {
+          const date = new Date(earliest + "T00:00");
+          if (rule.unit === "d") date.setDate(date.getDate() - rule.amount);
+          add(atTime(date, null) - minutes * 60000);
+        }
+        continue;
+      }
       const first = new Date(start + minutes * 60000);
       if (rule.unit === "d") first.setDate(first.getDate() + rule.amount);
       for (const day of generateAgenda([entry], first, days + (minutes ? 2 : 0))) {

@@ -1,7 +1,6 @@
 import type { OrgEntry, TaskState } from "../org/model.ts";
-import { formatYMD } from "../org/timestamp.ts";
 import type { Project, ProjectEvent, ProjectIndex } from "./model.ts";
-import { scheduledStart, upcomingEvents } from "./projects.ts";
+import { upcomingEvents } from "./projects.ts";
 
 type Group = TaskState | "later" | "notes";
 export interface Area {
@@ -13,7 +12,6 @@ export interface Area {
 }
 
 export function buildAreas(entries: readonly OrgEntry[], index: ProjectIndex, date: Date) {
-  const today = formatYMD(date);
   const declarations = new Map<string, OrgEntry[]>();
   const conflicts: OrgEntry[] = [];
   for (const entry of entries) {
@@ -54,7 +52,7 @@ export function buildAreas(entries: readonly OrgEntry[], index: ProjectIndex, da
       if (group === "notes" && (item === entry || item.timestamps.length || item.planning.length || item.customStatus)) continue;
       if (group === "TODO" || group === "NEXT") {
         const blocked = index.membership(item.sourceFile, item.sourceLineNumber)?.blockedBy;
-        if (blocked || (scheduledStart(item) ?? "") > today) group = "later";
+        if (blocked || index.laterDate(item)) group = "later";
       }
       const rows = groups.get(group) ?? [];
       rows.push(item);

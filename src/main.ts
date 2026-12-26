@@ -35,7 +35,7 @@ import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
 import { toggleTag, renderAgenda, type PriorityFilter } from "./ui/render.ts";
 import { notificationsEnabled, scheduleNotifications } from "./ui/notifications.ts";
-import { DAY_ABBREVS, MONTH_ABBREVS, formatDayNumber } from "./dateLabels.ts";
+import { DAY_ABBREVS, MONTH_ABBREVS, formatLocalDay, formatDayNumber } from "./dateLabels.ts";
 import { withYears, getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
 
 // ── Constants ───────────────────────────────────────────────────────
@@ -150,6 +150,7 @@ interface AddPanelRefs {
   reminderFields: ReturnType<typeof makeReminderFields>;
   waitingFor: HTMLInputElement;
   taskState: HTMLSelectElement;
+  earliest: DateTimeInput;
   when: DateTimeInput;
   sched: DateTimeInput;
   dead: DateTimeInput;
@@ -191,6 +192,7 @@ interface AddPanelRefs {
 let addPanelRefs: AddPanelRefs | null = null;
 
 let revealedWhen = false;
+let revealedEarliest = false;
 let revealedSched = false;
 let revealedDead = false;
 let revealedStatus = false;
@@ -345,6 +347,7 @@ function buildAddPanel(): void {
   const destination = createDestinationPicker(() => {
     showLocation(true);
     areaLocation.hidden = true;
+    syncProjectHints();
     rememberPanel();
   }, projectSummary);
   const projectPicker = document.createElement("button");
@@ -566,6 +569,13 @@ function buildAddPanel(): void {
   taskState.container.append(automatic);
   function syncProjectHints() {
     const current = editingLine === null ? undefined : findEditingEntry();
+    const target = selectedDestination();
+    const parent = editingLine !== null ? projects.membership(editingSourceFile, editingLine)?.owner
+      : target?.parent != null ? projects.project(target.file, target.parent)?.entry ??
+        projects.membership(target.file, target.parent)?.owner : null;
+    const inherited = parent && projects.laterDate(parent);
+    inheritedHint.hidden = !inherited;
+    inheritedHint.textContent = inherited ? t("project") + " · " + t("earliest") + " " + formatLocalDay(inherited) : "";
     conflict.hidden = !current?.projectModeConflict;
     automatic.hidden = project.active || taskState.select.value !== "TODO" || current?.todo !== "TODO" ||
       projects.effectiveState(current) !== "NEXT";
@@ -582,6 +592,21 @@ function buildAddPanel(): void {
     onChange: () => scheduleEditAutosave(),
   });
   datesSection.appendChild(whenInput.container);
+
+  const earliestInput = makeDateTimeInput(t("earliest"), "add-earliest", { onChange: scheduleEditAutosave });
+  const inheritedHint = document.createElement("small");
+  inheritedHint.className = "inherited-earliest";
+  datesSection.append(earliestInput.container, inheritedHint);
+  const earliestButton = document.createElement("button");
+  earliestButton.type = "button";
+  earliestButton.id = "add-earliest-summon";
+  earliestButton.className = "field-summon-btn";
+  earliestButton.textContent = "+ " + t("earliest");
+  earliestButton.onclick = () => {
+    revealedEarliest = true;
+    syncVisibility();
+    earliestInput.input.focus();
+  };
 
   // Scheduled / deadline (combined date+time)
   const schedInput = makeDateTimeInput(t("scheduled"), "add-sched", {
@@ -663,7 +688,7 @@ function buildAddPanel(): void {
     syncVisibility();
     whenInput.input.focus();
   };
-  datesSummonRow.append(whenSummonBtn, schedSummonBtn, deadSummonBtn, schedRepeatSummonRow, deadRepeatSummonRow);
+  datesSummonRow.append(whenSummonBtn, earliestButton, schedSummonBtn, deadSummonBtn, schedRepeatSummonRow, deadRepeatSummonRow);
   const reminderFields = makeReminderFields();
   datesSummonRow.append(reminderFields.button);
   datesSection.append(reminderFields.container, datesSummonRow);
@@ -768,6 +793,7 @@ function buildAddPanel(): void {
     const fields = area.checked ? [
       taskState.select.value && taskState.select.selectedOptions[0]?.textContent,
       whenInput.input.value && t("when"),
+      earliestInput.input.value && t("earliest"),
       schedInput.input.value && t("scheduled"),
       deadInput.input.value && t("deadlineField"),
     ].filter(Boolean) : [];
@@ -836,8 +862,9 @@ function buildAddPanel(): void {
       titleInput.placeholder = t("areaName");
       titleInput.setAttribute("aria-label", t("areaName"));
     } else if (project.active) detailsSection.querySelector(".add-section-label")!.textContent = t(editingLine === null ? "newProject" : "editProject");
-    schedInput.container.querySelector("label")!.textContent = t(project.active ? "projectStart" : "scheduled");
-    schedSummonBtn.textContent = project.active ? "+ " + t("projectStart") : t("summonScheduled");
+    const showEarliest = revealedEarliest || !!earliestInput.input.value;
+    earliestInput.container.style.display = showEarliest ? "" : "none";
+    earliestButton.style.display = showEarliest ? "none" : "";
     waitingFor.container.style.display = isTodo && taskState.select.value === "WAITING" ? "" : "none";
     whenSummonBtn.style.display = showWhen ? "none" : "";
     whenInput.container.style.display = showWhen ? "" : "none";
@@ -863,6 +890,7 @@ function buildAddPanel(): void {
     etiketterSummonBtn.hidden = showTags;
     prioritySummonBtn.hidden = showPriority;
     metadataSection.style.display = showDescription || showPriority ? "" : "none";
+    refreshDateTimeInput(earliestInput);
     updateDateTimePreview(whenInput.input, whenInput.preview);
     updateDateTimePreview(schedInput.input, schedInput.preview);
     updateDateTimePreview(deadInput.input, deadInput.preview);
@@ -1111,7 +1139,7 @@ function buildAddPanel(): void {
     },
     reminderFields, area, areaChoice: areaChoice.input, waitingFor: waitingFor.input,
     taskState: taskState.select,
-    when: whenInput,
+    earliest: earliestInput, when: whenInput,
     sched: schedInput,
     dead: deadInput,
     tagPicker,
@@ -1647,7 +1675,7 @@ function makeReminderFields() {
   function add(raw: Raw) {
     const row = document.createElement("div");
     row.className = "reminder-row";
-    const target = select({ absolute: t("onDate"), event: t("beforeEvent"),
+    const target = select({ absolute: t("onDate"), event: t("beforeEvent"), earliest: t("beforeEarliest"),
       scheduled: t("beforeScheduled"), deadline: t("beforeDeadline") }, raw.target);
     target.setAttribute("aria-label", t("reminder"));
     const date = makeDateTimeInput(t("reminder"), "reminder-date-" + serial++, { onChange: scheduleEditAutosave });
@@ -1804,6 +1832,7 @@ interface BuildOrgOpts {
   showYears?: boolean;
   heading: string;
   tags: string;
+  earliest?: string | null;
   reminders?: readonly Reminder[];
   waitingFor?: string;
   todoState?: TaskState;
@@ -1850,7 +1879,7 @@ function panelFields(opts: BuildOrgOpts): EntryFields {
     title: opts.heading, priority: opts.priority ? "[#" + opts.priority + "]" : "",
     tags: tags.length ? ":" + tags.join(":") + ":" : "", body: opts.body ?? "", boxes: opts.checkboxItems ?? [],
     rule: opts.rule, eventRule: opts.eventRule, skipMissed: opts.skipMissed,
-    areaTag: opts.areaTag, reminders: opts.reminders, waitingFor: opts.waitingFor,
+    areaTag: opts.areaTag, earliest: opts.earliest, reminders: opts.reminders, waitingFor: opts.waitingFor,
     isProject: opts.isProject, projectMode: opts.projectMode,
     showYears: opts.showYears,
     when: opts.date ? makeTs(opts.date, opts.time, opts.repeater) : "",
@@ -1903,6 +1932,13 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
   };
 
   const checkboxItems = editingCheckboxItems.filter(ci => ci.sourceIndex !== undefined || ci.text.trim() !== "");
+  const earliest = readDateTime(refs.earliest.input);
+  if (!earliest || earliest.time) {
+    refs.earliest.preview.textContent = t("dateOnlyHint");
+    refs.earliest.preview.classList.add("is-visible");
+    if (opts.focusInvalid) refs.earliest.input.focus();
+    return null;
+  }
   const active = readDateTime(refs.when.input);
   const scheduled = readDateTime(refs.sched.input);
   const deadline = readDateTime(refs.dead.input);
@@ -1928,6 +1964,7 @@ function panelOptions(opts: { focusInvalid: boolean }): BuildOrgOpts | null {
     heading,
     tags: tagsVal,
     areaTag,
+    earliest: earliest.date || null,
     reminders: rules,
     waitingFor: refs.taskState.value === "WAITING" ? refs.waitingFor.value.trim() : undefined,
     todoState,
@@ -2268,7 +2305,7 @@ function captureBaseline() {
   return {
     status: r.taskState.value, waitingFor: r.waitingFor.value, priority: editingPriority,
     tags: r.tagPicker.getTags(), when: r.when.input.value,
-    sched: r.sched.input.value, dead: r.dead.input.value,
+    earliest: r.earliest.input.value, sched: r.sched.input.value, dead: r.dead.input.value,
   };
 }
 let previewedTitle = "";
@@ -2299,7 +2336,7 @@ function previewShorthand() {
   const base = shorthandBase ?? captureBaseline();
   shorthandBase = fields.shorthand ? base : undefined;
   shorthand = fields.shorthand ? fields : undefined;
-  const planned = fields.dates.has(":s") || fields.dates.has(":d");
+  const planned = fields.dates.has(":e") || fields.dates.has(":s") || fields.dates.has(":d");
   r.taskState.value = fields.status || base.status || (planned ? "TODO" : "");
   r.waitingFor.value = fields.waitingFor ?? base.waitingFor;
   const priority = fields.priority ?? base.priority;
@@ -2313,9 +2350,9 @@ function previewShorthand() {
     r.tagPicker.setTags(tags);
     r.tagPicker.input.value = query;
   }
-  for (const [slot, marker] of [["when", ":a"], ["sched", ":s"], ["dead", ":d"]] as const) {
+  for (const [slot, marker] of [["when", ":a"], ["earliest", ":e"], ["sched", ":s"], ["dead", ":d"]] as const) {
     const date = fields.dates.get(marker);
-    r[slot].input.value = date ? [isoToDisplayDate(date.date), date.time].filter(Boolean).join(" ") : base[slot];
+    r[slot].input.value = date ? [isoToDisplayDate(date.date), date.time].filter(Boolean).join(" ") : base[slot] ?? "";
   }
   r.syncVisibility();
 }
@@ -2361,6 +2398,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   disarmDeleteBtn();
 
   revealedWhen = !!prefillDate;
+  revealedEarliest = false;
   revealedSched = false;
   revealedDead = false;
   revealedStatus = false;
@@ -2409,9 +2447,11 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.taskState.value = preset?.kind === "waiting" ? "WAITING"
     : preset?.kind === "someday" ? "MAYBE" : "";
   loadDescription(refs.bodyTextarea, "");
+  refs.earliest.input.value = "";
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
   refs.dead.input.value = "";
+  refreshDateTimeInput(refs.earliest);
   refreshDateTimeInput(refs.when);
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
@@ -2449,6 +2489,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   disarmDeleteBtn();
 
   revealedWhen = false;
+  revealedEarliest = false;
   revealedSched = false;
   revealedDead = false;
   revealedStatus = false;
@@ -2507,6 +2548,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.reminderFields.reset(entry.reminders?.map(rule => rule.target === "absolute"
     ? { target: rule.target, date: isoToDisplayDate(rule.date) + (rule.time ? " " + rule.time : ""), amount: "1", unit: "d" }
     : { target: rule.target, date: "", amount: String(rule.amount), unit: rule.unit }));
+  refs.earliest.input.value = isoToDisplayDate(entry.earliest ?? "");
   refs.waitingFor.value = entry.waitingFor ?? "";
   refs.taskState.disabled = !!entry.customStatus;
   refs.taskState.options[0].textContent = entry.customStatus ?? t("noStatus");
@@ -2531,6 +2573,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   revealedSched = !!sched;
   revealedDead = !!dead;
 
+  refreshDateTimeInput(refs.earliest);
   refreshDateTimeInput(refs.when);
   refreshDateTimeInput(refs.sched);
   refreshDateTimeInput(refs.dead);
@@ -2886,7 +2929,7 @@ function panelSnapshot() {
   return {
     ...(editingLine === null && { destination: r.selectedDestination() ?? null, shorthandBase: shorthandBase && { ...shorthandBase } }),
     independentDates: true,
-    reminders: r.reminderFields.snapshot(),
+    earliest: r.earliest.input.value, reminders: r.reminderFields.snapshot(),
     waitingFor: r.waitingFor.value,
     status: r.taskState.value, title: r.titleInput.value, description: r.bodyTextarea.value,
     when: r.when.input.value, scheduled: r.sched.input.value, deadline: r.dead.input.value,
@@ -2950,11 +2993,12 @@ function rememberPanel(immediate = false) {
   // user filled in elsewhere while that marker could not yet be transferred.
   if (shorthandBase && shorthand && !shorthand.valid) {
     const current = captureBaseline();
-    if (!shorthand.status && !shorthand.dates.has(":s") && !shorthand.dates.has(":d")) shorthandBase.status = current.status;
+    if (!shorthand.status && !shorthand.dates.has(":e") && !shorthand.dates.has(":s") && !shorthand.dates.has(":d")) shorthandBase.status = current.status;
     if (!shorthand.waitingFor) shorthandBase.waitingFor = current.waitingFor;
     if (!shorthand.priority) shorthandBase.priority = current.priority;
     if (!shorthand.tags.length) shorthandBase.tags = current.tags;
     if (!shorthand.dates.has(":a")) shorthandBase.when = current.when;
+    if (!shorthand.dates.has(":e")) shorthandBase.earliest = current.earliest;
     if (!shorthand.dates.has(":s")) shorthandBase.sched = current.sched;
     if (!shorthand.dates.has(":d")) shorthandBase.dead = current.dead;
   }
@@ -3023,6 +3067,8 @@ function restoreForm(form: PanelSnapshot) {
   const legacyEvent = !form.independentDates && form.type === "event";
   r.taskState.value = legacyEvent ? "" : parseTaskState(form.status) ?? form.status;
   loadDescription(r.bodyTextarea, form.description);
+  r.earliest.input.value = form.earliest ?? r.earliest.input.value;
+  refreshDateTimeInput(r.earliest);
   r.when.input.value = form.when;
   r.sched.input.value = form.scheduled;
   r.dead.input.value = form.deadline;

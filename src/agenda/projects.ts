@@ -1,3 +1,4 @@
+import { availability } from "./availability.ts";
 import type { OrgEntry } from "../org/model.ts";
 import { expandOccurrences, formatYMD, toDate } from "../org/timestamp.ts";
 import type {
@@ -41,11 +42,6 @@ export function projectActionRows(actions: readonly OrgEntry[]): readonly Projec
   });
 }
 
-export function scheduledStart(entry: OrgEntry): string | null {
-  const first = earliestPlan(projectPlans(entry, "scheduled"));
-  return first ? formatYMD(first.slot.date) : null;
-}
-
 function stateOf(entry: OrgEntry, start: string | null, today: string): ProjectState {
   if (entry.customStatus) return "custom";
   switch (entry.todo) {
@@ -80,7 +76,7 @@ export function upcomingEvents(entry: OrgEntry, referenceDate: Date): ProjectEve
 interface OutlineProject extends ProjectMembership {
   entry: OrgEntry;
   state: ProjectState;
-  start: string | null;
+  earliest: string | null;
   actions: OrgEntry[];
   notes: OrgEntry[];
   scheduled: ProjectPlan[];
@@ -89,14 +85,14 @@ interface OutlineProject extends ProjectMembership {
   children: OutlineProject[];
 }
 
-function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntry>): Project {
+function summarise(project: OutlineProject, laterDate: ProjectIndex["laterDate"], promoted: Set<OrgEntry>): Project {
   const { children, ...details } = project;
   project.scheduled.sort(comparePlans);
   project.deadlines.sort(comparePlans);
   project.events.sort((a, b) => a.date.getTime() - b.date.getTime() ||
     (a.startTime ?? "").localeCompare(b.startTime ?? ""));
   const waiting: OrgEntry[] = [];
-  let nextCount = 0, todoCount = 0, somedayCount = 0, scheduledCount = 0;
+  let nextCount = 0, todoCount = 0, somedayCount = 0, laterCount = 0;
   let earliestStart: string | null = null;
   const mode = project.state === "active" && !project.blockedBy ? project.entry.projectMode : undefined;
   let first = true;
@@ -109,10 +105,10 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
       first = false;
     } else if (action.todo === "MAYBE") somedayCount++;
     else if (action.todo === "NEXT" || action.todo === "TODO") {
-      const start = scheduledStart(action);
-      if (start && start > today) {
+      const start = laterDate(action);
+      if (start) {
         if (first && mode === "sequential") sequenceStart = start;
-        scheduledCount++;
+        laterCount++;
         if (!earliestStart || start < earliestStart) earliestStart = start;
       } else if (action.todo === "NEXT") nextCount++;
       else if (mode === "parallel" || (mode === "sequential" && first)) {
@@ -126,10 +122,10 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   function reviewReason(): ProjectReview["reason"] {
     if (nextCount) return "next";
     if (waitingFirst) return "waiting";
-    if (sequenceStart) return "scheduled";
+    if (sequenceStart) return "later";
     if (todoCount) return "no-next";
     if (waiting.length) return "waiting";
-    if (scheduledCount) return "scheduled";
+    if (laterCount) return "later";
     if (children.some(c => c.state === "active" || c.state === "waiting" || c.state === "upcoming")) return "subprojects";
     // Custom workflows give no evidence that the child's outcome was achieved.
     if (somedayCount || children.some(c => c.state === "someday" || c.state === "custom")) return "no-next";
@@ -141,12 +137,12 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
   const needsAttention = reason === "no-next" || reason === "empty" || reason === "review-outcome";
   return {
     ...details, subprojects: children.map(c => c.entry),
-    openCount: nextCount + todoCount + waiting.length + scheduledCount,
-    nextCount, todoCount, waiting, scheduledCount, earliestStart, somedayCount,
+    openCount: nextCount + todoCount + waiting.length + laterCount,
+    nextCount, todoCount, waiting, laterCount, earliestStart, somedayCount,
     review: project.state === "active" && !project.blockedBy
       ? {
           reason, needsAttention,
-          ...(reason === "scheduled" && sequenceStart && { sequenceStart }),
+          ...(reason === "later" && sequenceStart && { sequenceStart }),
         } : null,
   };
 }
@@ -155,30 +151,25 @@ function summarise(project: OutlineProject, today: string, promoted: Set<OrgEntr
 export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: Date): ProjectIndex {
   const today = formatYMD(referenceDate);
   const outlines: OutlineProject[] = [];
-  const stack: OutlineProject[] = [];
+  const byEntry = new Map<OrgEntry, OutlineProject>();
   const files = new Map<string, Map<number, ProjectMembership & { project?: Project }>>();
-  let file: string | undefined;
-  for (const entry of entries) {
-    if (entry.sourceFile !== file) {
-      stack.length = 0;
-      file = entry.sourceFile;
-      files.set(file, new Map());
-    }
-    while (stack.length && stack[stack.length - 1].entry.level >= entry.level) stack.pop();
-    const parent = stack.at(-1);
-    const owner = parent?.entry ?? null;
-    const blockedBy = parent && parent.state !== "active" && parent.state !== "custom"
+  const dates = new Map<OrgEntry, string | null>();
+  for (const { entry, owner, earliest } of availability(entries)) {
+    dates.set(entry, earliest);
+    const file = entry.sourceFile;
+    if (!files.has(file)) files.set(file, new Map());
+    const parent = owner ? byEntry.get(owner) : undefined;
+    const blockedBy = parent && parent.state !== "active" && parent.state !== "custom" && parent.state !== "upcoming"
       ? parent.entry : parent?.blockedBy ?? null;
     files.get(file)!.set(entry.sourceLineNumber, { owner, blockedBy });
     if (entry.isProject) {
-      const start = scheduledStart(entry);
       const project: OutlineProject = {
-        entry, owner, blockedBy, start, state: stateOf(entry, start, today),
+        entry, owner, blockedBy, earliest, state: stateOf(entry, earliest, today),
         actions: [], notes: [], children: [], scheduled: [], deadlines: [], events: [],
       };
       parent?.children.push(project);
       outlines.push(project);
-      stack.push(project);
+      byEntry.set(entry, project);
     } else if (entry.todo) {
       parent?.actions.push(entry);
     } else if (parent && !entry.customStatus) {
@@ -191,19 +182,25 @@ export function buildProjectIndex(entries: readonly OrgEntry[], referenceDate: D
 
     // An event belongs to the nearest outcome, including its own heading.
     // Only explicit task states participate in action counts.
-    const outcome = stack.at(-1);
+    const outcome = entry.isProject ? byEntry.get(entry) : parent;
     if (!outcome || entry.todo === "CANCELLED") continue;
     for (const event of upcomingEvents(entry, referenceDate)) outcome.events.push(event);
   }
 
   const promoted = new Set<OrgEntry>();
-  const projects = outlines.map(outline => summarise(outline, today, promoted));
+  const effectiveEarliest = (entry: OrgEntry) => dates.get(entry) ?? null;
+  const laterDate = (entry: OrgEntry) => {
+    const date = effectiveEarliest(entry);
+    return date && date > today ? date : null;
+  };
+  const projects = outlines.map(outline => summarise(outline, laterDate, promoted));
   for (const project of projects) {
     const { sourceFile, sourceLineNumber } = project.entry;
     files.get(sourceFile)!.get(sourceLineNumber)!.project = project;
   }
   const membership = (file: string, line: number) => files.get(file)?.get(line);
   return {
+    effectiveEarliest, laterDate,
     effectiveState: entry => promoted.has(entry) ? "NEXT" : entry.todo,
     projects, membership, project: (file, line) => membership(file, line)?.project,
     needsAttention: projects.filter(p => p.review?.needsAttention),

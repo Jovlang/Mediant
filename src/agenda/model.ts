@@ -93,11 +93,12 @@ export interface OverdueItem {
 }
 
 /**
- * A task list row. Waiting includes dated tasks as well as undated ones.
+ * A task list row. Waiting and Later can also include dated tasks.
  */
 export interface UndatedTaskItem {
   readonly entry: OrgEntry;
-  readonly section: "tasks" | "waiting" | "someday" | "done" | "cancelled";
+  readonly laterDate?: string;
+  readonly section: "later" | "tasks" | "waiting" | "someday" | "done" | "cancelled";
 }
 
 /**
@@ -123,9 +124,9 @@ export interface ProjectMembership {
 }
 
 export interface ProjectReview {
-  /** The first step can start later than other scheduled actions in a sequence. */
+  /** The first step can start later than other deferred actions in a sequence. */
   readonly sequenceStart?: string;
-  readonly reason: "next" | "no-next" | "waiting" | "scheduled" | "events" | "subprojects" | "empty" | "review-outcome";
+  readonly reason: "next" | "no-next" | "waiting" | "later" | "events" | "subprojects" | "empty" | "review-outcome";
   readonly needsAttention: boolean;
 }
 
@@ -155,7 +156,7 @@ export interface Project extends ProjectMembership {
   readonly deadlines: readonly ProjectPlan[];
   readonly entry: OrgEntry;
   readonly state: ProjectState;
-  readonly start: string | null;
+  readonly earliest: string | null;
   /** Direct actions include closed history in outline order. */
   readonly actions: readonly OrgEntry[];
   readonly subprojects: readonly OrgEntry[];
@@ -163,7 +164,7 @@ export interface Project extends ProjectMembership {
   readonly nextCount: number;
   readonly todoCount: number;
   readonly waiting: readonly OrgEntry[];
-  readonly scheduledCount: number;
+  readonly laterCount: number;
   readonly earliestStart: string | null;
   readonly somedayCount: number;
   /** Only active, unsuspended outcomes participate in automatic review. */
@@ -171,6 +172,9 @@ export interface Project extends ProjectMembership {
 }
 
 export interface ProjectIndex {
+  /** Latest local or inherited date, even if it has passed. */
+  readonly effectiveEarliest: (entry: OrgEntry) => string | null;
+  readonly laterDate: (entry: OrgEntry) => string | null;
   /** Effective task state for entries in this snapshot. The editor uses entry.todo. */
   readonly effectiveState: (entry: OrgEntry) => OrgEntry["todo"];
   readonly projects: readonly Project[];

@@ -133,6 +133,7 @@ export function projectHeading(doc: OrgDocument, h: Section, sourceFile = ""): O
     ...(projectConflict && { projectConflict }),
     ...(modeConflict ? { projectModeConflict: true } :
       mode === "parallel" || mode === "sequential" ? { projectMode: mode } : {}),
+    earliest: validDate(pairs.get("EARLIEST") ?? "") ? pairs.get("EARLIEST") : undefined,
     reminders: pairs.has("REMIND") ? parseReminders(pairs.get("REMIND")!) : undefined,
     waitingFor: pairs.get("WAITING_FOR")?.trim() || undefined,
     showYears: pairs.get("SHOW-YEARS")?.toLowerCase() === "t",

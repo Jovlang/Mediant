@@ -9,7 +9,7 @@ import { titleParts } from "./title.ts";
 import { formatDescriptionLine } from "./description.ts";
 import { isClosedTask, taskState, TASK_KEYWORDS, TASK_STATES, type CheckboxItem, type ProjectMode, type TaskState } from "./model.ts";
 import { interpretSection, parseOrg, projectHeading, scopedProperty, type Section, type Stamp } from "./parser.ts";
-import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, type OrgTimestamp } from "./timestamp.ts";
+import { currentTaskOccurrence, nextTaskDate, closingEndpoint, formatHHMM, formatYMD, hhmmToMinutes, readEndpoint, readTimestamp, stepDate, toDate, validDate, type OrgTimestamp } from "./timestamp.ts";
 
 const QUICK_CAPTURE_STATE_RE = new RegExp(`^(${TASK_KEYWORDS.join("|")}):?(?:\\s|$)`);
 function atLine(doc: OrgDocument, number: number) {
@@ -109,6 +109,7 @@ export interface EntryFields {
   readonly rule?: string | null;
   readonly eventRule?: string | null;
   readonly skipMissed?: boolean;
+  readonly earliest?: string | null;
   readonly reminders?: readonly import("./reminder.ts").Reminder[];
   readonly waitingFor?: string;
   readonly showYears?: boolean;
@@ -143,12 +144,14 @@ export function formatCapture(fields: EntryFields, level: number): string {
   if (fields.scheduled) planning.push("SCHEDULED: " + fields.scheduled);
   if (planning.length) lines.push(planning.join(" "));
   const waitingFor = fields.status === "WAITING" && fields.waitingFor?.trim();
+  if (fields.earliest && !validDate(fields.earliest)) throw new Error("Invalid earliest date");
   if (fields.areaTag && !isOrgTag(fields.areaTag)) throw new Error("Invalid area tag");
-  if (fields.areaTag || fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor || fields.reminders?.length) {
+  if (fields.areaTag || fields.isProject || fields.showYears || fields.rule || fields.eventRule || waitingFor || fields.earliest || fields.reminders?.length) {
     lines.push(":PROPERTIES:");
     if (fields.areaTag) lines.push(":AREA: " + fields.areaTag);
     if (fields.isProject) lines.push(":PROJECT: t");
     if (fields.isProject && fields.projectMode) lines.push(":PROJECT-MODE: " + fields.projectMode);
+    if (fields.earliest) lines.push(":EARLIEST: " + fields.earliest);
     if (fields.reminders?.length) lines.push(":REMIND: " + formatReminders(fields.reminders));
     if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
     if (fields.showYears) lines.push(":SHOW-YEARS: t");
@@ -407,13 +410,12 @@ export function editEntryFields(source: string, number: number, next: EntryField
   // Apply drawer changes sequentially so two new keys share a single drawer.
   const rules = (target.dates ?? []).filter(d => d.rule !== undefined);
   const properties = new Map<string, string | null>();
+  const entry = projectHeading(doc, h);
   if (next.areaTag !== undefined) {
-    const entry = projectHeading(doc, h);
     if (entry.areaConflict || (next.areaTag !== null && !isOrgTag(next.areaTag))) throw new Error("Invalid area tag");
     if (next.areaTag !== (entry.areaTag ?? null)) properties.set("AREA", next.areaTag);
   }
   if (next.isProject !== undefined) {
-    const entry = projectHeading(doc, h);
     if (next.isProject !== entry.isProject) {
       if (entry.projectConflict) throw new Error("Cannot change PROJECT: " + entry.projectConflict);
       properties.set("PROJECT", next.isProject ? "t" : null);
@@ -431,23 +433,27 @@ export function editEntryFields(source: string, number: number, next: EntryField
   }
   // Adding planning must not transfer an existing event pattern to the plan.
   if (newPlanning.length) {
-    const bare = projectHeading(doc, h).timestamps.find(ts => ts.rule && ts.ruleKey === "RRULE");
+    const bare = entry.timestamps.find(ts => ts.rule && ts.ruleKey === "RRULE");
     if (bare && !rules.some(r => r.offset === bare.offset)) {
       rules.push({ offset: bare.offset!, rule: bare.rule!.raw });
     }
   }
+  if (next.earliest !== undefined && next.earliest !== (entry.earliest ?? null)) {
+    if (next.earliest !== null && !validDate(next.earliest)) return source;
+    properties.set("EARLIEST", next.earliest);
+  }
   if (next.reminders) {
     const value = formatReminders(next.reminders);
-    if (value !== formatReminders(projectHeading(doc, h).reminders ?? [])) {
+    if (value !== formatReminders(entry.reminders ?? [])) {
       properties.set("REMIND", value || null);
     }
   }
   if (next.status === "WAITING" && next.waitingFor !== undefined &&
-      next.waitingFor.trim() !== (projectHeading(doc, h).waitingFor ?? "")) {
+      next.waitingFor.trim() !== (entry.waitingFor ?? "")) {
     properties.set("WAITING_FOR", next.waitingFor.trim() || null);
   }
   if (next.rule !== undefined && (next.rule !== before.rule || next.skipMissed !== before.skipMissed)) {
-    const prior = projectHeading(doc, h).planning.find(p => p.timestamp.taskRule)?.timestamp;
+    const prior = entry.planning.find(p => p.timestamp.taskRule)?.timestamp;
     if ((prior || next.rule) && prior?.taskRule?.raw !== next.rule)
       properties.set("RRULE", next.rule);
     if (!!prior?.skipMissed !== !!next.skipMissed)
@@ -456,7 +462,7 @@ export function editEntryFields(source: string, number: number, next: EntryField
   if (!rules.length && !properties.size) return commitHeading(doc, h, edits, target.onMap);
   let translate: (pos: number) => number | undefined = pos => pos;
   let updated = commitHeading(doc, h, edits, map => { translate = map; });
-  const old = rules.length ? projectHeading(doc, h).timestamps : [];
+  const old = rules.length ? entry.timestamps : [];
   for (const change of rules) {
     const prior = old.find(ts => ts.offset === change.offset);
     if (prior?.ruleKey && !prior.rule) continue;
@@ -683,7 +689,7 @@ const CAPTURE_STATES = new Map([[":n", "NEXT"], [":t", "TODO"], [":m", "MAYBE"]]
 function captureMarker(word: string) {
   if (CAPTURE_STATES.has(word)) return "state";
   if (word.startsWith(":w=")) return "legacyWaiting";
-  if (word === ":w" || /^:[sda]$/.test(word)) return "property";
+  if (word === ":w" || /^:[sdae]$/.test(word)) return "property";
   if (/^!{1,3}$/.test(word)) return "priority";
   if (/^#[\p{L}0-9_@]+$/u.test(word)) return "tag";
   return null;
@@ -752,7 +758,7 @@ export function captureFields(rawText: string) {
         waitingFor = value || undefined;
       } else {
         const parsed = parseDateTime(value);
-        if (!parsed?.date || dates.has(word)) incomplete = true;
+        if (!parsed?.date || dates.has(word) || (word === ":e" && parsed.time)) incomplete = true;
         else dates.set(word, parsed);
       }
     } else {
@@ -779,16 +785,20 @@ export function parseQuickCapture(rawText: string) {
   }
   const priorityStr = priority ? `[#${priority}] ` : "";
   const tagsStr = tags.length ? `  :${tags.join(":")}:` : "";
-  const task = status || dates.has(":s") || dates.has(":d");
+  const earliest = fields.dates.get(":e")?.date;
+  const task = status || earliest || dates.has(":s") || dates.has(":d");
   const prefix = task ? "* " + taskKeyword(status || "TODO") + " " : "* ";
   const lines = [`${prefix}${priorityStr}${heading}${tagsStr}`];
   const planning = [];
   if (dates.has(":s")) planning.push(`SCHEDULED: ${dates.get(":s")}`);
   if (dates.has(":d")) planning.push(`DEADLINE: ${dates.get(":d")}`);
   if (planning.length) lines.push(planning.join(" "));
-  if (waitingFor) {
-    if (status !== "WAITING") return null;
-    lines.push(":PROPERTIES:", ":WAITING_FOR: " + waitingFor, ":END:");
+  if (waitingFor && status !== "WAITING") return null;
+  if (waitingFor || earliest) {
+    lines.push(":PROPERTIES:");
+    if (earliest) lines.push(":EARLIEST: " + earliest);
+    if (waitingFor) lines.push(":WAITING_FOR: " + waitingFor);
+    lines.push(":END:");
   }
   if (dates.has(":a")) lines.push(dates.get(":a")!);
   return { text: lines.join("\n") } as const;

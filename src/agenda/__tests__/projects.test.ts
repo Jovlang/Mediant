@@ -31,7 +31,7 @@ describe("project ownership", () => {
     const result = buildProjectIndex(entries, today);
     const [kitchen, wiring] = result.projects;
     expect(kitchen.actions.map(a => a.title)).toEqual(["Measure the alcove", "Choose cabinets", "Receive estimate"]);
-    expect(kitchen).toMatchObject({ openCount: 3, nextCount: 1, todoCount: 1, start: "2027-01-11",
+    expect(kitchen).toMatchObject({ openCount: 3, nextCount: 1, todoCount: 1, earliest: null,
       waiting: [{ waitingFor: "Ada" }], review: { reason: "next" } });
     expect(kitchen.subprojects).toEqual([wiring.entry]);
     expect(wiring.owner).toBe(kitchen.entry);
@@ -88,7 +88,7 @@ describe("project dates", () => {
     const rows = projectActionRows(project.actions);
     expect(rows.map(row => row.entry.title)).toEqual(["Untimed", "Moved", "Later", "First", "Expired"]);
     expect(project.actions.map(a => a.title)).toEqual(["First", "Expired", "Moved", "Later", "Untimed"]);
-    expect(project.review).toEqual({ reason: "scheduled", sequenceStart: "2027-01-18", needsAttention: false });
+    expect(project.review).toEqual({ reason: "next", needsAttention: false });
   });
 
   it("keeps statusless deadlines with the nearest project, separate from actions, events and outcomes", () => {
@@ -136,8 +136,8 @@ describe("weekly review", () => {
   it.each([
     ["** NEXT Act\nDEADLINE: <2028-01-01 Sat>\n<2028-02-01 Tue>", "next", false],
     ["** TODO Decide\n** WAITING Reply", "no-next", true],
-    ["** WAITING Reply\n** NEXT Later\nSCHEDULED: <2027-02-01 Mon>", "waiting", false],
-    ["** TODO Later\nSCHEDULED: <2027-02-01 Mon>", "scheduled", false],
+    ["** WAITING Reply\n** NEXT Later\nSCHEDULED: <2027-02-01 Mon>", "next", false],
+    ["** TODO Later\nSCHEDULED: <2027-02-01 Mon>", "no-next", true],
     ["** Child\n" + marker, "subprojects", false],
     ["** WAITING Child\n" + marker, "subprojects", false],
     ["** Child\nSCHEDULED: <2027-02-01 Mon>\n" + marker, "subprojects", false],
@@ -153,8 +153,8 @@ describe("weekly review", () => {
     const result = index([root, "** NEXT Act", "** SOMEDAY Idea", "** TODO Later",
       "SCHEDULED: <2027-03-10 Wed> DEADLINE: <2027-03-12 Fri>", "** NEXT Later still",
       "SCHEDULED: <2027-02-01 Mon>", "** WAITING Reply", "** DONE History", "** Child", marker].join("\n"));
-    expect(result.projects[0]).toMatchObject({ openCount: 4, scheduledCount: 2, earliestStart: "2027-02-01",
-      nextCount: 1, somedayCount: 1, todoCount: 0, review: { reason: "next" } });
+    expect(result.projects[0]).toMatchObject({ openCount: 4, laterCount: 0, earliestStart: null,
+      nextCount: 2, somedayCount: 1, todoCount: 1, review: { reason: "next" } });
     expect(result.needsAttention).toEqual([result.projects[1]]);
   });
 
@@ -170,23 +170,23 @@ describe("weekly review", () => {
     expect(result.projects[1]).toMatchObject({ blockedBy: null, review: { reason: "empty" } });
   });
 
-  it("releases a moved project and a skipped repeating action at local midnight", () => {
+  it("releases a project and its repeating action at local midnight independently of moved plans", () => {
     const entries = parseOrg(["* Outcome", "SCHEDULED: <2027-01-01 Fri +1w>", ":PROPERTIES:", ":PROJECT: t",
-      ":EXCEPTION-2027-01-01: reschedule 2027-01-12 16:00", ":END:", "** NEXT Act",
+      ":EARLIEST: 2027-01-12", ":EXCEPTION-2027-01-01: reschedule 2027-01-25 16:00", ":END:", "** NEXT Act",
       "SCHEDULED: <2027-01-05 Tue 14:00 +1w>", ":PROPERTIES:", ":EXCEPTION-2027-01-05: cancelled", ":END:"].join("\n"));
     const before = buildProjectIndex(entries, new Date(2027, 0, 11, 23, 59, 59, 999));
-    expect(before.projects[0]).toMatchObject({ state: "upcoming", start: "2027-01-12",
+    expect(before.projects[0]).toMatchObject({ state: "upcoming", earliest: "2027-01-12",
       earliestStart: "2027-01-12", review: null });
-    expect(before.membership("", 7)?.blockedBy).toBe(entries[0]);
+    expect(before.laterDate(entries[1])).toBe("2027-01-12");
     const after = buildProjectIndex(entries, new Date(2027, 0, 12));
     expect(after.projects[0]).toMatchObject({ state: "active", review: { reason: "next" } });
-    expect(after.membership("", 7)?.blockedBy).toBeNull();
+    expect(after.laterDate(entries[1])).toBeNull();
   });
 
   it("keeps the final repeating action open after completion", () => {
     const source = root + "\n** NEXT Check\nSCHEDULED: <2027-01-12 Tue +1w>";
     expect(index(toggleDoneInSource(source, 5)).projects[0]).toMatchObject({
-      openCount: 1, earliestStart: "2027-01-19", review: { reason: "scheduled" },
+      openCount: 1, earliestStart: null, review: { reason: "next" },
     });
   });
 });
@@ -245,7 +245,7 @@ describe("automatic project availability", () => {
 
   it.each([
     ["** WAITING Reply", "waiting"],
-    ["** TODO Later\nSCHEDULED: <2027-01-13 Wed>", "scheduled"],
+    ["** TODO Later\n:PROPERTIES:\n:EARLIEST: 2027-01-13\n:END:", "later"],
     ["** SOMEDAY Idea", "next"], ["** DONE Finished", "next"], ["** CANCELLED Old", "next"],
   ])("handles a leading %s", (first, reason) => {
     const result = index([outcome("sequential"), first, "** TODO Pack"].join("\n"));
@@ -254,10 +254,10 @@ describe("automatic project availability", () => {
   });
 
   it("reports the first start, honours explicit overrides and releases a completed step", () => {
-    const source = [outcome("sequential"), "** TODO First", "SCHEDULED: <2027-02-01 Mon>",
-      "** TODO Second", "SCHEDULED: <2027-01-15 Fri>", "** TODO Third"].join("\n");
+    const source = [outcome("sequential"), "** TODO First", ":PROPERTIES:", ":EARLIEST: 2027-02-01", ":END:",
+      "** TODO Second", ":PROPERTIES:", ":EARLIEST: 2027-01-15", ":END:", "** TODO Third"].join("\n");
     expect(index(source).projects[0]).toMatchObject({ earliestStart: "2027-01-15",
-      review: { reason: "scheduled", sequenceStart: "2027-02-01" } });
+      review: { reason: "later", sequenceStart: "2027-02-01" } });
     expect(index(source + "\n** NEXT Call").projects[0].nextCount).toBe(1);
     const released = index(source.replace("TODO First", "DONE First").replace("TODO Second", "DONE Second"));
     expect(released.effectiveState(released.projects[0].actions[2])).toBe("NEXT");
@@ -268,7 +268,7 @@ describe("automatic project availability", () => {
     const first = index(source).projects[0];
     expect(first.nextCount).toBe(1);
     const advanced = toggleDoneInSource(source, first.actions[0].sourceLineNumber, undefined, "en");
-    expect(index(advanced).projects[0].review?.reason).toBe("scheduled");
+    expect(index(advanced).projects[0].review?.reason).toBe("next");
     expect(buildProjectIndex(parseOrg(advanced), new Date(2027, 0, 13)).projects[0].nextCount).toBe(1);
   });
 

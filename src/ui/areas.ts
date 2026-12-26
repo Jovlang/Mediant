@@ -1,3 +1,4 @@
+import { formatLocalDay } from "../dateLabels.ts";
 import { withDescription } from "./description.ts";
 import { buildAreas } from "../agenda/areas.ts";
 import type { ProjectIndex } from "../agenda/model.ts";
@@ -90,14 +91,19 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       const title = key === "notes" ? t("notes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
         if (key === "notes") return noteRow(item, controls, scope);
-        const row = actionRow(item, controls, index.effectiveState(item) !== item.todo, today, scope);
+        const row = actionRow(item, controls, index.effectiveState(item) !== item.todo, today, scope, index.laterDate(item));
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));
         return row;
       }), key !== "NEXT" && key !== "TODO" && key !== "WAITING" ? key : undefined);
     }
     section(t("otherProjects"), projects.filter(p => p.state !== "active" || p.blockedBy)
-      .map(p => button(p.entry, "project-link", () => actions.project(p.entry))), "otherProjects");
+      .map(p => {
+        const link = button(p.entry, "project-link", () => actions.project(p.entry));
+        const date = index.laterDate(p.entry);
+        if (date) link.append(" · " + t("earliest") + " " + formatLocalDay(date));
+        return link;
+      }), "otherProjects");
     content.append(button("+ " + t("projectAdd"), "project-add", () => actions.add(tag)));
     card.append(summary, content);
     list.append(card);
