@@ -1346,7 +1346,7 @@ function getDeadlineUrgencyClass(daysUntil: number): string {
   return "deadline-urgency-calm";
 }
 
-function isSameDate(a: Date, b: Date): boolean {
+export function isSameDate(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear()
     && a.getMonth() === b.getMonth()
     && a.getDate() === b.getDate();

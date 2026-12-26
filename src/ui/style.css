@@ -531,11 +531,13 @@ body {
   border-top: 1px solid color-mix(in srgb, var(--border-light) 24%, transparent);
 }
 
-.day-block.is-today {
+.day-block.is-today,
+.project-event.is-today {
   background: color-mix(in srgb, var(--border-today) 4%, var(--bg-card));
 }
 
-.day-block.is-today .date-label {
+.day-block.is-today .date-label,
+.project-event.is-today .project-meta {
   color: var(--border-today);
 }
 
@@ -3064,6 +3066,12 @@ body:has(.add-panel[open]) {
 .projects .project-edit, .project-event-title, .projects .project-deadline { color: var(--text); font-weight: 550; padding: 0; }
 .projects .project-deadline { display: block; padding: .3rem 0 .3rem 1.8rem; }
 :is(.project-action, .project-event, .project-deadline) .project-meta { display: block; margin-top: .08rem; }
+.projects .project-event.is-today {
+  width: calc(100% + 1rem);
+  margin-inline: -.5rem;
+  padding-inline: .5rem;
+  border-radius: .5rem;
+}
 .project-event .project-meta::first-letter { text-transform: uppercase; }
 .project-content .project-link { display: block; }
 .projects .project-add { font-size: .9rem; padding: .25rem .45rem; }

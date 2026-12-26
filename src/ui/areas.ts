@@ -85,7 +85,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     }
     section(t("activeProjects"), active.map(p => button(p.entry, "project-link", () => actions.project(p.entry))));
     for (const key of ["NEXT", "TODO", "WAITING", "later", "MAYBE", "notes", "DONE", "CANCELLED"] as const) {
-      if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls)));
+      if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls, today)));
       const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
         if (key === "notes") return button(item, "area-note", () => controls.edit(item));

@@ -768,6 +768,17 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("highlights only today's upcoming events in Projects and Areas", async () => {
+  const today = formatYMD(new Date());
+  await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:",
+    "* TODO Exhibit :art:", marker, "** Setup", `<${today}>`,
+    "** Opening", `<${today} 19:30>`, "** Closing", "<2099-12-21>"].join("\n"));
+  for (const link of [".projects-link", ".areas-link"]) {
+    click(link);
+    expect(all(".project-event").map(row => row.classList.contains("is-today"))).toEqual([true, true, false]);
+  }
+});
+
 it("shows agenda priority marks on titles in Projects and Areas without adding filter controls", async () => {
   await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:",
     "* TODO [#A] Exhibit :art:", marker, "** NEXT [#B] Paint", "** [#C] Opening", "<2099-01-01>"].join("\n"));

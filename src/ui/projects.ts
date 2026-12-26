@@ -4,7 +4,7 @@ import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
-import { attachViewFilters, prependPriority } from "./render.ts";
+import { attachViewFilters, isSameDate, prependPriority } from "./render.ts";
 
 const groups: readonly [ProjectState, MessageKey][] = [
   ["active", "projectActive"], ["upcoming", "projectUpcoming"], ["waiting", "taskStateWaiting"],
@@ -186,8 +186,9 @@ function deadlineRow({ entry, timestamp, slot }: ProjectPlan, controls: Controls
   return row;
 }
 
-export function eventRow(event: ProjectEvent, controls: Controls) {
+export function eventRow(event: ProjectEvent, controls: Controls, today: Date) {
   const row = button("", "project-event", () => controls.edit(event.entry, event));
+  if (isSameDate(event.date, today)) row.classList.add("is-today");
   const icon = label("", "project-calendar");
   icon.setAttribute("aria-hidden", "true");
   const details = label(event.entry, "project-event-title");
@@ -353,7 +354,7 @@ export function createProjectsView() {
       }
       if (p.events.length) {
         const group = section(t("upcomingEvents"));
-        for (const event of p.events) group.append(eventRow(event, controls));
+        for (const event of p.events) group.append(eventRow(event, controls, now));
       }
       if (p.subprojects.length) {
         const group = section(t("subprojects"));
