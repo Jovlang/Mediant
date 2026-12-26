@@ -282,6 +282,17 @@ describe("prose descriptions", () => {
     expect(editEntryFields(source, 1, fields, { ...fields, body })).toBe(prefix + suffix.slice(2));
   });
 
+  it("keeps numbered lists, nested bullets, continuations and inline dates editable as Org", () => {
+    const body = "Instructions\n\n1) Measure\n   - Width :: twice\n     across the front\n2) Check " + stamp;
+    const source = formatCapture({ ...fields, body }, 1);
+    expect(source).toBe("* TODO Real\n" + body);
+    const [entry] = parseOrg(source);
+    expect(entry.body).toBe(body);
+    expect(entry.timestamps).toHaveLength(1);
+    expect(editEntryFields(source, 1, { ...fields, body: body.replace("twice", "once") }))
+      .toBe(source.replace("twice", "once"));
+  });
+
   it("captures prose with active inline dates and protects literal structure", () => {
     const body = "Meet at " + stamp + ".\n\nBring notes.";
     const source = formatCapture({ ...fields, body }, 1);

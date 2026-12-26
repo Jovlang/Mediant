@@ -27,6 +27,23 @@ describe("Documents", () => {
     field.dispatchEvent(new Event(id === "task-state" ? "change" : "input", { bubbles: true }));
   }
 
+  it("opens a list-only description and saves it in place without changing other sections", async () => {
+    const body = "- Jakke :: Velg **større**\n- Sko :: Velg en halv størrelse opp";
+    const source = ["* Størrelser", ":PROPERTIES:", ":ID: test", ":END:", ...body.split("\n"),
+      "** Neste", "- Behold"].join("\r\n");
+    await loadStatic(source);
+    click(".documents-link");
+    click(".document-file > .document-section > .document-edit");
+    const field = el<HTMLTextAreaElement>("#add-description");
+    expect(field.value).toBe(body);
+    change("description", body.replace("Jakke", "Frakk"));
+    const updated = source.replace("Jakke", "Frakk");
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(updated));
+    el("dialog").dispatchEvent(new Event("cancel"));
+    click(".document-file > .document-section > .document-edit");
+    expect(el<HTMLTextAreaElement>("#add-description").value).toBe(body.replace("Jakke", "Frakk"));
+  });
+
   it("moves whole siblings, keeps folds with their subtrees and edits the new address", async () => {
     const first = "** First\nBody\n*** Child\n";
     const second = "** Second\n";

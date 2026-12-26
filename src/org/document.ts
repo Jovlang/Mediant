@@ -377,6 +377,11 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
   }
   for (const heading of headings) {
     if (heading.descriptions.length) continue;
+    // Prefer the first run with direct prose as before. A plain list can
+    // extend that run or supply the description when there is no prose.
+    const boxes = new Set(heading.boxes.map(box => box.line));
+    let run: Heading["prose"];
+    let firstList: Heading["prose"];
     for (let i = heading.line.number; i < elements.length; i++) {
       const { kind, line, container, parentItem, footnote } = elements[i];
       if (line.start >= heading.sectionEnd) break;
@@ -385,12 +390,19 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
       const standalone = row && row.every((date, j) =>
         !source.slice(row[j - 1]?.end ?? line.start, date.start).trim()) &&
         !source.slice(row.at(-1)!.end, line.contentEnd).trim();
-      if (kind !== "paragraph" || container || parentItem || footnote || standalone) {
+      const plainItem = kind === "item" && !boxes.has(line) && !/^\s*- State\s+"/.test(line.text);
+      // Never claim a continuation or nested item of an excluded list item.
+      const outsideRun = parentItem && (!run || parentItem.start < run.first.start);
+      if ((!plainItem && kind !== "paragraph") || container || outsideRun || footnote || standalone) {
         if (heading.prose) break;
+        firstList ??= run;
+        run = undefined;
         continue;
       }
-      heading.prose = { first: heading.prose?.first ?? line, last: line };
+      run = { first: run?.first ?? line, last: line };
+      if (heading.prose || (kind === "paragraph" && !parentItem)) heading.prose = run;
     }
+    heading.prose ??= firstList ?? run;
   }
   return { source, elements, headings, fileTags: [...fileTags], objects, unclosed: unclosed.concat(frames), eol: lines.find(line => line.eol)?.eol || "\n" };
 }

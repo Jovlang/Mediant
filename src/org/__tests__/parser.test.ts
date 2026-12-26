@@ -898,10 +898,20 @@ describe("checkbox items", () => {
     expect(entries[0].checkboxItems).toHaveLength(2);
   });
 
-  it("does not parse plain list items as checkboxes", () => {
+  it("uses plain list items as the description without creating checkboxes", () => {
     const entries = parseOrg("** Notes\n- Plain item\n- Another item\n");
     expect(entries[0].checkboxItems).toEqual([]);
-    expect(entries[0].body).toBe("");
+    expect(entries[0].body).toBe("- Plain item\n- Another item");
+  });
+
+  it("keeps state logs and checklist subtrees out of the description", () => {
+    const source = [
+      "* TODO Plan", '- State "DONE" from "TODO" [2026-04-19 Sun 12:00]',
+      "- [ ] Pack", "  Instructions", "  - nested", "- Notes :: bring lunch", "- [X] Book",
+    ].join("\n");
+    const [entry] = parseOrg(source);
+    expect(entry.body).toBe("- Notes :: bring lunch");
+    expect(entry.checkboxItems.map(box => box.text)).toEqual(["Pack", "Book"]);
   });
 
   it("handles indented checkbox items", () => {

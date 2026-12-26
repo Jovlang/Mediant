@@ -116,7 +116,7 @@ The supported recurrence units are days, weeks, months and years. Active timesta
 
 ### Descriptions and checklists
 
-Mediant reads and edits the first run of ordinary prose in a heading’s own section. Blank lines between paragraphs are included. Standalone timestamps, lists, tables, drawers, comments and other structured elements separate runs. Later prose and child sections stay in place. Active timestamps embedded in prose still appear in the agenda.
+Mediant reads and edits the first run of ordinary prose in a heading’s own section. The description includes adjacent bullet and numbered lists, their nested items and continuations, and blank lines between paragraphs. If there is no direct prose, the first ordinary list supplies the description. Standalone timestamps, checklist items, state logs, tables, drawers, comments and other structured elements separate runs. Later prose and child sections stay in place. Active timestamps embedded in prose still appear in the agenda.
 
 New descriptions use ordinary prose. If the input would become another Org element (for example, a heading or checklist), Mediant wraps it in a literal description block. The first direct `#+begin_src description` block takes precedence over prose and is edited in place. Mediant's two-space indentation and single comma escape allow literal block-marker lines and leading commas to round-trip. Additional blocks remain in place.
 

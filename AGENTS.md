@@ -174,7 +174,7 @@ Always run tests after changes to parser, timestamp, drawer, source-edit, agenda
 
 - Calendar ranges run from midnight on the first visible day through 23:59:59.999 on the last visible day, in local time. The deadline overview has its own horizon relative to today.
 - `sourceLineNumber` is 1-based within `sourceFile`. The unnamed source is used for static and single-file mode.
-- Descriptions use the first contiguous run of direct prose, including intervening blank lines and inline dates. The first direct `#+begin_src description` block takes precedence and remains editable in place. Use a literal block for input that would become separate Org elements.
+- Descriptions use the first contiguous run of direct prose and adjacent ordinary list items, including intervening blank lines and inline dates. Fall back to the first ordinary list when no direct prose exists. Exclude checkboxes, state logs and their continuations. The first direct `#+begin_src description` block takes precedence and remains editable in place. Use a literal block for input that would become separate Org elements.
 - Planning is scanned on consecutive `DEADLINE:`- or `SCHEDULED:`-led lines immediately below a heading. Planning timestamps populate `entry.planning`. Other supported active timestamps populate `entry.timestamps`, whether they appear in heading titles, prose, tables, list items, or on their own lines.
 - Make source changes with parser-owned ranges. Keep element mutations in `src/org/sourceEdit.ts` and property mutations in `src/org/drawer.ts`.
 
