@@ -1,3 +1,4 @@
+import { withDescription } from "./description.ts";
 import type { Project, ProjectEvent, ProjectIndex, ProjectPlan, ProjectState } from "../agenda/model.ts";
 import { projectActionRows, projectPlans } from "../agenda/projects.ts";
 import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
@@ -166,7 +167,7 @@ export function attachPopover(trigger: HTMLButtonElement, panel: HTMLElement) {
   return close;
 }
 
-export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, today: Date, plans = projectPlans(entry)) {
+export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolean, today: Date, scope: string, plans = projectPlans(entry)) {
   const row = document.createElement("div");
   row.className = "project-action";
   const closed = isClosedTask(entry.todo);
@@ -177,7 +178,7 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
   const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor, ...dates(plans)].filter(Boolean);
-  details.append(button(entry, "project-edit", () => controls.edit(entry)));
+  details.append(withDescription(button(entry, "project-edit", () => controls.edit(entry)), entry, scope, "action"));
   if (info.length) details.append(label(info.join(" · "), "project-meta"));
   row.append(toggle, details);
   return row;
@@ -186,10 +187,10 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
 function deadlineRow({ entry, timestamp, slot }: ProjectPlan, controls: Controls) {
   const row = button(entry, "project-deadline", () => controls.edit(entry, { timestamp, baseDate: slot.baseDate }));
   row.append(label(planLabel(slot), "project-meta"));
-  return row;
+  return withDescription(row, entry, "deadline", timestamp.offset, slot.baseDate);
 }
 
-export function eventRow(event: ProjectEvent, controls: Controls, today: Date) {
+export function eventRow(event: ProjectEvent, controls: Controls, today: Date, scope: string) {
   const row = button("", "project-event", () => controls.edit(event.entry, event));
   if (isSameDate(event.date, today)) row.classList.add("is-today");
   const icon = label("", "project-calendar");
@@ -198,7 +199,7 @@ export function eventRow(event: ProjectEvent, controls: Controls, today: Date) {
   const day = DAY_NAMES[event.date.getDay()] + " " + dateLabel(event.date);
   details.append(label([day, event.startTime].filter(Boolean).join(" · "), "project-meta"));
   row.append(icon, details);
-  return row;
+  return withDescription(row, event.entry, scope, "event", event.timestamp.offset, event.baseDate);
 }
 
 function key(entry: OrgEntry) {
@@ -300,7 +301,7 @@ export function createProjectsView() {
       if (p.events.length) meta.append(label(eventCount(p), "project-event-count"));
       const status = reason(p);
       if (status) meta.append(label(status, p.review?.needsAttention ? "project-attention" : "project-meta"));
-      summary.append(title, more, meta);
+      summary.append(withDescription(title, entry, "project"), more, meta);
       summary.onclick = event => {
         if (event.target instanceof Element && event.target.closest("button")) {
           event.preventDefault();
@@ -320,7 +321,6 @@ export function createProjectsView() {
       node.append(summary);
       const content = document.createElement("div");
       content.className = "project-content";
-      if (entry.body) content.append(label(entry.body, "project-description"));
       function section(title: string) {
         const section = document.createElement("section");
         const heading = document.createElement("h3");
@@ -348,7 +348,7 @@ export function createProjectsView() {
           group = section(title);
         }
         for (const { entry, plans } of projectActionRows(actions)) {
-          group.append(actionRow(entry, controls, state !== entry.todo, now, plans));
+          group.append(actionRow(entry, controls, state !== entry.todo, now, "projects", plans));
         }
       }
       if (p.deadlines.length) {
@@ -357,7 +357,7 @@ export function createProjectsView() {
       }
       if (p.events.length) {
         const group = section(t("upcomingEvents"));
-        for (const event of p.events) group.append(eventRow(event, controls, now));
+        for (const event of p.events) group.append(eventRow(event, controls, now, "projects"));
       }
       if (p.subprojects.length) {
         const group = section(t("subprojects"));

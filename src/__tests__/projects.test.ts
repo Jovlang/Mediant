@@ -768,6 +768,56 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("folds descriptions independently across agenda appearances without editing the entry", async () => {
+  const source = [
+    "* WAITING Review", `SCHEDULED: <${formatYMD(new Date())} 10:00>`,
+    "First line", "<em>Second line</em>", "- [ ] Read", "* TODO Plain",
+  ].join("\n");
+  await load(source);
+  const toggle = ".waiting-section .description-toggle";
+  expect(el(".tasks-section .description-toggle")).toBeNull();
+  expect(el(toggle).getAttribute("aria-expanded")).toBe("false");
+  expect(el(".waiting-section .item-body").hidden).toBe(true);
+  click(toggle);
+  expect(el(".waiting-section .item-body").textContent).toBe("First line\n<em>Second line</em>");
+  expect(el(".item-body em")).toBeNull();
+  expect(el(".scheduled-item .item-body").hidden).toBe(true);
+  expect(el(".waiting-section .checkbox-list-items").hidden).toBe(true);
+  click(".waiting-section .item-body");
+  expect(el(".add-panel[open]")).toBeNull();
+  click(".projects-link");
+  click(".agenda-link");
+  expect(el(toggle).getAttribute("aria-expanded")).toBe("true");
+  click(toggle);
+  expect(el(".waiting-section .item-body").hidden).toBe(true);
+  expect(main()).toBe(source);
+  click(".waiting-section .item-title");
+  expect(el(".add-panel[open]")).not.toBeNull();
+});
+
+it("keeps description controls separate from project and area folds, actions and events", async () => {
+  await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:", "Area notes",
+    "* TODO Exhibit :art:", marker, "Project notes", "** NEXT Paint", "Use oils",
+    "** Opening", "<2099-01-01>", "#+begin_src description", "  Bring tickets", "#+end_src"].join("\n"));
+  for (const link of [".projects-link", ".areas-link"]) {
+    click(link);
+    const summary = ".project-row > summary";
+    click(summary + " .description-toggle");
+    expect(el(summary + " .item-body").textContent).toBe(link === ".areas-link" ? "Area notes" : "Project notes");
+    expect(el(".project-row[open]")).toBeNull();
+    click(summary);
+    const action = ".project-action .description-toggle";
+    expect(el(action).getAttribute("aria-expanded")).toBe("false");
+    click(action);
+    expect(el(".project-action .item-body").textContent).toBe("Use oils");
+    click(".project-event + .description-toggle");
+    expect(el(".project-event").closest(".described-title")?.querySelector(".item-body")?.textContent).toBe("Bring tickets");
+    expect(el(".add-panel[open]")).toBeNull();
+  }
+  click(".project-edit");
+  expect((el("#add-title") as HTMLInputElement).value).toBe("Paint");
+});
+
 it("tints open actions scheduled today in Projects and Areas independently of deadlines", async () => {
   const today = formatYMD(new Date());
   await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:", "* TODO Exhibit :art:", marker,

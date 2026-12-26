@@ -532,7 +532,8 @@ body {
 }
 
 .day-block.is-today,
-:is(.project-event, .project-action).is-today {
+:is(.project-event, .project-action).is-today,
+.description-heading:has(> .project-event.is-today) {
   background: color-mix(in srgb, var(--border-today) 4%, var(--bg-card));
 }
 
@@ -629,7 +630,7 @@ body {
 }
 
 .allday-item > .item-title,
-.allday-item > .item-title-stack > .item-title {
+.allday-item > .item-title-stack .item-title {
   font-weight: 530;
 }
 
@@ -693,7 +694,7 @@ body {
 }
 
 .timed-item > .item-title,
-.timed-item > .item-title-stack > .item-title {
+.timed-item > .item-title-stack .item-title {
   min-width: 0;
   font-weight: 500;
 }
@@ -754,7 +755,7 @@ body {
 }
 
 .overdue-item > .item-title,
-.overdue-item > .item-title-stack > .item-title {
+.overdue-item > .item-title-stack .item-title {
   min-width: 0;
   font-weight: 500;
 }
@@ -828,7 +829,7 @@ body {
 }
 
 .scheduled-item > .item-title,
-.scheduled-item > .item-title-stack > .item-title {
+.scheduled-item > .item-title-stack .item-title {
   min-width: 0;
   font-weight: 500;
 }
@@ -840,7 +841,7 @@ body {
 }
 
 .day-deadline-item > .item-title,
-.day-deadline-item > .item-title-stack > .item-title {
+.day-deadline-item > .item-title-stack .item-title {
   min-width: 0;
   font-weight: 500;
 }
@@ -974,7 +975,7 @@ body {
 }
 
 .undated-item > .item-title,
-.undated-item > .item-title-stack > .item-title {
+.undated-item > .item-title-stack .item-title {
   min-width: 0;
   font-weight: 540;
 }
@@ -1365,16 +1366,49 @@ body {
 
 /* ── Item body / expand ───────────────────────────────────────────── */
 
-.item-body {
-  display: none;
-  padding: 0.42rem var(--section-padding-x) 0;
-  font-size: 0.8125rem;
-  color: var(--text-dim);
+.described-title {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.item-body.is-open {
+.description-heading {
+  display: flex;
+  align-items: baseline;
+}
+
+.description-heading > button.description-toggle {
+  flex: none;
+  width: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: 600 1rem/1.25 var(--font-sans);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.description-toggle::before {
+  display: inline-block;
+  content: "›";
+}
+
+.description-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.description-heading > .description-toggle:is(:hover, :focus-visible) { color: var(--border-today); }
+
+.item-body:not([hidden]) {
   display: block;
-  opacity: 0.7;
+  margin: .25rem 0 .35rem;
+  padding-inline-start: .8rem;
+  white-space: pre-wrap;
+  font-size: .8125rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-dim);
+  cursor: text;
+  user-select: text;
 }
 
 .notification-toggle.is-labeled {
@@ -2554,7 +2588,7 @@ body:has(.add-panel[open]) {
   text-decoration: none;
 }
 
-.agenda-row:hover:not(:has(button:hover, [data-action]:not(.item-title):hover)) .item-title-text {
+.agenda-row:hover:not(:has(button:hover, .item-body:hover, [data-action]:not(.item-title):hover)) .item-title-text {
   text-decoration: underline;
   text-decoration-color: var(--text-dim);
 }
@@ -3028,7 +3062,6 @@ body:has(.add-panel[open]) {
 .project-count, .project-event-count { font-variant-numeric: tabular-nums; }
 .project-event-count { white-space: nowrap; }
 .project-attention { color: var(--text); font-weight: 600; }
-.project-description { white-space: pre-wrap; display: block; margin: .1rem 0 .85rem; }
 .project-content > :is(section, details, span:last-child) {
   display: block;
   padding-block: .8rem;
@@ -3066,12 +3099,23 @@ body:has(.add-panel[open]) {
 .projects .project-edit, .project-event-title, .projects .project-deadline { color: var(--text); font-weight: 550; padding: 0; }
 .projects .project-deadline { display: block; padding: .3rem 0 .3rem 1.8rem; }
 :is(.project-action, .project-event, .project-deadline) .project-meta { display: block; margin-top: .08rem; }
-.projects :is(.project-event, .project-action).is-today {
+.projects :is(.project-event, .project-action).is-today,
+.description-heading:has(> .project-event.is-today) {
   width: calc(100% + 1rem);
   margin-inline: -.5rem;
   padding-inline: .5rem;
   border-radius: .5rem;
 }
+.description-heading > :is(.project-deadline, .project-event) {
+  min-width: 0;
+}
+.projects .description-heading > .project-event.is-today {
+  width: auto;
+  margin-inline: 0;
+  padding-inline: 0;
+  background: none;
+}
+.described-title:has(.project-deadline, .project-event) > .item-body { margin-inline-start: 1.8rem; }
 .project-event .project-meta::first-letter { text-transform: uppercase; }
 .project-content .project-link { display: block; }
 .projects .project-add { font-size: .9rem; padding: .25rem .45rem; }

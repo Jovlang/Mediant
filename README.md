@@ -474,6 +474,8 @@ Open **Documents** to read the loaded Org files in their original order within e
 
 In **Documents**, follow `[[file:AI.org][Research]]` or `[[./AI.org]]` to open a loaded Org file. Following a file link clears the document search and tag filters so the destination is visible. Links to unavailable files stay as text. Web links such as `[[https://example.org][Website]]` and plain HTTP or HTTPS addresses open in a new tab.
 
+In Agenda, Projects and Areas, click the arrow beside a title to read its description inline. Each appearance starts collapsed and remembers its own state until you reload the page.
+
 Agenda checklists start collapsed. Click the completion count to expand or collapse a checklist. The count includes hidden completed items. Folds last until you reload the page.
 
 Click a checkbox or its label in **Documents** to check or uncheck an item. The change saves to the original file and appears in the agenda.

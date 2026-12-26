@@ -1,3 +1,4 @@
+import { withDescription } from "./description.ts";
 import { buildAreas } from "../agenda/areas.ts";
 import type { ProjectIndex } from "../agenda/model.ts";
 import { t, taskGroupLabel } from "../i18n.ts";
@@ -50,6 +51,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
   }
 
   for (const { entry, tag, groups, projects, events } of areas) {
+    const scope = "area:" + tag;
     const card = fold(tag);
     card.className = "project-row";
     const summary = document.createElement("summary");
@@ -66,7 +68,7 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
       button(t("removeArea"), "area-remove", () => actions.remove(entry)),
     ]);
     more.firstElementChild!.setAttribute("aria-label", t("moreOptions") + " · " + name(entry));
-    summary.append(label(entry, "project-title"), more);
+    summary.append(withDescription(label(entry, "project-title"), entry, scope), more);
     summary.onclick = event => {
       if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
     };
@@ -74,7 +76,6 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     if (meta) summary.append(label(meta, "project-summary-meta"));
     const content = document.createElement("div");
     content.className = "project-content";
-    if (entry.body) content.append(label(entry.body, "project-description"));
     function section(title: string, rows: HTMLElement[], foldKey?: string) {
       if (!rows.length) return;
       const group = foldKey ? fold(tag, foldKey) : document.createElement("section");
@@ -85,11 +86,11 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     }
     section(t("activeProjects"), active.map(p => button(p.entry, "project-link", () => actions.project(p.entry))));
     for (const key of ["NEXT", "TODO", "WAITING", "later", "MAYBE", "notes", "DONE", "CANCELLED"] as const) {
-      if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls, today)));
+      if (key === "later") section(t("upcomingEvents"), events.map(e => eventRow(e, controls, today, scope)));
       const title = key === "notes" ? t("areaNotes") : key === "later" ? t("areaLater") : taskGroupLabel(key);
       section(title, (groups.get(key) ?? []).map(item => {
-        if (key === "notes") return button(item, "area-note", () => controls.edit(item));
-        const row = actionRow(item, controls, index.effectiveState(item) !== item.todo, today);
+        if (key === "notes") return withDescription(button(item, "area-note", () => controls.edit(item)), item, scope, "note");
+        const row = actionRow(item, controls, index.effectiveState(item) !== item.todo, today, scope);
         const owner = index.membership(item.sourceFile, item.sourceLineNumber)?.owner;
         if (owner) row.lastElementChild!.append(button(name(owner), "project-link", () => actions.project(owner)));
         return row;

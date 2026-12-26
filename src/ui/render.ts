@@ -1,3 +1,4 @@
+import { withDescription } from "./description.ts";
 import { views } from "./navigation.ts";
 import { groupTasks, waitingName } from "../agenda/taskGroups.ts";
 import { formatHHMM } from "../org/timestamp.ts";
@@ -709,7 +710,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
     const title = renderTitle(item.entry, "overdue");
     if (item.sourceTimestamp.offset !== undefined) row.dataset.timestamp = String(item.sourceTimestamp.offset);
     if (item.baseDate) title.dataset.baseDate = item.baseDate;
-    row.append(time, renderTitleWithTags(title, item.entry, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
+    row.append(time, renderTitleWithTags(row, title, item.entry, item.instanceNote, null, extraTaskStateMetadata(item.entry)));
     section.appendChild(row);
   }
 
@@ -736,7 +737,7 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       : null;
     const metadata = extraTaskStateMetadata(dl.entry);
     if (dl.startTime) metadata.unshift(formatTimeRange(dl.startTime, dl.endTime));
-    row.append(time, renderTitleWithTags(title, dl.entry, dl.instanceNote, checklist, metadata));
+    row.append(time, renderTitleWithTags(row, title, dl.entry, dl.instanceNote, checklist, metadata));
     section.appendChild(row);
   }
 
@@ -828,7 +829,7 @@ function renderUndatedTaskSection(
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
     const name = waitingName(item.entry);
     if (!grouping && name) metadata.push(waitingButton(name));
-    row.append(state, renderTitleWithTags(title, item.entry, null, checklist, metadata, groupTag));
+    row.append(state, renderTitleWithTags(row, title, item.entry, null, checklist, metadata, groupTag));
     return row;
   }
 }
@@ -902,15 +903,7 @@ function renderDay(day: AgendaDay, today: Date, showTimeGrid = false): HTMLEleme
       while (item.startTime && next < grid.length && grid[next] <= item.startTime) {
         section.appendChild(renderTimeGridLine(grid[next++], now));
       }
-      const itemRow = renderItemForCategory(item);
-      section.appendChild(itemRow);
-
-      // Body text
-      if (item.entry.body) {
-        const body = el("div", "item-body");
-        body.textContent = item.entry.body;
-        section.appendChild(body);
-      }
+      section.appendChild(renderItemForCategory(item));
     }
 
     while (next < grid.length) {
@@ -966,7 +959,7 @@ function renderItem(
     ? renderCheckboxItems(item.entry, title, row)
     : null;
   const metadata = metadataForItem(item, hasTime, stateBadge);
-  row.append(renderTitleWithTags(title, item.entry, item.instanceNote, checklist, metadata));
+  row.append(renderTitleWithTags(row, title, item.entry, item.instanceNote, checklist, metadata));
   return row;
 }
 
@@ -1214,6 +1207,7 @@ function renderCheckboxItems(entry: OrgEntry, title: HTMLElement, parent: HTMLEl
 let currentRenderOptions: Pick<RenderAgendaOptions, "projects" | "projectLink" | "expandedChecklists" | "foldedSomedayTags" | "groupByWaiting" | "groupSomedayByTag" | "activeTagFilters" | "activePriorityFilter" | "hideTags" | "hideCompletedAndSkipped"> = {};
 
 function renderTitleWithTags(
+  row: HTMLElement,
   title: HTMLElement,
   entry: OrgEntry,
   instanceNote: string | null = null,
@@ -1224,12 +1218,12 @@ function renderTitleWithTags(
   const tags = groupTag ? entry.effectiveTags.filter(tag => tag !== groupTag) : entry.effectiveTags;
   const link = currentRenderOptions.projectLink?.(entry, title);
   if (link) metadata = [link, ...metadata];
-  if (currentRenderOptions.hideTags && !instanceNote && !checklist && metadata.length === 0) return title;
-  if (tags.length === 0 && !instanceNote && !checklist && metadata.length === 0) return title;
+  const hasMetadata = metadata.length > 0 || (!currentRenderOptions.hideTags && tags.length > 0);
+  if (!entry.body && !hasMetadata && !instanceNote && !checklist) return title;
 
   const stack = el("span", "item-title-stack");
-  stack.appendChild(title);
-  if (metadata.length > 0 || (!currentRenderOptions.hideTags && tags.length > 0)) {
+  stack.append(withDescription(title, entry, "agenda", title.dataset.appearance, row.dataset.timestamp, title.dataset.baseDate));
+  if (hasMetadata) {
     stack.appendChild(renderMetadata(metadata, tags));
   }
   if (instanceNote) {
