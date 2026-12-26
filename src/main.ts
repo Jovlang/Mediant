@@ -2238,6 +2238,14 @@ type CapturePreset = { parent?: Destination } & (
   { kind: "project" | "action" | "event" | "area" } | { kind: "member" | "someday"; tag: string } | { kind: "waiting"; name: string }
 );
 
+function loadDescription(field: HTMLTextAreaElement, value: string): void {
+  field.value = value;
+  field.rows = Math.max(2, value.split("\n", 10).length);
+  // A caret at the end can leave only trailing blank lines visible on mobile.
+  field.setSelectionRange(0, 0);
+  field.scrollTop = 0;
+}
+
 function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset): void {
   if (!addPanelEl || !addPanelRefs) return;
   disarmDeleteBtn();
@@ -2290,7 +2298,7 @@ function openAddPanel(prefillDate: string | null = null, preset?: CapturePreset)
   refs.taskState.value = preset?.kind === "waiting" ? "WAITING"
     : preset?.kind === "someday" ? "MAYBE"
     : preset?.kind === "action" ? "TODO" : "";
-  refs.bodyTextarea.value = "";
+  loadDescription(refs.bodyTextarea, "");
   refs.when.input.value = isoToDisplayDate(prefillDate ?? "");
   refs.sched.input.value = "";
   refs.dead.input.value = "";
@@ -2421,7 +2429,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   rebuildCheckboxUI(refs.checkboxSection);
 
   // Populate description (body text)
-  refs.bodyTextarea.value = entry.body;
+  loadDescription(refs.bodyTextarea, entry.body);
   revealedDescription = entry.body.length > 0;
 
   previousDraft = readPanelFields();
@@ -2899,7 +2907,7 @@ function restoreForm(form: PanelSnapshot) {
   // Earlier event drafts carried a hidden default TODO and mapped planning to When.
   const legacyEvent = !form.independentDates && form.type === "event";
   r.taskState.value = legacyEvent ? "" : parseTaskState(form.status) ?? form.status;
-  r.bodyTextarea.value = form.description;
+  loadDescription(r.bodyTextarea, form.description);
   r.when.input.value = form.when;
   r.sched.input.value = form.scheduled;
   r.dead.input.value = form.deadline;

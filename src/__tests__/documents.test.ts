@@ -27,6 +27,26 @@ describe("Documents", () => {
     field.dispatchEvent(new Event(id === "task-state" ? "change" : "input", { bubbles: true }));
   }
 
+  it("opens long descriptions at the top and keeps trailing blank lines when editing", async () => {
+    const lines = ["  First", "", "  * Example", ...Array(12).fill("  More"), "  ", "", "  "];
+    const source = ["* SOMEDAY Idea", "#+begin_src description", ...lines, "#+end_src", "", "* Next"].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    click(".document-edit");
+    const field = el<HTMLTextAreaElement>("#add-description");
+    expect(field.value).toBe(lines.map(line => line.slice(2)).join("\n"));
+    field.setSelectionRange(field.value.length, field.value.length);
+    field.scrollTop = 100;
+    el("dialog").dispatchEvent(new Event("cancel"));
+    click(".document-edit");
+    expect(field.selectionStart).toBe(0);
+    expect(field.selectionEnd).toBe(0);
+    expect(field.scrollTop).toBe(0);
+    expect(field.getAttribute("rows")).toBe("10");
+    change("description", field.value.replace("First", "Edited"));
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(source.replace("First", "Edited")));
+  });
+
   it("opens a list-only description and saves it in place without changing other sections", async () => {
     const body = "- Jakke :: Velg **større**\n- Sko :: Velg en halv størrelse opp";
     const source = ["* Størrelser", ":PROPERTIES:", ":ID: test", ":END:", ...body.split("\n"),
