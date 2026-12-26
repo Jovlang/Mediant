@@ -472,6 +472,8 @@ Choose **Go to source** beside **Delete** in the editor to open the heading in *
 
 Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
 
+In **Documents**, use ↑ or ↓ beside a heading to swap it with the adjacent sibling at the same level in the same file. The whole subtree moves, including notes and children. An arrow is disabled if search or tag filters hide that neighbor. Clear the filters to see what you would move past. Reordering actions can change which action becomes **Next** in a sequential project.
+
 In **Documents**, follow `[[file:AI.org][Research]]` or `[[./AI.org]]` to open a loaded Org file. Following a file link clears the document search and tag filters so the destination is visible. Links to unavailable files stay as text. Web links such as `[[https://example.org][Website]]` and plain HTTP or HTTPS addresses open in a new tab.
 
 In Agenda, Projects and Areas, click the arrow beside a title to read its description inline. Each appearance starts collapsed and remembers its own state until you reload the page.

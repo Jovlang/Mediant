@@ -4,7 +4,7 @@ import {
   appendOrgTextToSource,
   appendQuickCapture, parseQuickCapture, waitingExpression, waitingCompletion,
   deleteOrgBlockInSource,
-  moveSubtreesToRoot,
+  moveSubtreesToRoot, swapSiblingSubtrees,
   replaceOrgBlockInSource,
   setTaskStateInSource,
   toggleCheckboxInSource,
@@ -16,6 +16,22 @@ import { parseDocument } from "../document.ts";
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 3, 22, 10, 0, 0));
+});
+
+describe("swapSiblingSubtrees", () => {
+  it("preserves BOM, CRLF, opaque blocks, drawers and an unterminated EOF", () => {
+    const prefix = "\uFEFF#+TITLE: Notes\r\n";
+    const first = "* A\r\n:PROPERTIES:\r\n:ID: stable\r\n:END:\r\n** Child";
+    const last = "* B\r\n#+begin_src text\r\n* Literal\r\n#+end_src";
+    const doc = parseDocument(prefix + first + "\r\n" + last);
+    expect(swapSiblingSubtrees(doc, doc.headings[0], doc.headings[2])).toBe(prefix + last + "\r\n" + first);
+  });
+
+  it.each(["* A\n** Child", "*** Deep\n** Shallow", "* A\n* COMMENT Hidden\n* B", "* A\n* B\n* C"])(
+    "refuses to reparent or skip headings in %s", source => {
+      const doc = parseDocument(source);
+      expect(swapSiblingSubtrees(doc, doc.headings[0], doc.headings.at(-1)!)).toBe(source);
+    });
 });
 
 describe("replaceOrgBlockInSource", () => {

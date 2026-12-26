@@ -2785,6 +2785,7 @@ body:has(.add-panel[open]) {
   border: 0;
 }
 .document-section:has(> .document-edit) > details > summary { padding-inline-end: 2.75rem; }
+.document-section:has(> .document-move) > details > summary { padding-inline-end: 7.5rem; }
 .document-status {
   display: inline-block;
   background: var(--bg-state);
@@ -2800,6 +2801,7 @@ body:has(.add-panel[open]) {
   font-size: .82rem;
   font-weight: 400;
 }
+.document-move,
 .document-edit {
   position: absolute;
   inset-block-start: 0;
@@ -2814,6 +2816,13 @@ body:has(.add-panel[open]) {
   border-radius: .5rem;
   cursor: pointer;
 }
+.document-move { width: 2.4rem; font: 1.1rem var(--font-sans); }
+.document-move-up { inset-inline-end: 4.8rem; }
+.document-move-down { inset-inline-end: 2.4rem; }
+.document-move-up::before { content: "↑"; }
+.document-move-down::before { content: "↓"; }
+.document-move:disabled { opacity: .3; cursor: default; }
+.document-move:enabled:is(:hover, :focus-visible),
 .document-edit:is(:hover, :focus-visible) { color: var(--border-today); background: var(--bg-state); }
 .document-prose, .document-literal, .document-planning, .document-title, .document-drawer {
   margin: .15rem 0 .8rem 1rem;

@@ -1,7 +1,7 @@
 // UI operations resolve against the latest source snapshot, including queued edits.
 import { parseDateTime } from "../dateInput.ts";
 import { DAY_ABBREVS_EN, STATE_LOG_DAYS, sourceWeekday } from "../weekdays.ts";
-import { isOrgTag, description, headingDescription, parseDocument, slice, type OrgDocument, type Span } from "./document.ts";
+import { isOrgTag, description, headingDescription, parseDocument, slice, type Heading, type OrgDocument, type Span } from "./document.ts";
 import { applyEdits, insertLines, mapOffset, needsLineBreakBefore, removeLines, type Edit } from "./edits.ts";
 import { propertyEdits } from "./drawer.ts";
 import { titleParts } from "./title.ts";
@@ -804,6 +804,31 @@ export type RefileAction =
 export function deleteSubtree(source: string, number: number) {
   const h = atLine(parseDocument(source), number);
   return h ? applyEdits(source, [{ start: h.line.start, end: h.subtreeEnd, text: "" }]) : source;
+}
+
+// Different star counts can turn a sibling into a child when reversed.
+export function canSwapSiblings(first: Heading, second: Heading): boolean {
+  return first.parent === second.parent && first.level === second.level &&
+    !first.commented && !second.commented && first.subtreeEnd === second.line.start;
+}
+
+export function swapSiblingSubtrees(doc: OrgDocument, first: Heading, second: Heading): string {
+  const { source, headings } = doc;
+  if (!headings.includes(first) || !headings.includes(second) || !canSwapSiblings(first, second)) return source;
+  const start = first.line.start;
+  const end = second.subtreeEnd;
+  let left = source.slice(start, first.subtreeEnd);
+  let right = source.slice(second.line.start, end);
+  // At an unterminated EOF, transfer the separator between the two blocks.
+  if (!/[\r\n]$/.test(right)) {
+    const separator = doc.elements[second.line.number - 2].line.eol;
+    left = left.slice(0, -separator.length);
+    right += separator;
+  }
+  const updated = applyEdits(source, [{ start, end, text: right + left }]);
+  const result = parseDocument(updated);
+  if (result.headings.length !== headings.length || result.unclosed.length !== doc.unclosed.length) return source;
+  return updated;
 }
 
 export function moveWithinSource(source: string, number: number, action: RefileAction) {

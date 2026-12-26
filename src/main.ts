@@ -59,7 +59,10 @@ let inboxItems: ReturnType<typeof collectInboxItems> = [];
 let activeView: View = "agenda";
 let singleName = "";
 const documents = new Map<string, DocumentSource>();
-const renderDocuments = createDocumentReader();
+const renderDocuments = createDocumentReader((file, original, updated) => {
+  if (refiling || addPanelEl?.open || sourceContent(file) !== original) return;
+  void queueSourceSave(file, updated);
+});
 const projectView = createProjectsView();
 let projectDay = "";
 let projects = buildProjectIndex([], new Date());

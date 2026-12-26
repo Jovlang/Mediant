@@ -49,7 +49,7 @@ function highlight(text: Text, pattern: RegExp, undo: (() => void)[]) {
 }
 
 export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list: HTMLElement,
-  headings: ReadonlyMap<HTMLDetailsElement, OrgEntry>, selected: Set<string>) {
+  headings: ReadonlyMap<HTMLDetailsElement, OrgEntry>, selected: Set<string>, syncMoves: () => void) {
   let branches: Branch[] | undefined;
   const undo: (() => void)[] = [];
   function update() {
@@ -85,6 +85,7 @@ export function attachDocumentSearch(nav: HTMLElement, header: HTMLElement, list
       const expand = searching && (words.length || !node.classList.contains("document-drawer"));
       node.open = expand ? visible.has(branch) : branch.open;
     }
+    syncMoves();
     const empty = searching && !visible.size;
     const status = header.querySelector(".search-status") ?? fallback;
     list.hidden = empty && status !== fallback;

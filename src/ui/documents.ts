@@ -1,3 +1,4 @@
+import { canSwapSiblings, swapSiblingSubtrees } from "../org/sourceEdit.ts";
 import { linkDocuments } from "./documentLinks.ts";
 import { attachDocumentSearch } from "./documentSearch.ts";
 import { formatDayMonth } from "../dateLabels.ts";
@@ -160,9 +161,18 @@ function editButton(entry: OrgEntry, edit: (entry: OrgEntry) => void) {
   return button;
 }
 
+function moveButton(direction: "up" | "down", entry: OrgEntry) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "document-move document-move-" + direction;
+  button.title = t(direction === "up" ? "moveUp" : "moveDown");
+  button.setAttribute("aria-label", button.title + " · " + entry.title);
+  return button;
+}
+
 /** Fold preferences live only for this page. Ordinals survive title edits
  * and inserted body lines. All editor addresses come from the fresh entry. */
-export function createDocumentReader() {
+export function createDocumentReader(save: (file: string, original: string, updated: string) => void) {
   const selected = new Set<string>();
   const folds = new Map<string, boolean>();
   function fold(key: string, label: string, expanded: boolean) {
@@ -180,6 +190,7 @@ export function createDocumentReader() {
   return function renderDocuments(container: HTMLElement, nav: HTMLElement, documents: ReadonlyMap<string, DocumentSource>,
     singleName: string, edit: (entry: OrgEntry) => void, reveal?: OrgEntry) {
     if (reveal) selected.clear();
+    const syncMoves: (() => void)[] = [];
     const files = new Map<string, HTMLDetailsElement>();
     const headings = new Map<HTMLDetailsElement, OrgEntry>();
     const list = document.createElement("section");
@@ -199,8 +210,60 @@ export function createDocumentReader() {
       files.set(file || singleName, fileNode);
       list.append(fileNode);
       renderSection(fileNode, doc, 0, (doc.headings[0]?.line.number ?? doc.elements.length + 1) - 1);
-      const parents = new Map<Heading, HTMLElement>();
+      const parents = new Map<Heading, HTMLDetailsElement>();
       const byLine = new Map(entries.map(entry => [entry.sourceLineNumber, entry]));
+      // Pair physical neighbors before filtering. A hidden row blocks both
+      // directions across that boundary, even if another match is visible.
+      const previous = new Map<Heading | undefined, number>();
+      function connect(first: number, second: number) {
+        const a = doc.headings[first];
+        const b = doc.headings[second];
+        if (!canSwapSiblings(a, b)) return;
+        const left = parents.get(a)!.parentElement!;
+        const right = parents.get(b)!.parentElement!;
+        const down = moveButton("down", byLine.get(a.line.number)!);
+        const up = moveButton("up", byLine.get(b.line.number)!);
+        left.lastElementChild!.before(down);
+        right.lastElementChild!.before(up);
+        function blocked() {
+          return left.hidden || right.hidden || !list.isConnected;
+        }
+        syncMoves.push(() => { down.disabled = up.disabled = blocked(); });
+        function swap(direction: "up" | "down") {
+          if (blocked()) return;
+          const updated = swapSiblingSubtrees(doc, a, b);
+          if (updated === doc.source) return;
+
+          // Fold keys use heading ordinals, including hidden descendants.
+          let end = second + 1;
+          while (end < doc.headings.length && doc.headings[end].line.start < b.subtreeEnd) end++;
+          const searching = list.classList.contains("is-searching");
+          const states = doc.headings.slice(first, end).map((h, offset) => {
+            const saved = folds.get(JSON.stringify([file, first + offset])) ?? true;
+            return searching ? saved : parents.get(h)?.open ?? saved;
+          });
+          const split = second - first;
+          const reordered = states.slice(split).concat(states.slice(0, split));
+          reordered.forEach((open, i) => folds.set(JSON.stringify([file, first + i]), open));
+          if (!searching) {
+            folds.set(JSON.stringify([file]), fileNode.open);
+            for (let parent = a.parent; parent; parent = parent.parent) {
+              folds.set(JSON.stringify([file, doc.headings.indexOf(parent)]), true);
+            }
+          }
+          save(file, doc.source, updated);
+
+          // Saving renders the pending snapshot synchronously.
+          const index = direction === "up" ? first : first + end - second;
+          const moved = container.querySelector<HTMLElement>(`#${fileNode.id} [data-heading-index="${index}"]`);
+          const target = moved?.querySelector<HTMLElement>(`:scope > .document-move-${direction}:enabled`)
+            ?? moved?.querySelector("summary");
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView?.({ block: "nearest" });
+        }
+        down.onclick = () => swap("down");
+        up.onclick = () => swap("up");
+      }
       for (const [index, h] of doc.headings.entries()) {
         const entry = byLine.get(h.line.number);
         if (!entry) continue;
@@ -226,6 +289,10 @@ export function createDocumentReader() {
         section.append(editButton(entry, edit));
         parent.append(section);
         parents.set(h, node);
+        section.dataset.headingIndex = String(index);
+        const neighbor = previous.get(h.parent);
+        if (neighbor !== undefined) connect(neighbor, index);
+        previous.set(h.parent, index);
         if (entry === reveal) {
           for (let branch: HTMLDetailsElement | null = node; branch; branch = branch.parentElement?.closest("details") ?? null) {
             branch.open = true;
@@ -239,6 +306,6 @@ export function createDocumentReader() {
       if (fileNode.childElementCount === 1) textBlock(fileNode, "prose", t("emptyDocument"));
     }
     linkDocuments(list, files, () => clearFilters());
-    const clearFilters = attachDocumentSearch(nav, header, list, headings, selected);
+    const clearFilters = attachDocumentSearch(nav, header, list, headings, selected, () => syncMoves.forEach(sync => sync()));
   };
 }

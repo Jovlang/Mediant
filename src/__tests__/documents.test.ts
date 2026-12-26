@@ -27,6 +27,56 @@ describe("Documents", () => {
     field.dispatchEvent(new Event(id === "task-state" ? "change" : "input", { bubbles: true }));
   }
 
+  it("moves whole siblings, keeps folds with their subtrees and edits the new address", async () => {
+    const first = "** First\nBody\n*** Child\n";
+    const second = "** Second\n";
+    await loadStatic("* Parent\n" + first + second + "* Last\n");
+    click(".documents-link");
+    const row = (name: string) => el(`.document-edit[aria-label$="· ${name}"]`).parentElement!;
+    const move = (name: string, direction: string) => row(name).querySelector<HTMLButtonElement>(`:scope > .document-move-${direction}`);
+    expect(move("First", "up")).toBeNull();
+    expect(move("Child", "down")).toBeNull();
+    expect(move("Second", "down")).toBeNull();
+    row("First").querySelector("details")!.open = false;
+    move("First", "down")!.click();
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Parent\n" + second + first + "* Last\n"));
+    expect(row("First").querySelector("details")!.open).toBe(false);
+    expect(row("Second").querySelector("details")!.open).toBe(true);
+    move("First", "up")!.click();
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Parent\n" + first + second + "* Last\n"));
+    click('.document-edit[aria-label$="· Second"]');
+    expect(el<HTMLInputElement>("#add-title").value).toBe("Second");
+  });
+
+  it("never crosses a hidden sibling during tag filtering or search", async () => {
+    const source = "* Pick A :work:\n* Hidden\n* Pick B :work:\n* Pick C :work:\n";
+    await loadStatic(source);
+    click(".documents-link");
+    const arrow = (direction: string, name: string) => el<HTMLButtonElement>(`.document-move-${direction}[aria-label$="· Pick ${name}"]`);
+    const checkGap = () => {
+      expect(arrow("down", "A").disabled).toBe(true);
+      expect(arrow("up", "B").disabled).toBe(true);
+      expect(arrow("down", "B").disabled).toBe(false);
+      arrow("down", "A").click();
+      expect(localStorage.getItem("mediant-org-source")).toBe(source);
+    };
+    click('.agenda-tag-menu input[value="work"]');
+    checkGap();
+    click('.agenda-tag-menu input[value="work"]');
+    expect(arrow("down", "A").disabled).toBe(false);
+    click(".search-toggle");
+    const input = el<HTMLInputElement>("#agenda-search");
+    input.value = "Pick";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    checkGap();
+    arrow("down", "B").click();
+    await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe("* Pick A :work:\n* Hidden\n* Pick C :work:\n* Pick B :work:\n"));
+    expect(el<HTMLInputElement>("#agenda-search").value).toBe("Pick");
+    expect(arrow("up", "C").disabled).toBe(true);
+    click(".search-toggle");
+    expect(arrow("up", "C").disabled).toBe(false);
+  });
+
   it("opens the edited source under its parent from the panel footer", async () => {
     await loadStatic("* Parent\n** TODO Original\n");
     click(".item-title");
@@ -635,6 +685,30 @@ describe("Documents", () => {
     expect(all(".document-file")).toHaveLength(1);
     expect(el(".document-prose").textContent).toBe("Empty document");
     expect(localStorage.getItem("mediant-inbox.org")).toBeNull();
+  });
+
+  it("writes a reordered outline only to its own file and version", async () => {
+    vi.stubGlobal("EventSource", class {});
+    const files = [
+      { path: "a.org", version: "a", content: "* Alone\n" },
+      { path: "b.org", version: "b", content: "* One\n* Two\n" },
+    ];
+    const writes: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        writes.push(JSON.parse(String(init.body)));
+        return Response.json({ version: "saved" });
+      }
+      return Response.json({ files, inbox: "Mediant.org" });
+    }));
+    await import("../main.ts");
+    await vi.waitFor(() => expect(el(".documents-link")).toBeTruthy());
+    click(".documents-link");
+    expect(el(".document-file:first-child .document-move")).toBeNull();
+    el<HTMLDetailsElement>(".document-file:nth-child(2)").open = true;
+    click(".document-move-up");
+    expect(writes).toEqual([{ path: "b.org", version: "b", content: "* Two\n* One\n" }]);
+    expect(el<HTMLDetailsElement>(".document-file:nth-child(2)").open).toBe(true);
   });
 
   it("uses the current filename and line after an external edit and shows newly added files", async () => {
