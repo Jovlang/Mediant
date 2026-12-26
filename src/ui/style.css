@@ -863,7 +863,7 @@ body {
   content: "▾";
 }
 
-.undated-section button[aria-expanded="false"]::after {
+.undated-section button.day-header[aria-expanded="false"]::after {
   content: "▸";
 }
 
