@@ -531,6 +531,8 @@ The latest date and time across the heading and all enclosing projects applies. 
 
 Today’s **Earliest** section shows actions that become available today, including dates inherited from projects. It lists date-only actions first, then actions in time order. They stay there for the rest of the day while open, even after leaving Later.
 
+The deadline overview keeps actions in due-date order. Until an action becomes available, its countdown is neutral and the effective Earliest date appears beside the project name. A deadline before Earliest keeps its usual urgency colour. A deadline without a time allows the whole day.
+
 Earliest alone creates no calendar item, overdue item or notification. Events, plans, deadlines and reminders remain visible or fire as usual before then. To request a reminder explicitly, choose **Before earliest date**. It counts back from the effective time, using 09:00 when the date has no time.
 
 **Existing files.** A future `SCHEDULED` date no longer postpones project review or automatic next actions. If you previously used it to make work unavailable, set **Earliest**. Existing Org files are unchanged.

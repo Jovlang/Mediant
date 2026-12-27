@@ -128,7 +128,7 @@ export function generateWeek(entries: OrgEntry[], startDate: Date): AgendaWeek {
  * Returns deadlines sorted by due date (soonest first).
  * Includes informational deadlines and possibilities until their date passes.
  */
-export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): DeadlineItem[] {
+export function collectDeadlines(entries: OrgEntry[], referenceDate: Date, projects = buildProjectIndex(entries, referenceDate)): DeadlineItem[] {
   const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   const results: DeadlineItem[] = [];
 
@@ -139,8 +139,12 @@ export function collectDeadlines(entries: OrgEntry[], referenceDate: Date): Dead
       const occurrence = outstandingPlan(entry, plan.timestamp);
       if (!occurrence || occurrence.date < today) continue;
       const daysUntil = diffCalendarDays(occurrence.date, today);
+      const earliest = entry.todo === "NEXT" || entry.todo === "TODO" ? projects.laterDate(entry) : null;
+      // A date-only deadline allows the whole day, including a timed release.
+      const due = formatYMD(occurrence.date) + " " + (occurrence.startTime?.padStart(5, "0") ?? "23:59");
       results.push({
         entry,
+        availability: earliest ? { earliest, conflict: due < earliest } : undefined,
         dueDate: occurrence.date,
         daysUntil,
         startTime: occurrence.startTime,

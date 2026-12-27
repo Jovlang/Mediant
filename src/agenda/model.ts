@@ -68,6 +68,7 @@ export interface AgendaDay {
  * at the top of the agenda, not inside a specific day card.
  */
 export interface DeadlineItem {
+  readonly availability?: { readonly earliest: string; readonly conflict: boolean };
   readonly entry: OrgEntry;
   readonly dueDate: Date;
   readonly daysUntil: number;

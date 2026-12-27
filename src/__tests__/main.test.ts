@@ -91,6 +91,32 @@ describe("main.ts integration", () => {
     expect(document.querySelector(".timed-section, .allday-section, .day-empty")).toBeNull();
   });
 
+  it("restores deadline urgency at the inherited release minute without changing the due date", async () => {
+    vi.setSystemTime(new Date(2026, 11, 27, 10));
+    localStorage.setItem("mediant-locale", "nb");
+    const source = [
+      "* Juleferie 2026", ":PROPERTIES:", ":PROJECT: t", ":EARLIEST: 2027-01-02 07:00", ":END:",
+      "** TODO Hent pakker på Extra Moholt", "DEADLINE: <2027-01-06>",
+      ":PROPERTIES:", ":EARLIEST: 2026-12-30", ":END:",
+    ].join("\n");
+    localStorage.setItem("mediant-org-source", source);
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    const row = () => document.querySelector(".deadline-item")!;
+    expect(row().classList.contains("deadline-urgency-deferred")).toBe(true);
+    expect(row().querySelector(".item-time")?.textContent).toBe("10d");
+    expect(row().querySelector(".item-metadata")?.textContent).toBe("Juleferie 2026·tidligst 2. jan. 07:00");
+    vi.setSystemTime(new Date(2027, 0, 2, 6, 58));
+    vi.advanceTimersByTime(60_000);
+    expect(row().classList.contains("deadline-urgency-deferred")).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(row().classList.contains("deadline-urgency-warning")).toBe(true);
+    expect(row().querySelector(".item-time")?.textContent).toBe("4d");
+    expect(row().querySelector(".item-metadata")?.textContent).toBe("Juleferie 2026");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("moves a task from Later to Tasks at 21:00 without writing the source", async () => {
     vi.setSystemTime(new Date(2027, 0, 5, 20, 59));
     const source = "* NEXT Vanne plantene\n:PROPERTIES:\n:EARLIEST: 2027-01-05 21:00\n:END:";

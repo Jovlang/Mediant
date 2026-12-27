@@ -4049,7 +4049,7 @@ function render(reveal?: OrgEntry): void {
   }
   const dayCount = monthAhead ? MONTH_AHEAD_DAYS : 7;
   const week = generateAgenda(entries, currentStart, dayCount);
-  const deadlines = collectDeadlines(entries, today).filter(d => d.daysUntil <= MONTH_AHEAD_DAYS);
+  const deadlines = collectDeadlines(entries, today, projects).filter(d => d.daysUntil <= MONTH_AHEAD_DAYS);
   const overdue = collectOverdueItems(entries, today);
   const undated = collectUndatedTasks(entries, today, projects);
 

@@ -720,7 +720,8 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
 
   for (const dl of deadlines) {
     const row = el("div", "deadline-item agenda-row");
-    row.classList.add(getDeadlineUrgencyClass(dl.daysUntil));
+    row.classList.add(dl.availability && !dl.availability.conflict
+      ? "deadline-urgency-deferred" : getDeadlineUrgencyClass(dl.daysUntil));
     if (isClosedTask(dl.entry.todo)) row.classList.add("item-done");
     const time = el("span", "item-time");
     time.textContent = formatDeadlineDueText(dl.daysUntil);
@@ -740,6 +741,11 @@ function renderTemporalGravity(overdue: OverdueItem[], deadlines: DeadlineItem[]
       ? renderCheckboxItems(dl.entry, title, row)
       : null;
     const metadata = extraTaskStateMetadata(dl.entry);
+    if (dl.availability) {
+      const [day, time] = dl.availability.earliest.split(" ");
+      const date = formatDayMonth(new Date(day + "T00:00"), MONTH_ABBREVS);
+      metadata.push([t("earliest").toLowerCase(), date, time].filter(Boolean).join(" "));
+    }
     if (dl.startTime) metadata.unshift(formatTimeRange(dl.startTime, dl.endTime));
     row.append(time, renderTitleWithTags(row, title, dl.entry, dl.instanceNote, checklist, metadata));
     section.appendChild(row);

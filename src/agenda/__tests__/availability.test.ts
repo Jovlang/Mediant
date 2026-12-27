@@ -77,3 +77,16 @@ it("uses the latest inherited minute for availability, sorting and relative remi
   expect(open.nextAvailability).toBe(at(21, 15).getTime());
   expect(buildProjectIndex(entries, at(21, 15)).projects[0].nextCount).toBe(3);
 });
+
+it("keeps deadline order and flags only deadlines strictly before effective availability", () => {
+  const entries = parseOrg(["* Trip", project(14).replace("01-14", "01-14 07:00"),
+    "** TODO Equal", "DEADLINE: <2027-01-14 07:00>",
+    "** NEXT Too early", "DEADLINE: <2027-01-14 06:59>",
+    "** TODO Same day", "DEADLINE: <2027-01-14>",
+    "** TODO Earlier day", "DEADLINE: <2027-01-13>",
+    "** WAITING Reply", "DEADLINE: <2027-01-15>",
+  ].join("\n"));
+  expect(collectDeadlines(entries, day(10)).map(d => [d.entry.title, d.availability?.conflict])).toEqual([
+    ["Earlier day", true], ["Same day", false], ["Too early", true], ["Equal", false], ["Reply", undefined],
+  ]);
+});

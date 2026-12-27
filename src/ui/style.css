@@ -767,6 +767,10 @@ body {
 }
 
 
+.deadline-urgency-deferred {
+  --deadline-urgency: var(--text-dim);
+}
+
 .deadline-urgency-critical {
   --deadline-urgency: var(--deadline-urgency-critical);
 }
