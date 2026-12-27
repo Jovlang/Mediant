@@ -24,14 +24,18 @@ function appendPlain(fragment: DocumentFragment, text: string) {
   fragment.append(text.slice(from));
 }
 
-export function linkDocuments(list: HTMLElement, files: ReadonlyMap<string, HTMLDetailsElement>, clearFilters: () => void) {
+export function linkedText(text: string, documents?: {
+  files: ReadonlyMap<string, HTMLDetailsElement>;
+  clearFilters: () => void;
+}) {
   function orgLink(raw: string) {
     const match = /^\[\[([^\]]+)\](?:\[([^\]]*)\])?\]$/.exec(raw);
     if (!match) return raw;
     const [, target, label] = match;
     const file = /^(?:file:|file:\.\/|\.\/)([^/\\]+\.org)$/i.exec(target)?.[1];
     if (!file) return webLink(target, label || target) ?? raw;
-    const node = files.get(file);
+    if (!documents) return raw;
+    const node = documents.files.get(file);
     if (!node) return raw;
     const link = document.createElement("a");
     link.href = "#" + node.id;
@@ -39,7 +43,7 @@ export function linkDocuments(list: HTMLElement, files: ReadonlyMap<string, HTML
     link.textContent = label || file;
     link.onclick = event => {
       event.preventDefault();
-      clearFilters();
+      documents.clearFilters();
       node.open = true;
       const summary = node.querySelector("summary")!;
       summary.focus();
@@ -48,6 +52,19 @@ export function linkDocuments(list: HTMLElement, files: ReadonlyMap<string, HTML
     return link;
   }
 
+  const fragment = document.createDocumentFragment();
+  let from = 0;
+  for (const object of inlineObjects(text)) {
+    appendPlain(fragment, text.slice(from, object.start));
+    const raw = slice(text, object);
+    fragment.append(object.kind === "link" ? orgLink(raw) : raw);
+    from = object.end;
+  }
+  appendPlain(fragment, text.slice(from));
+  return fragment;
+}
+
+export function linkDocuments(list: HTMLElement, files: ReadonlyMap<string, HTMLDetailsElement>, clearFilters: () => void) {
   // Work on displayed text before search indexes it. Skip file names, drawers
   // and literal blocks, and only recognize bare URLs outside Org objects.
   const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
@@ -58,16 +75,5 @@ export function linkDocuments(list: HTMLElement, files: ReadonlyMap<string, HTML
       nodes.push(node as Text);
     }
   }
-  for (const node of nodes) {
-    const fragment = document.createDocumentFragment();
-    let from = 0;
-    for (const object of inlineObjects(node.data)) {
-      appendPlain(fragment, node.data.slice(from, object.start));
-      const raw = slice(node.data, object);
-      fragment.append(object.kind === "link" ? orgLink(raw) : raw);
-      from = object.end;
-    }
-    appendPlain(fragment, node.data.slice(from));
-    node.replaceWith(fragment);
-  }
+  for (const node of nodes) node.replaceWith(linkedText(node.data, { files, clearFilters }));
 }

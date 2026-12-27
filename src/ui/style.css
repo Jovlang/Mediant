@@ -2768,12 +2768,14 @@ body:has(.add-panel[open]) {
   font-weight: 550;
 }
 .documents summary::marker { color: var(--text-dim); font-size: .8em; }
+.item-body a,
 .documents a {
   color: var(--project-link);
   text-decoration: underline;
   text-underline-offset: .16em;
   overflow-wrap: anywhere;
 }
+.item-body a:is(:hover, :focus-visible),
 .documents a:is(:hover, :focus-visible) { color: var(--border-today); }
 .documents summary:hover { color: var(--border-today); }
 .document-file > summary { font-size: 1.075rem; font-weight: 650; }

@@ -1,3 +1,4 @@
+import { linkedText } from "./documentLinks.ts";
 import { t } from "../i18n.ts";
 import type { OrgEntry } from "../org/model.ts";
 import { visibleTitle } from "../org/title.ts";
@@ -20,7 +21,8 @@ export function withDescription(title: HTMLElement, entry: OrgEntry, ...appearan
   function show(open: boolean) {
     toggle.setAttribute("aria-expanded", String(open));
     body.hidden = !open;
-    body.textContent = open ? entry.body : "";
+    if (open) body.replaceChildren(linkedText(entry.body));
+    else body.replaceChildren();
   }
   show(expanded.has(key));
   toggle.onclick = () => {
@@ -30,7 +32,7 @@ export function withDescription(title: HTMLElement, entry: OrgEntry, ...appearan
   };
   // Reading or selecting text must not edit the row or fold its summary.
   body.onclick = event => {
-    event.preventDefault();
+    if (!(event.target instanceof HTMLAnchorElement)) event.preventDefault();
     event.stopPropagation();
   };
   const line = document.createElement("span");

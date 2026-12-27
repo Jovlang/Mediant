@@ -825,6 +825,25 @@ it("promotes an existing tag, adds tagged members and removes only the declarati
   expect(all(".areas .project-row")).toHaveLength(0);
 });
 
+it("opens web links in expanded descriptions without editing the task", async () => {
+  const url = "https://www.komplett.no/product/1339879/anker-lader-140w-4-porter-pd-31";
+  const source = ["* TODO Lader", url, "Se [[https://example.org][alternativ]].",
+    "[[javascript:alert(1)][unsafe]] ~https://example.org/code~"].join("\n");
+  await load(source);
+  click(".tasks-section .description-toggle");
+  const links = all(".item-body a");
+  expect(links.map(link => link.textContent)).toEqual([url, "alternativ"]);
+  expect(links[0].getAttribute("href")).toBe(url);
+  expect(links[0].getAttribute("target")).toBe("_blank");
+  expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+  links[0].removeAttribute("href"); // Exercise click handling without navigating in happy-dom.
+  links[0].dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  expect(el(".add-panel[open]")).toBeNull();
+  expect(main()).toBe(source);
+});
+
 it("folds descriptions independently across agenda appearances without editing the entry", async () => {
   const source = [
     "* WAITING Review", `SCHEDULED: <${formatYMD(new Date())} 10:00>`,
