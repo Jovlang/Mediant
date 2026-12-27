@@ -1042,6 +1042,8 @@ it("combines matching availability and scheduled labels across views while retai
     "* Hage :hjem:", "SCHEDULED: <2099-01-01 21:00>", marker.replace(":END:", ":EARLIEST: 2099-01-01 21:00\n:END:"),
     "** TODO Vanne", "SCHEDULED: <2099-01-01 21:00> DEADLINE: <2099-01-01 21:00>",
     "** TODO Plante", "SCHEDULED: <2099-01-01 21:30>",
+    "** TODO Hente", "SCHEDULED: <2099-01-02 12:00>", ":PROPERTIES:", ":EARLIEST: 2099-01-02 07:00", ":END:",
+    "** TODO Så", "SCHEDULED: <2099-01-02 12:00>",
     "** TODO Luke", "SCHEDULED: <2099-01-01 21:00-22:00>"].join("\n");
   await load(source);
   const shared = "Tidligst og planlagt 1. januar 2099 21:00";
@@ -1053,8 +1055,10 @@ it("combines matching availability and scheduled labels across views while retai
     const meta = (title: string) => all(view + " .project-action")
       .find(row => row.querySelector(".project-edit")?.textContent === title)?.querySelector(".project-meta")?.textContent;
     expect(meta("Vanne")).toBe(shared + " · Frist 1. januar 2099 21:00");
-    expect(meta("Plante")).toBe("Tidligst 1. januar 2099 21:00 · Planlagt 1. januar 2099 21:30");
-    expect(meta("Luke")).toContain("Planlagt 1. januar 2099 21:00–22:00");
+    expect(meta("Plante")).toBe("Tidligst 1. januar 2099 21:00 · Planlagt 21:30");
+    expect(meta("Hente")).toBe("Tidligst 2. januar 2099 07:00 · Planlagt 12:00");
+    expect(meta("Så")).toBe("Tidligst 1. januar 2099 21:00 · Planlagt 2. januar 2099 12:00");
+    expect(meta("Luke")).toBe("Tidligst 1. januar 2099 21:00 · Planlagt 21:00–22:00");
   }
   expect(main()).toBe(source);
 });

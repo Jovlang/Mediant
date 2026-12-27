@@ -5,6 +5,7 @@ import { projectActionRows, projectPlans } from "../agenda/projects.ts";
 import { DAY_NAMES, formatDayMonth } from "../dateLabels.ts";
 import { t, taskGroupLabel, type MessageKey } from "../i18n.ts";
 import { isClosedTask, TASK_STATES, type OrgEntry } from "../org/model.ts";
+import { formatYMD } from "../org/timestamp.ts";
 import { visibleTitle } from "../org/title.ts";
 import { attachViewFilters, isSameDate, prependPriority } from "./render.ts";
 
@@ -53,10 +54,9 @@ function dateLabel(date: Date) {
   return formatDayMonth(date) + (date.getFullYear() === new Date().getFullYear() ? "" : " " + date.getFullYear());
 }
 
-function planLabel({ date, startTime, endTime }: ProjectPlan["slot"]) {
-  const day = dateLabel(date);
-  if (!startTime) return day;
-  return day + " " + startTime + (endTime ? "–" + endTime : "");
+function planLabel({ date, startTime, endTime }: ProjectPlan["slot"], omitDay = false) {
+  const time = startTime && startTime + (endTime ? "–" + endTime : "");
+  return [omitDay ? null : dateLabel(date), time].filter(Boolean).join(" ");
 }
 
 function dates(plans: readonly ProjectPlan[], laterDate: string | null, startsAfter?: Date) {
@@ -66,7 +66,9 @@ function dates(plans: readonly ProjectPlan[], laterDate: string | null, startsAf
     const { kind, slot } = plan;
     if (earliest && plan === earliest.match) continue;
     if (kind === "scheduled" && startsAfter && slot.date <= startsAfter) continue;
-    labels.push(t(kind === "scheduled" ? "scheduled" : "deadlineField") + " " + planLabel(slot));
+    const sameDay = kind === "scheduled" && laterDate?.slice(0, 10) === formatYMD(slot.date);
+    const field = t(kind === "scheduled" ? "scheduled" : "deadlineField");
+    labels.push([field, planLabel(slot, sameDay)].filter(Boolean).join(" "));
   }
   return labels;
 }
