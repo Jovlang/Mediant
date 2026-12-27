@@ -484,6 +484,18 @@ it("reveals the new parent after a same-file move shifts its line", async () => 
   expect(document.activeElement?.textContent).toContain("Second");
 });
 
+it.each(["", "NEXT"])("preserves the chosen status %j when making a project from Write", async status => {
+  await load("");
+  click(".inbox-capture");
+  if (status) field("task-state", status);
+  click(".project-trigger");
+  click("#add-project");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe(status);
+  enter("Launch");
+  cancel();
+  await vi.waitFor(() => expect(inbox()?.trim()).toBe((status ? "* NEXT Launch" : "* Launch") + "\n" + marker));
+});
+
 it("keeps a plain Inbox heading and its descendants in place when converted", async () => {
   localStorage.setItem("mediant-inbox.org", "* Launch\nNotes\n** NEXT Invite\n");
   await load("");
@@ -491,10 +503,10 @@ it("keeps a plain Inbox heading and its descendants in place when converted", as
   click(".inbox-row");
   click(".project-trigger");
   click("#add-project");
-  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("TODO");
+  expect((el("#add-task-state") as HTMLSelectElement).value).toBe("");
   expect(el(".inbox-link").textContent).toBe("Inbox · 0");
   cancel();
-  await vi.waitFor(() => expect(inbox()).toBe("* TODO Launch\n" + marker + "\nNotes\n** NEXT Invite\n"));
+  await vi.waitFor(() => expect(inbox()).toBe("* Launch\n" + marker + "\nNotes\n** NEXT Invite\n"));
   click(".projects-link");
   expect(el(".project-count").textContent).toBe("1 action");
 });

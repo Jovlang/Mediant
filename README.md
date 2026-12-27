@@ -444,7 +444,7 @@ Open **Projects** with **2**. Choose **Needs attention** to find active projects
 
 New projects and subprojects start with no status selected. Set **Earliest**, **Scheduled** and **Deadline** independently. Choose **+ Add** inside a project to open a blank editor with that project selected. A title alone creates a note. Choose a status for an action, **+ Takes place** for an event, or the parent name and **Make a project** for a subproject. Enter in the title keeps the project selected for the next entry. Global **Write** keeps its usual Inbox default.
 
-In the shared editor, open **+ Project** beside **+ Tags**. Choose **Make a project** to turn the heading into a project in place. A heading without a status gets Commitment. Existing states and children stay in place. Open **Is a project** to change execution mode or **Remove project status**.
+In the shared editor, open **+ Project** beside **+ Tags**. Choose **Make a project** to turn the heading into a project in place. The heading keeps its current status or stays without one. Its children stay in place. Open **Is a project** to change execution mode or **Remove project status**.
 
 When projects are available, choose **Belongs to project…** to search by name. The parent’s name replaces **+ Project**. Select it to change the assignment or manage a subproject’s settings. Confirm with **Move** for an existing heading. To leave a project, use **More options** → **+ Location** and move outside it.
 

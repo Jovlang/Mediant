@@ -549,7 +549,6 @@ function buildAddPanel(): void {
   projectWarning.hidden = true;
   changeProject.onclick = () => {
     project.active = !project.active;
-    if (project.active && !(editingLine === null && addingToProject) && !taskState.select.disabled && !taskState.select.value) taskState.select.value = "TODO";
     syncVisibility();
     projectSummary.focus();
     scheduleEditAutosave();
