@@ -46,6 +46,8 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | `src/ui/push.ts`, `public/push-worker.js` | Device subscription management, background notification display and click handling. |
 | `server/push.mjs` | Server-local scheduling, per-target VAPID keys, subscriptions, receipts and delivery via `web-push`. |
 | `src/ui/drafts.ts` | IndexedDB storage for browser-local drafts, with bounded debounce, explicit flush and in-memory fallback. |
+| `src/ui/dateTimeInput.ts` | Shared editor date and time fields, calendar controls and localized previews. |
+| `src/ui/reminderFields.ts` | Reminder editor rows, validation, stored rules and raw draft snapshots. The panel supplies change and add callbacks. |
 | `src/ui/notifications.ts` | Stores notification preference, requests permission, and schedules reminders for timed items and all-day events today and tomorrow. |
 | `src/i18n.ts` | English, Norwegian, Italian, and German UI strings, locale detection, and locale persistence (`mediant-locale`). |
 | `src/ui/style.css` | Styles for the agenda, settings, quick capture, and side panel. |

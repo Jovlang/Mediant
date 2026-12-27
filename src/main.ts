@@ -1,7 +1,11 @@
-import { parseReminders, type Reminder } from "./org/reminder.ts";
+import { makeReminderFields } from "./ui/reminderFields.ts";
+import {
+  type DateTimeInput, isoToDisplayDate, makeDateTimeInput, refreshDateTimeInput, updateDateTimePreview, withDatePicker,
+} from "./ui/dateTimeInput.ts";
+import type { Reminder } from "./org/reminder.ts";
 import { createDestinationPicker, type Target } from "./ui/destinationPicker.ts";
 import { attachWaitingSuggestions } from "./ui/waitingSuggestions.ts";
-import { attachCalendar, closeCalendar } from "./ui/datePicker.ts";
+import { closeCalendar } from "./ui/datePicker.ts";
 import { attachPatterns, repeatValue, restoreRepeat, syncCompletion } from "./ui/repeat.ts";
 import { parseRule } from "./org/rrule.ts";
 import { DraftStore, type DraftRecord, type DestinationSnapshot } from "./ui/drafts.ts";
@@ -11,7 +15,7 @@ import { isOrgTag, parseDocument } from "./org/document.ts";
 import { projectEntries } from "./org/parser.ts";
 import { upsertProperty, removeProperty } from "./org/drawer.ts";
 import { reminders } from "./reminders.ts";
-import { configurePush, pushConfigured, pushEnabled } from "./ui/push.ts";
+import { configurePush, pushConfigured } from "./ui/push.ts";
 import { isClosedTask, taskState as parseTaskState, TASK_STATES } from "./org/model.ts";
 import type { OrgEntry, ProjectMode, RecurrenceException, RecurrenceOverride, TaskState } from "./org/model.ts";
 import {
@@ -34,7 +38,7 @@ import { viewNavigation, views, type View } from "./ui/navigation.ts";
 import { createDocumentReader, type DocumentSource } from "./ui/documents.ts";
 import { renderInbox, type Destination } from "./ui/inbox.ts";
 import { toggleTag, renderAgenda, type PriorityFilter } from "./ui/render.ts";
-import { notificationsEnabled, scheduleNotifications } from "./ui/notifications.ts";
+import { scheduleNotifications } from "./ui/notifications.ts";
 import { DAY_ABBREVS, MONTH_ABBREVS, formatLocalDay, formatDayNumber } from "./dateLabels.ts";
 import { withYears, getLocale, repeatLabel, t, taskStateLabel } from "./i18n.ts";
 
@@ -128,12 +132,6 @@ interface TagPicker {
   setTags: (tags: string[]) => void;
   onChange: (callback: (() => void) | null) => void;
   focus: () => void;
-}
-
-interface DateTimeInput {
-  container: HTMLElement;
-  input: HTMLInputElement;
-  preview: HTMLElement;
 }
 
 interface AddPanelRefs {
@@ -688,7 +686,7 @@ function buildAddPanel(): void {
     whenInput.input.focus();
   };
   datesSummonRow.append(whenSummonBtn, earliestButton, schedSummonBtn, deadSummonBtn, schedRepeatSummonRow, deadRepeatSummonRow);
-  const reminderFields = makeReminderFields();
+  const reminderFields = makeReminderFields({ onChange: scheduleEditAutosave, onAdd: rememberPanel });
   datesSummonRow.append(reminderFields.button);
   datesSection.append(reminderFields.container, datesSummonRow);
 
@@ -1594,222 +1592,6 @@ function makeTextInput(label: string, id: string): { container: HTMLElement; inp
   return { container, input };
 }
 
-function withDatePicker(input: HTMLInputElement, label: string, fallback?: () => { date: string; time: string }) {
-  const wrap = document.createElement("div");
-  wrap.className = "datetime-input-wrap";
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "date-picker-button";
-  button.title = t("chooseDate");
-  button.setAttribute("aria-label", t("chooseDate") + " – " + label);
-  button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17"
-    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-    <rect x="3" y="5" width="18" height="16" rx="3"/>
-    <path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2M8 17h2"/>
-  </svg>`;
-
-  wrap.append(input, button);
-  function readDate() {
-    const base = fallback?.();
-    return parseDateTime(input.value, base?.date)?.date || base?.date || "";
-  }
-  function chooseDate(iso: string) {
-    const date = isoToDisplayDate(iso);
-    if (!date) return;
-    // Keep a valid trailing time even if the date being replaced is incomplete.
-    const last = input.value.trim().split(/\s+/).at(-1) ?? "";
-    const time = last ? parseDateTime(last)?.time : fallback?.().time;
-    input.value = time ? date + " " + time : date;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-
-  if (window.matchMedia("(pointer: coarse)").matches) {
-    // Let iOS receive the actual tap over the icon.
-    const picker = document.createElement("input");
-    picker.type = "date";
-    picker.className = "date-picker-direct";
-    picker.tabIndex = -1;
-    picker.setAttribute("aria-label", label);
-    picker.min = "0100-01-01";
-    picker.max = "9999-12-31";
-    picker.addEventListener("pointerdown", () => { picker.value = readDate(); });
-    picker.addEventListener("change", () => chooseDate(picker.value));
-    button.addEventListener("click", () => {
-      picker.value = readDate();
-      picker.focus();
-    });
-    wrap.append(picker);
-  } else {
-    attachCalendar(button, readDate, chooseDate);
-  }
-  return wrap;
-}
-
-function makeReminderFields() {
-  const container = document.createElement("div");
-  container.className = "reminder-fields";
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "field-summon-btn";
-  button.id = "add-reminder";
-  button.textContent = "+ " + t("reminder");
-  type Raw = { target: string; date: string; amount: string; unit: string };
-  const hint = document.createElement("small");
-  const rows = new Map<HTMLElement, () => Raw>();
-  let serial = 0;
-
-  function select(options: Record<string, string>, value: string) {
-    const field = document.createElement("select");
-    field.className = "add-input";
-    for (const [key, label] of Object.entries(options)) {
-      const option = document.createElement("option");
-      option.value = key;
-      option.textContent = label;
-      field.append(option);
-    }
-    field.value = value;
-    return field;
-  }
-
-  function add(raw: Raw) {
-    const row = document.createElement("div");
-    row.className = "reminder-row";
-    const target = select({ absolute: t("onDate"), event: t("beforeEvent"), earliest: t("beforeEarliest"),
-      scheduled: t("beforeScheduled"), deadline: t("beforeDeadline") }, raw.target);
-    target.setAttribute("aria-label", t("reminder"));
-    const date = makeDateTimeInput(t("reminder"), "reminder-date-" + serial++, { onChange: scheduleEditAutosave });
-    date.input.value = raw.date;
-    refreshDateTimeInput(date);
-    const amount = document.createElement("input");
-    amount.className = "add-input";
-    amount.type = "text";
-    amount.inputMode = "numeric";
-    amount.value = raw.amount;
-    amount.setAttribute("aria-label", t("leadTime"));
-    const unit = select({ m: t("leadMinutes"), h: t("leadHours"), d: t("leadDays") }, raw.unit);
-    unit.setAttribute("aria-label", t("leadTime"));
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "field-summon-btn";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", t("removeReminder"));
-    remove.onclick = () => {
-      rows.delete(row);
-      if (!rows.size) hint.remove();
-      row.remove();
-      scheduleEditAutosave();
-    };
-    function sync() {
-      const absolute = target.value === "absolute";
-      date.container.style.display = absolute ? "" : "none";
-      amount.style.display = unit.style.display = absolute ? "none" : "";
-    }
-    target.onchange = () => { sync(); scheduleEditAutosave(); };
-    amount.oninput = unit.onchange = scheduleEditAutosave;
-    rows.set(row, () => ({ target: target.value, date: date.input.value, amount: amount.value, unit: unit.value }));
-    row.append(target, amount, unit, remove, date.container);
-    if (rows.size === 1) {
-      hint.textContent = (pushConfigured() ? pushEnabled() : notificationsEnabled())
-        ? t("customReminders") : t("customReminders") + " · " + t("settings") + " → " + t("enableNotifications");
-      container.append(hint);
-    }
-    container.append(row);
-    sync();
-    return date.input;
-  }
-
-  button.onclick = () => {
-    add({ target: "absolute", date: "", amount: "1", unit: "d" }).focus();
-    rememberPanel();
-  };
-  return {
-    container, button,
-    snapshot: () => Array.from(rows.values(), read => read()),
-    reset(values: Raw[] = []) {
-      rows.clear();
-      container.replaceChildren();
-      values.forEach(add);
-    },
-    read(focus: boolean) {
-      const rules: Reminder[] = [];
-      for (const [row, read] of rows) {
-        const { target, date, amount, unit } = read();
-        const parsed = parseDateTime(date);
-        const value = target === "absolute" ? (parsed ? parsed.date + " " + parsed.time : "")
-          : target + " -" + amount + unit;
-        const rule = parseReminders(value);
-        if (!rule || rule.length !== 1) {
-          if (focus) row.querySelector<HTMLInputElement>(target === "absolute" ? ".datetime-text-input" : "input")?.focus();
-          return null;
-        }
-        rules.push(rule[0]);
-      }
-      return rules;
-    },
-  };
-}
-
-function makeDateTimeInput(
-  label: string,
-  id: string,
-  options: { onChange?: () => void } = {},
-): DateTimeInput {
-  const container = document.createElement("div");
-  container.className = "add-field";
-
-  const lbl = document.createElement("label");
-  lbl.className = "add-label";
-  lbl.htmlFor = id;
-  lbl.textContent = label;
-
-  const input = document.createElement("input");
-  input.type = "text";
-  input.id = id;
-  input.className = "add-input datetime-text-input";
-
-  const preview = document.createElement("div");
-  preview.className = "datetime-preview";
-
-  input.addEventListener("input", () => {
-    updateDateTimePreview(input, preview);
-    options.onChange?.();
-  });
-
-  container.append(lbl, withDatePicker(input, label), preview);
-  return { container, input, preview };
-}
-
-function formatPreviewDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const dt = new Date(year, month - 1, day);
-  if (!Number.isFinite(dt.getTime())) return "";
-  const dayName = DAY_ABBREVS[dt.getDay()];
-  const monthName = MONTH_ABBREVS[dt.getMonth()];
-  return `${dayName} ${formatDayNumber(day)} ${monthName} ${year}`;
-}
-
-function formatDateTimePreview(raw: string, fallbackDate?: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-
-  const parsed = parseDateTime(trimmed, fallbackDate);
-  if (!parsed?.date) return "";
-
-  const dateText = formatPreviewDate(parsed.date);
-  if (!dateText) return "";
-  return parsed.time ? `${dateText}, ${parsed.time}` : dateText;
-}
-
-function updateDateTimePreview(input: HTMLInputElement, preview: HTMLElement, fallbackDate?: string): void {
-  const text = formatDateTimePreview(input.value, fallbackDate);
-  preview.textContent = text;
-  preview.classList.toggle("is-visible", text !== "");
-}
-
-function refreshDateTimeInput(field: DateTimeInput): void {
-  updateDateTimePreview(field.input, field.preview);
-}
-
 function parseOccurrenceOverrideInput(raw: string, baseDate: string | null): string | null {
   const trimmed = raw.trim();
   const parsed = parseDateTime(trimmed, baseDate ?? undefined);
@@ -2544,9 +2326,7 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   refs.showYears.checked = !!entry.showYears;
   refs.setTitle(visibleTitle(entry));
   resetShorthand();
-  refs.reminderFields.reset(entry.reminders?.map(rule => rule.target === "absolute"
-    ? { target: rule.target, date: isoToDisplayDate(rule.date) + (rule.time ? " " + rule.time : ""), amount: "1", unit: "d" }
-    : { target: rule.target, date: "", amount: String(rule.amount), unit: rule.unit }));
+  refs.reminderFields.load(entry.reminders);
   const [earliestDay, earliestTime] = (entry.earliest ?? "").split(" ");
   refs.earliest.input.value = [isoToDisplayDate(earliestDay), earliestTime].filter(Boolean).join(" ");
   refs.waitingFor.value = entry.waitingFor ?? "";
@@ -2596,11 +2376,6 @@ function openEditPanel(sourceLine: number, sourceFile: string, {
   if (!addPanelEl.open) addPanelEl.showModal();
   addPanelEl.classList.add("is-open");
   highlightEditedTitle();
-}
-
-function isoToDisplayDate(iso: string): string {
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
 // ── Occurrence exceptions ───────────────────────────────────────────
