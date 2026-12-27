@@ -33,7 +33,7 @@ import {
   isDateOnly,
   toDate,
 } from "../org/timestamp.ts";
-import type { AgendaItem, AgendaItemOverride, AgendaDay, AgendaWeek, DeadlineItem, OverdueItem, UndatedTaskItem, RenderCategory } from "./model.ts";
+import type { AgendaItem, AgendaItemOverride, AgendaDay, AgendaWeek, DeadlineItem, EarliestItem, OverdueItem, UndatedTaskItem, RenderCategory } from "./model.ts";
 
 // ── Public API ───────────────────────────────────────────────────────
 
@@ -190,6 +190,20 @@ export function collectOverdueItems(entries: OrgEntry[], referenceDate: Date): O
     return a.dueDate.getTime() - b.dueDate.getTime();
   });
   return results;
+}
+
+/** Availability lasts on today's card even after the action leaves Later. */
+export function collectEarliestToday(entries: readonly OrgEntry[], today: Date, projects = buildProjectIndex(entries, today)) {
+  const day = formatYMD(today);
+  const actions: EarliestItem[] = [];
+  for (const entry of entries) {
+    if (entry.isProject || (entry.todo !== "NEXT" && entry.todo !== "TODO")) continue;
+    const earliest = projects.effectiveEarliest(entry);
+    if (earliest?.slice(0, 10) !== day) continue;
+    if (projects.membership(entry.sourceFile, entry.sourceLineNumber)?.blockedBy) continue;
+    actions.push({ entry, earliest });
+  }
+  return actions.sort((a, b) => a.earliest.localeCompare(b.earliest));
 }
 
 /**

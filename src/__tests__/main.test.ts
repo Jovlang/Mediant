@@ -71,6 +71,26 @@ describe("main.ts integration", () => {
     expect(document.querySelector(".time-grid-line")).toBeNull();
   });
 
+  it("shows effective availability only today, outside the timeline, even when empty days are hidden", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    localStorage.setItem("mediant-hide-empty-days", "true");
+    localStorage.setItem("mediant-org-source", [
+      "* Trip", ":PROPERTIES:", ":PROJECT: t", ":EARLIEST: 2026-04-20 16:00", ":END:",
+      "** TODO Pack", "** WAITING Tickets", "** DONE Book",
+      "** NEXT Tomorrow", ":PROPERTIES:", ":EARLIEST: 2026-04-21", ":END:",
+      "* TODO Shop", ":PROPERTIES:", ":EARLIEST: 2026-04-20", ":END:",
+    ].join("\n"));
+    await import("../main.ts");
+    await waitFor(() => !!document.querySelector(".input-load-btn"));
+    document.querySelector<HTMLElement>(".input-load-btn")!.click();
+    expect(document.querySelectorAll(".day-block")).toHaveLength(1);
+    const section = document.querySelector(".is-today .earliest-section")!;
+    expect(section.querySelector("h3")?.textContent).toBe("Tidligst");
+    expect(Array.from(section.querySelectorAll(".item-title-text"), el => el.textContent)).toEqual(["Shop", "Pack"]);
+    expect(section.textContent).toContain("16:00");
+    expect(document.querySelector(".timed-section, .allday-section, .day-empty")).toBeNull();
+  });
+
   it("moves a task from Later to Tasks at 21:00 without writing the source", async () => {
     vi.setSystemTime(new Date(2027, 0, 5, 20, 59));
     const source = "* NEXT Vanne plantene\n:PROPERTIES:\n:EARLIEST: 2027-01-05 21:00\n:END:";
@@ -80,7 +100,9 @@ describe("main.ts integration", () => {
     document.querySelector<HTMLElement>(".input-load-btn")!.click();
     expect(document.querySelector(".later-section")?.textContent).toContain("21:00");
     expect(document.querySelector(".tasks-section")).toBeNull();
+    expect(document.querySelector(".is-today .earliest-section")?.textContent).toContain("21:00");
     vi.advanceTimersByTime(60_000);
+    expect(document.querySelector(".is-today .earliest-section")?.textContent).toContain("Vanne plantene");
     expect(document.querySelector(".later-section")).toBeNull();
     expect(document.querySelector(".tasks-section")?.textContent).toContain("Vanne plantene");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);

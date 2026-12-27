@@ -26,7 +26,7 @@ import {
   resetTaskChecklist, toggleDoneInSource,
 } from "./org/sourceEdit.ts";
 import { currentTaskOccurrence, type OrgRepeater, nextTaskDate, closingEndpoint, formatYMD, occurrenceForSlot, stepDate } from "./org/timestamp.ts";
-import { INBOX, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
+import { INBOX, collectEarliestToday, collectInboxItems, generateAgenda, collectDeadlines, collectOverdueItems, collectUndatedTasks } from "./agenda/generate.ts";
 import { buildProjectIndex } from "./agenda/projects.ts";
 import { rememberAreaFolds, renderAreas } from "./ui/areas.ts";
 import { type Controls as ProjectControls, agendaProjectLink, attachPopover, createProjectsView, offerPossibilities } from "./ui/projects.ts";
@@ -4056,6 +4056,7 @@ function render(reveal?: OrgEntry): void {
   const keepSettings = pushConfigured() && container.querySelector(".agenda-settings-menu[open]");
   renderAgenda(container, week, deadlines, overdue, undated, today, {
     projects,
+    earliestToday: collectEarliestToday(entries, today, projects),
     projectLink: (entry, title) => agendaProjectLink(projects, entry, title, openProject),
     expandedChecklists,
     foldedSomedayTags,

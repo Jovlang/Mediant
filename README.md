@@ -529,6 +529,8 @@ SCHEDULED: <2027-01-15 Fri> DEADLINE: <2027-01-20 Wed>
 
 The latest date and time across the heading and all enclosing projects applies. Editing changes only the local date. Moving an action or changing a project date updates availability without copying dates into child headings. A repeating task keeps the same absolute Earliest value when completed.
 
+Today’s **Earliest** section shows actions that become available today, including dates inherited from projects. It lists date-only actions first, then actions in time order. They stay there for the rest of the day while open, even after leaving Later.
+
 Earliest alone creates no calendar item, overdue item or notification. Events, plans, deadlines and reminders remain visible or fire as usual before then. To request a reminder explicitly, choose **Before earliest date**. It counts back from the effective time, using 09:00 when the date has no time.
 
 **Existing files.** A future `SCHEDULED` date no longer postpones project review or automatic next actions. If you previously used it to make work unavailable, set **Earliest**. Existing Org files are unchanged.

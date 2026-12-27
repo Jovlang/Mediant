@@ -92,6 +92,11 @@ export interface OverdueItem {
   readonly instanceNote: string | null;
 }
 
+export interface EarliestItem {
+  readonly entry: OrgEntry;
+  readonly earliest: string;
+}
+
 /**
  * A task list row. Waiting and Later can also include dated tasks.
  */

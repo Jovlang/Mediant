@@ -13,7 +13,7 @@ import { visibleTitle } from "../org/title.ts";
  */
 
 import { isClosedAppearance } from "../agenda/model.ts";
-import type { AgendaDay, AgendaItem, DeadlineItem, OverdueItem, ProjectIndex, UndatedTaskItem } from "../agenda/model.ts";
+import type { AgendaDay, AgendaItem, DeadlineItem, EarliestItem, OverdueItem, ProjectIndex, UndatedTaskItem } from "../agenda/model.ts";
 import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
 import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
@@ -25,6 +25,7 @@ export type PriorityFilter = OrgEntry["priority"] | "any";
 
 export interface RenderAgendaOptions {
   readonly projects?: ProjectIndex;
+  readonly earliestToday?: readonly EarliestItem[];
   readonly projectLink?: (entry: OrgEntry, title: HTMLElement) => HTMLElement | undefined;
   readonly expandedChecklists?: Set<string>;
   readonly foldedSomedayTags?: Set<string>;
@@ -206,11 +207,12 @@ function renderSections(
   const calendarWeek = removeCalendarDeadlineDuplicates(week, visibleDeadlines);
   const visibleDays = calendarWeek.map(day => ({
     date: day.date,
+    earliest: isSameDate(day.date, today) ? options.earliestToday?.filter(include) : undefined,
     items: day.items.filter(item => (!hideCompleted || !isClosedAppearance(item))
       && (!hideSkipped || !item.skipped) && include(item)),
-  })).filter(day => day.items.length > 0 || (!words.length && !options.hideEmptyDays));
+  })).filter(day => day.items.length > 0 || day.earliest?.length || (!words.length && !options.hideEmptyDays));
   if (visibleDays.length > 0) {
-    for (const day of visibleDays) daysCard.appendChild(renderDay(day, today, options.showTimeGrid));
+    for (const day of visibleDays) daysCard.appendChild(renderDay(day, today, options.showTimeGrid, day.earliest));
     container.appendChild(daysCard);
   }
 
@@ -816,25 +818,29 @@ function renderUndatedTaskSection(
   function taskRow(item: UndatedTaskItem, groupTag?: string) {
     // Keep edits and checklist folds specific to the clicked copy of a multi-tag task.
     const appearance = groupTag !== undefined ? "someday:" + groupTag : "list";
-    const row = el("div", "undated-item agenda-row");
-    if (isClosedTask(item.entry.todo)) row.classList.add("item-done");
-    const state = renderStateBadge(item.entry, "TODO");
-    const title = renderTitle(item.entry, appearance);
-    const checklist = item.entry.checkboxItems.length > 0
-      ? renderCheckboxItems(item.entry, title, row)
-      : null;
-
-    if (effectiveState(item.entry) === "NEXT") {
-      state.title = item.entry.todo === "NEXT" ? taskStateLabel("NEXT") : t("automaticNext");
-      state.setAttribute("aria-description", state.title);
-    }
     const metadata: MetadataPart[] = item.entry.todo === "CANCELLED" ? [t("taskCancelledMeta")] : [];
     if (item.laterDate) metadata.push(earliestLabel(item.laterDate, projectPlans(item.entry, "scheduled")).label);
     const name = waitingName(item.entry);
     if (!grouping && name) metadata.push(waitingButton(name));
-    row.append(state, renderTitleWithTags(row, title, item.entry, null, checklist, metadata, groupTag));
-    return row;
+    return renderTaskRow(item.entry, appearance, metadata, groupTag);
   }
+}
+
+function renderTaskRow(entry: OrgEntry, appearance: string, metadata: MetadataPart[], groupTag?: string) {
+  const row = el("div", "undated-item agenda-row");
+  if (isClosedTask(entry.todo)) row.classList.add("item-done");
+  const state = renderStateBadge(entry, "TODO");
+  const title = renderTitle(entry, appearance);
+  const checklist = entry.checkboxItems.length > 0
+    ? renderCheckboxItems(entry, title, row)
+    : null;
+
+  if (effectiveState(entry) === "NEXT") {
+    state.title = entry.todo === "NEXT" ? taskStateLabel("NEXT") : t("automaticNext");
+    state.setAttribute("aria-description", state.title);
+  }
+  row.append(state, renderTitleWithTags(row, title, entry, null, checklist, metadata, groupTag));
+  return row;
 }
 
 // ── Day card ─────────────────────────────────────────────────────────
@@ -853,7 +859,7 @@ function renderTimeGridLine(time: string, now: string | null): HTMLElement {
   return line;
 }
 
-function renderDay(day: AgendaDay, today: Date, showTimeGrid = false): HTMLElement {
+function renderDay(day: AgendaDay, today: Date, showTimeGrid = false, earliest: readonly EarliestItem[] = []): HTMLElement {
   const card = el("article", "day-block");
 
   const isToday = isSameDate(day.date, today);
@@ -915,8 +921,17 @@ function renderDay(day: AgendaDay, today: Date, showTimeGrid = false): HTMLEleme
     card.appendChild(section);
   }
 
-  // Empty day
-  if (allDay.length === 0 && rest.length === 0) {
+  if (earliest.length) {
+    const section = el("section", "earliest-section");
+    const heading = el("h3", "task-group");
+    heading.textContent = t("earliest");
+    section.append(heading);
+    for (const action of earliest) {
+      const time = action.earliest.split(" ")[1];
+      section.append(renderTaskRow(action.entry, "earliest", time ? [time] : []));
+    }
+    card.append(section);
+  } else if (!day.items.length) {
     const empty = el("div", "day-empty");
     empty.textContent = "—";
     card.appendChild(empty);
