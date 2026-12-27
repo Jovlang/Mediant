@@ -754,6 +754,7 @@ The test suites cover document parsing, source preservation, agenda semantics, r
 - [Browser documentation](docs/BROWSER.md)
 - [Server API](docs/API.md)
 - [Emacs capture templates](docs/EMACS-CAPTURE.md)
+- [Implementation plan for a complete Mediant in Emacs](docs/EMACS-PLAN.md)
 - [AGENTS.md](AGENTS.md) — development conventions
 - [SOMEDAY.md](SOMEDAY.md) — possible future work
 
