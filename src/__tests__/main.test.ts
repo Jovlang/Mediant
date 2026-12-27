@@ -338,6 +338,7 @@ describe("main.ts integration", () => {
     const click = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
     const texts = (selector: string) => [...document.querySelectorAll(selector)].map(el => el.textContent);
     click(".input-load-btn");
+    expect(texts(".waiting-section .day-header")).toEqual(["Venter · 6"]);
     expect(texts(".waiting-section .item-title")).toEqual(["First", "Unknown", "Second", "Other", "Due", "Today"]);
     const expectCapture = (name: string) => {
       expect(document.querySelector<HTMLDialogElement>(".add-panel")?.open).toBe(true);
@@ -369,6 +370,7 @@ describe("main.ts integration", () => {
     title.dispatchEvent(new Event("input", { bubbles: true }));
     title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await flush();
+    expect(texts(".waiting-section .day-header")).toEqual(["Venter · 7"]);
     expect(localStorage.getItem("mediant-inbox.org")).toContain("* WAITING New response\n:PROPERTIES:\n:WAITING_FOR: Anna Smith\n:END:");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
     const input = document.querySelector<HTMLInputElement>("#add-title")!;
@@ -1938,7 +1940,7 @@ DEADLINE: <2026-04-21 Tue>
     filter.dispatchEvent(new Event("change", { bubbles: true }));
     expect(visibleTitles()).toEqual(["Permit", "Permit"]);
     expect(document.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Permit");
-    expect(document.querySelector(".waiting-section .day-header")?.textContent).toBe("Waiting for");
+    expect(document.querySelector(".waiting-section .day-header")?.textContent).toBe("Waiting for · 1");
 
     document.querySelector<HTMLElement>(".deadline-item .item-title")!.click();
     const editor = document.querySelector<HTMLSelectElement>("#add-task-state")!;

@@ -450,7 +450,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     renderAgenda(container, makeWeek([]), [], [], undated, new Date(2026, 3, 20, 8, 30));
 
     const headings = [...container.querySelectorAll(".undated-section .date-label")];
-    expect(headings.map(heading => heading.textContent)).toEqual(["Når jeg har tid", "Venter", "Muligheter"]);
+    expect(headings.map(heading => heading.textContent)).toEqual(["Når jeg har tid", "Venter · 1", "Muligheter"]);
     expect(container.querySelector(".waiting-section .item-title-text")?.textContent).toBe("Svar fra kommunen");
     expect(container.querySelector(".someday-section .item-title-text")?.textContent).toBe("Les Shakespeare");
   });
@@ -499,7 +499,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(heading("waiting").getAttribute("aria-expanded")).toBe("true");
     expect(heading("someday").getAttribute("aria-expanded")).toBe("false");
     expect(heading("tasks").textContent).toBe("Når jeg har tid");
-    expect(heading("waiting").textContent).toBe("Venter");
+    expect(heading("waiting").textContent).toBe("Venter · 1");
     expect(heading("someday").textContent).toBe("Muligheter");
   });
 

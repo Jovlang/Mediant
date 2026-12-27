@@ -771,7 +771,7 @@ function renderUndatedTaskSection(
     tasks: "undatedTasks", later: "later", waiting: "taskStateWaiting", someday: "someday",
     done: "taskStateDone", cancelled: "taskStateCancelled",
   } as const;
-  label.textContent = t(labels[kind]) + (kind === "later" ? " · " + items.length : "");
+  label.textContent = t(labels[kind]) + (kind === "later" || kind === "waiting" ? " · " + items.length : "");
   header.appendChild(label);
   section.appendChild(header);
 
