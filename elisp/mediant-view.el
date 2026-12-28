@@ -87,6 +87,10 @@
                    (mediant--entry-start target)))
            mediant--index))
 
+(defun mediant--nearest-project (target)
+  "Return the title of the nearest project enclosing TARGET, if any."
+  (car (mediant--context-projects (mediant--context-for target))))
+
 (defun mediant--matches (item)
   "Match all active filters against ITEM without modifying the source."
   (let* ((target (if (consp item) (cdr item) item))
@@ -425,7 +429,6 @@
         (let* ((day (mediant--stamp-first stamp))
                (days (- day today))
                (release (and availability (gethash stamp availability)))
-               (project (car (mediant--context-projects (mediant--context-for stamp))))
                (face (mediant--deadline-face days release))
                (title (mediant--occurrence-title stamp))
                (countdown (propertize (format column (mediant--countdown days))
@@ -434,7 +437,7 @@
            stamp (concat (if (eq face 'mediant-secondary)
                              (propertize title 'face face)
                            title)
-                         (mediant--detail project)
+                         (mediant--detail (mediant--nearest-project stamp))
                          (when release
                            (mediant--detail
                             (concat (mediant--release-label (car release))
@@ -489,6 +492,8 @@
            entry (concat (mediant--entry-title entry)
                          (when (and (eq key 'later) (equal state "NEXT"))
                            (mediant--detail (downcase (mediant--status-label state))))
+                         (when (eq key 'later)
+                           (mediant--detail (mediant--nearest-project entry)))
                          (mediant--detail detail))
            key))))))
 

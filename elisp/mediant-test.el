@@ -532,6 +532,18 @@
     (mediant-search "Post")
     (should (looking-at "  9d  ○ Post"))))
 
+(ert-deftest mediant-later-shows-nearest-project ()
+  (mediant-test--with-view
+      (concat "* Reise\n:PROPERTIES:\n:PROJECT: t\n:EARLIEST: 2027-01-02\n:END:\n"
+              "** Hyttetur\n:PROPERTIES:\n:PROJECT: t\n:END:\n"
+              "*** NEXT Pakke\n** TODO Bestille billetter\n")
+    (goto-char (point-min))
+    (search-forward "Senere · 2")
+    (forward-line 1)
+    (should (looking-at "  ○ Pakke · neste · Hyttetur · tidligst 2. jan.$"))
+    (forward-line 1)
+    (should (looking-at "  ○ Bestille billetter · Reise · tidligst 2. jan.$"))))
+
 (ert-deftest mediant-norwegian-week-across-new-year ()
   (mediant-test--with-view
       (concat "* TODO Pakke\nDEADLINE: <2027-01-06>\n"
