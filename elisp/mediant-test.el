@@ -456,5 +456,67 @@
     (mediant--redraw)
     (should (string-match-p "Someday/Maybe · 2" (buffer-string)))))
 
+(ert-deftest mediant-read-description-and-checklist-boundaries ()
+  (with-temp-buffer
+    (insert "* First\n<2026-12-28>\nPickup <2026-12-29>\n\n- Receipt\n  - [ ] Order\n"
+            "    Nested continuation\n- [X] Paid\n** Child\n- [-] Partial\n"
+            "* Other\n- State \"DONE\" from \"TODO\"\n  log continuation\n- Plain\n"
+            "* Literal\nIgnore me\n#+begin_src description\n  ,,hello\n  ,#+end_src\n#+end_src")
+    (org-mode)
+    (let* ((entries (mediant--source-entries))
+           (boxes (mediant--entry-boxes (car entries))))
+      (should (equal (mapcar #'mediant--entry-body entries)
+                     '("Pickup <2026-12-29>\n\n- Receipt" nil "- Plain" ",hello\n#+end_src")))
+      (should (equal (mapcar #'mediant--box-title boxes) '("Order" "Paid")))
+      (should (equal (mapcar #'mediant--box-depth boxes) '(1 0)))
+      (should (eq (mediant--box-state (car (mediant--entry-boxes (cadr entries)))) 'trans)))))
+
+(ert-deftest mediant-detail-folds-and-checkbox-source ()
+  (mediant-test--with-view
+      "* WAITING Reply\nSCHEDULED: <2026-12-28>\nAbout the parcel\n- [X] Paid\n- [ ] Check\n"
+    (call-interactively (key-binding (kbd "b")))
+    (call-interactively (key-binding (kbd "c")))
+    (should (= 1 (how-many "About the parcel" (point-min) (point-max))))
+    (should (= 1 (how-many "Paid" (point-min) (point-max))))
+    (mediant-toggle-completed)
+    (should-not (string-match-p "Paid" (buffer-string)))
+    (should (looking-at ".*1/2"))
+    (search-forward "[ ] Check")
+    (mediant-visit)
+    (should (looking-at-p (regexp-quote "[ ] Check")))
+    (should (= (line-number-at-pos) 5))))
+
+(ert-deftest mediant-today-availability-and-deadline-conflicts ()
+  (mediant-test--with-view
+      (concat "* Holiday\n:PROPERTIES:\n:PROJECT: t\n:EARLIEST: 2026-12-28 07:00\n:END:\n"
+              "** TODO Pack\nDEADLINE: <2027-01-01>\n"
+              "** NEXT Early\nDEADLINE: <2026-12-28 06:59>\n"
+              "** TODO Today\nDEADLINE: <2026-12-28>\n"
+              "* TODO Date only\n:PROPERTIES:\n:EARLIEST: 2026-12-28\n:END:\n")
+    (setq mediant--hide-empty t)
+    (let ((entries (mediant--read-sources mediant--source))
+          (today (mediant--today))
+          (inhibit-read-only t))
+      (dolist (clock '("06:59" "07:00"))
+        (erase-buffer)
+        (mediant--insert-agenda
+         (mediant--project-agenda entries today (concat "2026-12-28 " clock)) today)
+        (goto-char (point-min))
+        (let ((before (equal clock "06:59")))
+          (search-forward "Today")
+          (should (eq (get-text-property (1- (point)) 'face)
+                      (if before 'mediant-deadline-deferred 'mediant-deadline-critical)))
+          (forward-line 1)
+          (should (eq (get-text-property (+ 2 (point)) 'face) 'mediant-deadline-critical))
+          (should (eq before (and (looking-at-p ".*(after deadline)") t)))
+          (search-forward "4d")
+          (should (eq (get-text-property (1- (point)) 'face)
+                      (if before 'mediant-deadline-deferred 'mediant-deadline-warning)))
+          (should (eq before (and (looking-at-p ".*Pack · Holiday · Earliest") t)))
+          (search-forward "  Earliest\n")
+          (should (looking-at-p ".*Date only"))
+          (should (search-forward "07:00" nil t))
+          (should (eq before (and (search-forward "Later · 3" nil t) t))))))))
+
 (provide 'mediant-test)
 ;;; mediant-test.el ends here

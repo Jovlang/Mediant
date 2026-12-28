@@ -56,7 +56,97 @@ the named files, without adding inbox.org."
 (cl-defstruct (mediant--stamp (:include mediant--location))
   heading kind raw first last time end-time repeating step signature rule until exceptions years
   base skipped note)
-(cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps priority tags file-tags)
+(cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps priority tags file-tags body boxes)
+
+(cl-defstruct (mediant--box (:include mediant--location)) state depth)
+
+(defun mediant--section-boxes (section)
+  "Return checkbox targets in direct lists under SECTION, including nested items."
+  (org-element-map section 'item
+    (lambda (item)
+      (let* ((parents (org-element-lineage item))
+             (state (org-element-property :checkbox item)))
+        (when (and state
+                   (cl-every (lambda (p) (memq (org-element-type p) '(item plain-list section headline org-data)))
+                             parents))
+          (save-excursion
+            (goto-char (org-element-property :begin item))
+            (when (re-search-forward (rx "[" (any " Xx-") "]") (line-end-position) t)
+              (make-mediant--box
+               :buffer (current-buffer) :tick (buffer-chars-modified-tick)
+               :start (match-beginning 0) :end (match-end 0) :state state
+               :depth (cl-count 'item parents :key #'org-element-type)
+               :title (string-trim (buffer-substring-no-properties (point) (line-end-position)))))))))))
+
+(defun mediant--literal-description (block)
+  "Read original lines of BLOCK, removing Mediant indentation and escapes once."
+  (save-excursion
+    (goto-char (org-element-property :post-affiliated block))
+    (forward-line 1)
+    (let ((start (point)))
+      (goto-char (org-element-property :end block))
+      (forward-line (- (if (bolp) -1 0) (org-element-property :post-blank block)))
+      (let ((raw (buffer-substring-no-properties start (point))))
+        (string-remove-suffix "\n" (replace-regexp-in-string "^," ""
+                                   (replace-regexp-in-string "^  " "" raw)))))))
+
+(defun mediant--section-description (section)
+  "Read the first run of direct prose and ordinary list items in SECTION.
+A description block takes priority.  Never include a checkbox subtree."
+  (let* ((children (org-element-contents section))
+         (block (cl-find-if (lambda (node)
+                              (and (eq (org-element-type node) 'src-block)
+                                   (equal (downcase (or (org-element-property :language node) ""))
+                                          "description")))
+                            children)))
+    (if block (mediant--literal-description block)
+      (let (first last prose fallback)
+        (cl-labels
+            ((finish ()
+               (when first
+                 (let ((text (buffer-substring-no-properties first last)))
+                   (when prose (throw 'description text))
+                   (unless fallback (setq fallback text))))
+               (setq first nil last nil))
+             (lines (from to direct)
+               (goto-char from)
+               (while (< (point) to)
+                 (cond
+                  ((looking-at-p "^[ \t]*$"))
+                  ((looking-at-p (rx bol (* blank)
+                                     (+ "<" (= 4 digit) "-" (+ (not (any ">\n"))) ">"
+                                        (optional "--<" (+ (not (any ">\n"))) ">") (* blank)) eol))
+                   (finish))
+                  (t
+                   (unless first (setq first (point)))
+                   (when direct (setq prose t))
+                   (setq last (line-end-position))))
+                 (forward-line 1)))
+             (items (list-node)
+               (dolist (item (org-element-contents list-node))
+                 (goto-char (org-element-property :begin item))
+                 (if (or (org-element-property :checkbox item)
+                         (looking-at-p "^[ \t]*- State[ \t]+\""))
+                     (finish)
+                   (let ((begin (point)))
+                     (dolist (child (org-element-contents item))
+                       (pcase (org-element-type child)
+                         ('paragraph
+                          (lines (or begin (org-element-property :begin child))
+                                 (org-element-property :end child) nil))
+                         ('plain-list (items child))
+                         (_ (finish)))
+                       (setq begin nil)))))))
+          (save-excursion
+            (catch 'description
+              (dolist (node children)
+                (pcase (org-element-type node)
+                  ('paragraph (lines (org-element-property :post-affiliated node)
+                                     (org-element-property :end node) t))
+                  ('plain-list (items node))
+                  (_ (finish))))
+              (finish)
+              fallback)))))))
 
 (defun mediant--stamp-day (stamp closing)
   "Read a valid local calendar day from STAMP, using the end if CLOSING."
@@ -180,6 +270,10 @@ the named files, without adding inbox.org."
                  (push current entries)))
               ('section
                (when current
+                 (setf (mediant--entry-body current)
+                       (let ((body (mediant--section-description node)))
+                         (when (and body (string-match-p "[^[:space:]]" body)) body))
+                       (mediant--entry-boxes current) (mediant--section-boxes node))
                  (puthash current (mediant-org-agenda--drawer-pairs node) properties)))
               (_
                (when (and current (not (org-element-lineage node '(drawer property-drawer))))

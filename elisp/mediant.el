@@ -172,6 +172,8 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("i" . mediant-toggle-grid)
                    ("#" . mediant-toggle-tags)
                    ("TAB" . mediant-toggle-section)
+                   ("b" . mediant-toggle-description)
+                   ("c" . mediant-toggle-checklist)
                    ("/" . mediant-search)
                    ("f" . mediant-filter)
                    ("x" . mediant-clear-filters)
@@ -186,6 +188,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
   "Browse dates and task lists from Org sources.
 Search matches all words in titles, project names and tags.  Use f to
 combine status, priority and tag filters, and x to clear all filters.
+Use b for descriptions, c for checklists and RET to visit a checkbox.
 TAB folds a day or section.  Search temporarily expands matching folds.
 Use m for 7 or 30 days, h for empty days, d for closed and skipped rows,
 u for deadline placement, i for time guides and # for tag visibility.

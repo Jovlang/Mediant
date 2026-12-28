@@ -48,7 +48,7 @@
                            collect stamp)
                   #'< :key (lambda (stamp) (mediant--day-order stamp day)))))))
 
-(cl-defstruct mediant--context state priority tags projects)
+(cl-defstruct mediant--context state priority tags projects body boxes)
 
 (defun mediant--contexts (entries)
   "Index ENTRIES by source heading before any display filters are applied."
@@ -63,6 +63,7 @@
                (make-mediant--context
                 :state (mediant--entry-state entry)
                 :priority (mediant--entry-priority entry)
+                :body (mediant--entry-body entry) :boxes (mediant--entry-boxes entry)
                 :tags (delete-dups (append (mediant--entry-tags entry)
                                            (cl-loop for p in parents append (mediant--entry-tags p))
                                            (mediant--entry-file-tags entry) nil))
@@ -71,7 +72,8 @@
                index)
       (push entry parents))))
 
-(cl-defstruct mediant--overview overdue deadlines calendar tasks later waiting someday done cancelled)
+(cl-defstruct mediant--overview overdue deadlines calendar tasks later waiting someday done cancelled
+              earliest availability)
 
 (defun mediant--valid-earliest (value)
   "Return VALUE if it is a local ISO date with an optional valid clock."
@@ -117,7 +119,9 @@
 (defun mediant--project-agenda (entries today now &optional deadlines-on-days)
   "Project ENTRIES relative to absolute TODAY and local ISO minute NOW.
 DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
-  (let (projects calendar overdue deadlines next todo later waiting someday done cancelled)
+  (let ((availability (make-hash-table :test 'eq))
+        (date (mediant-org-agenda--abs-to-iso today))
+        projects calendar overdue deadlines next todo later waiting someday done cancelled releases)
     (dolist (entry entries)
       (while (and projects
                   (let ((parent (caar projects)))
@@ -145,6 +149,9 @@ DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
                                 if (mediant--stamp-skipped slot)
                                 do (unless (member state '("DONE" "CANCELLED")) (push slot calendar))
                                 else collect slot)))
+        (when (and earliest (not blocked) (not (mediant--entry-project entry))
+                   (member state '("NEXT" "TODO")) (string-prefix-p date earliest))
+          (push (cons earliest entry) releases))
         (pcase (mediant--task-section entry today deferred blocked)
           ('next (push entry next))
           ('todo (push entry todo))
@@ -161,6 +168,11 @@ DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
                ((eq kind 'event) (push stamp calendar))
                ((member state '("DONE" "CANCELLED")))
                ((and (not deadlines-on-days) (eq kind 'deadline) (<= today day (+ today 30)))
+                (when (and deferred (member state '("NEXT" "TODO")))
+                  ;; Untimed deadlines allow the entire local day.
+                  (let ((due (concat (mediant-org-agenda--abs-to-iso day) " "
+                                     (or (mediant--clock-label (mediant--stamp-time stamp)) "23:59"))))
+                    (puthash stamp (cons deferred (string< due deferred)) availability)))
                 (push stamp deadlines))
                (t
                 (when (and (< day today) (member state '("NEXT" "TODO" "WAITING")))
@@ -170,6 +182,8 @@ DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
      :overdue (cl-stable-sort (nreverse overdue) #'mediant--due-before-p)
      :deadlines (cl-stable-sort (nreverse deadlines) #'mediant--due-before-p)
      :calendar (nreverse calendar)
+     :earliest (cl-stable-sort (nreverse releases) #'string< :key #'car)
+     :availability availability
      :tasks (nconc (nreverse next) (nreverse todo))
      :later (cl-stable-sort (nreverse later) #'string< :key #'car)
      :waiting (nreverse waiting) :someday (nreverse someday)

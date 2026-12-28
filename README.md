@@ -133,11 +133,12 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x m
 | `n`, `p`, `t` | Next period, previous period, today |
 | `m` | Switch between 7 and 30 days without changing the start date |
 | `TAB` | Fold or unfold the day or section at point |
+| `b`, `c` | Expand or collapse a description or checklist for this appearance |
 | `/`, `f`, `x` | Search, filter by status, priority or tags, clear all filters |
 | `h`, `d` | Toggle empty days, toggle closed and skipped items |
 | `u`, `i`, `#` | Toggle deadline placement, time guides and tag visibility |
 | `v`, `?` | Switch to or from stored dates in source order, show help |
-| `RET` | Visit the exact timestamp or the heading behind a task list row |
+| `RET` | Visit the exact timestamp, task heading or checkbox marker |
 | `g`, `q` | Refresh sources and directory membership, quit |
 
 Search matches every word across the title, enclosing project names and effective tags. Press `/` and submit an empty query to restore folded sections while keeping the other filters. After `f`, choose `s`, `p` or `t`. Separate tags with commas to require all of them, or enter `-` for untagged items. Filters, folds and display settings stay local to the current agenda and survive refreshes and period navigation. The stored-date browser shows the full source list.
@@ -145,6 +146,10 @@ Search matches every word across the title, enclosing project names and effectiv
 The agenda reads entire buffers, including unsaved edits marked with `*` after the buffer name. Widen a narrowed source before visiting dates outside the restriction. Refresh after editing to update source positions.
 
 The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today through 30 days ahead, even when browsing another week. A deadline in the overview leaves its calendar slot free. Other dates on the same heading stay visible.
+
+Today’s **Earliest** group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
+
+Rows with details show a `b` for the description and a `c` with checklist progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. The agenda is read-only. To change a checkbox, press `RET` on its row and edit it in Org.
 
 Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
 

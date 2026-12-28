@@ -158,22 +158,81 @@
   (setq mediant--grid (not mediant--grid))
   (mediant--redraw))
 
-(defun mediant--insert-line (target text)
-  "Insert TEXT with a verified navigation TARGET and source name."
+(defvar-local mediant--expanded nil)
+
+(defun mediant--toggle-detail (kind)
+  "Toggle KIND for the current appearance only."
+  (let* ((pos (line-beginning-position))
+         (key (get-text-property pos 'mediant-appearance))
+         (detail (cons kind key)))
+    (unless (and key (get-text-property pos kind))
+      (user-error "No %s on this row" kind))
+    (if (member detail mediant--expanded)
+        (setq mediant--expanded (delete detail mediant--expanded))
+      (push detail mediant--expanded))
+    (mediant--redraw)
+    (goto-char (point-min))
+    (while (and (not (eobp)) (not (equal key (get-text-property (point) 'mediant-appearance))))
+      (forward-line 1))))
+
+(defun mediant-toggle-description ()
+  "Show or hide the current description."
+  (interactive)
+  (mediant--toggle-detail 'description))
+
+(defun mediant-toggle-checklist ()
+  "Show or hide the current checklist."
+  (interactive)
+  (mediant--toggle-detail 'checklist))
+
+(defun mediant--insert-box (box)
+  "Display BOX with its original source target."
+  (let ((state (mediant--box-state box)))
+    (unless (and mediant--hide-closed (eq state 'on))
+      (insert (propertize
+               (concat (make-string (+ 6 (* 2 (mediant--box-depth box))) ?\s)
+                       (pcase state ('on "[X] ") ('trans "[-] ") (_ "[ ] "))
+                       (mediant--box-title box) "\n")
+               'mediant-target box 'face (if (eq state 'on) 'shadow 'default))))))
+
+(defun mediant--insert-line (target text appearance)
+  "Insert TEXT with navigation TARGET and local detail folds for APPEARANCE."
   (let* ((source (mediant--location-buffer target))
          (context (mediant--context-for target))
          (priority (mediant--context-priority context))
-         (tags (unless mediant--hide-tags (mediant--context-tags context))))
+         (tags (unless mediant--hide-tags (mediant--context-tags context)))
+         (body (and appearance (mediant--context-body context)))
+         (boxes (and appearance (mediant--context-boxes context)))
+         (checked (cl-count 'on boxes :key #'mediant--box-state))
+         (visible (and boxes (or (not mediant--hide-closed) (< checked (length boxes)))))
+         (key (and (or body visible)
+                   (list appearance source (mediant--location-start target) (mediant--location-title target)
+                         (and (mediant--stamp-p target) (mediant--stamp-base target)))))
+         (show-body (and body (member (cons 'description key) mediant--expanded)))
+         (show-boxes (and visible (member (cons 'checklist key) mediant--expanded))))
     (insert (propertize
              (concat "  " text
                      (when priority (concat "  [#" priority "]"))
                      (when tags (propertize (concat "  #" (string-join tags " #")) 'face 'shadow))
+                     (when body (if show-body "  ▾ b" "  ▸ b"))
+                     (when boxes
+                       (format "  %s%d/%d" (cond (show-boxes "▾ c ") (visible "▸ c ") (t ""))
+                               checked (length boxes)))
                      "  "
                      (propertize (concat (buffer-name source)
                                          (if (buffer-modified-p source) "*" ""))
                                  'face 'shadow)
                      "\n")
-             'mediant-target target))))
+             'mediant-target target))
+    (let ((start (line-beginning-position 0)))
+      (when show-body
+        (insert (propertize (concat "      " (string-join (split-string body "\n") "\n      ") "\n")
+                            'face 'shadow 'mediant-target target)))
+      (when show-boxes (mapc #'mediant--insert-box boxes))
+      (when key
+        (add-text-properties start (point)
+                             (list 'mediant-appearance key 'description (and body t)
+                                   'checklist visible))))))
 
 (defun mediant--occurrence-title (stamp)
   "Describe the displayed STAMP without changing its stored title."
@@ -196,23 +255,53 @@
     (mediant--insert-line
      stamp (format "%-11s %-10s %s"
                    (if day (or (mediant--row-time stamp day) "") (mediant--stamp-raw stamp))
-                   (mediant--stamp-kind stamp) (mediant--occurrence-title stamp)))
+                   (mediant--stamp-kind stamp) (mediant--occurrence-title stamp)) day)
     (when (mediant--stamp-skipped stamp)
       (add-face-text-property start (point) 'shadow))))
 
-(defun mediant--insert-plans (key label stamps today)
-  "Display STAMPS with LABEL and a countdown relative to TODAY."
+(defface mediant-deadline-deferred '((t :inherit shadow))
+  "Countdown for a deferred action." :group 'mediant)
+(defface mediant-deadline-critical '((t :inherit error))
+  "Deadline within three days." :group 'mediant)
+(defface mediant-deadline-warning
+  '((((class color) (background dark)) :foreground "orange")
+    (((class color)) :foreground "DarkOrange3") (t :inherit warning))
+  "Deadline within a week." :group 'mediant)
+(defface mediant-deadline-caution
+  '((((class color) (background dark)) :foreground "gold")
+    (((class color)) :foreground "DarkGoldenrod3") (t :inherit bold))
+  "Deadline within two weeks." :group 'mediant)
+(defface mediant-deadline-calm '((t :inherit font-lock-constant-face))
+  "More distant deadline." :group 'mediant)
+
+(defun mediant--deadline-face (days availability)
+  "Choose urgency for DAYS remaining, accounting for AVAILABILITY conflicts."
+  (cond ((and availability (not (cdr availability))) 'mediant-deadline-deferred)
+        ((<= days 3) 'mediant-deadline-critical)
+        ((<= days 7) 'mediant-deadline-warning)
+        ((<= days 14) 'mediant-deadline-caution)
+        (t 'mediant-deadline-calm)))
+
+(defun mediant--insert-plans (key label stamps today &optional availability)
+  "Display STAMPS under KEY and LABEL relative to TODAY, with AVAILABILITY."
   (setq stamps (cl-remove-if-not #'mediant--matches stamps))
   (when (and stamps (mediant--heading key label))
     (dolist (stamp stamps)
       (let* ((day (mediant--stamp-first stamp))
-             (days (- day today)))
+             (days (- day today))
+             (release (and availability (gethash stamp availability)))
+             (project (car (mediant--context-projects (mediant--context-for stamp))))
+             (countdown (propertize (if (zerop days) "Today" (format "%dd" days))
+                                    'face (mediant--deadline-face days release))))
         (mediant--insert-line
-         stamp (format "%-6s %-10s %-11s %s"
-                       (if (zerop days) "Today" (format "%dd" days))
-                       (mediant--stamp-kind stamp)
-                       (or (mediant--row-time stamp day) "")
-                       (mediant--occurrence-title stamp)))))))
+         stamp (concat (format "%-6s %-10s %-11s %s"
+                               countdown (mediant--stamp-kind stamp)
+                               (or (mediant--row-time stamp day) "")
+                               (mediant--occurrence-title stamp))
+                       (when project (concat " · " project))
+                       (when release (concat " · Earliest " (car release)
+                                             (when (cdr release) " (after deadline)"))))
+         key)))))
 
 (defun mediant--insert-tasks (key label items)
   "Display task ITEMS under LABEL, including availability for deferred rows."
@@ -225,11 +314,11 @@
                            ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
         (mediant--insert-line
          entry (concat (format "%-10s %s" state (mediant--entry-title entry))
-                       (if detail (concat " · " detail) "")))))))
+                       (if detail (concat " · " detail) "")) key)))))
 
-(defun mediant--insert-day (day stamps today)
+(defun mediant--insert-day (day stamps today earliest)
   "Render filtered STAMPS for DAY and optional time guides relative to TODAY."
-  (when (and (or stamps (not (or mediant--hide-empty mediant--query)))
+  (when (and (or stamps earliest (not (or mediant--hide-empty mediant--query)))
              (mediant--heading day (mediant--day-label day)))
     (let* ((times (and mediant--grid
                        (cl-loop for stamp in stamps
@@ -248,7 +337,15 @@
         (dolist (stamp stamps)
           (while (and guides (<= (car guides) (mediant--day-order stamp day))) (guide))
           (mediant--insert-row stamp day))
-        (while guides (guide))))))
+        (while guides (guide))))
+    (when earliest
+      (insert (propertize "  Earliest\n" 'face 'bold))
+      (dolist (row earliest)
+        (let ((entry (cdr row)))
+          (mediant--insert-line
+           entry (format "%-11s %-10s %s" (or (cadr (split-string (car row))) "")
+                         (mediant--entry-state entry) (mediant--entry-title entry))
+           'earliest))))))
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."
@@ -262,10 +359,13 @@
                          (mapcar (lambda (tag) (concat "#" tag)) mediant--tags))))
     (when filters (insert "Filters: " (string-join filters " · ") "    x clear\n")))
   (mediant--insert-plans 'overdue "Overdue" (mediant--overview-overdue agenda) today)
-  (mediant--insert-plans 'deadlines "Deadlines" (mediant--overview-deadlines agenda) today)
+  (mediant--insert-plans 'deadlines "Deadlines" (mediant--overview-deadlines agenda) today
+                         (mediant--overview-availability agenda))
   (dolist (group (mediant--week (mediant--overview-calendar agenda)
                                 (+ today mediant--offset) mediant--days))
-    (mediant--insert-day (car group) (cl-remove-if-not #'mediant--matches (cdr group)) today))
+    (mediant--insert-day (car group) (cl-remove-if-not #'mediant--matches (cdr group)) today
+                         (when (= (car group) today)
+                           (cl-remove-if-not #'mediant--matches (mediant--overview-earliest agenda)))))
   (mediant--insert-tasks 'tasks "Tasks" (mediant--overview-tasks agenda))
   (mediant--insert-tasks 'later "Later" (mediant--overview-later agenda))
   (mediant--insert-tasks 'waiting "Waiting for" (mediant--overview-waiting agenda))
