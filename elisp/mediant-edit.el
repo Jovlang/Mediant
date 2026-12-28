@@ -61,14 +61,18 @@
 (defun mediant--log-state (entry state)
   "Record STATE for ENTRY without changing its task keyword."
   (goto-char (mediant--entry-start entry))
-  ;; Keep the planning line and property drawer adjacent to the heading.
-  (forward-line 1)
-  (when (org-at-planning-p) (forward-line 1))
-  (let ((case-fold-search t))
-    (when (looking-at-p "[ \t]*:PROPERTIES:[ \t]*$")
-      (unless (re-search-forward "^[ \t]*:END:[ \t]*$" nil t)
-        (user-error (mediant--text 'drawer)))
-      (forward-line 1)))
+  (save-excursion
+    (forward-line 1)
+    (when (org-at-planning-p) (forward-line 1))
+    (let ((case-fold-search t))
+      (when (and (looking-at-p "^[ \t]*:PROPERTIES:[ \t]*$")
+                 (not (re-search-forward "^[ \t]*:END:[ \t]*$"
+                                         (save-excursion (outline-next-heading) (point)) t)))
+        (user-error (mediant--text 'drawer)))))
+  ;; Default to LOGBOOK locally.  Org handles custom drawer names, inherited
+  ;; LOG_INTO_DRAWER overrides and the user's preferred log order.
+  (let ((org-log-into-drawer (or org-log-into-drawer t)))
+    (goto-char (org-log-beginning t)))
   (unless (bolp) (insert "\n"))
   (insert (format "- State %-12S from %-12S %s\n" state (mediant--entry-state entry)
                   (format-time-string "[%Y-%m-%d %a %H:%M]"))))

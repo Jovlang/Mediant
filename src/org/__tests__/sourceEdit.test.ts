@@ -243,8 +243,8 @@ describe("replaceOrgBlockInSource", () => {
   });
 });
 
-const todoLog = '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n';
-const nextLog = '- State "DONE"       from "NEXT"       [2026-04-22 Wed 10:00]\n';
+const todoLog = ':LOGBOOK:\n- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n:END:\n';
+const nextLog = ':LOGBOOK:\n- State "DONE"       from "NEXT"       [2026-04-22 Wed 10:00]\n:END:\n';
 
 describe("toggleDoneInSource", () => {
   it("reopens a cancelled task without advancing its repeater", () => {
@@ -255,7 +255,7 @@ describe("toggleDoneInSource", () => {
   it("completes a waiting task with a deadline and reopens it as TODO", () => {
     const source = "** WAITING Reply\nDEADLINE: <2026-04-24 Fri>\n";
     const completed = toggleDoneInSource(source, 1);
-    const log = '- State "DONE"       from "WAITING"    [2026-04-22 Wed 10:00]\n';
+    const log = ':LOGBOOK:\n- State "DONE"       from "WAITING"    [2026-04-22 Wed 10:00]\n:END:\n';
     expect(completed).toBe(source.replace("WAITING", "DONE") + log);
     expect(toggleDoneInSource(completed, 1)).toBe(source.replace("WAITING", "TODO") + log);
   });
@@ -265,16 +265,26 @@ describe("toggleDoneInSource", () => {
     const source = "* SOMEDAY Read\r\n:PROPERTIES:\r\n:ID: book\r\n:END:\r\nNotes";
     const done = setTaskStateInSource(source, 1, "DONE", "nb");
     const log = '- State "DONE"       from "SOMEDAY"    [2026-12-11 fr. 11:35]';
-    expect(done).toBe(source.replace("SOMEDAY", "DONE").replace("Notes", log + "\r\nNotes"));
+    expect(done).toBe(source.replace("SOMEDAY", "DONE").replace("Notes", ":LOGBOOK:\r\n" + log + "\r\n:END:\r\nNotes"));
     expect(setTaskStateInSource(done, 1, "DONE")).toBe(done);
     const cancelled = setTaskStateInSource(done, 1, "CANCELLED", "nb");
     expect(cancelled).toBe(done.replace("DONE", "CANCELLED").replace(log,
       '- State "CANCELLED"  from "DONE"       [2026-12-11 fr. 11:35]\r\n' + log));
   });
 
+  it("reuses an indented logbook while preserving old body logs, literal text and child drawers", () => {
+    const body = '#+begin_src text\n:LOGBOOK:\n:END:\n#+end_src\n- State "TODO" from "NEXT" [2026-04-01 Wed 09:00]\n';
+    const child = "** Child\n:LOGBOOK:\n:END:";
+    const source = "* TODO Review\n  :logbook:\n  CLOCK: [2026-04-21 Tue 10:00]\n  :END:\n" + body + child;
+    expect(toggleDoneInSource(source, 1)).toBe(source.replace("TODO Review", "DONE Review")
+      .replace("  CLOCK:", '  - State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n  CLOCK:'));
+    const nested = body + "  :LOGBOOK:\n  :END:\n" + child;
+    expect(toggleDoneInSource("* TODO Review\n" + nested, 1)).toBe("* DONE Review\n" + todoLog + nested);
+  });
+
   it("leaves a recurring event intact when its task is completed", () => {
     const source = "** MAYBE Read\n<2026-04-22 Wed +1w>\n";
-    expect(toggleDoneInSource(source, 1).replace(/^- State .*\n/m, "")).toBe(source.replace("MAYBE", "DONE"));
+    expect(toggleDoneInSource(source, 1).replace(/^:LOGBOOK:\n- State .*\n:END:\n/m, "")).toBe(source.replace("MAYBE", "DONE"));
   });
 
   it("flips TODO to DONE without touching the rest of the block for non-repeating items", () => {
@@ -286,7 +296,7 @@ describe("toggleDoneInSource", () => {
     expect(toggleDoneInSource(source, 1)).toBe(
       "** DONE Task :work:\n" +
       "SCHEDULED: <2026-04-07 ti.>\n" +
-      '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n' +
+      todoLog +
       "Body.\n",
     );
   });
@@ -387,7 +397,7 @@ describe("toggleDoneInSource", () => {
       "#+end_src\n";
     expect(toggleDoneInSource(source, 1)).toBe(
       "** DONE Task\n" +
-      '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n' +
+      todoLog +
       "#+begin_src description\n" +
       "  * not a heading\n" +
       "  ** also not a heading\n" +
@@ -799,7 +809,7 @@ describe("checklists on task advancement", () => {
     vi.setSystemTime(new Date(2026, 3, 29, 11, 15));
     expect(toggleDoneInSource(first, 1)).toBe(
       "* TODO Weekly Review :gtd:\nSCHEDULED: <2027-01-17 Sun 09:00 +1w>\n" +
-      '- State "DONE"       from "TODO"       [2026-04-29 Wed 11:15]\n' + todoLog + "- [ ] Inbox");
+      todoLog.replace(":LOGBOOK:\n", ':LOGBOOK:\n- State "DONE"       from "TODO"       [2026-04-29 Wed 11:15]\n') + "- [ ] Inbox");
   });
 
   it("resets nested markers and statistics only in the advancing section", () => {

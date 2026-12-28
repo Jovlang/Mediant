@@ -56,6 +56,7 @@ export interface Heading {
   readonly stamps: readonly StampSyntax[];
   readonly boxes: readonly Box[];
   readonly drawers: readonly Container[];
+  readonly logbook?: Container;
   readonly prose?: { readonly first: Line; readonly last: Line };
   readonly descriptions: readonly Container[];
   readonly planningEnd: number;
@@ -324,6 +325,7 @@ function indexLines(source: string, lines: readonly Line[], states: ReadonlySet<
       record(kind, container);
       if (h && !frame && !items.length && !footnote) {
         if (kind === "drawer" && name === "properties") h.drawers.push(container);
+        if (kind === "drawer" && name === "logbook") h.logbook ??= container;
         if (name === "src" && /^description(?:\s|$)/i.test(block?.[3] ?? "")) h.descriptions.push(container);
       }
       continue;

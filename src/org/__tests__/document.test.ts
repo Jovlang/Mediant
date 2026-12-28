@@ -42,7 +42,7 @@ describe("source documents", () => {
     expect(toggleCheckboxInSource(source, line, 0)).toBe(source.replace("  + [ ] Yes", "  + [X] Yes"));
     const [ts] = entry.timestamps;
     const done = toggleDoneInSource(source, line, ts.offset);
-    expect(done.replace(/^- State .*\n/m, "")).toBe(source.replace("TODO Real", "DONE Real"));
+    expect(done.replace(/^:LOGBOOK:\r?\n- State .*\n:END:\r?\n/m, "")).toBe(source.replace("TODO Real", "DONE Real"));
     const withNote = upsertProperty(source, entry, "EXCEPTION-NOTE-2026-04-21", "ready");
     expect(removeProperty(withNote, entry, "EXCEPTION-NOTE-2026-04-21")).toBe(source);
     expect(toggleDoneInSource(source, 2)).toBe(source);
@@ -238,7 +238,7 @@ describe("timestamp boundaries", () => {
   });
 
   const mixed = "* TODO Practice\nSCHEDULED: <2026-12-12 Sat +1w>\n<2026-12-13 Sun>";
-  const advanced = /^\* TODO Practice\nSCHEDULED: <2026-12-19 Sat \+1w>\n- State "DONE" +from "TODO" +\[[^\n]+\]\n<2026-12-13 Sun>$/;
+  const advanced = /^\* TODO Practice\nSCHEDULED: <2026-12-19 Sat \+1w>\n:LOGBOOK:\n- State "DONE" +from "TODO" +\[[^\n]+\]\n:END:\n<2026-12-13 Sun>$/;
   it("advances the plan when completing from a one-off event row", () => {
     const completed = toggleDoneInSource(mixed, 1, mixed.lastIndexOf("<"));
     expect(completed).toMatch(advanced);

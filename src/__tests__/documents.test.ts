@@ -201,7 +201,7 @@ describe("Documents", () => {
     change("task-state", "NEXT");
     change("task-state", "DONE");
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toMatch(
-      /^\* DONE Practice\n- State "DONE" +from "NEXT" +\[/));
+      /^\* DONE Practice\n:LOGBOOK:\n- State "DONE" +from "NEXT" +\[/));
   });
 
   it("keeps custom status keywords while editing ordinary fields", async () => {
@@ -464,6 +464,17 @@ describe("Documents", () => {
     expect(el(".documents img")).toBeNull();
     expect(all(".document-edit")).toHaveLength(4);
     expect(el(".documents").textContent).not.toContain("Hidden");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
+  it("folds status history and preserves clock lines inside the logbook", async () => {
+    const source = '* DONE Reply\n:LOGBOOK:\n- State "DONE" from "WAITING" [2026-12-18 Fri 16:24]\nCLOCK: [2026-12-18 Fri 15:00]\n:END:';
+    await loadStatic(source);
+    click(".documents-link");
+    const drawer = el<HTMLDetailsElement>(".document-drawer");
+    expect(drawer.open).toBe(false);
+    expect(drawer.querySelector(".document-planning")?.textContent).toBe("Waiting → Done · 18 December 2026 16:24");
+    expect(drawer.textContent).toContain("CLOCK: [2026-12-18 Fri 15:00]");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 

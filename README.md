@@ -161,7 +161,7 @@ Today’s **Tidligst** (Earliest) group keeps actions visible throughout their r
 
 Press `b` to toggle the description (`▸`) and `c` to toggle the checklist (`▸ 0/10`). Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
 
-On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log. Each completion that advances a repeating task also logs one transition to DONE from the active keyword, even when both dates advance.
+On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log in a foldable `:LOGBOOK:` drawer. Mediant uses Org’s log placement, including custom drawer names in `org-log-into-drawer` and inherited `LOG_INTO_DRAWER` overrides. It defaults to `:LOGBOOK:` without changing your global Org settings. Each completion that advances a repeating task also logs one transition to DONE from the active keyword, even when both dates advance.
 
 These commands edit the live Org buffer. Use normal Emacs undo there to reverse an operation. Save in Org or press `C-c C-s` in Mediant. Each confirmation saves the entire buffer, including other unsaved edits. The web app sees changes after saving. If the source changed on disk, compare it with the buffer before continuing.
 
@@ -697,7 +697,9 @@ SCHEDULED: <2027-01-31 Sun +1w>
 
 Completing the task from either row moves the preparation to the following Sunday. The rehearsal stays on Monday. Mediant Web shows the outstanding planning date until you complete or skip it. A heading without task status can also carry a planning date, but has no completion button.
 
-Each completion records one timestamped Org state log entry for DONE, even when the task stays active. If both planning dates repeat, completion advances each according to its own rule. A fixed date stays in place. Changing the status in the editor never advances a date.
+Each completion records one timestamped Org state log entry for DONE, even when the task stays active. Mediant Web puts new entries at the top of the task’s `:LOGBOOK:` drawer. Expand **LOGBOOK** in Documents to read the history. Existing logs in the body stay in place.
+
+If both planning dates repeat, completion advances each according to its own rule. A fixed date stays in place. Changing the status in the editor never advances a date.
 
 Choose how a repeating planning date advances on completion.
 

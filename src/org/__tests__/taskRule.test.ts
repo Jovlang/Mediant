@@ -15,8 +15,9 @@ Body`;
 const weekly = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH";
 const done = (source: string) => toggleDoneInSource(source, 1);
 beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 3, 24, 10) }); });
-const logged = (source: string) => source.replace("Body", '- State "DONE"       from "NEXT"       [2026-04-24 Fri 10:00]' +
-  (source.includes("\r\n") ? "\r\n" : "\n") + "Body");
+const logged = (source: string) => source.replace("Body", [
+  ":LOGBOOK:", '- State "DONE"       from "NEXT"       [2026-04-24 Fri 10:00]', ":END:", "Body",
+].join(source.includes("\r\n") ? "\r\n" : "\n"));
 afterEach(() => { vi.useRealTimers(); });
 
 it("keeps only the outstanding deadline, including its overdue age and timed reminder", () => {

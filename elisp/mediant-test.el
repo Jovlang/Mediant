@@ -827,14 +827,14 @@
       (call-interactively (key-binding (kbd "s"))))
     (with-current-buffer mediant--source
       (should (string-prefix-p (concat "* DONE Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n"
-                                       ":PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n- State \"DONE\"")
+                                       ":PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n:LOGBOOK:\n- State \"DONE\"")
                                (buffer-string)))
       (should (string-suffix-p "- [X] Check\n" (buffer-string)))))
   (mediant-test--with-view "* CANCELLED Stop\n"
     (mediant-toggle-done)
     (should (equal (with-current-buffer mediant--source (buffer-string)) "* TODO Stop\n"))
     (mediant-toggle-done)
-    (should (string-prefix-p "* DONE Stop\n- State " (with-current-buffer mediant--source (buffer-string))))))
+    (should (string-prefix-p "* DONE Stop\n:LOGBOOK:\n- State " (with-current-buffer mediant--source (buffer-string))))))
 
 (defun mediant-test--normalize-log-time ()
   "Replace the completion time in a NEXT task log for exact source comparisons."
@@ -843,6 +843,19 @@
        (= 4 digit) "-" (= 2 digit) "-" (= 2 digit) " " (+ (not (any "\n")))
        " " (= 2 digit) ":" (= 2 digit) "]" eol)
    "<completion>" (buffer-string)))
+
+(ert-deftest mediant-edit-logbook-placement ()
+  (dolist (setting '(nil t "HISTORY"))
+    (let* ((org-log-into-drawer setting)
+           (drawer (if (stringp setting) setting "LOGBOOK"))
+           (body (concat "Notes\n:" drawer ":\nCLOCK: [2026-12-20 Sun 10:00]\n:END:\n"
+                         "- State \"TODO\" from \"WAITING\" [2026-12-19 Sat 10:00]\n")))
+      (mediant-test--with-view (concat "* NEXT Review\n" body)
+        (mediant-toggle-done)
+        (with-current-buffer mediant--source
+          (should (equal (mediant-test--normalize-log-time)
+                         (concat "* DONE Review\n" (string-replace "CLOCK:" "<completion>\nCLOCK:" body))))
+          (should (equal setting org-log-into-drawer)))))))
 
 (ert-deftest mediant-edit-repeating-plans-once ()
   (let ((original mediant-org-agenda-mode)
@@ -859,7 +872,7 @@
             (with-current-buffer mediant--source
               (should (equal (mediant-test--normalize-log-time)
                              (concat "* NEXT Review [0/1]\nSCHEDULED: <2027-01-04 Mon +1w> DEADLINE: <2027-01-31 Sun +1m>\n"
-                                     "<completion>\n"
+                                     ":LOGBOOK:\n<completion>\n:END:\n"
                                      "<2026-12-28 Mon 09:00 +1w>\n- [ ] Send\n** TODO Child\n- [X] Keep\n")))
               (undo-only 1)
               (should (equal text (buffer-string))))))
@@ -927,7 +940,7 @@
             (should-not (mediant--pending-sources))
             (with-temp-buffer
               (insert-file-contents file)
-              (should (string-prefix-p "* DONE Test\n- State" (buffer-string))))))
+              (should (string-prefix-p "* DONE Test\n:LOGBOOK:\n- State" (buffer-string))))))
       (delete-directory dir t))))
 
 (ert-deftest mediant-edit-scoped-plan-and-atomic-conflict ()
@@ -942,7 +955,7 @@
               (should-error (mediant-toggle-done) :type 'user-error)
               (should (equal text (with-current-buffer mediant--source (buffer-string)))))
           (mediant-toggle-done)
-          (should (equal (concat (string-replace "2026-12-28" "2027-01-11" text) "<completion>\n")
+          (should (equal (concat (string-replace "2026-12-28" "2027-01-11" text) ":LOGBOOK:\n<completion>\n:END:\n")
                          (with-current-buffer mediant--source (mediant-test--normalize-log-time)))))))))
 
 (ert-deftest mediant-edit-catch-up-and-restart ()

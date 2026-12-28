@@ -503,7 +503,13 @@ function stateLog(doc: OrgDocument, h: Section, state: string, locale: keyof typ
   const column = (value: string) => `"${value}"`.padEnd(12);
   const log = `- State ${column(state)} from ${column(previous)} ${time}`;
   const at = h.drawers.find(d => d.open.start === h.planningEnd)?.close?.end ?? h.planningEnd;
-  return insertLines(doc, at, [log], h.line.eol || doc.eol);
+  const eol = h.line.eol || doc.eol;
+  if (h.logbook?.close) {
+    const { open } = h.logbook;
+    const indent = open.text.match(/^[ \t]*/)![0];
+    return insertLines(doc, open.end, [indent + log], open.eol || eol);
+  }
+  return insertLines(doc, at, [":LOGBOOK:", log, ":END:"], eol);
 }
 
 function changeTaskState(doc: OrgDocument, h: Section, state: TaskState, locale: keyof typeof STATE_LOG_DAYS): string {

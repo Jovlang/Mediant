@@ -127,7 +127,12 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
         const label = document.createElement("summary");
         label.textContent = container.name.toUpperCase();
         drawer.append(label);
-        textBlock(drawer, "literal", contents);
+        if (container.name === "logbook") {
+          for (const row of doc.elements.slice(line.number, container.close.number - 1)) {
+            const change = row.container === container && row.kind === "item" && stateChangeLabel(row.line.text);
+            textBlock(drawer, change ? "planning" : "literal", change || row.line.text);
+          }
+        } else textBlock(drawer, "literal", contents);
         parent.append(drawer);
       } else if (heading?.descriptions.includes(container)) {
         textBlock(parent, "prose", description(doc, container));
