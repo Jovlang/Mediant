@@ -389,7 +389,8 @@
                            ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
         (mediant--insert-line
          entry (concat (mediant--entry-title entry)
-                       (when (eq key 'later) (mediant--detail (downcase (mediant--status-label state))))
+                       (when (and (eq key 'later) (equal state "NEXT"))
+                         (mediant--detail (downcase (mediant--status-label state))))
                        (mediant--detail detail))
          key (when (eq key 'tasks) (mediant--status-label state)))))))
 

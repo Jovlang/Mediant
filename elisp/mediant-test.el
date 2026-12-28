@@ -472,7 +472,7 @@
     (should (equal (get-text-property (point) 'wrap-prefix) "       "))
     (search-forward "Senere · 2")
     (forward-line 1)
-    (should (looking-at "  Post · forpliktelse · tidligst 1. jan. 21:00$"))
+    (should (looking-at "  Post · tidligst 1. jan. 21:00$"))
     (should (equal (get-text-property (point) 'wrap-prefix) "  "))
     (forward-line 1)
     (should (looking-at "  Pakke · neste · tidligst 2. jan.$"))
