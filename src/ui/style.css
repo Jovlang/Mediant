@@ -2807,7 +2807,7 @@ body:has(.add-panel[open]) {
 .document-section > details[open]:has(> .document-logbook:not([hidden])) > summary::before {
   width: calc(var(--document-actions) + 2.75rem);
 }
-.document-status {
+.document-status, .document-project {
   display: inline-block;
   background: var(--bg-state);
   border-radius: .3rem;

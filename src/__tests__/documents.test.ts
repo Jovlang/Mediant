@@ -493,6 +493,21 @@ describe("Documents", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("labels projects in headings and preserves unrelated and ambiguous drawer fields", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = ["* Sangopptak 2027", ":PROPERTIES:", ":PROJECT: t", ":END:",
+      "** TODO Opptak", "* NEXT Utgivelse", ":PROPERTIES:", ":PROJECT: t", ":ID: keep", ":END:",
+      "* Annet", ":PROPERTIES:", ":PROJECT: t", ":PROJECT: nil", ":END:"].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(all(".document-project").map(badge => badge.parentElement?.textContent)).toEqual([
+      "Prosjekt Sangopptak 2027", "Neste Prosjekt Utgivelse",
+    ]);
+    expect(all(".document-drawer pre").map(row => row.textContent)).toEqual([":ID: keep", ":PROJECT: t\n:PROJECT: nil"]);
+    expect(el(".document-planning")).toBeNull();
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("shows who a Waiting task is waiting for and leaves inactive names in the drawer", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = ["* WAITING Rapporterte en feil", ":PROPERTIES:", ":WAITING_FOR: Obsidian devs", ":END:",

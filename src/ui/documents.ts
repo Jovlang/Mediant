@@ -42,13 +42,16 @@ function reminderLabel(rule: Reminder) {
 // A projected value can only replace its source line when the key is unambiguous.
 function documentProperties(heading: Heading, entry: OrgEntry) {
   const waitingFor = entry.todo === "WAITING" && entry.waitingFor;
-  if (!entry.earliest && !entry.reminders && !waitingFor) return;
-  const labels = new Map<number, string>();
+  const project = entry.isProject && !entry.projectConflict;
+  if (!entry.earliest && !entry.reminders && !waitingFor && !project) return;
+  // Null marks a property already displayed in the heading.
+  const labels = new Map<number, string | null>();
   const properties = heading.drawers.flatMap(drawer => drawer.properties);
-  function add(key: string, label: string) {
+  function add(key: string, label: string | null) {
     const matches = properties.filter(prop => prop.key === key);
     if (matches.length === 1) labels.set(matches[0].line.number, label);
   }
+  if (project) add("PROJECT", null);
   if (waitingFor) add("WAITING_FOR", t("waitingFor") + " " + waitingFor);
   if (entry.earliest) add("EARLIEST", t("earliest") + " " + formatLocalDay(entry.earliest, true));
   if (entry.reminders) add("REMIND", t("reminder") + " " + entry.reminders.map(reminderLabel).join(", "));
@@ -155,12 +158,10 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
       if (properties?.size && container.kind === "drawer" && container.name === "properties") {
         const rows = doc.elements.slice(line.number, container.close.number - 1);
         const labels = rows.map(row => properties.get(row.line.number)).filter(Boolean);
-        if (labels.length) {
-          textBlock(parent, "planning", labels.join(" · "));
-          contents = rows.filter(row => !properties.has(row.line.number))
-            .map(row => slice(doc.source, row.line)).join("").trimEnd();
-          if (!contents) continue;
-        }
+        if (labels.length) textBlock(parent, "planning", labels.join(" · "));
+        contents = rows.filter(row => !properties.has(row.line.number))
+          .map(row => slice(doc.source, row.line)).join("").trimEnd();
+        if (!contents) continue;
       }
       if (container.kind === "drawer") {
         const drawer = document.createElement("details");
@@ -326,6 +327,12 @@ export function createDocumentReader(save: (file: string, original: string, upda
         headings.set(node, entry);
         const summary = node.querySelector("summary")!;
         prependPriority(summary, entry.priority);
+        if (entry.isProject && !entry.projectConflict) {
+          const project = document.createElement("span");
+          project.className = "document-project";
+          project.textContent = t("project");
+          summary.prepend(project, " ");
+        }
         if (h.status) {
           const status = document.createElement("span");
           status.className = "document-status";
