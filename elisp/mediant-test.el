@@ -220,7 +220,7 @@
                 (should (eq source (current-buffer)))
                 (should (looking-back "DEADLINE: " (line-beginning-position)))
                 (pop-to-buffer "*Mediant*")
-                (search-forward "Waiting for · 1")
+                (search-forward "Venter · 1")
                 (forward-line 1)
                 (should (looking-at "  Reply · Ada$"))
                 (mediant-visit)
@@ -278,7 +278,7 @@
          (slots (mediant--event-slots stamp day (+ day 6))))
     (should (= (length slots) 1))
     (should (equal (mediant--row-time (car slots) day) "13:00–14:00"))
-    (should (equal (mediant--occurrence-title (car slots)) "Review · from 2027-01-29 · Bring keys"))
+    (should (equal (mediant--occurrence-title (car slots)) "Review · fra 2027-01-29 · Bring keys"))
     (should (mediant--remaining-event-p stamp day))
     (should-not (mediant--remaining-event-p stamp (1+ day)))))
 
@@ -385,23 +385,23 @@
     (should-not (text-property-any (point-min) (point-max) 'mediant-section 'deadlines))
     (should (= 2 (how-many "First" (point-min) (point-max))))
     (mediant-toggle-empty-days)
-    (should-not (string-match-p "2026-12-29" (buffer-string)))
-    (should (string-match-p "2026-12-30" (buffer-string)))))
+    (should-not (string-match-p "I morgen · 29. desember" (buffer-string)))
+    (should (string-match-p "Onsdag · 30. desember" (buffer-string)))))
 
 (ert-deftest mediant-filter-context-and-restored-folds ()
   (mediant-test--with-view
       (concat "#+FILETAGS: :home:\n* Trip :travel:\n:PROPERTIES:\n:PROJECT: t\n:END:\n"
               "** NEXT [#A] Pack :bags:\n** TODO [#B] Check\n* NEXT [#A] Outside\n")
     (call-interactively (key-binding (kbd "TAB")))
-    (should (looking-at "▸ Tasks · 3"))
+    (should (looking-at "▸ Når jeg har tid · 3"))
     (mediant-search "TRIP #home ags pack")
     (should (looking-at ".*Pack"))
     (should-not (string-match-p "Outside" (buffer-string)))
-    (should-not (string-match-p "2026-12-28" (buffer-string)))
+    (should-not (string-match-p "I dag · 28. desember" (buffer-string)))
     (mediant-search "")
     (should-not (string-match-p "Pack" (buffer-string)))
     (goto-char (point-min))
-    (search-forward "Tasks")
+    (search-forward "Når jeg har tid")
     (mediant-toggle-section)
     (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?t))
               ((symbol-function 'completing-read-multiple)
@@ -410,18 +410,18 @@
                  (should (member "home" choices))
                  '("home" "travel"))))
       (mediant-filter))
-    (should (string-match-p "Tasks · 2" (buffer-string)))
+    (should (string-match-p "Når jeg har tid · 2" (buffer-string)))
     (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?p))
               ((symbol-function 'completing-read) (lambda (&rest _) "A")))
       (mediant-filter))
     (mediant-toggle-tags)
     (should (looking-at ".*Pack.*\\[#A\\]"))
     (should-not (looking-at ".*#travel"))
-    (should (string-match-p "Tasks · 1" (buffer-string)))
+    (should (string-match-p "Når jeg har tid · 1" (buffer-string)))
     (mediant-refresh)
     (should (looking-at ".*Pack"))
     (mediant-clear-filters)
-    (should (string-match-p "Tasks · 3" (buffer-string)))))
+    (should (string-match-p "Når jeg har tid · 3" (buffer-string)))))
 
 (ert-deftest mediant-compact-rows-wrap-at-title ()
   (mediant-test--with-view
@@ -436,7 +436,7 @@
                      (make-string (string-width (car row)) ?\s))))
     (mediant-toggle-deadlines)
     (mediant-next-week)
-    (should (string-match-p "^  Parcel · deadline" (buffer-string)))))
+    (should (string-match-p "^  Parcel · frist" (buffer-string)))))
 
 (ert-deftest mediant-quiet-agenda-and-mixed-day ()
   (mediant-test--with-view
@@ -445,26 +445,42 @@
               "* TODO Mail\nSCHEDULED: <2027-01-01 21:00>\n"
               "* TODO Parcel\nDEADLINE: <2027-01-06>\n"
               ":PROPERTIES:\n:EARLIEST: 2027-01-02 07:00\n:END:\n")
-    (should (string-prefix-p "▾ Deadlines" (buffer-string)))
+    (should (string-prefix-p "▾ Frister" (buffer-string)))
     (should (eq (key-binding (kbd "?")) #'describe-mode))
     (let ((name (buffer-name mediant--source)))
       (should-not (string-match-p (regexp-quote name) (buffer-string)))
       (should (string-prefix-p name (call-interactively (key-binding (kbd "w"))))))
     (should (= 2 (how-many "Tidligst 2. jan. 07:00" (point-min) (point-max))))
-    (search-forward "         Sum · scheduled")
+    (search-forward "         Sum · planlagt")
     (should (eq (get-text-property (1- (point)) 'face) 'mediant-secondary))
     (forward-line 1)
     (should (looking-at "  14:13  Train$"))
     (forward-line 1)
-    (should (looking-at "  21:00  Mail · scheduled$"))
+    (should (looking-at "  21:00  Mail · planlagt$"))
     (should (equal (get-text-property (point) 'wrap-prefix) "         "))))
+
+(ert-deftest mediant-norwegian-week-across-new-year ()
+  (mediant-test--with-view
+      (concat "* TODO Pakke\nDEADLINE: <2027-01-06>\n"
+              ":PROPERTIES:\n:EARLIEST: 2027-01-02 07:00\n:END:\n"
+              "* La Bohème\n<2026-12-29 18:00>\n* Tur\n<2027-01-02>\n* Tur\n<2027-01-03>\n")
+    (should (looking-at "  9d  Pakke · Tidligst 2. jan. 07:00$"))
+    (should (eq (get-text-property (+ (point) 2) 'face) 'mediant-deadline-deferred))
+    (forward-line 1)
+    (should (looking-at "  I dag · 28. desember\n▾ I morgen · 29. desember\n  18:00  La Bohème"))
+    (should (search-forward "Fredag · 1. januar 2027"))
+    (should (= 1 (how-many "2027" (point-min) (point-max))))
+    (mediant-toggle-empty-days)
+    (should (string-match-p "Lørdag · 2. januar 2027" (buffer-string)))
+    (should (string-match-p "Søndag · 3. januar$" (buffer-string)))
+    (should (= 1 (how-many "2027" (point-min) (point-max))))))
 
 (ert-deftest mediant-empty-day-has-no-fold ()
   (mediant-test--with-view "* TODO Parcel\nDEADLINE: <2027-01-07>\n"
     (goto-char (point-min))
-    (search-forward "2026-12-28")
+    (search-forward "I dag · 28. desember")
     (beginning-of-line)
-    (should (looking-at (concat "  " (mediant--day-label (mediant--today)))))
+    (should (looking-at "  I dag · 28. desember$"))
     (should-error (mediant-toggle-section) :type 'user-error)
     (should-not mediant--folded)))
 
@@ -489,17 +505,17 @@
       (concat "* DONE Finished\n* DONE Keeps event\n<2026-12-28>\n"
               "* CANCELLED Removed\n* MAYBE Later\n* SOMEDAY Idea\n"
               "* Class\n:PROPERTIES:\n:EXCEPTION-2026-12-28: cancelled\n:END:\n<2026-12-28 +1w>\n")
-    (should (string-match-p (regexp-quote "[Skipped]") (buffer-string)))
+    (should (string-match-p (regexp-quote "[Hoppet over]") (buffer-string)))
     (mediant-toggle-completed)
-    (should-not (string-match-p "Finished\\|Removed\\|\\[Skipped\\]" (buffer-string)))
+    (should-not (string-match-p "Finished\\|Removed\\|\\[Hoppet over\\]" (buffer-string)))
     (should (string-match-p "Keeps event" (buffer-string)))
     (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?s))
-              ((symbol-function 'completing-read) (lambda (&rest _) "DONE")))
+              ((symbol-function 'completing-read) (lambda (&rest _) "Ferdig")))
       (mediant-filter))
     (should (string-match-p "Finished" (buffer-string)))
     (setq mediant--status "SOMEDAY/MAYBE")
     (mediant--redraw)
-    (should (string-match-p "Someday/Maybe · 2" (buffer-string)))))
+    (should (string-match-p "Muligheter · 2" (buffer-string)))))
 
 (ert-deftest mediant-read-description-and-checklist-boundaries ()
   (with-temp-buffer
@@ -519,10 +535,10 @@
 (ert-deftest mediant-detail-folds-and-checkbox-source ()
   (mediant-test--with-view
       "* WAITING Reply\nSCHEDULED: <2026-12-28>\nAbout the parcel\n- [X] Paid\n- [ ] Check\n"
-    (should (looking-at ".*▸ Description  ▸ Checklist 1/2"))
+    (should (looking-at ".*▸  ▸ 1/2$"))
     (call-interactively (key-binding (kbd "b")))
     (call-interactively (key-binding (kbd "c")))
-    (should (looking-at ".*▾ Description  ▾ Checklist 1/2"))
+    (should (looking-at ".*▾  ▾ 1/2$"))
     (should (= 1 (how-many "About the parcel" (point-min) (point-max))))
     (should (= 1 (how-many "Paid" (point-min) (point-max))))
     (mediant-toggle-completed)
@@ -550,12 +566,12 @@
          (mediant--project-agenda entries today (concat "2026-12-28 " clock)) today)
         (goto-char (point-min))
         (let ((before (equal clock "06:59")))
-          (search-forward "Today")
+          (search-forward "I dag")
           (should (eq (get-text-property (1- (point)) 'face)
                       (if before 'mediant-deadline-deferred 'mediant-deadline-critical)))
           (forward-line 1)
           (should (eq (get-text-property (+ 2 (point)) 'face) 'mediant-deadline-critical))
-          (should (eq before (and (looking-at-p ".*(after deadline)") t)))
+          (should (eq before (and (looking-at-p ".*(etter fristen)") t)))
           (search-forward "4d")
           (should (eq (get-text-property (1- (point)) 'face)
                       (if before 'mediant-deadline-deferred 'mediant-deadline-warning)))
@@ -563,7 +579,7 @@
           (search-forward "  Tidligst\n")
           (should (looking-at-p ".*Date only"))
           (should (search-forward "07:00" nil t))
-          (should (eq before (and (search-forward "Later · 3" nil t) t))))))))
+          (should (eq before (and (search-forward "Senere · 3" nil t) t))))))))
 
 (ert-deftest mediant-edit-checkbox-identity-and-undo ()
   (let ((text "* TODO Parent\n- [ ] Same\n  - [-] Same\n- [x] Done\n** TODO Child\n- [ ] Same\n"))
@@ -583,7 +599,7 @@
 (ert-deftest mediant-edit-status-and-reopen ()
   (mediant-test--with-view
       "* WAITING Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n- [X] Check\n"
-    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "DONE")))
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "Ferdig")))
       (call-interactively (key-binding (kbd "s"))))
     (with-current-buffer mediant--source
       (should (string-prefix-p (concat "* DONE Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n"
@@ -635,7 +651,7 @@
       (should-error (mediant-toggle-done) :type 'buffer-read-only)
       (with-current-buffer source (setq buffer-read-only nil))
       (cl-letf (((symbol-function 'completing-read)
-                 (lambda (&rest _) (with-current-buffer source (insert "Changed")) "NEXT")))
+                 (lambda (&rest _) (with-current-buffer source (insert "Changed")) "Neste")))
         (should-error (mediant-set-status) :type 'user-error))
       (should (equal (with-current-buffer source (buffer-string)) "* TODO Read\nChanged")))))
 
@@ -665,7 +681,7 @@
               (set-visited-file-modtime)
               (set-buffer-modified-p nil))
             (mediant-toggle-done)
-            (should (string-match-p "Unsaved:" (buffer-string)))
+            (should (string-match-p "Ulagret:" (buffer-string)))
             (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
               (mediant-save-sources))
             (with-temp-buffer (insert-file-contents file) (should (equal text (buffer-string))))

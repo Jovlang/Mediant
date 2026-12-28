@@ -16,6 +16,34 @@
   "Append TEXT as secondary information when present."
   (when text (propertize (concat " · " text) 'face 'mediant-secondary)))
 
+(defun mediant--day-label (day today show-year)
+  "Label absolute DAY relative to TODAY, including its year when SHOW-YEAR."
+  (pcase-let ((`(,month ,date ,year) (calendar-gregorian-from-absolute day)))
+    (format "%s · %d. %s%s"
+            (pcase (- day today)
+              (0 "I dag") (1 "I morgen")
+              (_ (aref ["Søndag" "Mandag" "Tirsdag" "Onsdag" "Torsdag" "Fredag" "Lørdag"]
+                       (mod day 7))))
+            date (aref ["januar" "februar" "mars" "april" "mai" "juni" "juli"
+                        "august" "september" "oktober" "november" "desember"] (1- month))
+            (if show-year (format " %d" year) ""))))
+
+(defconst mediant--statuses
+  '(("Neste" . "NEXT") ("Forpliktelse" . "TODO") ("Venter" . "WAITING")
+    ("Mulighet" . "SOMEDAY/MAYBE") ("Ferdig" . "DONE") ("Avlyst" . "CANCELLED")))
+
+(defun mediant--status-label (state)
+  "Return the Norwegian label for STATE."
+  (car (rassoc state mediant--statuses)))
+
+(defun mediant--read-status (prompt)
+  "Read an agenda status with PROMPT and return its Org keyword."
+  (cdr (assoc (completing-read prompt mediant--statuses nil t) mediant--statuses)))
+
+(defun mediant--plan-label (kind)
+  "Label planning KIND, leaving independent events unmarked."
+  (pcase kind ('scheduled "planlagt") ('deadline "frist")))
+
 (defun mediant--release-label (value)
   "Format a validated local availability VALUE for the agenda."
   (let* ((date (mediant-org-agenda--iso-to-abs (substring value 0 10)))
@@ -66,7 +94,7 @@
                       (not (member state '("DONE" "CANCELLED")))
                       (and stamp (equal state "DONE") (eq (mediant--stamp-kind target) 'event)))))
          (or (not mediant--priority)
-             (if (equal mediant--priority "Any") priority (equal priority mediant--priority)))
+             (if (equal mediant--priority "Alle med prioritet") priority (equal priority mediant--priority)))
          (cl-every (lambda (tag) (if (equal tag "-") (not tags) (member tag tags)))
                    mediant--tags)
          (or (not mediant--query)
@@ -82,7 +110,8 @@
 (defun mediant--heading (key label &optional empty)
   "Insert LABEL for KEY.  Return non-nil for open, non-EMPTY sections."
   (let ((closed (and (not empty) (not mediant--query) (member key mediant--folded))))
-    (unless (bobp) (insert "\n"))
+    (unless (or empty (bobp) (eq (get-text-property (line-beginning-position 0) 'mediant-section) 'empty))
+      (insert "\n"))
     (insert (propertize (concat (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
                         'mediant-section (if empty 'empty key)
                         'face (if (equal key (mediant--today)) 'highlight 'bold)
@@ -97,14 +126,14 @@
 (defun mediant-toggle-section ()
   "Fold or unfold the day or list at point."
   (interactive)
-  (when mediant--browse (user-error "Press v to return to the agenda"))
-  (when mediant--query (user-error "Clear the search to restore folds"))
+  (when mediant--browse (user-error "Trykk v for å gå tilbake til agendaen"))
+  (when mediant--query (user-error "Tøm søket for å gjenopprette sammenfolding"))
   (let* ((pos (line-beginning-position))
          (header (or (get-text-property pos 'mediant-section)
                      (let ((end (previous-single-property-change pos 'mediant-section)))
                        (and end (get-text-property (1- end) 'mediant-section))))))
-    (when (eq header 'empty) (user-error "No items to fold"))
-    (unless header (user-error "Choose a day or list"))
+    (when (eq header 'empty) (user-error "Ingenting å folde sammen"))
+    (unless header (user-error "Velg en dag eller liste"))
     (if (member header mediant--folded)
         (setq mediant--folded (delete header mediant--folded))
       (push header mediant--folded))
@@ -114,26 +143,23 @@
 
 (defun mediant-search (text)
   "Find all words in TEXT across titles, tags and enclosing projects."
-  (interactive (list (read-string "Search (empty clears): " (string-join mediant--query " "))))
+  (interactive (list (read-string "Søk (tomt felt fjerner søket): " (string-join mediant--query " "))))
   (setq mediant--query (split-string text))
   (mediant--redraw))
 
 (defun mediant-filter ()
   "Choose one filter to change, preserving the others."
   (interactive)
-  (pcase (read-char-choice "Filter by [s]tatus, [p]riority or [t]ags: " '(?s ?p ?t))
+  (pcase (read-char-choice "Filtrer på [s]tatus, [p]rioritet eller e[t]iketter: " '(?s ?p ?t))
     (?s (setq mediant--status
-              (let ((value (completing-read "Status (empty clears): "
-                                            '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED")
-                                            nil t)))
-                (unless (string-empty-p value) value))))
+              (mediant--read-status "Status (tomt felt fjerner filteret): ")))
     (?p (setq mediant--priority
-              (let ((value (completing-read "Priority (empty clears): " '("Any" "A" "B" "C") nil t)))
+              (let ((value (completing-read "Prioritet (tomt felt fjerner filteret): " '("Alle med prioritet" "A" "B" "C") nil t)))
                 (unless (string-empty-p value) value))))
     (?t (let ((tags (cl-loop for ctx being the hash-values of mediant--index
                             append (mediant--context-tags ctx))))
           (setq mediant--tags
-                (completing-read-multiple "Tags (comma separated, - for untagged): "
+                (completing-read-multiple "Etiketter (kommadelt, - for uten etiketter): "
                                           (cons "-" (sort (delete-dups tags) #'string<)) nil t)))))
   (mediant--redraw))
 
@@ -187,7 +213,7 @@
          (key (get-text-property pos 'mediant-appearance))
          (detail (cons kind key)))
     (unless (and key (get-text-property pos kind))
-      (user-error "No %s on this row" kind))
+      (user-error "Ingen %s på denne linjen" (if (eq kind 'description) "beskrivelse" "sjekkliste")))
     (if (member detail mediant--expanded)
         (setq mediant--expanded (delete detail mediant--expanded))
       (push detail mediant--expanded))
@@ -241,14 +267,14 @@
                      (when priority (concat "  [#" priority "]"))
                      (when tags (propertize (concat "  #" (string-join tags " #")) 'face 'mediant-secondary))
                      (when body
-                       (propertize (if show-body "  ▾ Description" "  ▸ Description")
-                                   'face 'mediant-secondary 'help-echo "b toggles the description"))
+                       (propertize (if show-body "  ▾" "  ▸")
+                                   'face 'mediant-secondary 'help-echo "b viser eller skjuler beskrivelsen"))
                      (when boxes
                        (propertize
-                        (format "  %sChecklist %d/%d"
+                        (format "  %s%d/%d"
                                 (cond (show-boxes "▾ ") (visible "▸ ") (t ""))
                                 checked (length boxes))
-                        'face 'mediant-secondary 'help-echo (and visible "c toggles the checklist")))
+                        'face 'mediant-secondary 'help-echo (and visible "c viser eller skjuler sjekklisten")))
                      (when mediant--browse (mediant--detail name))
                      "\n")
              'wrap-prefix (make-string (string-width prefix) ?\s)
@@ -271,11 +297,11 @@
                      (- (nth 2 (calendar-gregorian-from-absolute base))
                         (string-to-number (substring (mediant--stamp-raw stamp) 1 5)))))
          (note (mediant--stamp-note stamp)))
-    (concat (if (mediant--stamp-skipped stamp) "[Skipped] " "")
+    (concat (if (mediant--stamp-skipped stamp) "[Hoppet over] " "")
             (mediant--stamp-title stamp)
-            (when (and years (> years 0)) (mediant-org-agenda--years-suffix years))
+            (when (and years (> years 0)) (format " (%d år)" years))
             (when (and base (/= base day))
-              (concat " · from " (mediant-org-agenda--abs-to-iso base)))
+              (concat " · fra " (mediant-org-agenda--abs-to-iso base)))
             (when note (concat " · " note)))))
 
 (defun mediant--insert-row (stamp &optional day width)
@@ -284,7 +310,7 @@
         (kind (mediant--stamp-kind stamp)))
     (mediant--insert-line
      stamp (concat (mediant--occurrence-title stamp)
-                   (unless (eq kind 'event) (mediant--detail (symbol-name kind))))
+                   (mediant--detail (mediant--plan-label kind)))
      day (cond ((not day) (mediant--stamp-raw stamp))
                ((not width) (mediant--row-time stamp day))
                ((> width 0)
@@ -293,7 +319,7 @@
     (when (mediant--stamp-skipped stamp)
       (add-face-text-property start (point) 'mediant-secondary))))
 
-(defface mediant-deadline-deferred '((t :inherit mediant-secondary))
+(defface mediant-deadline-deferred '((t :inherit default :weight bold))
   "Countdown for a deferred action." :group 'mediant)
 (defface mediant-deadline-critical '((t :inherit error))
   "Deadline within three days." :group 'mediant)
@@ -325,7 +351,7 @@
              (days (- day today))
              (release (and availability (gethash stamp availability)))
              (project (car (mediant--context-projects (mediant--context-for stamp))))
-             (countdown (propertize (if (zerop days) "Today" (format "%dd" days))
+             (countdown (propertize (if (zerop days) "I dag" (format "%dd" days))
                                     'face (mediant--deadline-face days release))))
         (mediant--insert-line
          stamp (concat (mediant--occurrence-title stamp)
@@ -333,9 +359,9 @@
                        (when release
                          (mediant--detail
                           (concat (mediant--release-label (car release))
-                                  (when (cdr release) " (after deadline)")))))
+                                  (when (cdr release) " (etter fristen)")))))
          key countdown
-         (when (eq key 'overdue) (symbol-name (mediant--stamp-kind stamp)))
+         (when (eq key 'overdue) (mediant--plan-label (mediant--stamp-kind stamp)))
          (mediant--row-time stamp day))))))
 
 (defun mediant--insert-tasks (key label items)
@@ -349,12 +375,12 @@
                            ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
         (mediant--insert-line
          entry (concat (mediant--entry-title entry) (mediant--detail detail))
-         key (when (memq key '(tasks later)) state))))))
+         key (when (memq key '(tasks later)) (mediant--status-label state)))))))
 
-(defun mediant--insert-day (day stamps today earliest)
-  "Render filtered STAMPS for DAY and optional time guides relative to TODAY."
-  (when (and (or stamps earliest (not (or mediant--hide-empty mediant--query)))
-             (mediant--heading day (mediant--day-label day) (not (or stamps earliest))))
+(defun mediant--insert-day (day stamps today earliest show-year)
+  "Render filtered STAMPS for DAY and time guides relative to TODAY.
+Include the year in the heading when SHOW-YEAR."
+  (when (mediant--heading day (mediant--day-label day today show-year) (not (or stamps earliest)))
     (let* ((width (cl-loop for stamp in stamps
                            maximize (string-width (or (mediant--row-time stamp day) ""))))
            (times (and mediant--grid
@@ -368,7 +394,7 @@
       (when now (setq guides (sort (cons now (remove now guides)) #'<)))
       (cl-labels ((guide ()
                     (let ((minute (pop guides)))
-                      (insert (propertize (concat "  " (if (equal minute now) "Now " "")
+                      (insert (propertize (concat "  " (if (equal minute now) "Nå " "")
                                                   (mediant--clock-label minute) "\n")
                                           'face (if (equal minute now) 'highlight 'mediant-secondary))))))
         (dolist (stamp stamps)
@@ -381,35 +407,41 @@
         (let ((entry (cdr row)))
           (mediant--insert-line
            entry (mediant--entry-title entry) 'earliest
-           (cadr (split-string (car row))) (mediant--entry-state entry)))))))
+           (cadr (split-string (car row))) (mediant--status-label (mediant--entry-state entry))))))))
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."
-  (let ((settings (delq nil (list (and mediant--hide-empty "h hide empty")
-                                  (and mediant--hide-closed "d hide closed/skipped")
-                                  (and mediant--deadlines-on-days "u deadlines on days")
-                                  (and mediant--grid "i time grid")
-                                  (and mediant--hide-tags "# hide tags")))))
+  (let ((settings (delq nil (list (and mediant--hide-empty "h skjul tomme dager")
+                                  (and mediant--hide-closed "d skjul avsluttede og utelatte")
+                                  (and mediant--deadlines-on-days "u frister på dato")
+                                  (and mediant--grid "i tidslinje")
+                                  (and mediant--hide-tags "# skjul etiketter")))))
     (when settings (insert (propertize (string-join settings " · ") 'face 'mediant-secondary) "\n")))
-  (let ((filters (append mediant--query (delq nil (list mediant--status mediant--priority))
+  (let ((filters (append mediant--query (delq nil (list (mediant--status-label mediant--status) mediant--priority))
                          (mapcar (lambda (tag) (concat "#" tag)) mediant--tags))))
-    (when filters (insert "Filters: " (string-join filters " · ") "    x clear\n")))
-  (mediant--insert-plans 'overdue "Overdue" (mediant--overview-overdue agenda) today)
-  (mediant--insert-plans 'deadlines "Deadlines" (mediant--overview-deadlines agenda) today
+    (when filters (insert "Filtre: " (string-join filters " · ") "    x nullstill\n")))
+  (mediant--insert-plans 'overdue "Forfalt" (mediant--overview-overdue agenda) today)
+  (mediant--insert-plans 'deadlines "Frister" (mediant--overview-deadlines agenda) today
                          (mediant--overview-availability agenda))
-  (dolist (group (mediant--week (mediant--overview-calendar agenda)
-                                (+ today mediant--offset) mediant--days))
-    (mediant--insert-day (car group) (cl-remove-if-not #'mediant--matches (cdr group)) today
-                         (when (= (car group) today)
-                           (cl-remove-if-not #'mediant--matches (mediant--overview-earliest agenda)))))
-  (mediant--insert-tasks 'tasks "Tasks" (mediant--overview-tasks agenda))
-  (mediant--insert-tasks 'later "Later" (mediant--overview-later agenda))
-  (mediant--insert-tasks 'waiting "Waiting for" (mediant--overview-waiting agenda))
-  (mediant--insert-tasks 'someday "Someday/Maybe" (mediant--overview-someday agenda))
-  (mediant--insert-tasks 'done "Done" (mediant--overview-done agenda))
-  (mediant--insert-tasks 'cancelled "Cancelled" (mediant--overview-cancelled agenda))
+  (let ((previous-year (nth 2 (calendar-gregorian-from-absolute today))))
+    (dolist (group (mediant--week (mediant--overview-calendar agenda)
+                                  (+ today mediant--offset) mediant--days))
+      (let* ((day (car group))
+             (stamps (cl-remove-if-not #'mediant--matches (cdr group)))
+             (earliest (when (= day today)
+                         (cl-remove-if-not #'mediant--matches (mediant--overview-earliest agenda)))))
+        (when (or stamps earliest (not (or mediant--hide-empty mediant--query)))
+          (let ((year (nth 2 (calendar-gregorian-from-absolute day))))
+            (mediant--insert-day day stamps today earliest (/= previous-year year))
+            (setq previous-year year))))))
+  (mediant--insert-tasks 'tasks "Når jeg har tid" (mediant--overview-tasks agenda))
+  (mediant--insert-tasks 'later "Senere" (mediant--overview-later agenda))
+  (mediant--insert-tasks 'waiting "Venter" (mediant--overview-waiting agenda))
+  (mediant--insert-tasks 'someday "Muligheter" (mediant--overview-someday agenda))
+  (mediant--insert-tasks 'done "Ferdige" (mediant--overview-done agenda))
+  (mediant--insert-tasks 'cancelled "Avlyste" (mediant--overview-cancelled agenda))
   (unless (text-property-not-all (point-min) (point-max) 'mediant-section nil)
-    (insert "\nNo matching items.\n")))
+    (insert "\nIngen treff.\n")))
 
 (provide 'mediant-view)
 ;;; mediant-view.el ends here

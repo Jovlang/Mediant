@@ -39,12 +39,12 @@ the named files, without adding inbox.org."
   "Return distinct live buffers for SOURCE, retaining unsaved text."
   (if (bufferp source)
       (progn
-        (unless (buffer-live-p source) (user-error "Source buffer closed"))
+        (unless (buffer-live-p source) (user-error "Kildebufferen er lukket"))
         (list source))
     (let ((enable-local-eval nil) buffers)
       (dolist (file (mediant--source-files source))
         (unless (file-regular-p file)
-          (user-error "No such source file: %s" file))
+          (user-error "Finner ikke kildefilen %s" file))
         (let* ((live (find-buffer-visiting file))
                (buffer (if (and live (buffer-modified-p live))
                            live
@@ -314,7 +314,7 @@ A description block takes priority.  Never include a checkbox subtree."
   (cl-mapcan (lambda (buffer)
                (with-current-buffer buffer
                  (unless (derived-mode-p 'org-mode)
-                   (user-error "Expected an Org buffer: %s" (buffer-name)))
+                   (user-error "Forventet en Org-buffer: %s" (buffer-name)))
                  (mediant--source-entries)))
              (mediant--source-buffers source)))
 

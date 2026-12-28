@@ -120,7 +120,7 @@ Add the repository’s `elisp` directory to your load path and load the preview.
 (require 'mediant)
 ```
 
-Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
+Run `M-x mediant` in an Org buffer for seven days starting today. The standalone agenda uses Norwegian labels and retains the Org keywords in your files. The first visible date in a different year includes the year. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
 
 ```elisp
 (setq mediant-sources "~/org/")
@@ -153,7 +153,7 @@ The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today t
 
 Today’s **Tidligst** (Earliest) group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
 
-Press `b` to toggle **Description** and `c` to toggle **Checklist**. The checklist label shows progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
+Press `b` to toggle the description (`▸`) and `c` to toggle the checklist (`▸ 0/10`). Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
 
 On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log.
 

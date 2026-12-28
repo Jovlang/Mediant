@@ -8,11 +8,6 @@
   "Return today's absolute local calendar day."
   (calendar-absolute-from-gregorian (calendar-current-date)))
 
-(defun mediant--day-label (day)
-  "Format absolute DAY without elapsed-time arithmetic."
-  (pcase-let ((`(,month ,date ,year) (calendar-gregorian-from-absolute day)))
-    (format-time-string "%A  %Y-%m-%d" (encode-time 0 0 12 date month year))))
-
 (defun mediant--clock-label (minutes)
   "Format MINUTES since local midnight."
   (when minutes (format "%02d:%02d" (/ minutes 60) (% minutes 60))))

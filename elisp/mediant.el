@@ -31,7 +31,7 @@
          (source (mediant--verified-source target)))
     (with-current-buffer source
       (unless (<= (point-min) (mediant--location-start target) (mediant--location-end target) (point-max))
-        (user-error "Widen the source buffer to visit this row")))
+        (user-error "Utvid kildebufferen for å gå til denne linjen")))
     (pop-to-buffer source)
     (goto-char (mediant--location-start target))
     (if (fboundp 'org-fold-show-context)
@@ -86,7 +86,7 @@
               (mediant--restore-row text line col))
           (error
            (mediant--stop-timer)
-           (message "Mediant paused: %s. Press g to retry" (error-message-string err))))))))
+           (message "Mediant er satt på pause: %s. Trykk g for å prøve igjen" (error-message-string err))))))))
 
 (defun mediant--refresh (automatic)
   "Read sources and redraw, reusing unchanged snapshots when AUTOMATIC.
@@ -95,7 +95,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                     (mediant--source-buffers mediant--source)))
          (snapshots
           (mapcar (lambda (source)
-                    (unless (buffer-live-p source) (user-error "Source closed"))
+                    (unless (buffer-live-p source) (user-error "Kilden er lukket"))
                     (let ((saved (assq source mediant--snapshots))
                           (tick (buffer-chars-modified-tick source)))
                       (list source tick
@@ -110,15 +110,15 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
          (inhibit-read-only t))
     (setq mediant--index (mediant--contexts entries))
     (erase-buffer)
-    (setq mode-name (if mediant--browse "Mediant · Stored dates"
-                      (format "Mediant · %d days" mediant--days)))
+    (setq mode-name (if mediant--browse "Mediant · Lagrede datoer"
+                      (format "Mediant · %d dager" mediant--days)))
     (when-let* ((pending (mediant--pending-sources)))
-      (insert (propertize (concat "Unsaved: " (mapconcat #'buffer-name pending ", ")
-                                 "    C-c C-s save\n") 'face 'warning)))
+      (insert (propertize (concat "Ulagret: " (mapconcat #'buffer-name pending ", ")
+                                 "    C-c C-s lagre\n") 'face 'warning)))
     (if mediant--browse
         (let ((stamps (mediant--stored-dates entries)))
           (if stamps (mapc #'mediant--insert-row stamps)
-            (insert "No active timestamps.\n")))
+            (insert "Ingen aktive tidsstempler.\n")))
       (mediant--insert-agenda agenda today))
     (setq mediant--snapshots snapshots mediant--minute minute)
     (goto-char (point-min))
@@ -195,16 +195,19 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
       (define-key mediant-mode-map key (cdr binding)))))
 
 (define-derived-mode mediant-mode special-mode "Mediant"
-  "Browse dates and task lists from Org sources.
-Search matches all words in titles, project names and tags.  Use f to
-combine status, priority and tag filters, and x to clear all filters.
-SPC toggles a checkbox or completes/reopens a task.  Use s to change
-status without advancing dates.  C-c C-s offers to save changed buffers.
-Use normal undo in the source buffer.
-Use b for descriptions, c for checklists and RET to visit a checkbox.
-TAB folds a nonempty day or section.  Search temporarily expands matching folds.
-Use m for 7 or 30 days, h for empty days, d for closed and skipped rows,
-u for deadline placement, i for time guides and # for tag visibility.
+  "Vis dager og oppgaver fra Org-filer.
+Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dager.
+Søk med / i titler, prosjektnavn og etiketter.  Bruk f for å filtrere
+på status, prioritet og etiketter.  Trykk x for å fjerne alle filtre.
+
+TAB folder inn eller ut dager og lister med innhold.  Søk viser treff
+i sammenfoldede lister.  Bruk b for beskrivelse og c for sjekkliste.
+Trykk w for å vise kilden eller RET for å gå til den.
+SPC krysser av, fullfører eller gjenåpner en oppgave.  Bruk s for å endre
+status uten å flytte datoer.  Lagre med C-c C-s og angre i kildebufferen.
+
+Bruk h for tomme dager, d for avsluttede og utelatte oppføringer,
+u for plassering av frister, i for tidslinjen og # for etiketter.
 
 \\{mediant-mode-map}"
   (setq-local truncate-lines nil truncate-partial-width-windows nil word-wrap t)
@@ -217,10 +220,10 @@ u for deadline placement, i for time guides and # for tag visibility.
   "Show seven days from TARGET, `mediant-sources' or the current Org buffer.
 With a prefix argument, prompt for a file or directory."
   (interactive (list (when current-prefix-arg
-                       (read-file-name "Org file or directory: " nil nil t))))
+                       (read-file-name "Org-fil eller mappe: " nil nil t))))
   (let* ((choice (or target mediant-sources
                      (and (derived-mode-p 'org-mode) (current-buffer))
-                     (read-file-name "Org file or directory: " nil nil t)))
+                     (read-file-name "Org-fil eller mappe: " nil nil t)))
          ;; Resolve relative names in the invoking buffer before switching.
          (source (cond ((bufferp choice) choice)
                        ((stringp choice) (expand-file-name choice))
@@ -228,7 +231,7 @@ With a prefix argument, prompt for a file or directory."
          (existing (get-buffer "*Mediant*"))
          (view (or existing (get-buffer-create "*Mediant*"))))
     (when (and existing (not (eq (buffer-local-value 'major-mode view) 'mediant-mode)))
-      (user-error "The buffer *Mediant* is already in use"))
+      (user-error "Bufferen *Mediant* er allerede i bruk"))
     (with-current-buffer view
       (mediant-mode)
       (setq mediant--source source)
