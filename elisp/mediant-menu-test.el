@@ -104,7 +104,7 @@
         (should-not (get-buffer-window " *transient*"))
         (should (eq (current-buffer) agenda))
         (should-not (get-buffer-window source)))
-      (should (looking-at ".*Neste  Andre"))
+      (should (looking-at ".*Neste  ○ Andre"))
       (should (memq source (mediant--pending-sources)))
       (should (string-suffix-p "* TODO Første\n* NEXT Andre\n"
                                (with-current-buffer source (buffer-string))))

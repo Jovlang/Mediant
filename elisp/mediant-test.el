@@ -215,7 +215,7 @@
                 (mediant)
                 (should (= 3 (how-many "Reply" (point-min) (point-max))))
                 (mediant-next-week)
-                (should (looking-at "  1d  Reply"))
+                (should (looking-at "  1d  ○ Reply"))
                 (mediant-visit)
                 (should (eq source (current-buffer)))
                 (should (looking-back "DEADLINE: " (line-beginning-position)))
@@ -224,7 +224,7 @@
                 (forward-line 1)
                 (should (looking-at "  ▾ Ada · 1$"))
                 (forward-line 1)
-                (should (looking-at "      Reply$"))
+                (should (looking-at "    ○ Reply$"))
                 (mediant-visit)
                 (should (eq source (current-buffer)))
                 (should (= (point) 1)))
@@ -410,7 +410,7 @@
     (mediant-next-week)
     (should (= mediant--offset 30))
     (should (string-match-p "Outside" (buffer-string)))
-    (should (string-match-p "2d  First" (buffer-string)))
+    (should (string-match-p "2d  ○ First" (buffer-string)))
     (mediant-previous-week)
     (mediant-toggle-deadlines)
     (should-not (text-property-any (point-min) (point-max) 'mediant-section 'deadlines))
@@ -459,7 +459,7 @@
       (concat "* TODO Parcel\nDEADLINE: <2027-01-07>\n"
               "* TODO Reply\nDEADLINE: <2027-01-08 12:00>\n"
               "* La Bohème\n<2026-12-29 19:00>\n* Holiday\n<2026-12-29>\n")
-    (dolist (row '(("  10d  " "Parcel") ("  11d  12:00  " "Reply")
+    (dolist (row '(("  10d  ○ " "Parcel") ("  11d  12:00  ○ " "Reply")
                    ("  19:00  " "La Bohème") ("         " "Holiday")))
       (goto-char (point-min))
       (search-forward (concat (car row) (cadr row)))
@@ -467,7 +467,23 @@
                      (make-string (string-width (car row)) ?\s))))
     (mediant-toggle-deadlines)
     (mediant-next-week)
-    (should (string-match-p "^  Parcel · frist" (buffer-string)))))
+    (should (string-match-p "^  ○ Parcel · frist" (buffer-string)))))
+
+(ert-deftest mediant-task-markers ()
+  (mediant-test--with-view
+      (concat "* NEXT Start\n* TODO Plan\n* WAITING Reply\n* SOMEDAY/MAYBE Travel\n"
+              "* MAYBE Write\n* SOMEDAY Read\n* DONE Sent\n* CANCELLED Closed\n"
+              "* Meeting\n<2026-12-29>\n")
+    (dolist (row '("○ Start" "○ Plan" "○ Reply" "○ Travel" "○ Write" "○ Read" "✓ Sent" "× Closed"))
+      (goto-char (point-min))
+      (search-forward row)
+      (let ((pos (match-beginning 0)))
+        (should (eq (get-text-property pos 'face)
+                    (if (equal row "○ Start") 'mediant-next-marker 'mediant-secondary)))
+        (should-not (get-text-property (+ pos 2) 'face))
+        (should (equal (get-text-property pos 'wrap-prefix)
+                       (make-string (+ 2 (- pos (line-beginning-position))) ?\s)))))
+    (should (string-match-p "^  Meeting$" (buffer-string)))))
 
 (ert-deftest mediant-norwegian-status-labels ()
   (should (equal (mapcar #'mediant--status-label
@@ -487,13 +503,13 @@
       (should-not (string-match-p (regexp-quote name) (buffer-string)))
       (should (string-prefix-p name (call-interactively (key-binding (kbd "w"))))))
     (should (= 2 (how-many "[Tt]idligst 2. jan. 07:00" (point-min) (point-max))))
-    (search-forward "         Sum · planlagt")
+    (search-forward "         ○ Sum · planlagt")
     (should (eq (get-text-property (1- (point)) 'face) 'mediant-secondary))
     (forward-line 1)
     (should (looking-at "  14:13  Train$"))
     (forward-line 1)
-    (should (looking-at "  21:00  Mail · planlagt$"))
-    (should (equal (get-text-property (point) 'wrap-prefix) "         "))))
+    (should (looking-at "  21:00  ○ Mail · planlagt$"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "           "))))
 
 (ert-deftest mediant-aligned-countdowns-and-later-details ()
   (mediant-test--with-view
@@ -501,26 +517,26 @@
               ":PROPERTIES:\n:EARLIEST: 2027-01-01 21:00\n:END:\n"
               "* NEXT Pakke\nDEADLINE: <2027-01-15>\n"
               ":PROPERTIES:\n:EARLIEST: 2027-01-02\n:END:\n")
-    (should (looking-at "   9d  Post"))
-    (should (equal (get-text-property (point) 'wrap-prefix) "       "))
+    (should (looking-at "   9d  ○ Post"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "         "))
     (forward-line 1)
-    (should (looking-at "  18d  Pakke"))
-    (should (equal (get-text-property (point) 'wrap-prefix) "       "))
+    (should (looking-at "  18d  ○ Pakke"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "         "))
     (search-forward "Senere · 2")
     (forward-line 1)
-    (should (looking-at "  Post · tidligst 1. jan. 21:00$"))
-    (should (equal (get-text-property (point) 'wrap-prefix) "  "))
+    (should (looking-at "  ○ Post · tidligst 1. jan. 21:00$"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "    "))
     (forward-line 1)
-    (should (looking-at "  Pakke · neste · tidligst 2. jan.$"))
+    (should (looking-at "  ○ Pakke · neste · tidligst 2. jan.$"))
     (mediant-search "Post")
-    (should (looking-at "  9d  Post"))))
+    (should (looking-at "  9d  ○ Post"))))
 
 (ert-deftest mediant-norwegian-week-across-new-year ()
   (mediant-test--with-view
       (concat "* TODO Pakke\nDEADLINE: <2027-01-06>\n"
               ":PROPERTIES:\n:EARLIEST: 2027-01-02 07:00\n:END:\n"
               "* La Bohème\n<2026-12-29 18:00>\n* Tur\n<2027-01-02>\n* Tur\n<2027-01-03>\n")
-    (should (looking-at "  9d  Pakke · Tidligst 2. jan. 07:00$"))
+    (should (looking-at "  9d  ○ Pakke · Tidligst 2. jan. 07:00$"))
     (should (eq (get-text-property (+ (point) 2) 'face) 'mediant-deadline-deferred))
     (forward-line 1)
     (should (looking-at "\n  I dag · 28. desember\n\n▾ I morgen · 29. desember\n  18:00  La Bohème"))
@@ -617,10 +633,10 @@
       (concat "* WAITING Unknown\n"
               "* WAITING First\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n"
               "* WAITING Second\n:PROPERTIES:\n:WAITING_FOR: ADA\n:END:\n")
-    (should (string-match-p "Venter · 3\n  ▾ Ada · 2\n      First\n      Second\n  ▾ Ikke angitt · 1\n      Unknown"
+    (should (string-match-p "Venter · 3\n  ▾ Ada · 2\n    ○ First\n    ○ Second\n  ▾ Ikke angitt · 1\n    ○ Unknown"
                             (buffer-string)))
     (call-interactively (key-binding (kbd "W")))
-    (should (looking-at "▾ Venter · 3\n  Unknown\n  First · Ada\n  Second · ADA"))
+    (should (looking-at "▾ Venter · 3\n  ○ Unknown\n  ○ First · Ada\n  ○ Second · ADA"))
     (should mediant--group-someday)))
 
 (ert-deftest mediant-group-spacing ()
@@ -644,33 +660,33 @@
     (should-not (get-text-property (line-end-position) 'line-spacing))
     (forward-line 1)
     (should (equal (get-text-property (point) 'wrap-prefix) "      "))
-    (dolist (text '("      Idea" "        First line" "        Second line"))
+    (dolist (text '("    ○ Idea" "        First line" "        Second line"))
       (should (looking-at-p text))
       (should-not (get-text-property (line-end-position) 'line-spacing))
       (forward-line 1))
     (should (looking-at-p (regexp-quote "        [ ] Check")))
     (should (equal (get-text-property (line-end-position) 'line-spacing) 6))
     (forward-line 1)
-    (should (looking-at "      Another"))
+    (should (looking-at "    ○ Another"))
     (should (equal (get-text-property (line-end-position) 'line-spacing) 0.5))))
 
 (ert-deftest mediant-someday-groups ()
   (mediant-test--with-view
       "* MAYBE Other\n* Parent :work:\n** SOMEDAY Idea :art:work:\nBody\n** MAYBE Trip\n"
-    (should (string-match-p "Muligheter · 3\n  ▾ #art · 1\n      Idea  #work.*\n  ▾ #work · 2\n      Idea  #art.*\n      Trip\n  ▾ Uten etiketter · 1\n      Other"
+    (should (string-match-p "Muligheter · 3\n  ▾ #art · 1\n    ○ Idea  #work.*\n  ▾ #work · 2\n    ○ Idea  #art.*\n    ○ Trip\n  ▾ Uten etiketter · 1\n    ○ Other"
                             (buffer-string)))
     (mediant-toggle-description)
     (should (= 1 (how-many "Body" (point-min) (point-max))))
     (mediant-toggle-section)
     (should (looking-at "  ▸ #art · 1"))
-    (should (= 1 (how-many "^ +Idea" (point-min) (point-max))))
+    (should (= 1 (how-many "^ +○ Idea" (point-min) (point-max))))
     (mediant-search "Idea")
-    (should (= 2 (how-many "^ +Idea" (point-min) (point-max))))
+    (should (= 2 (how-many "^ +○ Idea" (point-min) (point-max))))
     (should (string-match-p "Muligheter · 1" (buffer-string)))
     (mediant-clear-filters)
     (should (string-match-p "▸ #art" (buffer-string)))
     (call-interactively (key-binding (kbd "M")))
-    (should (= 1 (how-many "^ +Idea" (point-min) (point-max))))
+    (should (= 1 (how-many "^ +○ Idea" (point-min) (point-max))))
     (mediant-toggle-someday-groups)
     (search-forward "Idea")
     (mediant-visit)

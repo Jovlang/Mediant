@@ -290,15 +290,30 @@
                'wrap-prefix (make-string (+ indent 4) ?\s)
                'mediant-target box 'face (if (eq state 'on) 'mediant-secondary 'default))))))
 
+(defface mediant-next-marker
+  '((t :inherit mediant-today-heading :weight normal))
+  "Blue ring for the next action." :group 'mediant)
+
+(defun mediant--task-marker (state)
+  "Return a quiet marker for a recognized task STATE."
+  (pcase state
+    ("NEXT" (propertize "○" 'face 'mediant-next-marker))
+    ((or "TODO" "WAITING" "SOMEDAY/MAYBE" "SOMEDAY" "MAYBE")
+     (propertize "○" 'face 'mediant-secondary))
+    ("DONE" (propertize "✓" 'face 'mediant-secondary))
+    ("CANCELLED" (propertize "×" 'face 'mediant-secondary))))
+
 (defun mediant--insert-line (target text appearance &rest fields)
   "Insert FIELDS before TEXT for TARGET, folding details per APPEARANCE."
-  (let* ((margin (if (consp appearance) 8 6))
-         (prefix (concat (if (consp appearance) "      " "  ")
+  (let* ((context (mediant--context-for target))
+         (marker (mediant--task-marker (mediant--context-state context)))
+         (margin (if (consp appearance) 8 6))
+         (prefix (concat (if (consp appearance) "    " "  ")
                          (mapconcat (lambda (field) (concat field "  "))
-                                    (delq nil fields) "")))
+                                    (delq nil fields) "")
+                         (when marker (concat marker " "))))
          (source (mediant--location-buffer target))
          (name (concat (buffer-name source) (when (buffer-modified-p source) "*")))
-         (context (mediant--context-for target))
          (priority (mediant--context-priority context))
          (tags (unless mediant--hide-tags
                  (let ((all (mediant--context-tags context)))
