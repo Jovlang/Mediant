@@ -16,16 +16,16 @@
 (defun mediant--check-disk (source)
   "Refuse changes to SOURCE if its visited file has changed externally."
   (when (and buffer-file-name (not (verify-visited-file-modtime source)))
-    (user-error "Filen er endret på disken. Sammenlign innholdet før du redigerer eller lagrer")))
+    (user-error (mediant--text 'disk))))
 
 (defun mediant-save-sources ()
   "Offer to save each source edited from this agenda, including any other edits."
   (interactive)
   (let ((sources (mediant--pending-sources)))
-    (unless sources (user-error "Ingen ulagrede endringer i agendaen"))
+    (unless sources (user-error (mediant--text 'no-changes)))
     (dolist (source sources)
       (when (and (buffer-live-p source)
-                 (y-or-n-p (format "Lagre alle endringer i %s? " (buffer-name source))))
+                 (y-or-n-p (format (mediant--text 'confirm) (buffer-name source))))
         (with-current-buffer source
           (mediant--check-disk source)
           (save-buffer))))
@@ -34,12 +34,12 @@
 
 (defun mediant--verified-source (target)
   "Return the live Org buffer for TARGET if its snapshot is still current."
-  (unless target (user-error "Velg en linje i agendaen"))
+  (unless target (user-error (mediant--text 'select-row)))
   (let ((source (mediant--location-buffer target)))
     (unless (and (buffer-live-p source)
                  (with-current-buffer source (derived-mode-p 'org-mode))
                  (equal (mediant--location-tick target) (buffer-chars-modified-tick source)))
-      (user-error "Kilden er endret. Trykk g for å oppdatere og velg linjen på nytt"))
+      (user-error (mediant--text 'stale)))
     source))
 
 (defun mediant--write-status (entry state)
@@ -47,13 +47,13 @@
   (let ((previous (mediant--entry-state entry))
         (case-fold-search nil))
     (unless (and previous (member state mediant--states))
-      (user-error "Velg en oppgave med Mediant-status"))
+      (user-error (mediant--text 'select-status)))
     (when (member state '("SOMEDAY" "MAYBE")) (setq state "SOMEDAY/MAYBE"))
     (unless (or (equal previous state)
                 (and (equal state "SOMEDAY/MAYBE") (member previous '("SOMEDAY" "MAYBE"))))
       (goto-char (mediant--entry-start entry))
       (unless (looking-at (concat "^\\*+[ \t]+\\(" (regexp-quote previous) "\\)\\(?:[ \t]\\|$\\)"))
-        (user-error "Oppgavestatusen er endret"))
+        (user-error (mediant--text 'status-changed)))
       (replace-match state t t nil 1)
       (when (member state '("DONE" "CANCELLED"))
         ;; Keep the planning line and property drawer adjacent to the heading.
@@ -62,7 +62,7 @@
         (let ((case-fold-search t))
           (when (looking-at-p "[ \t]*:PROPERTIES:[ \t]*$")
             (unless (re-search-forward "^[ \t]*:END:[ \t]*$" nil t)
-              (user-error "Egenskapsblokken mangler :END:"))
+              (user-error (mediant--text 'drawer)))
             (forward-line 1)))
         (unless (bolp) (insert "\n"))
         (insert (format "- State %-12S from %-12S %s\n" state previous
@@ -71,7 +71,7 @@
 (defun mediant--toggle-box (box)
   "Change only the marker for BOX."
   (goto-char (mediant--box-start box))
-  (unless (looking-at (rx "[" (any " Xx-") "]")) (user-error "Avkrysningsboksen er endret"))
+  (unless (looking-at (rx "[" (any " Xx-") "]")) (user-error (mediant--text 'box-changed)))
   (replace-match (if (eq (mediant--box-state box) 'on) "[ ]" "[X]") t t))
 
 (defun mediant--successor (stamp today minute)
@@ -101,7 +101,7 @@
 (defun mediant--replace-date (day)
   "Replace date at the opening bracket with DAY, retaining optional weekday."
   (unless (<= 1 day (calendar-absolute-from-gregorian '(12 31 9999)))
-    (user-error "Neste dato er utenfor det støttede tidsrommet"))
+    (user-error (mediant--text 'date-range)))
   (forward-char 1)
   (delete-char 10)
   (insert (mediant-org-agenda--abs-to-iso day))
@@ -117,7 +117,7 @@
        (lambda (key markers)
          (when (string-prefix-p old key)
            (when (gethash (concat new (substring key (length old))) locations)
-             (user-error "Motstridende gjentakelsesregler"))
+             (user-error (mediant--text 'conflict)))
            (goto-char (car markers))
            (beginning-of-line)
            (when (looking-at (concat "[ \t]*:\\(" (regexp-quote old) "\\)"))
@@ -131,7 +131,7 @@
         (end (mediant--stamp-end-time stamp)))
     (goto-char start)
     (unless (looking-at (regexp-quote (mediant--stamp-raw stamp)))
-      (user-error "Planleggingsdatoen er endret"))
+      (user-error (mediant--text 'plan-changed)))
     (when (search-forward ">--<" (mediant--stamp-end stamp) t)
       (backward-char)
       (mediant--replace-date (+ day (- (mediant--stamp-last stamp) (mediant--stamp-first stamp)))))
@@ -139,7 +139,7 @@
     (mediant--replace-date day)
     (when (and time (eq (mediant--stamp-mark stamp) 'restart))
       (unless (looking-at "[ \t]+\\([0-9]+:[0-9]+\\)\\(?:-\\([0-9]+:[0-9]+\\)\\)?")
-        (user-error "Finner ikke det planlagte tidspunktet"))
+        (user-error (mediant--text 'missing-time)))
       (let ((from (match-beginning 1)) (to (match-end 0)) (range (match-beginning 2)))
         (delete-region from to)
         (goto-char from)
@@ -149,7 +149,7 @@
     (let* ((scope (mediant--stamp-scope stamp))
            (sig (mediant-org-agenda--stamp-signature
                  (org-element-timestamp-parser) (symbol-name (mediant--stamp-kind stamp)))))
-      (unless sig (user-error "Kan ikke bekrefte den nye planleggingsdatoen"))
+      (unless sig (user-error (mediant--text 'verify)))
       (mediant--rename-scope scope (concat (substring scope 0 (1+ (string-match "-" scope))) sig "-")))))
 
 (defun mediant--complete (entry)
@@ -198,7 +198,7 @@
          (entry (unless box (mediant--context-entry (mediant--context-for target))))
          (line (line-number-at-pos)))
     (when (and (not box) (not (mediant--entry-state entry)))
-      (user-error "Velg en oppgave eller avkrysningsboks"))
+      (user-error (mediant--text 'select-box)))
     (with-current-buffer source
       (barf-if-buffer-read-only)
       (mediant--check-disk source)
@@ -215,14 +215,14 @@
       (cl-pushnew source mediant--edited-sources)
       (mediant--refresh t)
       (mediant--follow-edit (or entry target) line)
-      (message "Oppdaterte %s. Trykk C-c C-s for å gjennomgå og lagre" (buffer-name source)))))
+      (message (mediant--text 'updated) (buffer-name source)))))
 
 (defun mediant-toggle-done ()
   "Toggle the checkbox at point, or complete or reopen the selected task."
   (interactive)
   (let ((target (get-text-property (line-beginning-position) 'mediant-target)))
     (when (and (mediant--stamp-p target) (mediant--stamp-skipped target))
-      (user-error "Velg en aktiv forekomst for å fullføre oppgaven"))
+      (user-error (mediant--text 'active)))
     (mediant--apply-edit target (if (mediant--box-p target) #'mediant--toggle-box #'mediant--complete))))
 
 (defun mediant-set-status ()
@@ -231,8 +231,8 @@
   (let ((target (get-text-property (line-beginning-position) 'mediant-target)))
     (unless (and target (not (mediant--box-p target))
                  (mediant--context-state (mediant--context-for target)))
-      (user-error "Velg en oppgave"))
-    (when-let* ((state (mediant--read-status "Status: ")))
+      (user-error (mediant--text 'select-task)))
+    (when-let* ((state (mediant--read-status (mediant--text 'status-prompt))))
       (mediant--apply-edit target (lambda (entry) (mediant--write-status entry state))))))
 
 (provide 'mediant-edit)

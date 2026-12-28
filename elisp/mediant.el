@@ -37,7 +37,7 @@
          (source (mediant--verified-source target)))
     (with-current-buffer source
       (unless (<= (point-min) (mediant--location-start target) (mediant--location-end target) (point-max))
-        (user-error "Utvid kildebufferen for å gå til denne linjen")))
+        (user-error (mediant--text 'widen))))
     (pop-to-buffer source)
     (goto-char (mediant--location-start target))
     (if (fboundp 'org-fold-show-context)
@@ -92,7 +92,7 @@
               (mediant--restore-row text line col))
           (error
            (mediant--stop-timer)
-           (message "Mediant er satt på pause: %s. Trykk g for å prøve igjen" (error-message-string err))))))))
+           (message (mediant--text 'paused) (error-message-string err))))))))
 
 (defun mediant--refresh (automatic)
   "Read sources and redraw, reusing unchanged snapshots when AUTOMATIC.
@@ -101,7 +101,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                     (mediant--source-buffers mediant--source)))
          (snapshots
           (mapcar (lambda (source)
-                    (unless (buffer-live-p source) (user-error "Kilden er lukket"))
+                    (unless (buffer-live-p source) (user-error (mediant--text 'closed)))
                     (let ((saved (assq source mediant--snapshots))
                           (tick (buffer-chars-modified-tick source)))
                       (list source tick
@@ -116,15 +116,15 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
          (inhibit-read-only t))
     (setq mediant--index (mediant--contexts entries))
     (erase-buffer)
-    (setq mode-name (if mediant--browse "Mediant · Lagrede datoer"
-                      (format "Mediant · %d dager" mediant--days)))
+    (setq mode-name (if mediant--browse (mediant--text 'stored)
+                      (format (mediant--text 'range) mediant--days)))
     (when-let* ((pending (mediant--pending-sources)))
-      (insert (propertize (concat "Ulagret: " (mapconcat #'buffer-name pending ", ")
-                                 "    C-c C-s lagre\n") 'face 'warning)))
+      (insert (propertize (concat (mediant--text 'unsaved) (mapconcat #'buffer-name pending ", ")
+                                 (mediant--text 'save)) 'face 'warning)))
     (if mediant--browse
         (let ((stamps (mediant--stored-dates entries)))
           (if stamps (mapc #'mediant--insert-row stamps)
-            (insert "Ingen aktive tidsstempler.\n")))
+            (insert (mediant--text 'empty-dates))))
       (mediant--insert-agenda agenda today))
     (setq mediant--snapshots snapshots mediant--minute minute)
     (goto-char (point-min))
@@ -174,6 +174,21 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
     (set-keymap-parent map special-mode-map)
     map))
 
+(defun mediant-set-language (language)
+  "Use LANGUAGE for this session and refresh the open Mediant view."
+  (interactive
+   (let ((choices '(("Norsk bokmål" . nb) ("English" . en) ("Italiano" . it) ("Deutsch" . de))))
+     (list (cdr (assoc (completing-read (mediant--text 'language) choices nil t nil nil
+                                        (car (rassoc mediant-language choices))) choices)))))
+  (setq mediant-language language)
+  (when-let* ((view (get-buffer "*Mediant*")))
+    (with-current-buffer view
+      (when (derived-mode-p 'mediant-mode)
+        (let ((line (line-number-at-pos))
+              (column (current-column)))
+          (mediant--refresh t)
+          (mediant--restore-row "" line column))))))
+
 ;; Reloading the library keeps the original map, including in open views.
 ;; Install new defaults without replacing local user bindings.
 (dolist (binding '(("RET" . mediant-visit)
@@ -202,6 +217,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("/" . mediant-search)
                    ("f" . mediant-filter)
                    ("x" . mediant-clear-filters)
+                   ("L" . mediant-set-language)
                    ("?" . describe-mode)
                    ("g" . mediant-refresh)))
   (let* ((key (kbd (car binding)))
@@ -210,29 +226,14 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
       (define-key mediant-mode-map key (cdr binding)))))
 
 (define-derived-mode mediant-mode special-mode "Mediant"
-  "Vis dager og oppgaver fra Org-filer.
-Bruk a for å skrive i innboksen, deretter C-c m for Mediant-menyen.
-Trykk e eller C-c m for å redigere raden direkte fra agendaen.
-Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dager.
-Søk med / i titler, prosjektnavn og etiketter.  Bruk f for å filtrere
-på status, prioritet og etiketter.  Trykk x for å fjerne alle filtre.
-
-W slår av eller på gruppering av Venter etter navn.
-M slår av eller på gruppering av Muligheter etter etikett.
-TAB folder inn eller ut dager, lister og grupper.  Søk viser treff
-i sammenfoldede lister.  Bruk b for beskrivelse og c for sjekkliste.
-Trykk w for å vise kilden eller RET for å gå til den.
-SPC krysser av, fullfører eller gjenåpner en oppgave.  Bruk s for å endre
-status uten å flytte datoer.  Lagre med C-c C-s og angre i kildebufferen.
-
-Bruk h for tomme dager, d for avsluttede og utelatte oppføringer,
-u for plassering av frister, i for tidslinjen og # for etiketter.
-
-\\{mediant-mode-map}"
+  "Browse Org days and tasks.  Press L to change language."
   (setq-local truncate-lines nil truncate-partial-width-windows nil word-wrap t)
   (add-hook 'quit-window-hook #'mediant--stop-timer nil t)
   (add-hook 'kill-buffer-hook #'mediant--stop-timer nil t)
   (add-hook 'change-major-mode-hook #'mediant--stop-timer nil t))
+
+(put 'mediant-mode 'function-documentation
+     '(concat (mediant--localized mediant--mode-help) "\n\n\\{mediant-mode-map}"))
 
 ;;;###autoload
 (defun mediant (&optional target)
@@ -240,10 +241,10 @@ u for plassering av frister, i for tidslinjen og # for etiketter.
 With a prefix argument, choose a new file or directory.  An explicit
 TARGET starts a fresh view even when an agenda is already open."
   (interactive (list (when current-prefix-arg
-                       (read-file-name "Org-fil eller mappe: " nil nil t))))
+                       (read-file-name (mediant--text 'source) nil nil t))))
   (let ((view (get-buffer "*Mediant*")))
     (when (and view (not (eq (buffer-local-value 'major-mode view) 'mediant-mode)))
-      (user-error "Bufferen *Mediant* er allerede i bruk"))
+      (user-error (mediant--text 'in-use)))
     (if (and view (not target) (buffer-local-value 'mediant--minute view))
         (progn
           (pop-to-buffer view)
@@ -251,7 +252,7 @@ TARGET starts a fresh view even when an agenda is already open."
           (mediant--tick view))
       (let* ((choice (or target mediant-sources
                          (and (derived-mode-p 'org-mode) (current-buffer))
-                         (read-file-name "Org-fil eller mappe: " nil nil t)))
+                         (read-file-name (mediant--text 'source) nil nil t)))
              ;; Resolve relative names in the invoking buffer before switching.
              (source (cond ((bufferp choice) choice)
                            ((stringp choice) (expand-file-name choice))

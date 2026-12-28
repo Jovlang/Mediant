@@ -120,9 +120,11 @@ Add the repository’s `elisp` directory to your load path and load the preview.
 (require 'mediant)
 ```
 
-Run `M-x mediant` in an Org buffer for seven days starting today. Run it again from any buffer to resume the same view, including after `q`. The standalone agenda uses Norwegian labels and retains the Org keywords in your files. The first visible date in a different year includes the year. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
+Run `M-x mediant` in an Org buffer for seven days starting today. Run it again from any buffer to resume the same view, including after `q`. Press `L` to switch between Norwegian Bokmål (default), English, Italian and German for the session. The agenda and entry menu share the language setting. Org keywords stay unchanged. The first visible date in a different year includes the year. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
 
 ```elisp
+;; Optional language default for future sessions: nb, en, it or de
+(setq mediant-language 'en)
 (setq mediant-sources "~/org/")
 ;; Alternatively, select exactly these files
 (setq mediant-sources '("~/org/work.org" "~/org/home.org"))
@@ -139,6 +141,7 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 | `/`, `f`, `x` | Search, filter by status, priority or tags, clear all filters |
 | `h`, `d` | Toggle empty days, toggle closed and skipped items |
 | `u`, `i`, `#` | Toggle deadline placement, time guides and tag visibility |
+| `L` | Change language for this Emacs session |
 | `v`, `?` | Switch to or from stored dates in source order, show help |
 | `SPC` | Check or uncheck the selected box, complete a task or reopen it as TODO |
 | `s` | Change a task’s status without advancing dates |

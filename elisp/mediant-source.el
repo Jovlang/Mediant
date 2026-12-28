@@ -8,7 +8,7 @@
 (require 'calendar)
 (require 'mediant-org-agenda)
 
-(defgroup mediant nil "An agenda over live Org buffers." :group 'org)
+(require 'mediant-i18n)
 
 (defcustom mediant-sources nil
   "Default source for `mediant'.
@@ -39,12 +39,12 @@ the named files, without adding inbox.org."
   "Return distinct live buffers for SOURCE, retaining unsaved text."
   (if (bufferp source)
       (progn
-        (unless (buffer-live-p source) (user-error "Kildebufferen er lukket"))
+        (unless (buffer-live-p source) (user-error (mediant--text 'source-closed)))
         (list source))
     (let ((enable-local-eval nil) buffers)
       (dolist (file (mediant--source-files source))
         (unless (file-regular-p file)
-          (user-error "Finner ikke kildefilen %s" file))
+          (user-error (mediant--text 'missing) file))
         (let* ((live (find-buffer-visiting file))
                (buffer (if (and live (buffer-modified-p live))
                            live
@@ -319,7 +319,7 @@ A description block takes priority.  Never include a checkbox subtree."
   (cl-mapcan (lambda (buffer)
                (with-current-buffer buffer
                  (unless (derived-mode-p 'org-mode)
-                   (user-error "Forventet en Org-buffer: %s" (buffer-name)))
+                   (user-error (mediant--text 'org-buffer) (buffer-name)))
                  (mediant--source-entries)))
              (mediant--source-buffers source)))
 

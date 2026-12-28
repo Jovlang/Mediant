@@ -46,6 +46,20 @@
       (goto-char (point-min))
       (search-forward label nil t))))
 
+(ert-deftest mediant-menu-follows-agenda-language ()
+  (mediant-menu-test--with-files
+    (goto-char (point-min))
+    (dolist (row '((nb "Oppføring" "Prosjektmodus · Manuell" "Etiketter")
+                   (en "Entry" "Project mode · Manual" "Tags")
+                   (it "Voce" "Modalità progetto · Manuale" "Etichette")
+                   (de "Eintrag" "Projektmodus · Manuell" "Tags")))
+      (let ((mediant-language (car row)))
+        (execute-kbd-macro (kbd "C-c m"))
+        (unwind-protect
+            (dolist (label (cdr row))
+              (should (mediant-menu-test--visible label)))
+          (execute-kbd-macro (kbd "q")))))))
+
 (ert-deftest mediant-menu-event-options-follow-pattern ()
   (mediant-menu-test--with-files
     (goto-char (point-max))

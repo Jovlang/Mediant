@@ -67,7 +67,7 @@
     (let* ((entry (mediant-menu--entry))
            (old (mediant--entry-state entry)))
       (when (and (not old) (org-get-todo-state))
-        (user-error "Overskriften har en egendefinert Org-status"))
+        (user-error (mediant--text 'custom-status)))
       (atomic-change-group
         (cond
          ((and old new) (mediant--write-status entry new))
@@ -81,12 +81,12 @@
 (defun mediant-menu--status ()
   "Choose a task status for the current heading."
   (interactive)
-  (mediant-menu--set-status (mediant--read-status "Status (tomt felt fjerner status): ")))
+  (mediant-menu--set-status (mediant--read-status (mediant--text 'change-status))))
 
 (defun mediant-menu--put (key value)
   "Set or clear the local KEY with a single-line VALUE."
   (when (and value (string-match-p "[\r\n]" value))
-    (user-error "Bruk én linje"))
+    (user-error (mediant--text 'single-line)))
   (save-excursion
     (org-back-to-heading t)
     (if (and value (not (string-blank-p value)))
@@ -94,28 +94,28 @@
       (org-entry-delete nil key))))
 
 (defconst mediant-menu--project-modes
-  '(("Manuell – du velger neste handling" . "explicit")
-    ("Parallell – alle tilgjengelige oppgaver blir neste handlinger" . "parallel")
-    ("Sekvensiell – følg rekkefølgen i dokumentet" . "sequential"))
+  '((manual-choice . "explicit")
+    (parallel-choice . "parallel")
+    (sequential-choice . "sequential"))
   "Project choices and their execution modes.")
 
 (defun mediant-menu--project-label ()
   "Describe the local project setting or offer to create a project."
   (if (equal (org-entry-get nil "PROJECT") "t")
-      (concat "Prosjektmodus · "
+      (concat (mediant--text 'project-mode)
               (pcase (org-entry-get nil "PROJECT-MODE")
-                ("parallel" "Parallell")
-                ("sequential" "Sekvensiell")
-                ((or 'nil "explicit") "Manuell")
-                (_ "Ukjent")))
-    "Gjør til prosjekt"))
+                ("parallel" (mediant--text 'parallel))
+                ("sequential" (mediant--text 'sequential))
+                ((or 'nil "explicit") (mediant--text 'manual))
+                (_ (mediant--text 'unknown))))
+    (mediant--text 'make-project)))
 
 (defun mediant-menu--project ()
   "Designate a project and choose its execution mode independently of status."
   (interactive)
   (let* ((choices (if (equal (org-entry-get nil "PROJECT") "t")
-                      (append mediant-menu--project-modes '(("Gjør om til vanlig oppføring" . nil)))
-                    mediant-menu--project-modes))
+                      (append (mediant--choices mediant-menu--project-modes) (list (list (mediant--text 'unproject))))
+                    (mediant--choices mediant-menu--project-modes)))
          (choice (completing-read (concat (mediant-menu--project-label) ": ") choices nil t))
          (selected (assoc choice choices)))
     (when selected
@@ -132,8 +132,8 @@
    (unless clear
      (let* ((org-time-was-given nil)
             (org-end-time-was-given nil)
-            (time (org-read-date nil t nil "Tidligst (dato og ev. klokkeslett)")))
-       (when org-end-time-was-given (user-error "Tidligst har bare ett tidspunkt"))
+            (time (org-read-date nil t nil (mediant--text 'earliest-prompt))))
+       (when org-end-time-was-given (user-error (mediant--text 'one-time)))
        (format-time-string (if org-time-was-given "%Y-%m-%d %H:%M" "%Y-%m-%d") time)))))
 
 (defun mediant-menu--plan (command field)
@@ -147,9 +147,9 @@
           (cond
            ((or (org-entry-get nil "SCHEDULED") (org-entry-get nil "DEADLINE"))
             (cond ((not (org-entry-get nil field))
-                   (user-error "Fjern gjentakelsen før du legger til en ny planleggingsdato"))
+                   (user-error (mediant--text 'remove-first)))
                   ((equal current-prefix-arg '(4))
-                   (unless (y-or-n-p "Fjerne datoen og gjentakelsen? ") (user-error "Avbrutt"))
+                   (unless (y-or-n-p (mediant--text 'remove-date)) (user-error (mediant--text 'abort)))
                    (mediant-set-rrule nil))))
            ((not (equal current-prefix-arg '(4)))
             (save-restriction
@@ -158,7 +158,7 @@
                      (key (concat (nth 2 (car series)) "RRULE")))
                 (unless (and (= (length series) 1) (not (org-entry-get nil key))
                              (mediant-org-agenda--parse-rule rule))
-                  (user-error "Kan ikke knytte regelen til én hendelse"))
+                  (user-error (mediant--text 'no-rule)))
                 (org-entry-put nil key rule)
                 (org-entry-delete nil "RRULE"))))))
         (call-interactively command)))))
@@ -166,7 +166,7 @@
 (defun mediant-menu--waiting ()
   "Set a waiting contact and mark the task Waiting.  Empty input removes the name."
   (interactive)
-  (let ((name (string-trim (read-string "Venter på: " (org-entry-get nil "WAITING_FOR")))))
+  (let ((name (string-trim (read-string (mediant--text 'waiting-prompt) (org-entry-get nil "WAITING_FOR")))))
     (atomic-change-group
       (unless (string-empty-p name) (mediant-menu--set-status "WAITING"))
       (mediant-menu--put "WAITING_FOR" name))))
@@ -210,12 +210,12 @@
   (interactive)
   (when (and (bound-and-true-p org-capture-mode)
              (not (eq (org-capture-get :type 'local) 'entry)))
-    (user-error "Bare hele overskrifter kan flyttes"))
+    (user-error (mediant--text 'whole)))
   (let* ((origin (and (bound-and-true-p org-capture-mode)
                       (org-capture-get :original-buffer 'local)))
          (heading (mediant-menu--entry))
-         (projects (or (mediant-menu--projects) (user-error "Fant ingen prosjekter")))
-         (entry (cdr (assoc (completing-read "Flytt til prosjekt: " projects nil t) projects)))
+         (projects (or (mediant-menu--projects) (user-error (mediant--text 'no-projects))))
+         (entry (cdr (assoc (completing-read (mediant--text 'move-prompt) projects nil t) projects)))
          (target (mediant--verified-source entry))
          (base (or (buffer-base-buffer) (current-buffer)))
          (source (set-marker (make-marker) (save-excursion (org-back-to-heading t) (point)) base))
@@ -237,22 +237,22 @@
        (goto-char parent)
        (unless (and (org-at-heading-p) (equal (org-entry-get nil "PROJECT") "t")
                     (equal (mediant--entry-title entry) (mediant--entry-title (mediant-menu--entry))))
-         (user-error "Prosjektet er endret"))))
+         (user-error (mediant--text 'changed-project)))))
     (with-current-buffer base
       (org-with-wide-buffer
        (goto-char source)
        (unless (and (org-at-heading-p)
                     (equal (mediant--entry-title heading) (mediant--entry-title (mediant-menu--entry))))
-         (user-error "Overskriften er endret"))
+         (user-error (mediant--text 'changed-heading)))
        (let ((mark-active nil))
          (org-refile nil nil (list (mediant--entry-title entry)
                                    (buffer-file-name target) nil parent)))))
     (if mediant-menu--agenda
         (with-current-buffer mediant-menu--agenda (cl-pushnew target mediant--edited-sources))
       (mediant-menu--update-agenda origin target base))
-    (message "Flyttet til %s. Lagre endringene i %s"
+    (message (mediant--text 'moved)
              (mediant--entry-title entry)
-             (mapconcat #'buffer-name (delete-dups (list target base)) " og "))))
+             (mapconcat #'buffer-name (delete-dups (list target base)) (mediant--text 'and)))))
 
 (defun mediant-menu--agenda-scope ()
   "Pin the heading and exact source position selected in the agenda."
@@ -373,8 +373,8 @@
                       (let ((choices (cl-loop for stamp in events for i from 1
                                               collect (cons (format "%d. %s" i (mediant-menu--event-label stamp))
                                                             stamp))))
-                        (or (cdr (assoc (completing-read "Skjer: " choices nil t) choices))
-                            (user-error "Velg en hendelse")))))))
+                        (or (cdr (assoc (completing-read (mediant--text 'event-prompt) choices nil t) choices))
+                            (user-error (mediant--text 'select-event))))))))
     (save-excursion
       (save-restriction
         (org-back-to-heading t)
@@ -394,101 +394,103 @@
                    (old (mediant--stamp-signature event))
                    (new (and updated (mediant--stamp-signature updated))))
               (unless (and updated (= (point) (mediant--stamp-start updated)))
-                (user-error "Kan ikke bekrefte hendelsen"))
+                (user-error (mediant--text 'verify-event)))
               (unless (equal old new)
                 (when (cl-some (lambda (other)
                                  (and (not (eq other event))
                                       (member (mediant--stamp-signature other) (list old new))))
                                events)
-                  (user-error "Flere hendelser med samme tidspunkt"))
+                  (user-error (mediant--text 'duplicate)))
                 (mediant--rename-scope (mediant--stamp-scope event) (mediant--stamp-scope updated))))))))))
 
 (defconst mediant-menu--patterns
-  '(("Hver dag" . "FREQ=DAILY") ("Hver uke" . "FREQ=WEEKLY")
-    ("Annenhver uke" . "FREQ=WEEKLY;INTERVAL=2") ("Hver måned" . "FREQ=MONTHLY")
-    ("Hvert år" . "FREQ=YEARLY")))
+  '((daily . "FREQ=DAILY") (weekly . "FREQ=WEEKLY")
+    (fortnight . "FREQ=WEEKLY;INTERVAL=2") (monthly . "FREQ=MONTHLY")
+    (yearly . "FREQ=YEARLY")))
 
 (defun mediant-menu--repeat ()
   "Choose a common pattern or open the detailed pattern editor."
   (interactive)
   (let* ((current (mediant-property-get "RRULE"))
-         (choice (completing-read "Gjenta: " (append (mapcar #'car mediant-menu--patterns)
-                                                      '("Flere valg…")) nil t)))
+         (patterns (mediant--choices mediant-menu--patterns))
+         (more (mediant--text 'more))
+         (choice (completing-read (mediant--text 'repeat-prompt)
+                                  (append (mapcar #'car patterns) (list more)) nil t)))
     (unless (string-empty-p choice)
-      (mediant-set-rrule (if (equal choice "Flere valg…")
+      (mediant-set-rrule (if (equal choice more)
                              (mediant-org-agenda--read-rule current)
-                           (cdr (assoc choice mediant-menu--patterns)))))))
+                           (cdr (assoc choice patterns)))))))
 
 (defun mediant-menu--until ()
   "Choose an inclusive last day, storing the next calendar day as the cutoff."
   (interactive)
-  (let ((last (mediant-org-agenda--iso-to-abs (org-read-date nil nil nil "Gjenta til og med"))))
+  (let ((last (mediant-org-agenda--iso-to-abs (org-read-date nil nil nil (mediant--text 'until)))))
     (mediant-set-series-until (mediant-org-agenda--abs-to-iso (1+ last)))))
 
 ;;;###autoload
 (transient-define-prefix mediant-menu ()
   "Rediger oppføringen ved punkt fra Mediant, Org eller org-capture."
   :refresh-suffixes t
-  [["Oppføring" :advice* mediant-menu--edit
-    ("s" (lambda () (mediant-menu--label "Status" 'status)) mediant-menu--status :transient t)
-    ("w" (lambda () (mediant-menu--label "Venter på" "WAITING_FOR")) mediant-menu--waiting :transient t)
+  [[:description (lambda () (mediant--text 'entry)) :advice* mediant-menu--edit
+    ("s" (lambda () (mediant-menu--label (mediant--text 'status) 'status)) mediant-menu--status :transient t)
+    ("w" (lambda () (mediant-menu--label (mediant--text 'waiting-for) "WAITING_FOR")) mediant-menu--waiting :transient t)
     ("j" (lambda () (mediant-menu--at-source #'mediant-menu--project-label))
      mediant-menu--project :transient t)
-    ("t" "Etiketter" org-set-tags-command :transient t)
-    ("!" "Prioritet" org-priority :transient t)]
-   ["Datoer" :advice* mediant-menu--edit
-    ("e" (lambda () (mediant-menu--label "Tidligst" "EARLIEST")) mediant-menu--earliest :transient t)
-    ("E" "Fjern tidligst" (lambda () (interactive) (mediant-menu--earliest t))
+    ("t" (lambda () (mediant--text 'tags)) org-set-tags-command :transient t)
+    ("!" (lambda () (mediant--text 'priority)) org-priority :transient t)]
+   [:description (lambda () (mediant--text 'dates)) :advice* mediant-menu--edit
+    ("e" (lambda () (mediant-menu--label (mediant--text 'earliest) "EARLIEST")) mediant-menu--earliest :transient t)
+    ("E" (lambda () (mediant--text 'remove-earliest)) (lambda () (interactive) (mediant-menu--earliest t))
      :if (lambda () (mediant-menu--option :earliest)) :transient t)
-    ("p" (lambda () (mediant-menu--label "Planlagt" "SCHEDULED"))
+    ("p" (lambda () (mediant-menu--label (mediant--text 'schedule) "SCHEDULED"))
      (lambda () (interactive) (mediant-menu--plan #'org-schedule "SCHEDULED")) :transient t)
-    ("P" "Fjern planlagt dato" (lambda () (interactive) (mediant-menu--remove-plan #'org-schedule "SCHEDULED"))
+    ("P" (lambda () (mediant--text 'remove-schedule)) (lambda () (interactive) (mediant-menu--remove-plan #'org-schedule "SCHEDULED"))
      :if (lambda () (mediant-menu--option :scheduled)) :transient t)
-    ("f" (lambda () (mediant-menu--label "Frist" "DEADLINE"))
+    ("f" (lambda () (mediant-menu--label (mediant--text 'due) "DEADLINE"))
      (lambda () (interactive) (mediant-menu--plan #'org-deadline "DEADLINE")) :transient t)
-    ("F" "Fjern frist" (lambda () (interactive) (mediant-menu--remove-plan #'org-deadline "DEADLINE"))
+    ("F" (lambda () (mediant--text 'remove-due)) (lambda () (interactive) (mediant-menu--remove-plan #'org-deadline "DEADLINE"))
      :if (lambda () (mediant-menu--option :deadline)) :transient t)
     ("a" (lambda () (if-let* ((event (mediant-menu--option :event)))
-                        (concat "Skjer · " (mediant-menu--event-label event))
-                      "Skjer"))
+                        (concat (mediant--text 'event) " · " (mediant-menu--event-label event))
+                      (mediant--text 'event)))
      mediant-menu--event :transient t)
-    ("A" "Sett inn ved punkt" org-time-stamp :if-derived org-mode)]
-   ["Gjentakelse" :advice* mediant-menu--edit
+    ("A" (lambda () (mediant--text 'insert)) org-time-stamp :if-derived org-mode)]
+   [:description (lambda () (mediant--text 'recurrence)) :advice* mediant-menu--edit
     :if (lambda () (or (mediant-menu--option :repeat) (mediant-menu--option :series)))
     ("r" (lambda ()
            (if-let* ((rule (mediant-menu--option :rule)))
-               (or (car (cl-find rule mediant-menu--patterns :key
+               (or (car (cl-find rule (mediant--choices mediant-menu--patterns) :key
                                  (lambda (pair) (mediant-org-agenda--parse-rule (cdr pair))) :test #'equal))
-                   "Endre gjentakelse")
-             "Gjenta"))
+                   (mediant--text 'change-repeat))
+             (mediant--text 'repeat)))
      mediant-menu--repeat :if (lambda () (mediant-menu--option :repeat)) :transient t)
-    ("R" "Fjern gjentakelse" (lambda () (interactive) (mediant-set-rrule nil))
+    ("R" (lambda () (mediant--text 'remove-repeat)) (lambda () (interactive) (mediant-set-rrule nil))
      :if (lambda () (mediant-menu--option :rule)) :transient t)
     ("u" (lambda () (if-let* ((until (mediant-menu--option :until)))
-                        (concat "Til og med " (mediant-org-agenda--abs-to-iso (1- until)))
-                      "Gjenta til og med"))
+                        (concat (mediant--text 'through) (mediant-org-agenda--abs-to-iso (1- until)))
+                      (mediant--text 'until)))
      mediant-menu--until :if (lambda () (mediant-menu--option :series)) :transient t)
-    ("U" "Fjern sluttdato" (lambda () (interactive) (mediant-set-series-until nil))
+    ("U" (lambda () (mediant--text 'remove-end)) (lambda () (interactive) (mediant-set-series-until nil))
      :if (lambda () (mediant-menu--option :until)) :transient t)
-    ("m" (lambda () (if (mediant-menu--option :skipping) "Behold rytmen" "Hopp over passerte datoer"))
+    ("m" (lambda () (if (mediant-menu--option :skipping) (mediant--text 'keep) (mediant--text 'skip)))
      mediant-toggle-skip-missed :if (lambda () (mediant-menu--option :skip)) :transient t)
-    ("y" (lambda () (if (mediant-menu--option :years) "Skjul antall år" "Vis antall år"))
+    ("y" (lambda () (if (mediant-menu--option :years) (mediant--text 'hide-years) (mediant--text 'show-years)))
      mediant-toggle-show-years :if (lambda () (mediant-menu--option :annual)) :transient t)
-    ("n" "Notat til forekomst" mediant-set-occurrence-note :if (lambda () (mediant-menu--option :series)))
-    ("x" "Endre forekomst" mediant-set-exception :if (lambda () (mediant-menu--option :series)))]]
-  [["Plassering" :advice* mediant-menu--edit
+    ("n" (lambda () (mediant--text 'note)) mediant-set-occurrence-note :if (lambda () (mediant-menu--option :series)))
+    ("x" (lambda () (mediant--text 'edit-occurrence)) mediant-set-exception :if (lambda () (mediant-menu--option :series)))]]
+  [[:description (lambda () (mediant--text 'location)) :advice* mediant-menu--edit
     ("l" (lambda () (if (bound-and-true-p org-capture-mode)
-                         "Fullfør og flytt til prosjekt" "Flytt til prosjekt")) mediant-menu--refile)]
-   ["Tilbake"
-    ("q" "Lukk menyen" transient-quit-one)
-    ("RET" (lambda () (if (derived-mode-p 'mediant-mode) "Tilbake til agendaen" "Fortsett å skrive"))
+                         (mediant--text 'finish) (mediant--text 'move))) mediant-menu--refile)]
+   [:description (lambda () (mediant--text 'return))
+    ("q" (lambda () (mediant--text 'close)) transient-quit-one)
+    ("RET" (lambda () (if (derived-mode-p 'mediant-mode) (mediant--text 'agenda) (mediant--text 'continue)))
      transient-quit-one)]]
   (interactive)
   (cond ((derived-mode-p 'mediant-mode)
          (transient-setup 'mediant-menu nil nil :scope (mediant-menu--agenda-scope)))
         ((and (derived-mode-p 'org-mode) (not (org-before-first-heading-p)))
          (transient-setup 'mediant-menu))
-        (t (user-error "Velg en Org-overskrift"))))
+        (t (user-error (mediant--text 'select-heading)))))
 
 (provide 'mediant-menu)
 ;;; mediant-menu.el ends here

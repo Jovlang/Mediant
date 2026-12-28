@@ -493,6 +493,50 @@
                          '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED"))
                  '("Neste" "Oppgave" "Venter" "Mulighet" "Ferdig" "Avlyst"))))
 
+(ert-deftest mediant-language-switch-in-live-agenda ()
+  (let ((mediant-language 'nb))
+    (mediant-test--with-view
+        (concat "* NEXT [#A] Pack\n:PROPERTIES:\n:EARLIEST: 2027-01-02\n:END:\n"
+                "* TODO Other\n* Meeting\n<2027-01-01>\n")
+      (goto-char (point-min))
+      (search-forward "Pack")
+      (dolist (row '((nb "Norsk bokmål" "I dag · 28. desember" "Fredag · 1. januar 2027"
+                         "Senere" "neste · tidligst 2. jan." "Neste" "Vis dager")
+                     (en "English" "Today · 28 December" "Friday · 1 January 2027"
+                         "Later" "next · earliest 2 Jan" "Next" "Browse days")
+                     (it "Italiano" "Oggi · 28 dicembre" "Venerdì · 1 gennaio 2027"
+                         "Più avanti" "prossima · non prima del 2 gen" "Prossima" "Consulta giorni")
+                     (de "Deutsch" "Heute · 28. Dezember" "Freitag · 1. Januar 2027"
+                         "Später" "als Nächstes · frühestens 2. Jan." "Als Nächstes" "Tage und Aufgaben")))
+        (pcase-let ((`(,language ,name ,today ,friday ,later ,detail ,next ,help) row))
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) name)))
+            (call-interactively (key-binding (kbd "L"))))
+          (should (eq mediant-language language))
+          (should (looking-back "Pack" (line-beginning-position)))
+          (dolist (label (list today friday (concat later " · 1") (concat "Pack · " detail)))
+            (should (string-match-p (regexp-quote label) (buffer-string))))
+          (should (string-prefix-p help (documentation 'mediant-mode)))
+          (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) next)))
+            (should (equal (mediant--read-status "") "NEXT")))))
+      (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?p))
+                ((symbol-function 'completing-read) (lambda (&rest _) "Beliebige Priorität")))
+        (mediant-filter))
+      (mediant-set-language 'en)
+      (should (string-match-p "Filters: Any priority" (buffer-string)))
+      (should (string-match-p "Pack" (buffer-string)))
+      (should-not (string-match-p "Other" (buffer-string)))
+      (mediant-toggle-dates)
+      (mediant-set-language 'it)
+      (should (equal mode-name "Mediant · Date salvate"))
+      (should (string-match-p "<2027-01-01>" (buffer-string))))))
+
+(ert-deftest mediant-translation-coverage ()
+  (dolist (row mediant--translations)
+    (should (= 4 (length (cadr row))))
+    (dolist (language '(nb en it de))
+      (let ((mediant-language language))
+        (should-not (string-empty-p (mediant--text (car row))))))))
+
 (ert-deftest mediant-quiet-agenda-and-mixed-day ()
   (mediant-test--with-view
       (concat "* TODO Sum\nSCHEDULED: <2027-01-01>\n"
