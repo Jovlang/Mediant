@@ -555,6 +555,10 @@ body {
   text-transform: uppercase;
 }
 
+.day-block > .day-header:only-child {
+  margin-bottom: 0;
+}
+
 .day-header .date-label {
   display: inline-flex;
   width: fit-content;

@@ -1869,7 +1869,8 @@ DEADLINE: <2026-04-21 Tue>
     expect(titles()).toEqual(["Blå rapport", "Blå rapport", "Blå plan", "Rød rapport"]);
     for (const query of ["2026", "TODO", ".*"]) {
       search(query);
-      expect(document.querySelector("#agenda > section")).toBeNull();
+      expect(titles()).toEqual([]);
+      expect(document.querySelector(".days-card")?.textContent).toBe("I dag · 20. april");
       expect(document.querySelector(".search-status")?.textContent).toBe("Ingen treff");
     }
     document.querySelector<HTMLButtonElement>(".search-clear")!.click();

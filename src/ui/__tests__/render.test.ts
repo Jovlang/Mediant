@@ -61,6 +61,8 @@ describe("renderAgenda", () => {
     expect(document.activeElement).toBe(input);
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4]);
     expect(container.querySelector(".search-status")?.textContent).toBe("No matches");
+    expect(container.querySelectorAll(".day-block")).toHaveLength(1);
+    expect(container.querySelector(".is-today .date-label")?.textContent).toBe("Today · 20 April");
     draw([anniversary]);
     expect(container.querySelector(".search-status")?.textContent).toBe("");
     input.value = "   ";
@@ -406,7 +408,7 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     const days = Array.from(container.querySelectorAll<HTMLElement>(".day-block"));
     expect(days).toHaveLength(2);
     expect(days.map(day => day.querySelector(".date-label")?.textContent)).toEqual([
-      "Monday 20 April",
+      "Today · 20 April",
       "Thursday 23 April",
     ]);
     const toggle = container.querySelector<HTMLButtonElement>(".hide-empty-days-toggle");
@@ -431,11 +433,26 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     renderAgenda(container, week, [], [], [], new Date(2026, 4, 10, 12, 30));
 
     expect(container.querySelector<HTMLElement>(".nav-week-date")?.textContent).toBe("10.–16. mai");
-    expect(container.querySelector<HTMLElement>(".date-label")?.textContent).toBe("søndag 10. mai");
+    expect(container.querySelector<HTMLElement>(".date-label")?.textContent).toBe("I dag · 10. mai");
     expect(container.querySelector<HTMLElement>(".date-label")?.getAttribute("aria-label")).toBe("Legg til hendelse søndag 10. mai");
 
     renderAgenda(container, makeWeek([[], [makeItem({ title: "Mandag", date: new Date(2026, 4, 11) })]], new Date(2026, 4, 10)), [], [], [], new Date(2026, 4, 10, 12, 30));
-    expect(container.querySelectorAll<HTMLElement>(".date-label")[1]?.textContent).toBe("mandag 11. mai");
+    expect(container.querySelectorAll<HTMLElement>(".date-label")[1]?.textContent).toBe("I morgen · 11. mai");
+  });
+
+  it("shows the new year on the first visible January heading", () => {
+    setLocale("nb");
+    const container = document.createElement("div");
+    const today = new Date(2026, 11, 28, 18);
+    const week = makeWeek([[], [], [], [], [], [makeItem({ date: new Date(2027, 0, 2) })]], today);
+    const labels = () => [...container.querySelectorAll(".days-card .date-label")].map(label => label.textContent);
+    renderAgenda(container, week, [], [], [], today);
+    expect(labels()).toEqual([
+      "I dag · 28. desember", "I morgen · 29. desember", "onsdag 30. desember", "torsdag 31. desember",
+      "fredag 1. januar 2027", "lørdag 2. januar", "søndag 3. januar",
+    ]);
+    renderAgenda(container, week, [], [], [], today, { hideEmptyDays: true });
+    expect(labels()).toEqual(["I dag · 28. desember", "lørdag 2. januar 2027"]);
   });
 
   it("renders separate Norwegian sections for undated tasks, waiting, and someday", () => {
@@ -698,13 +715,17 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     expect(toggle?.classList.contains("is-on")).toBe(true);
   });
 
-  it("hides the days card when every day is hidden", () => {
+  it("keeps an empty today available for capture only within the displayed range", () => {
     const container = document.createElement("div");
 
     renderAgenda(container, makeWeek([]), [], [], [], new Date(2026, 3, 20, 12, 30), {
       hideEmptyDays: true,
     });
 
+    expect(container.querySelectorAll(".day-block")).toHaveLength(1);
+    expect(container.querySelector(".is-today [data-action='add-on-date']")?.getAttribute("data-date")).toBe("2026-04-20");
+
+    renderAgenda(container, makeWeek([]), [], [], [], new Date(2026, 3, 27), { hideEmptyDays: true });
     expect(container.querySelector(".days-card")).toBeNull();
     expect(container.querySelector(".day-block")).toBeNull();
   });

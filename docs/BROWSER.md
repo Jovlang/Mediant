@@ -1,5 +1,9 @@
 # Browser reference
 
+## Agenda dates
+
+**Today** and **Tomorrow** appear beside their dates. Other days show the weekday. The first visible date in a different year includes the year. When today falls within the displayed range, its heading stays visible during search and with **Hide empty days** enabled. Select the heading to add an entry for today.
+
 ## Unsaved changes
 
 Mediant keeps local drafts while you type in the editor. Press Escape to leave a new entry as a draft, including any unfinished shorthand. You can close an incomplete form and reopen it from **Unsaved draft** above the agenda. In static mode, load the agenda first. **Discard draft** removes the local copy. Changes already saved to the document stay in place.
@@ -110,7 +114,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | `mediant-group-someday` | Group Someday/Maybe by effective tag. Defaults to source order. |
 | `mediant-group-waiting` | Group undated waiting tasks by name. Defaults to source order. |
 | `mediant-show-time-grid` | Show guides every two hours from 08:00 through 20:00 on days with visible timed entries. Entries starting exactly on a guide replace it. Today’s grid also shows a current-time arrow that moves every minute. Off by default. |
-| `mediant-hide-empty-days` | Hide days with no visible items after filtering. |
+| `mediant-hide-empty-days` | Hide days with no visible items after filtering, except today. |
 | `mediant-collapse-tasks` | Keep the Tasks list collapsed. |
 | `mediant-collapse-later` | Keep the Later list collapsed. Defaults to collapsed. |
 | `mediant-collapse-waiting` | Keep the Waiting for list collapsed. |

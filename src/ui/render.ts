@@ -18,7 +18,7 @@ import { isClosedTask, TASK_STATES } from "../org/model.ts";
 import type { OrgEntry, TaskState } from "../org/model.ts";
 import { PushError, pushStep, pushConfigured, pushEnabled, sendTestPush, setPushEnabled } from "./push.ts";
 import { notificationsEnabled, setNotificationsEnabled, requestPermission, clearScheduled } from "./notifications.ts";
-import { DAY_NAMES, MONTH_ABBREVS, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
+import { MONTH_ABBREVS, formatAgendaDay, formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 import { withYears, t, taskStateLabel, type Locale, getLocale, setLocale, SUPPORTED_LOCALES } from "../i18n.ts";
 
 export type PriorityFilter = OrgEntry["priority"] | "any";
@@ -145,11 +145,11 @@ export function renderAgenda(
     const results = document.createDocumentFragment();
     currentRenderOptions = options;
     const counts = new Map<string, number>();
-    renderSections(results, week, deadlines, overdue, undated, today, options, words, counts);
+    const hasMatches = renderSections(results, week, deadlines, overdue, undated, today, options, words, counts);
     updateTagMenu(header, counts, options.activeTagFilters ?? []);
     currentRenderOptions = {};
     const status = header.querySelector<HTMLElement>(".search-status");
-    const message = words.length && !results.childElementCount ? t("noMatches") : "";
+    const message = words.length && !hasMatches ? t("noMatches") : "";
     if (status && status.textContent !== message) status.textContent = message;
     container.append(results);
   }
@@ -167,7 +167,7 @@ function renderSections(
   options: RenderAgendaOptions,
   words: string[],
   counts: Map<string, number>,
-): void {
+): boolean {
   const hideSkipped = options.hideCompletedAndSkipped ?? false;
   const hideCompleted = hideSkipped && !isClosedTask(options.activeTaskState);
   function matches({ entry, elapsedYears }: { entry: OrgEntry; elapsedYears?: number }) {
@@ -210,9 +210,19 @@ function renderSections(
     earliest: isSameDate(day.date, today) ? options.earliestToday?.filter(include) : undefined,
     items: day.items.filter(item => (!hideCompleted || !isClosedAppearance(item))
       && (!hideSkipped || !item.skipped) && include(item)),
-  })).filter(day => day.items.length > 0 || day.earliest?.length || (!words.length && !options.hideEmptyDays));
+  })).filter(day => isSameDate(day.date, today) || day.items.length > 0 || day.earliest?.length
+    || (!words.length && !options.hideEmptyDays));
   if (visibleDays.length > 0) {
-    for (const day of visibleDays) daysCard.appendChild(renderDay(day, today, options.showTimeGrid, day.earliest));
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    let previousYear = today.getFullYear();
+    for (const day of visibleDays) {
+      const year = day.date.getFullYear();
+      const relative = isSameDate(day.date, today) ? "today" : isSameDate(day.date, tomorrow) ? "tomorrow" : undefined;
+      const heading = formatAgendaDay(day.date, year !== previousYear, relative);
+      daysCard.appendChild(renderDay(day, today, heading, options.showTimeGrid, day.earliest));
+      previousYear = year;
+    }
     container.appendChild(daysCard);
   }
 
@@ -221,6 +231,9 @@ function renderSections(
     const items = visibleUndated.filter(item => item.section === section);
     if (items.length > 0) container.appendChild(renderUndatedTaskSection(section, items, words.length > 0));
   }
+  // An empty today heading anchors the calendar even when the search has no hits.
+  return visibleDeadlines.length > 0 || visibleOverdue.length > 0 || visibleUndated.length > 0
+    || visibleDays.some(day => day.items.length > 0 || day.earliest?.length);
 }
 
 function removeCalendarDeadlineDuplicates(
@@ -865,7 +878,7 @@ function renderTimeGridLine(time: string, now: string | null): HTMLElement {
   return line;
 }
 
-function renderDay(day: AgendaDay, today: Date, showTimeGrid = false, earliest: readonly EarliestItem[] = []): HTMLElement {
+function renderDay(day: AgendaDay, today: Date, heading: string, showTimeGrid = false, earliest: readonly EarliestItem[] = []): HTMLElement {
   const card = el("article", "day-block");
 
   const isToday = isSameDate(day.date, today);
@@ -874,14 +887,13 @@ function renderDay(day: AgendaDay, today: Date, showTimeGrid = false, earliest: 
   // Header
   const header = el("header", "day-header");
   const label = el("span", "date-label");
-  const yearSuffix = day.date.getFullYear() !== today.getFullYear() ? ` ${day.date.getFullYear()}` : "";
-  const dayText = `${DAY_NAMES[day.date.getDay()]} ${formatDayMonth(day.date)}${yearSuffix}`;
-  label.textContent = dayText;
+  label.textContent = heading;
   label.dataset.action = "add-on-date";
   label.dataset.date = formatDateKey(day.date);
   label.tabIndex = 0;
   label.setAttribute("role", "button");
-  label.setAttribute("aria-label", t("addEventOn", { date: dayText }));
+  const fullDate = formatAgendaDay(day.date, day.date.getFullYear() !== today.getFullYear());
+  label.setAttribute("aria-label", t("addEventOn", { date: fullDate }));
   header.appendChild(label);
 
   card.appendChild(header);
@@ -937,7 +949,7 @@ function renderDay(day: AgendaDay, today: Date, showTimeGrid = false, earliest: 
       section.append(renderTaskRow(action.entry, "earliest", time ? [time] : []));
     }
     card.append(section);
-  } else if (!day.items.length) {
+  } else if (!isToday && !day.items.length) {
     const empty = el("div", "day-empty");
     empty.textContent = "—";
     card.appendChild(empty);

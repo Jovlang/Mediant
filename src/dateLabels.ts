@@ -1,4 +1,4 @@
-import { getLocale } from "./i18n.ts";
+import { getLocale, t } from "./i18n.ts";
 
 import {
   DAY_ABBREVS_EN, DAY_ABBREVS_NB, DAY_ABBREVS_IT, DAY_ABBREVS_DE,
@@ -65,6 +65,11 @@ export function formatDayNumber(day: number): string {
 
 export function formatDayMonth(date: Date, monthNames: readonly string[] = MONTH_NAMES): string {
   return `${formatDayNumber(date.getDate())} ${monthNames[date.getMonth()]}`;
+}
+
+export function formatAgendaDay(date: Date, showYear: boolean, relative?: "today" | "tomorrow"): string {
+  const prefix = relative ? `${t(relative)} ·` : DAY_NAMES[date.getDay()];
+  return `${prefix} ${formatDayMonth(date)}${showYear ? ` ${date.getFullYear()}` : ""}`;
 }
 
 export function formatLocalDay(value: string): string {
