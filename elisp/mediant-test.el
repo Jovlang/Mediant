@@ -500,6 +500,16 @@
     (should (string-match-p "Søndag · 3. januar$" (buffer-string)))
     (should (= 1 (how-many "2027" (point-min) (point-max))))))
 
+(ert-deftest mediant-today-heading ()
+  (dolist (source '("" "* Møte\n<2026-12-28>\n"))
+    (mediant-test--with-view source
+      (goto-char (point-min))
+      (search-forward "I dag")
+      (should (eq (get-text-property (1- (point)) 'face) 'mediant-today-heading))
+      (should (eq (face-attribute 'mediant-today-heading :background) 'unspecified))
+      (search-forward "I morgen")
+      (should (eq (get-text-property (1- (point)) 'face) 'bold)))))
+
 (ert-deftest mediant-today-spacing ()
   (mediant-test--with-view ""
     (should (string-prefix-p

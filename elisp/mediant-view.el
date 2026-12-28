@@ -6,6 +6,12 @@
 
 (declare-function mediant--refresh "mediant" (automatic))
 
+(defface mediant-today-heading
+  '((((class color) (background dark)) :foreground "#88baff" :weight bold)
+    (((class color) (background light)) :foreground "#155bb5" :weight bold)
+    (t :weight bold))
+  "Heading for the current day in the agenda." :group 'mediant)
+
 (defface mediant-secondary
   '((((class color) (min-colors 89) (background dark)) :foreground "#adb9ca")
     (((class color) (min-colors 89) (background light)) :foreground "#515e70")
@@ -120,7 +126,7 @@
       (insert "\n"))
     (insert (propertize (concat (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
                         'mediant-section (if empty 'empty key)
-                        'face (if (equal key today) 'highlight 'bold)
+                        'face (if (equal key today) 'mediant-today-heading 'bold)
                         'mediant-day (and (integerp key) key)) "\n")
     (not (or empty closed))))
 
