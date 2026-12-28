@@ -59,7 +59,7 @@ Each milestone should ship a usable increment with ERT coverage and a short manu
 ### 2. Complete the daily agenda
 
 - Add 30-day navigation, the separate 30-day deadline horizon, overdue rules, deadline placement, day ordering, ranges, time grid, empty-day visibility, description folds, tags, priorities, checklists and project links.
-- Cover all six task states and source aliases. Include Tasks, Later, Waiting for with filtered count and optional name grouping, Someday/Maybe with tag grouping, Done and Cancelled. Combine title, project, tag, priority and status filters. Restore folds after search.
+- Cover all six task states and source aliases. Include Tasks, Later, Waiting with filtered count and optional name grouping, Someday/Maybe with tag grouping, Done and Cancelled. Combine title, project, tag, priority and status filters. Restore folds after search.
 - Derive effective Earliest from the latest local or enclosing project value. Release at the local minute or midnight. Keep today's Earliest group separate from events and plans. Preserve deadline order, mute deferred countdowns and show availability until release. Keep ordinary urgency for conflicts.
 - Expand events only inside the requested window, including moves into it. Show outstanding task plans and preceding skips. Cover scoped rules, notes, anniversary counts, cancellations and exclusive base-slot cutoffs.
 - Refresh at minute boundaries, midnight, return from sleep and source changes. Cache per buffer tick and invalidate dependent views. Remove timers and hooks when the last view closes.

@@ -1112,18 +1112,14 @@ function effectiveState(entry: OrgEntry) {
 
 function renderStateBadge(
   entry: OrgEntry,
-  fallback?: string,
+  fallback?: TaskState,
 ): HTMLElement {
   const state = el("span", "item-state");
-  const status = effectiveState(entry) ?? fallback ?? "";
-  if (status === "MAYBE" || status === "WAITING") {
-    state.textContent = taskStateLabel(status);
+  const status = effectiveState(entry) ?? fallback;
+  if (status) state.textContent = taskStateLabel(status);
+  if (entry.todo) {
     state.title = state.textContent;
     state.setAttribute("aria-description", state.textContent);
-  } else {
-    state.textContent = status;
-  }
-  if (entry.todo) {
     state.classList.add("is-toggleable");
     state.dataset.action = "toggle-done";
     state.dataset.line = String(entry.sourceLineNumber);
@@ -1143,7 +1139,7 @@ function renderStateBadge(
 
 function renderStateTextBadge(
   entry: OrgEntry,
-  fallback?: string,
+  fallback?: TaskState,
 ): HTMLElement {
   const state = renderStateBadge(entry, fallback);
   state.classList.add("item-state-text");

@@ -467,12 +467,12 @@ describe("Documents", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
-  it("shows Waiting for in document headings and status history", async () => {
+  it("shows Waiting in document headings and status history", async () => {
     const source = '* WAITING Reply\n- State "WAITING" from "TODO" [2026-12-18 Fri 16:24]';
     await loadStatic(source);
     click(".documents-link");
-    expect(el(".document-status").textContent).toBe("Waiting for");
-    expect(el(".document-planning").textContent).toBe("Commitment → Waiting for · 18 December 2026 16:24");
+    expect(el(".document-status").textContent).toBe("Waiting");
+    expect(el(".document-planning").textContent).toBe("Todo → Waiting · 18 December 2026 16:24");
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
@@ -522,7 +522,7 @@ describe("Documents", () => {
       "Scheduled 20 December 2026 · Every week", "24 December 2026 · Every year",
       "25 December 2026 – 27 December 2026",
     ]);
-    expect(el(".documents .document-status").textContent).toBe("Commitment");
+    expect(el(".documents .document-status").textContent).toBe("Todo");
     expect(el(".documents .priority-C").textContent).toBe("!");
     const boxes = all(".document-prose input") as HTMLInputElement[];
     expect(boxes.map(b => b.checked)).toEqual([true, false, false]);
@@ -555,7 +555,7 @@ describe("Documents", () => {
     click(".documents-link");
     expect(all(".document-planning").map(n => n.textContent)).toEqual([
       "Frist 20. desember 2026 · Planlagt 18. desember 2026",
-      "Forpliktelse → Ferdig · 18. desember 2026 16:24",
+      "Oppgave → Ferdig · 18. desember 2026 16:24",
       "SCHEDULED: <2026-12-18 fre> keep this",
     ]);
     expect(el(".document-prose").textContent).toBe("Hentes i Loholt allé");
@@ -563,9 +563,9 @@ describe("Documents", () => {
   });
 
   it.each([
-    ["en", "Someday/Maybe", "Commitment", "18 December 2026"],
-    ["nb", "Mulighet", "Forpliktelse", "18. desember 2026"],
-  ])("localizes all Someday/Maybe keywords in document status history in %s", async (locale, label, commitment, date) => {
+    ["en", "Someday/Maybe", "Todo", "18 December 2026"],
+    ["nb", "Mulighet", "Oppgave", "18. desember 2026"],
+  ])("localizes all Someday/Maybe keywords in document status history in %s", async (locale, label, todoLabel, date) => {
     localStorage.setItem("mediant-locale", locale);
     const source = ["* SOMEDAY/MAYBE Travel",
       '- State "MAYBE" from "TODO" [2026-12-18 Fri 16:24]',
@@ -576,9 +576,9 @@ describe("Documents", () => {
     click(".documents-link");
     expect(el(".document-status").textContent).toBe(label);
     expect(all(".document-planning").map(n => n.textContent)).toEqual([
-      `${commitment} → ${label} · ${date} 16:24`,
-      `${label} → ${commitment} · ${date} 16:25`,
-      `${commitment} → ${label} · ${date} 16:26`,
+      `${todoLabel} → ${label} · ${date} 16:24`,
+      `${label} → ${todoLabel} · ${date} 16:25`,
+      `${todoLabel} → ${label} · ${date} 16:26`,
     ]);
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
@@ -598,7 +598,7 @@ describe("Documents", () => {
     expect(all(".document-planning").map(n => n.textContent)).toEqual([
       "22. desember 2035 12:00–13:00", "Frist 21. desember 2035",
     ]);
-    expect(el(".document-status").textContent).toBe("Forpliktelse");
+    expect(el(".document-status").textContent).toBe("Oppgave");
     click(".document-edit");
     expect(el<HTMLSelectElement>("#add-task-state").value).toBe("");
     expect(el<HTMLInputElement>("#add-title").value).toBe("Conference");

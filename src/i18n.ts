@@ -7,7 +7,7 @@ export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "nb", "it", "de"] as 
 
 const LOCALE_STORAGE_KEY = "mediant-locale";
 const SOMEDAY_MAYBE = "Someday/Maybe";
-const WAITING_FOR = "Waiting for";
+const WAITING = "Waiting";
 
 const messages = {
   en: {
@@ -104,7 +104,7 @@ const messages = {
     overdueScheduled: "scheduled",
     taskDeadlineMeta: "deadline",
     taskScheduledMeta: "scheduled",
-    taskOpenMeta: "task",
+    taskOpenMeta: "todo",
     taskDoneMeta: "done",
     taskCancelledMeta: "cancelled",
     allDay: "all day",
@@ -286,7 +286,7 @@ const messages = {
     // Input screen
     someday: SOMEDAY_MAYBE,
     taskMaybe: SOMEDAY_MAYBE,
-    commitments: "Commitments",
+    todoGroup: "Todos",
     projectNextActions: "Next actions",
     projectOtherActions: "Other actions",
     projectDeadlines: "Deadlines",
@@ -295,13 +295,13 @@ const messages = {
     noPriorityFilter: "No filter",
     withPriority: "With priority",
     undatedTasks: "Tasks",
-    taskStateOpen: "Commitment",
+    taskStateOpen: "Todo",
     taskStateNext: "Next",
     taskNextMeta: "next",
-    taskStateWaiting: WAITING_FOR,
+    taskStateWaiting: WAITING,
     taskStateDone: "Done",
     taskStateCancelled: "Cancelled",
-    taskWaitingMeta: WAITING_FOR.toLowerCase(),
+    taskWaitingMeta: WAITING.toLowerCase(),
     customReminders: "These reminders replace the default reminders for this heading.",
     reminder: "Reminder",
     onDate: "On date",
@@ -313,7 +313,7 @@ const messages = {
     leadHours: "Hours",
     leadDays: "Days",
     removeReminder: "Remove reminder",
-    waitingFor: WAITING_FOR,
+    waitingFor: "Waiting for",
     groupWaiting: "Group by name",
     groupSomeday: "Group by tag",
     waitingUnknown: "Unspecified",
@@ -593,7 +593,7 @@ const messages = {
 
     someday: "Muligheter",
     taskMaybe: "Mulighet",
-    commitments: "Forpliktelser",
+    todoGroup: "Oppgaver",
     projectNextActions: "Neste handlinger",
     projectOtherActions: "Øvrige handlinger",
     projectDeadlines: "Frister",
@@ -602,7 +602,7 @@ const messages = {
     noPriorityFilter: "Ingen filtrering",
     withPriority: "Alle med prioritet",
     undatedTasks: "Når jeg har tid",
-    taskStateOpen: "Forpliktelse",
+    taskStateOpen: "Oppgave",
     taskStateNext: "Neste",
     taskNextMeta: "neste",
     taskStateWaiting: "Venter",
@@ -899,7 +899,7 @@ const messages = {
 
     someday: "Possibilità",
     taskMaybe: "Possibilità",
-    commitments: "Impegni",
+    todoGroup: "Impegni",
     projectNextActions: "Prossime azioni",
     projectOtherActions: "Altre azioni",
     projectDeadlines: "Scadenze",
@@ -1205,7 +1205,7 @@ const messages = {
 
     someday: "Möglichkeiten",
     taskMaybe: "Möglichkeit",
-    commitments: "Verpflichtungen",
+    todoGroup: "Verpflichtungen",
     projectNextActions: "Nächste Aktionen",
     projectOtherActions: "Weitere Aktionen",
     projectDeadlines: "Fristen",
@@ -1330,7 +1330,7 @@ export function taskStateLabel(state: TaskState): string {
 }
 
 export function taskGroupLabel(state: TaskState): string {
-  if (state === "TODO") return t("commitments");
+  if (state === "TODO") return t("todoGroup");
   if (state === "MAYBE") return t("someday");
   return taskStateLabel(state);
 }

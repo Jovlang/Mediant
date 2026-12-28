@@ -22,11 +22,11 @@ Choose **Someday/Maybe** in **Write**, the editor or the status filter. The same
 
 ## Project review
 
-Press `2` to open Projects. Click a project title to expand or collapse it. Choose **··· → Edit project** to edit it. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next actions**, **Other actions**, **Later**, **Waiting for** and **Someday/Maybe** groups. Empty groups stay hidden. The **Someday/Maybe** group starts collapsed. Select its heading to show or hide those ideas. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
+Press `2` to open Projects. Click a project title to expand or collapse it. Choose **··· → Edit project** to edit it. Use Tab to reach a project and Enter to expand it. Open actions appear in **Next actions**, **Other actions**, **Later**, **Waiting** and **Someday/Maybe** groups. Empty groups stay hidden. The **Someday/Maybe** group starts collapsed. Select its heading to show or hide those ideas. Expand **Done** and **Cancelled** separately to inspect closed actions. Press `s` to search project titles and Escape to close search. **Needs attention** filters the overview independently of Agenda. Filtering and expanding rows change only the current page.
 
-The count includes **Next**, **Commitment** and **Waiting for** actions, even when dated. It excludes checkboxes and actions owned by subprojects. **Someday/Maybe** items have a separate count. Review uses the full outline and the current local date and time, regardless of the calendar range or active agenda filters. A future **Earliest** date or time on the action or any enclosing project postpones availability. Scheduled dates and deadlines have no effect on availability. Waiting and future work stay visible even when another action determines the review summary.
+The count includes **Next**, **Todo** and **Waiting** actions, even when dated. It excludes checkboxes and actions owned by subprojects. **Someday/Maybe** items have a separate count. Review uses the full outline and the current local date and time, regardless of the calendar range or active agenda filters. A future **Earliest** date or time on the action or any enclosing project postpones availability. Scheduled dates and deadlines have no effect on availability. Waiting and future work stay visible even when another action determines the review summary.
 
-In **Execution**, choose **Explicit** for manual control, **Parallel** for all available Commitments or **Sequential** for the first open commitment in document order. In a sequence, a wait or future **Earliest** date holds later Commitments back. A repeating step keeps its place while open, even when its next scheduled date is in the future. Marking another action Next makes it independently available once its Earliest time arrives. Each subproject follows its own setting.
+In **Execution**, choose **Explicit** for manual control, **Parallel** for all available Todo tasks or **Sequential** for the first open commitment in document order. In a sequence, a wait or future **Earliest** date holds later Todo tasks back. A repeating step keeps its place while open, even when its next scheduled date is in the future. Marking another action Next makes it independently available once its Earliest time arrives. Each subproject follows its own setting.
 
 The agenda status filter and project groups use the same effective state. The action editor shows the saved status with a hint when the project supplies Next automatically. Changing the mode leaves the original statuses, dates and history intact.
 
@@ -38,7 +38,7 @@ Use the project name beside an agenda item to open its project directly. Return 
 
 **+ Add** opens the shared editor under the selected project with no preset status or date. Enter a title for a note, choose a status for an action, or select **+ Takes place** to enter an event date and optional time. Select the parent name and **Make a project** for a subproject. Upcoming events include one-off starts from today onward and recurring starts in the next 30 calendar days including today. The list uses effective dates after moves, omits skipped occurrences and counts a range once on its opening day. A task with an independent event can appear in both sections. Only its task status contributes to the action count.
 
-Mediant asks for confirmation before closing a project with outstanding commitments. Actions and subprojects marked **Someday/Maybe** are excluded. An active project with only these ideas still needs attention because it lacks a next action. Reopening a completed project restores Commitment. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
+Mediant asks for confirmation before closing a project with outstanding commitments. Actions and subprojects marked **Someday/Maybe** are excluded. An active project with only these ideas still needs attention because it lacks a next action. Reopening a completed project restores Todo. Both operations preserve the child headings and their states. Repeating plans follow the usual completion rules.
 
 After marking a project Done, choose **Move selected to Someday/Maybe** to move ideas out of the project. Each selected idea becomes an independent heading in the same document, including its entire subtree. Inherited tags and project membership may change. Dismiss the offer to keep all ideas in the completed project.
 
@@ -117,7 +117,7 @@ Values are strings scoped to the browser origin. The five display preferences ac
 | `mediant-hide-empty-days` | Hide days with no visible items after filtering, except today. |
 | `mediant-collapse-tasks` | Keep the Tasks list collapsed. |
 | `mediant-collapse-later` | Keep the Later list collapsed. Defaults to collapsed. |
-| `mediant-collapse-waiting` | Keep the Waiting for list collapsed. |
+| `mediant-collapse-waiting` | Keep the Waiting list collapsed. |
 | `mediant-collapse-someday` | Keep the **Someday/Maybe** list collapsed. |
 | `mediant-collapse-done` | Keep the Done list collapsed. |
 | `mediant-collapse-cancelled` | Keep the Cancelled list collapsed. |

@@ -29,7 +29,7 @@
             (if show-year (format " %d" year) ""))))
 
 (defconst mediant--statuses
-  '(("Neste" . "NEXT") ("Forpliktelse" . "TODO") ("Venter" . "WAITING")
+  '(("Neste" . "NEXT") ("Oppgave" . "TODO") ("Venter" . "WAITING")
     ("Mulighet" . "SOMEDAY/MAYBE") ("Ferdig" . "DONE") ("Avlyst" . "CANCELLED")))
 
 (defun mediant--status-label (state)

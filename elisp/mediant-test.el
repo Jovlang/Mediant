@@ -438,6 +438,11 @@
     (mediant-next-week)
     (should (string-match-p "^  Parcel · frist" (buffer-string)))))
 
+(ert-deftest mediant-norwegian-status-labels ()
+  (should (equal (mapcar #'mediant--status-label
+                         '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED"))
+                 '("Neste" "Oppgave" "Venter" "Mulighet" "Ferdig" "Avlyst"))))
+
 (ert-deftest mediant-quiet-agenda-and-mixed-day ()
   (mediant-test--with-view
       (concat "* TODO Sum\nSCHEDULED: <2027-01-01>\n"

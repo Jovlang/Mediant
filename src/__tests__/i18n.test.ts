@@ -1,11 +1,23 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from "vitest";
-import { t, getLocale, setLocale, repeatLabel, SUPPORTED_LOCALES } from "../i18n.ts";
+import { TASK_STATES } from "../org/model.ts";
+import { taskStateLabel, taskGroupLabel, t, getLocale, setLocale, repeatLabel, SUPPORTED_LOCALES } from "../i18n.ts";
 import { formatDayMonth, formatDayNumber } from "../dateLabels.ts";
 
 describe("i18n", () => {
   beforeEach(() => {
     setLocale("en");
+  });
+
+  it.each([
+    ["nb", ["Neste", "Oppgave", "Venter", "Mulighet", "Ferdig", "Avlyst"], "Oppgaver", "Venter på"],
+    ["en", ["Next", "Todo", "Waiting", "Someday/Maybe", "Done", "Cancelled"], "Todos", "Waiting for"],
+  ] as const)("names all six statuses in %s", (locale, labels, group, prefix) => {
+    setLocale(locale);
+    expect(TASK_STATES.map(taskStateLabel)).toEqual(labels);
+    expect(taskGroupLabel("TODO")).toBe(group);
+    expect(taskGroupLabel("WAITING")).toBe(labels[2]);
+    expect(t("waitingFor")).toBe(prefix);
   });
 
   it("returns English by default", () => {

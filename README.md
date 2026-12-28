@@ -159,7 +159,7 @@ On a task, `SPC` advances each repeating scheduled date or deadline once, preser
 
 These commands edit the live Org buffer. Use normal Emacs undo there to reverse an operation. Save in Org or press `C-c C-s` in Mediant. Each confirmation saves the entire buffer, including other unsaved edits. The web app sees changes after saving. If the source changed on disk, compare it with the buffer before continuing.
 
-Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
+Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
 
 The visible agenda updates each minute and after edits in open source buffers. Press `g` to check disk changes and directory membership. The standalone view uses helpers from `mediant-org-agenda.el` without enabling its global mode.
 
@@ -272,7 +272,7 @@ Mediant is an orientation tool first. Open it to see what needs attention, what 
 - **Deadlines** — things that exert pressure
 - **Calendar** — things that have a place in time
 - **Tasks** — undated work you have committed to
-- **Waiting for** — things that depend on something else
+- **Waiting** — things that depend on something else
 - **Someday/Maybe** — ideas you have set aside
 
 A single, curated view brings these different kinds of information together, using placement, typography and colour to communicate relevance rather than requiring you to navigate between separate lists.
@@ -445,14 +445,14 @@ Without `MEDIANT_VAPID_SUBJECT`, reminders use the browser’s local time while 
 
 Task status describes your relationship to the work.
 
-| Org keyword | Meaning |
-| --- | --- |
-| `NEXT` | An action you intend to tackle next |
-| `TODO` | Work you have committed to |
-| `WAITING` | Work that depends on something else (optional `WAITING_FOR` property) |
-| `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE` | **Someday/Maybe** — an idea you might pursue |
-| `DONE` | Completed work |
-| `CANCELLED` | Work you no longer intend to do |
+| Org keyword | English | Norwegian | Meaning |
+| --- | --- | --- | --- |
+| `NEXT` | Next | Neste | An action you intend to tackle next |
+| `TODO` | Todo | Oppgave | Work you have committed to |
+| `WAITING` | Waiting | Venter | Work that depends on something else (optional `WAITING_FOR` property) |
+| `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE` | Someday/Maybe | Mulighet | An idea you might pursue |
+| `DONE` | Done | Ferdig | Completed work |
+| `CANCELLED` | Cancelled | Avlyst | Work you no longer intend to do |
 
 Use `SOMEDAY/MAYBE`, `SOMEDAY` or `MAYBE`, even in the same file. All three appear under **Someday/Maybe** and match the same status filter. Mediant preserves each heading’s keyword when you edit it without changing its status. When you choose **Someday/Maybe** for a new entry or switch an existing task to that status, Mediant writes `SOMEDAY/MAYBE`.
 
@@ -504,10 +504,10 @@ When projects are available, choose **Belongs to project…** to search by name.
 Choose **Execution** in the project editor to control which actions appear under **Next**.
 
 - **Explicit** (default) leaves the choice to you.
-- **Parallel** makes every available Commitment a next action.
+- **Parallel** makes every available Todo task a next action.
 - **Sequential** follows document order. A wait or a future **Earliest** date holds the sequence. Actions and subprojects marked **Someday/Maybe** are skipped. You can still mark a later action Next yourself.
 
-Automatic next actions retain Commitment in the editor and `TODO` in Org. Switching back to Explicit restores manual grouping immediately.
+Automatic next actions retain Todo in the editor and `TODO` in Org. Switching back to Explicit restores manual grouping immediately.
 
 You can also create a project directly in Org. Each action belongs to its nearest enclosing project.
 
@@ -538,13 +538,13 @@ During review, look at the reason beside the count. Two projects with zero actio
 
 | Project | What you see | What to do |
 |---|---|---|
-| Waiting for a response, with no actions | Waiting for and the contact name, if recorded | Follow up from the Waiting for list when appropriate. |
+| Waiting for a response, with no actions | Waiting for the named contact, or Waiting if unnamed | Follow up from the Waiting list when appropriate. |
 | Active, with no recorded work | No actions | Define a first action. |
 | Active, with only closed work | Review outcome | Complete the project or add the next step. |
 
-**No next action** means there is work to consider. In Explicit mode, an outstanding Commitment alongside a wait still warrants review. Select **Next** in the action editor when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
+**No next action** means there is work to consider. In Explicit mode, an outstanding Todo task alongside a wait still warrants review. Select **Next** in the action editor when it is ready. [Project review in the browser](docs/BROWSER.md#project-review) explains how dates and filters affect the overview.
 
-A future [Earliest](#earliest-and-later) date defers the project and its actions until that day. **Waiting for**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
+A future [Earliest](#earliest-and-later) date defers the project and its actions until that day. **Waiting**, **Someday/Maybe**, completed and cancelled projects also suspend ordinary undated actions. Waiting entries, calendar items, deadlines and reminders remain visible under their usual rules. The project's own dates and waiting status work like those of other tasks. A project in `inbox.org` is already organised.
 
 ### Documents
 
@@ -578,7 +578,7 @@ SCHEDULED: <2027-01-15 Fri> DEADLINE: <2027-01-20 Wed>
 :END:
 ```
 
-**Later** in Agenda lists deferred Next actions and Commitments by availability time. The action leaves Later at the specified local time, or at midnight when you enter only a date. Normal display rules apply, so a scheduled action can count as Next in project review while appearing only on its scheduled day in Agenda. Waiting for and Someday/Maybe keep their usual lists.
+**Later** in Agenda lists deferred Next actions and Todo tasks by availability time. The action leaves Later at the specified local time, or at midnight when you enter only a date. Normal display rules apply, so a scheduled action can count as Next in project review while appearing only on its scheduled day in Agenda. Waiting and Someday/Maybe keep their usual lists.
 
 The latest date and time across the heading and all enclosing projects applies. Editing changes only the local date. Moving an action or changing a project date updates availability without copying dates into child headings. A repeating task keeps the same absolute Earliest value when completed.
 
@@ -592,7 +592,7 @@ Earliest alone creates no calendar item, overdue item or notification. Events, p
 
 ### Dates and task lists
 
-Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Commitment** and **Waiting for** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting for** task stays in the Waiting for list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Someday/Maybe** task also returns to its list after its planning dates pass.
+Upcoming deadlines appear in the overview even if you are just considering an opportunity or have recorded a deadline without a task. Only **Next**, **Todo** and **Waiting** can become overdue, and only from a scheduled date or deadline. A past event alone never makes a task overdue. Every **Waiting** task stays in the Waiting list, including when it also appears in the calendar, upcoming deadlines or overdue items. When the last event or range passes, other open tasks without planning dates return to their task list. A **Someday/Maybe** task also returns to its list after its planning dates pass.
 
 In **Someday/Maybe**, choose **Group by tag** to list each task under every tag it carries, including inherited and file tags. Groups appear alphabetically with **Untagged** last. Within each group, tasks keep their source order. Use the arrow beside each heading to fold that group until you reload the page. Search temporarily expands matching groups. Click a tag heading to start a new **Someday/Maybe** task with that tag. Click **Untagged** to start one without tags. Turn grouping off to see each task once.
 
@@ -643,9 +643,9 @@ Send report ! :s mon :d fri #work
 Concert :t :s 01/02/2027 :d 10/02/2027 :a 12/02/2027 19:00
 ```
 
-Use `:w` alone for **Waiting for** or follow it with a name, including spaces. Click a suggestion or use the arrow keys and Enter to insert it. The older forms `:w=Posten` and `:w="Oslo kommune"` still work. Use the quoted form if a name contains a marker such as `#42`. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear it in the Waiting for editor to remove the property.
+Use `:w` alone for **Waiting** or follow it with a name, including spaces. Click a suggestion or use the arrow keys and Enter to insert it. The older forms `:w=Posten` and `:w="Oslo kommune"` still work. Use the quoted form if a name contains a marker such as `#42`. Suggestions come from local `WAITING_FOR` properties across loaded files, including closed tasks. Changing status preserves the name. Clear the **Waiting for** field to remove the property.
 
-Click a name in the agenda to open Write with the Waiting for status and that name already filled in. Enter a title to capture a new task. In the Waiting for list, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
+Click a name in the agenda to open Write with the Waiting status and that name already filled in. Enter a title to capture a new task. In the Waiting list, **Group by name** sorts names alphabetically, combines spelling variants that differ only in case and puts unnamed tasks last. Tasks within each group retain source order.
 
 Ordinary text is enough. The shorthand is a convenience, not a requirement.
 

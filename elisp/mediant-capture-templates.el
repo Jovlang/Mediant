@@ -28,6 +28,7 @@
 
 (defvar org-time-was-given)
 (defvar org-end-time-was-given)
+(defvar org-capture-templates)
 
 (defun mediant--read-timestamp (&optional repeater prompt)
   "Prompt for a date/time and return an active Org timestamp string.
@@ -45,14 +46,10 @@ PROMPT overrides the default minibuffer prompt."
 
 (defun mediant--capture-task (&rest fields)
   "Prompt for a task status and dates for the Org planning FIELDS."
-  (let* ((status
-          (let ((completion-extra-properties
-                 (list :annotation-function
-                       (lambda (keyword)
-                         (when (equal keyword "SOMEDAY/MAYBE") "  Someday/Maybe")))))
-            (completing-read "Task status: "
-                             '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "DONE" "CANCELLED")
-                             nil t nil nil "TODO")))
+  (let* ((choices '(("Next" . "NEXT") ("Todo" . "TODO") ("Waiting" . "WAITING")
+                    ("Someday/Maybe" . "SOMEDAY/MAYBE") ("Done" . "DONE") ("Cancelled" . "CANCELLED")))
+         (label (completing-read "Task status: " choices nil t nil nil "Todo"))
+         (status (cdr (assoc label choices)))
          (name (when (equal status "WAITING")
                  (string-trim (read-string "Waiting for (optional): "))))
          (planning

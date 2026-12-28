@@ -475,7 +475,9 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
   it.each([
     ["en", "MAYBE", "someday", "Someday/Maybe"],
     ["nb", "MAYBE", "someday", "Mulighet"],
-    ["en", "WAITING", "waiting", "Waiting for"],
+    ["en", "TODO", "tasks", "Todo"],
+    ["nb", "TODO", "tasks", "Oppgave"],
+    ["en", "WAITING", "waiting", "Waiting"],
     ["nb", "WAITING", "waiting", "Venter"],
   ] as const)("localizes status marks in %s for %s", (locale, todo, section, label) => {
     setLocale(locale);
@@ -953,13 +955,13 @@ DEADLINE: <2026-04-22 Wed 08:00-09:00 +1w>
     renderAgenda(container, week, deadlines, [], undated, new Date(2026, 3, 20, 8, 0));
 
     const states = Array.from(container.querySelectorAll<HTMLElement>(".item-state"));
-    expect(states.map(state => state.textContent)).toEqual(["task", "done", "deadline", "TODO"]);
+    expect(states.map(state => state.textContent)).toEqual(["todo", "done", "deadline", "Todo"]);
     expect(states.map(state => state.dataset.state)).toEqual(["TODO", "DONE", "TODO", "TODO"]);
     const metadataStates = states.filter(state => state.classList.contains("item-state-text"));
     const markStates = states.filter(state => !state.classList.contains("item-state-text"));
     expect(metadataStates.every(state => state.querySelector(".item-state-mark") === null)).toBe(true);
     expect(markStates.every(state => state.querySelector(".item-state-mark") !== null)).toBe(true);
-    expect(metadataStates.map(state => state.textContent)).toEqual(["task", "done", "deadline"]);
+    expect(metadataStates.map(state => state.textContent)).toEqual(["todo", "done", "deadline"]);
     expect(states[1]?.closest(".item-done")).not.toBeNull();
     expect(container.querySelector<HTMLElement>(".item-title-stack > .checkbox-list")).not.toBeNull();
   });
