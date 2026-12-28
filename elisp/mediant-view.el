@@ -119,10 +119,10 @@
                                     fields))
                          mediant--query))))))
 
-(defun mediant--space-before (lines)
-  "Add LINES of display space below the preceding logical line."
+(defun mediant--space-before (spacing)
+  "Set SPACING below the preceding line in pixels or a fraction of line height."
   (when (eq (char-before) ?\n)
-    (put-text-property (1- (point)) (point) 'line-spacing lines)))
+    (put-text-property (1- (point)) (point) 'line-spacing spacing)))
 
 (defun mediant--heading (key label &optional empty count)
   "Insert LABEL for KEY with optional COUNT.  Return non-nil when open and non-EMPTY."
@@ -429,6 +429,7 @@
 (defun mediant--insert-groups (key items)
   "Group filtered ITEMS by contact or effective tag, preserving source order."
   (let ((waiting (eq key 'waiting))
+        (row-gap (+ 3 (floor (* 0.18 (frame-char-height)))))
         (groups (make-hash-table :test 'equal))
         names)
     (dolist (entry items)
@@ -452,7 +453,7 @@
         (when (mediant--heading group label nil (length rows))
           (cl-loop for (entry . rest) on rows do
                    (mediant--insert-line entry (mediant--entry-title entry) group)
-                   (when rest (mediant--space-before 0.18))))))))
+                   (when rest (mediant--space-before row-gap))))))))
 
 (defun mediant--insert-tasks (key label items)
   "Display task ITEMS under LABEL, including availability for deferred rows."
