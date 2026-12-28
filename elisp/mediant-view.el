@@ -110,7 +110,9 @@
 (defun mediant--heading (key label &optional empty)
   "Insert LABEL for KEY.  Return non-nil for open, non-EMPTY sections."
   (let ((closed (and (not empty) (not mediant--query) (member key mediant--folded))))
-    (unless (or empty (bobp) (eq (get-text-property (line-beginning-position 0) 'mediant-section) 'empty))
+    (unless (or (bobp)
+                (and empty (/= key (+ (mediant--today) mediant--offset)))
+                (eq (get-text-property (line-beginning-position 0) 'mediant-section) 'empty))
       (insert "\n"))
     (insert (propertize (concat (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
                         'mediant-section (if empty 'empty key)
@@ -342,27 +344,35 @@
         ((<= days 14) 'mediant-deadline-caution)
         (t 'mediant-deadline-calm)))
 
+(defun mediant--countdown (days)
+  "Format the signed number of DAYS remaining."
+  (if (zerop days) "I dag" (format "%dd" days)))
+
 (defun mediant--insert-plans (key label stamps today &optional availability)
   "Display STAMPS under KEY and LABEL relative to TODAY, with AVAILABILITY."
   (setq stamps (cl-remove-if-not #'mediant--matches stamps))
   (when (and stamps (mediant--heading key label))
-    (dolist (stamp stamps)
-      (let* ((day (mediant--stamp-first stamp))
-             (days (- day today))
-             (release (and availability (gethash stamp availability)))
-             (project (car (mediant--context-projects (mediant--context-for stamp))))
-             (countdown (propertize (if (zerop days) "I dag" (format "%dd" days))
-                                    'face (mediant--deadline-face days release))))
-        (mediant--insert-line
-         stamp (concat (mediant--occurrence-title stamp)
-                       (mediant--detail project)
-                       (when release
-                         (mediant--detail
-                          (concat (mediant--release-label (car release))
-                                  (when (cdr release) " (etter fristen)")))))
-         key countdown
-         (when (eq key 'overdue) (mediant--plan-label (mediant--stamp-kind stamp)))
-         (mediant--row-time stamp day))))))
+    (let* ((width (cl-loop for item in stamps
+                           for days = (- (mediant--stamp-first item) today)
+                           maximize (length (mediant--countdown days))))
+           (column (format "%%%ds" width)))
+      (dolist (stamp stamps)
+        (let* ((day (mediant--stamp-first stamp))
+               (days (- day today))
+               (release (and availability (gethash stamp availability)))
+               (project (car (mediant--context-projects (mediant--context-for stamp))))
+               (countdown (propertize (format column (mediant--countdown days))
+                                      'face (mediant--deadline-face days release))))
+          (mediant--insert-line
+           stamp (concat (mediant--occurrence-title stamp)
+                         (mediant--detail project)
+                         (when release
+                           (mediant--detail
+                            (concat (mediant--release-label (car release))
+                                    (when (cdr release) " (etter fristen)")))))
+           key countdown
+           (when (eq key 'overdue) (mediant--plan-label (mediant--stamp-kind stamp)))
+           (mediant--row-time stamp day)))))))
 
 (defun mediant--insert-tasks (key label items)
   "Display task ITEMS under LABEL, including availability for deferred rows."
@@ -371,11 +381,13 @@
     (dolist (item items)
       (let* ((entry (if (consp item) (cdr item) item))
              (state (mediant--entry-state entry))
-             (detail (cond ((consp item) (mediant--release-label (car item)))
+             (detail (cond ((consp item) (downcase (mediant--release-label (car item))))
                            ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
         (mediant--insert-line
-         entry (concat (mediant--entry-title entry) (mediant--detail detail))
-         key (when (memq key '(tasks later)) (mediant--status-label state)))))))
+         entry (concat (mediant--entry-title entry)
+                       (when (eq key 'later) (mediant--detail (downcase (mediant--status-label state))))
+                       (mediant--detail detail))
+         key (when (eq key 'tasks) (mediant--status-label state)))))))
 
 (defun mediant--insert-day (day stamps today earliest show-year)
   "Render filtered STAMPS for DAY and time guides relative to TODAY.

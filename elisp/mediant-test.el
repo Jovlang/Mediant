@@ -450,7 +450,7 @@
     (let ((name (buffer-name mediant--source)))
       (should-not (string-match-p (regexp-quote name) (buffer-string)))
       (should (string-prefix-p name (call-interactively (key-binding (kbd "w"))))))
-    (should (= 2 (how-many "Tidligst 2. jan. 07:00" (point-min) (point-max))))
+    (should (= 2 (how-many "[Tt]idligst 2. jan. 07:00" (point-min) (point-max))))
     (search-forward "         Sum · planlagt")
     (should (eq (get-text-property (1- (point)) 'face) 'mediant-secondary))
     (forward-line 1)
@@ -458,6 +458,26 @@
     (forward-line 1)
     (should (looking-at "  21:00  Mail · planlagt$"))
     (should (equal (get-text-property (point) 'wrap-prefix) "         "))))
+
+(ert-deftest mediant-aligned-countdowns-and-later-details ()
+  (mediant-test--with-view
+      (concat "* TODO Post\nDEADLINE: <2027-01-06>\n"
+              ":PROPERTIES:\n:EARLIEST: 2027-01-01 21:00\n:END:\n"
+              "* NEXT Pakke\nDEADLINE: <2027-01-15>\n"
+              ":PROPERTIES:\n:EARLIEST: 2027-01-02\n:END:\n")
+    (should (looking-at "   9d  Post"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "       "))
+    (forward-line 1)
+    (should (looking-at "  18d  Pakke"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "       "))
+    (search-forward "Senere · 2")
+    (forward-line 1)
+    (should (looking-at "  Post · forpliktelse · tidligst 1. jan. 21:00$"))
+    (should (equal (get-text-property (point) 'wrap-prefix) "  "))
+    (forward-line 1)
+    (should (looking-at "  Pakke · neste · tidligst 2. jan.$"))
+    (mediant-search "Post")
+    (should (looking-at "  9d  Post"))))
 
 (ert-deftest mediant-norwegian-week-across-new-year ()
   (mediant-test--with-view
@@ -467,7 +487,7 @@
     (should (looking-at "  9d  Pakke · Tidligst 2. jan. 07:00$"))
     (should (eq (get-text-property (+ (point) 2) 'face) 'mediant-deadline-deferred))
     (forward-line 1)
-    (should (looking-at "  I dag · 28. desember\n▾ I morgen · 29. desember\n  18:00  La Bohème"))
+    (should (looking-at "\n  I dag · 28. desember\n▾ I morgen · 29. desember\n  18:00  La Bohème"))
     (should (search-forward "Fredag · 1. januar 2027"))
     (should (= 1 (how-many "2027" (point-min) (point-max))))
     (mediant-toggle-empty-days)
