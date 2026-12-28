@@ -894,6 +894,17 @@ it("keeps description controls separate from project and area folds, actions and
   expect((el("#add-title") as HTMLInputElement).value).toBe("Paint");
 });
 
+it("marks explicit and automatic Next rings in Projects and Areas", async () => {
+  await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:",
+    "* Exhibit :art:", marker.replace(":END:", ":PROJECT-MODE: sequential\n:END:"),
+    "** TODO Sketch", "** TODO Frame", "** NEXT Paint"].join("\n"));
+  for (const link of [".projects-link", ".areas-link"]) {
+    click(link);
+    expect(all('.project-toggle[data-state="NEXT"] + div .project-edit').map(row => row.textContent))
+      .toEqual(["Sketch", "Paint"]);
+  }
+});
+
 it("tints open actions scheduled today in Projects and Areas independently of deadlines", async () => {
   const today = formatYMD(new Date());
   await load(["* Art", ":PROPERTIES:", ":AREA: art", ":END:", "* TODO Exhibit :art:", marker,

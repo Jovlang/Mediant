@@ -1035,7 +1035,8 @@ body {
   border-color: color-mix(in srgb, var(--text-dim) 80%, transparent);
 }
 
-.item-state.is-toggleable[data-state="NEXT"] .item-state-mark {
+.item-state.is-toggleable[data-state="NEXT"] .item-state-mark,
+.projects .project-toggle[data-state="NEXT"] {
   border-color: var(--border-today);
   background: var(--bg-state);
 }

@@ -183,6 +183,7 @@ export function actionRow(entry: OrgEntry, controls: Controls, automatic: boolea
     row.classList.add("is-today");
   }
   const toggle = button(closed ? "✓" : "", "project-toggle", () => controls.toggle(entry));
+  if (automatic || entry.todo === "NEXT") toggle.dataset.state = "NEXT";
   toggle.setAttribute("aria-label", t(closed ? "markNotDone" : "markDone") + " · " + name(entry));
   const details = document.createElement("div");
   const info = [automatic && t("automaticNext"), entry.todo === "WAITING" && entry.waitingFor,
