@@ -388,8 +388,8 @@
     (when (mediant--stamp-skipped stamp)
       (add-face-text-property start (point) 'mediant-secondary))))
 
-(defface mediant-deadline-deferred '((t :inherit default :weight bold))
-  "Countdown for a deferred action." :group 'mediant)
+(defface mediant-deadline-deferred '((t :inherit mediant-secondary))
+  "Countdown and title for a deferred action." :group 'mediant)
 (defface mediant-deadline-critical '((t :inherit error))
   "Deadline within three days." :group 'mediant)
 (defface mediant-deadline-warning
@@ -428,10 +428,14 @@
                (days (- day today))
                (release (and availability (gethash stamp availability)))
                (project (car (mediant--context-projects (mediant--context-for stamp))))
+               (face (mediant--deadline-face days release))
+               (title (mediant--occurrence-title stamp))
                (countdown (propertize (format column (mediant--countdown days))
-                                      'face (mediant--deadline-face days release))))
+                                      'face face)))
           (mediant--insert-line
-           stamp (concat (mediant--occurrence-title stamp)
+           stamp (concat (if (eq face 'mediant-deadline-deferred)
+                             (propertize title 'face face)
+                           title)
                          (mediant--detail project)
                          (when release
                            (mediant--detail
