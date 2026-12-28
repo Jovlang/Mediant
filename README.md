@@ -582,7 +582,7 @@ A future [Earliest](#earliest-and-later) date defers the project and its actions
 
 Choose **Go to source** beside **Delete** in the editor to open the heading in **Documents** with its ancestors expanded.
 
-Open **Documents** to read the loaded Org files in their original order within each file. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
+Open **Documents** to read the loaded Org files in their original order within each file. Earliest dates and reminders appear alongside planning dates. Other properties stay in a collapsible drawer. Notes appear here even when they have no task status or date. After moving an Inbox item, open its destination file and follow the headings to find it again.
 
 In **Documents**, use ↑ or ↓ beside a heading to swap it with the adjacent sibling at the same level in the same file. The whole subtree moves, including notes and children. An arrow is disabled if search or tag filters hide that neighbor. Clear the filters to see what you would move past. Reordering actions can change which action becomes **Next** in a sequential project.
 

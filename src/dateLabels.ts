@@ -72,9 +72,9 @@ export function formatAgendaDay(date: Date, showYear: boolean, relative?: "today
   return `${prefix} ${formatDayMonth(date)}${showYear ? ` ${date.getFullYear()}` : ""}`;
 }
 
-export function formatLocalDay(value: string): string {
+export function formatLocalDay(value: string, alwaysShowYear = false): string {
   const [iso, time] = value.split(" ");
   const date = new Date(iso + "T00:00");
   const year = date.getFullYear();
-  return formatDayMonth(date) + (year === new Date().getFullYear() ? "" : " " + year) + (time ? " " + time : "");
+  return formatDayMonth(date) + (alwaysShowYear || year !== new Date().getFullYear() ? " " + year : "") + (time ? " " + time : "");
 }

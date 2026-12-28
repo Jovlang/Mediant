@@ -1,11 +1,12 @@
 import { canSwapSiblings, swapSiblingSubtrees } from "../org/sourceEdit.ts";
 import { linkDocuments } from "./documentLinks.ts";
 import { attachDocumentSearch } from "./documentSearch.ts";
-import { formatDayMonth } from "../dateLabels.ts";
+import { formatDayMonth, formatLocalDay } from "../dateLabels.ts";
 import { prependPriority } from "./render.ts";
 import { closingEndpoint, readTimestamp, toDate, type OrgTimestamp } from "../org/timestamp.ts";
-import { repeatLabel, t, taskStateLabel } from "../i18n.ts";
+import { getLocale, repeatLabel, t, taskStateLabel } from "../i18n.ts";
 import { description, slice, type Heading, type OrgDocument } from "../org/document.ts";
+import type { Reminder } from "../org/reminder.ts";
 import { taskState, type OrgEntry } from "../org/model.ts";
 
 export interface DocumentSource {
@@ -24,6 +25,32 @@ function endpointLabel(ts: OrgTimestamp) {
   const date = toDate(ts);
   const time = [ts.startTime, ts.endTime].filter(Boolean).join("–");
   return [formatDayMonth(date), date.getFullYear(), time].filter(Boolean).join(" ");
+}
+
+function reminderLabel(rule: Reminder) {
+  if (rule.target === "absolute") {
+    return formatLocalDay(rule.date + (rule.time ? " " + rule.time : ""), true);
+  }
+  const unit = { m: "minute", h: "hour", d: "day" }[rule.unit];
+  const amount = new Intl.NumberFormat(getLocale(), { style: "unit", unit, unitDisplay: "long" }).format(rule.amount);
+  const before = { event: "beforeEvent", scheduled: "beforeScheduled", deadline: "beforeDeadline",
+    earliest: "beforeEarliest" } as const;
+  const target = t(before[rule.target]);
+  return amount + " " + target[0].toLowerCase() + target.slice(1);
+}
+
+// A projected value can only replace its source line when the key is unambiguous.
+function planningProperties(heading: Heading, entry: OrgEntry) {
+  if (!entry.earliest && !entry.reminders) return;
+  const labels = new Map<number, string>();
+  const properties = heading.drawers.flatMap(drawer => drawer.properties);
+  function add(key: string, label: string) {
+    const matches = properties.filter(prop => prop.key === key);
+    if (matches.length === 1) labels.set(matches[0].line.number, label);
+  }
+  if (entry.earliest) add("EARLIEST", t("earliest") + " " + formatLocalDay(entry.earliest, true));
+  if (entry.reminders) add("REMIND", t("reminder") + " " + entry.reminders.map(reminderLabel).join(", "));
+  return labels;
 }
 
 function stateChangeLabel(text: string) {
@@ -69,6 +96,7 @@ function standaloneDates(doc: OrgDocument, heading: Heading, entry: OrgEntry) {
 // where a drawer or literal block ends, including heading-like text inside.
 function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end: number, heading?: Heading, entry?: OrgEntry) {
   const dates = heading?.stamps.length && entry ? standaloneDates(doc, heading, entry) : undefined;
+  const properties = heading && entry && planningProperties(heading, entry);
   const boxes = new Map(heading?.boxes.map((box, index) => [box.line, { box, index }]));
   let prose: (string | HTMLElement)[] = [];
   function flush() {
@@ -120,7 +148,18 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
     }
     if (container?.open === line && container.close) {
       flush();
-      const contents = doc.source.slice(line.end, container.close.start).trimEnd();
+      i = container.close.number - 1;
+      let contents = doc.source.slice(line.end, container.close.start).trimEnd();
+      if (properties?.size && container.kind === "drawer" && container.name === "properties") {
+        const rows = doc.elements.slice(line.number, container.close.number - 1);
+        const labels = rows.map(row => properties.get(row.line.number)).filter(Boolean);
+        if (labels.length) {
+          textBlock(parent, "planning", labels.join(" · "));
+          contents = rows.filter(row => !properties.has(row.line.number))
+            .map(row => slice(doc.source, row.line)).join("").trimEnd();
+          if (!contents) continue;
+        }
+      }
       if (container.kind === "drawer") {
         const drawer = document.createElement("details");
         drawer.className = "document-drawer";
@@ -146,7 +185,6 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
       } else if (container.name !== "comment") {
         textBlock(parent, ["quote", "verse", "center"].includes(container.name) ? "prose" : "literal", contents);
       }
-      i = container.close.number - 1;
     } else if (kind === "table" || kind === "fixed") {
       flush();
       const from = line.start;

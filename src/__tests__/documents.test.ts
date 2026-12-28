@@ -570,6 +570,39 @@ describe("Documents", () => {
     await vi.waitFor(() => expect(localStorage.getItem("mediant-org-source")).toBe(source));
   });
 
+  it("shows earliest and reminder dates beside the plans without an empty property drawer", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = ["* TODO Hent pakker", "DEADLINE: <2027-01-06> SCHEDULED: <2027-01-02 12:00>",
+      "  :PROPERTIES:", "  :EARLIEST: 2027-01-02 07:00", "  :REMIND: 2027-01-02", "  :END:", "Ta med legitimasjon"].join("\r\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(all(".document-planning").map(row => row.textContent)).toEqual([
+      "Frist 6. januar 2027 · Planlagt 2. januar 2027 12:00",
+      "Tidligst 2. januar 2027 07:00 · Påminnelse 2. januar 2027",
+    ]);
+    expect(el(".document-drawer")).toBeNull();
+    expect(el(".document-prose").textContent).toBe("Ta med legitimasjon");
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
+  it("formats multiple reminders and leaves unrelated, invalid and duplicate properties intact", async () => {
+    const source = ["* TODO Pack", ":PROPERTIES:", ":ID: abc",
+      ":REMIND: 2027-01-01 08:15, deadline -2d, earliest -1h, scheduled -30m, event -1d",
+      ":EARLIEST: 2027-01-02", ":KEEP: original", ":END:",
+      "** TODO Child", ":PROPERTIES:", ":EARLIEST: 2027-02-30", ":REMIND: bad", ":END:",
+      "* Duplicate", ":PROPERTIES:", ":EARLIEST: 2027-03-01", ":EARLIEST: 2027-03-02", ":END:"].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(all(".document-planning").map(row => row.textContent)).toEqual([
+      "Reminder 1 January 2027 08:15, 2 days before deadline, 1 hour before earliest date, 30 minutes before scheduled date, 1 day before event · Earliest 2 January 2027",
+    ]);
+    expect(all(".document-drawer pre").map(row => row.textContent)).toEqual([
+      ":ID: abc\n:KEEP: original", ":EARLIEST: 2027-02-30\n:REMIND: bad",
+      ":EARLIEST: 2027-03-01\n:EARLIEST: 2027-03-02",
+    ]);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("localizes combined planning and state history without consuming notes", async () => {
     localStorage.setItem("mediant-locale", "nb");
     const source = [
