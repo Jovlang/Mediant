@@ -119,23 +119,32 @@
                                     fields))
                          mediant--query))))))
 
-(defun mediant--heading (key label &optional empty)
-  "Insert LABEL for KEY.  Return non-nil for open, non-EMPTY sections."
+(defun mediant--space-before (lines)
+  "Add LINES of display space below the preceding logical line."
+  (when (eq (char-before) ?\n)
+    (put-text-property (1- (point)) (point) 'line-spacing lines)))
+
+(defun mediant--heading (key label &optional empty count)
+  "Insert LABEL for KEY with optional COUNT.  Return non-nil when open and non-EMPTY."
   (let ((closed (and (not empty) (not mediant--query) (member key mediant--folded)))
         (today (mediant--today))
         (previous (line-beginning-position 0)))
-    (unless (consp key)
-      (when (or (equal key today)
-                (and (not (bobp))
-                     (< previous (1- (point)))
-                     (or (not empty) (= key (+ today mediant--offset)))
-                     (not (eq (get-text-property previous 'mediant-section) 'empty))))
-        (insert "\n")))
-    (insert (propertize (concat (when (consp key) "  ")
-                                (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
-                        'mediant-section (if empty 'empty key)
-                        'face (if (equal key today) 'mediant-today-heading 'bold)
-                        'mediant-day (and (integerp key) key)) "\n")
+    (cond
+     ((consp key) (mediant--space-before 0.5))
+     (count (when (< previous (1- (point))) (mediant--space-before 1.0)))
+     ((or (equal key today)
+          (and (not (bobp))
+               (< previous (1- (point)))
+               (or (not empty) (= key (+ today mediant--offset)))
+               (not (eq (get-text-property previous 'mediant-section) 'empty))))
+      (insert "\n")))
+    (insert (propertize
+             (concat (propertize (concat (when (consp key) "  ")
+                                         (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
+                                 'face (if (equal key today) 'mediant-today-heading 'bold))
+                     (when count (mediant--detail (number-to-string count))))
+             'mediant-section (if empty 'empty key)
+             'mediant-day (and (integerp key) key)) "\n")
     (not (or empty closed))))
 
 (defun mediant--redraw ()
@@ -269,10 +278,10 @@
   (interactive)
   (mediant--toggle-detail 'checklist))
 
-(defun mediant--insert-box (box)
-  "Display BOX with its original source target."
+(defun mediant--insert-box (box margin)
+  "Display BOX at MARGIN with its original source target."
   (let ((state (mediant--box-state box))
-        (indent (+ 6 (* 2 (mediant--box-depth box)))))
+        (indent (+ margin (* 2 (mediant--box-depth box)))))
     (unless (and mediant--hide-closed (eq state 'on))
       (insert (propertize
                (concat (make-string indent ?\s)
@@ -283,7 +292,8 @@
 
 (defun mediant--insert-line (target text appearance &rest fields)
   "Insert FIELDS before TEXT for TARGET, folding details per APPEARANCE."
-  (let* ((prefix (concat (if (consp appearance) "    " "  ")
+  (let* ((margin (if (consp appearance) 8 6))
+         (prefix (concat (if (consp appearance) "      " "  ")
                          (mapconcat (lambda (field) (concat field "  "))
                                     (delq nil fields) "")))
          (source (mediant--location-buffer target))
@@ -323,9 +333,11 @@
              'mediant-target target))
     (let ((start (line-beginning-position 0)))
       (when show-body
-        (insert (propertize (concat "      " (string-join (split-string body "\n") "\n      ") "\n")
-                            'wrap-prefix "      " 'face 'mediant-secondary 'mediant-target target)))
-      (when show-boxes (mapc #'mediant--insert-box boxes))
+        (let ((pad (make-string margin ?\s)))
+          (insert (propertize (concat pad (string-join (split-string body "\n") (concat "\n" pad)) "\n")
+                              'wrap-prefix pad 'face 'mediant-secondary 'mediant-target target))))
+      (when show-boxes
+        (dolist (box boxes) (mediant--insert-box box margin)))
       (when key
         (add-text-properties start (point)
                              (list 'mediant-appearance key 'description (and body t)
@@ -437,14 +449,15 @@
              (rows (nreverse (gethash (car pair) groups)))
              (label (if waiting (or (cdr pair) "Ikke angitt")
                       (if (cdr pair) (concat "#" (cdr pair)) "Uten etiketter"))))
-        (when (mediant--heading group (format "%s · %d" label (length rows)))
-          (dolist (entry rows)
-            (mediant--insert-line entry (mediant--entry-title entry) group)))))))
+        (when (mediant--heading group label nil (length rows))
+          (cl-loop for (entry . rest) on rows do
+                   (mediant--insert-line entry (mediant--entry-title entry) group)
+                   (when rest (mediant--space-before 0.18))))))))
 
 (defun mediant--insert-tasks (key label items)
   "Display task ITEMS under LABEL, including availability for deferred rows."
   (setq items (cl-remove-if-not #'mediant--matches items))
-  (when (and items (mediant--heading key (format "%s · %d" label (length items))))
+  (when (and items (mediant--heading key label nil (length items)))
     (if (or (and (eq key 'waiting) mediant--group-waiting)
             (and (eq key 'someday) mediant--group-someday))
         (mediant--insert-groups key items)

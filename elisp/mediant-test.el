@@ -224,7 +224,7 @@
                 (forward-line 1)
                 (should (looking-at "  ▾ Ada · 1$"))
                 (forward-line 1)
-                (should (looking-at "    Reply$"))
+                (should (looking-at "      Reply$"))
                 (mediant-visit)
                 (should (eq source (current-buffer)))
                 (should (= (point) 1)))
@@ -617,16 +617,46 @@
       (concat "* WAITING Unknown\n"
               "* WAITING First\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n"
               "* WAITING Second\n:PROPERTIES:\n:WAITING_FOR: ADA\n:END:\n")
-    (should (string-match-p "Venter · 3\n  ▾ Ada · 2\n    First\n    Second\n  ▾ Ikke angitt · 1\n    Unknown"
+    (should (string-match-p "Venter · 3\n  ▾ Ada · 2\n      First\n      Second\n  ▾ Ikke angitt · 1\n      Unknown"
                             (buffer-string)))
     (call-interactively (key-binding (kbd "W")))
     (should (looking-at "▾ Venter · 3\n  Unknown\n  First · Ada\n  Second · ADA"))
     (should mediant--group-someday)))
 
+(ert-deftest mediant-group-spacing ()
+  (mediant-test--with-view
+      (concat "* WAITING Reply\n* MAYBE Idea :art:\nFirst line\nSecond line\n"
+              "- [ ] Check\n* MAYBE Another :art:\n* MAYBE Other\n")
+    (search-forward "Idea")
+    (mediant-toggle-description)
+    (mediant-toggle-checklist)
+    (goto-char (point-min))
+    (search-forward "Reply")
+    (should (equal (get-text-property (line-end-position) 'line-spacing) 1.0))
+    (forward-line 1)
+    (should (looking-at "▾ Muligheter · 3"))
+    (should (equal (get-text-property (line-end-position) 'line-spacing) 0.5))
+    (forward-line 1)
+    (should (looking-at "  ▾ #art · 2"))
+    (should (eq (get-text-property (point) 'face) 'bold))
+    (should (eq (get-text-property (1- (line-end-position)) 'face) 'mediant-secondary))
+    (should-not (get-text-property (line-end-position) 'line-spacing))
+    (forward-line 1)
+    (should (equal (get-text-property (point) 'wrap-prefix) "      "))
+    (dolist (text '("      Idea" "        First line" "        Second line"))
+      (should (looking-at-p text))
+      (should-not (get-text-property (line-end-position) 'line-spacing))
+      (forward-line 1))
+    (should (looking-at-p (regexp-quote "        [ ] Check")))
+    (should (equal (get-text-property (line-end-position) 'line-spacing) 0.18))
+    (forward-line 1)
+    (should (looking-at "      Another"))
+    (should (equal (get-text-property (line-end-position) 'line-spacing) 0.5))))
+
 (ert-deftest mediant-someday-groups ()
   (mediant-test--with-view
       "* MAYBE Other\n* Parent :work:\n** SOMEDAY Idea :art:work:\nBody\n** MAYBE Trip\n"
-    (should (string-match-p "Muligheter · 3\n  ▾ #art · 1\n    Idea  #work.*\n  ▾ #work · 2\n    Idea  #art.*\n    Trip\n  ▾ Uten etiketter · 1\n    Other"
+    (should (string-match-p "Muligheter · 3\n  ▾ #art · 1\n      Idea  #work.*\n  ▾ #work · 2\n      Idea  #art.*\n      Trip\n  ▾ Uten etiketter · 1\n      Other"
                             (buffer-string)))
     (mediant-toggle-description)
     (should (= 1 (how-many "Body" (point-min) (point-max))))
