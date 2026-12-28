@@ -152,7 +152,7 @@ The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today t
 
 Today’s **Earliest** group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
 
-Rows with details show a `b` for the description and a `c` with checklist progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
+Press `b` to toggle **Description** and `c` to toggle **Checklist**. The checklist label shows progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
 
 On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log.
 

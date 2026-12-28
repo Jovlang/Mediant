@@ -194,11 +194,12 @@ SPC toggles a checkbox or completes/reopens a task.  Use s to change
 status without advancing dates.  C-c C-s offers to save changed buffers.
 Use normal undo in the source buffer.
 Use b for descriptions, c for checklists and RET to visit a checkbox.
-TAB folds a day or section.  Search temporarily expands matching folds.
+TAB folds a nonempty day or section.  Search temporarily expands matching folds.
 Use m for 7 or 30 days, h for empty days, d for closed and skipped rows,
 u for deadline placement, i for time guides and # for tag visibility.
 
 \\{mediant-mode-map}"
+  (setq-local truncate-lines nil truncate-partial-width-windows nil word-wrap t)
   (add-hook 'quit-window-hook #'mediant--stop-timer nil t)
   (add-hook 'kill-buffer-hook #'mediant--stop-timer nil t)
   (add-hook 'change-major-mode-hook #'mediant--stop-timer nil t))

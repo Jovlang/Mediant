@@ -60,14 +60,14 @@
                                     fields))
                          mediant--query))))))
 
-(defun mediant--heading (key label)
-  "Insert a foldable section header for KEY and LABEL.  Return non-nil if open."
-  (let ((closed (and (not mediant--query) (member key mediant--folded))))
-    (insert "\n" (propertize (concat (if closed "▸ " "▾ ") label)
-                             'mediant-section key
+(defun mediant--heading (key label &optional empty)
+  "Insert LABEL for KEY.  Return non-nil for open, non-EMPTY sections."
+  (let ((closed (and (not empty) (not mediant--query) (member key mediant--folded))))
+    (insert "\n" (propertize (concat (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
+                             'mediant-section (if empty 'empty key)
                              'face (if (equal key (mediant--today)) 'highlight 'bold)
                              'mediant-day (and (integerp key) key)) "\n")
-    (not closed)))
+    (not (or empty closed))))
 
 (defun mediant--redraw ()
   "Apply view changes using the current live sources."
@@ -83,6 +83,7 @@
          (header (or (get-text-property pos 'mediant-section)
                      (let ((end (previous-single-property-change pos 'mediant-section)))
                        (and end (get-text-property (1- end) 'mediant-section))))))
+    (when (eq header 'empty) (user-error "No items to fold"))
     (unless header (user-error "Choose a day or list"))
     (if (member header mediant--folded)
         (setq mediant--folded (delete header mediant--folded))
@@ -187,17 +188,21 @@
 
 (defun mediant--insert-box (box)
   "Display BOX with its original source target."
-  (let ((state (mediant--box-state box)))
+  (let ((state (mediant--box-state box))
+        (indent (+ 6 (* 2 (mediant--box-depth box)))))
     (unless (and mediant--hide-closed (eq state 'on))
       (insert (propertize
-               (concat (make-string (+ 6 (* 2 (mediant--box-depth box))) ?\s)
+               (concat (make-string indent ?\s)
                        (pcase state ('on "[X] ") ('trans "[-] ") (_ "[ ] "))
                        (mediant--box-title box) "\n")
+               'wrap-prefix (make-string (+ indent 4) ?\s)
                'mediant-target box 'face (if (eq state 'on) 'shadow 'default))))))
 
-(defun mediant--insert-line (target text appearance)
-  "Insert TEXT with navigation TARGET and local detail folds for APPEARANCE."
-  (let* ((source (mediant--location-buffer target))
+(defun mediant--insert-line (target text appearance &rest fields)
+  "Insert FIELDS before TEXT for TARGET, folding details per APPEARANCE."
+  (let* ((prefix (concat "  " (mapconcat (lambda (field) (concat field "  "))
+                                          (delq nil fields) "")))
+         (source (mediant--location-buffer target))
          (context (mediant--context-for target))
          (priority (mediant--context-priority context))
          (tags (unless mediant--hide-tags (mediant--context-tags context)))
@@ -211,23 +216,29 @@
          (show-body (and body (member (cons 'description key) mediant--expanded)))
          (show-boxes (and visible (member (cons 'checklist key) mediant--expanded))))
     (insert (propertize
-             (concat "  " text
+             (concat prefix text
                      (when priority (concat "  [#" priority "]"))
                      (when tags (propertize (concat "  #" (string-join tags " #")) 'face 'shadow))
-                     (when body (if show-body "  ▾ b" "  ▸ b"))
+                     (when body
+                       (propertize (if show-body "  ▾ Description" "  ▸ Description")
+                                   'face 'shadow 'help-echo "b toggles the description"))
                      (when boxes
-                       (format "  %s%d/%d" (cond (show-boxes "▾ c ") (visible "▸ c ") (t ""))
-                               checked (length boxes)))
+                       (propertize
+                        (format "  %sChecklist %d/%d"
+                                (cond (show-boxes "▾ ") (visible "▸ ") (t ""))
+                                checked (length boxes))
+                        'face 'shadow 'help-echo (and visible "c toggles the checklist")))
                      "  "
                      (propertize (concat (buffer-name source)
                                          (if (buffer-modified-p source) "*" ""))
                                  'face 'shadow)
                      "\n")
+             'wrap-prefix (make-string (string-width prefix) ?\s)
              'mediant-target target))
     (let ((start (line-beginning-position 0)))
       (when show-body
         (insert (propertize (concat "      " (string-join (split-string body "\n") "\n      ") "\n")
-                            'face 'shadow 'mediant-target target)))
+                            'wrap-prefix "      " 'face 'shadow 'mediant-target target)))
       (when show-boxes (mapc #'mediant--insert-box boxes))
       (when key
         (add-text-properties start (point)
@@ -253,9 +264,10 @@
   "Insert STAMP on DAY or as a stored source date."
   (let ((start (point)))
     (mediant--insert-line
-     stamp (format "%-11s %-10s %s"
-                   (if day (or (mediant--row-time stamp day) "") (mediant--stamp-raw stamp))
-                   (mediant--stamp-kind stamp) (mediant--occurrence-title stamp)) day)
+     stamp (mediant--occurrence-title stamp) day
+     (if day (mediant--row-time stamp day) (mediant--stamp-raw stamp))
+     (unless (eq (mediant--stamp-kind stamp) 'event)
+       (symbol-name (mediant--stamp-kind stamp))))
     (when (mediant--stamp-skipped stamp)
       (add-face-text-property start (point) 'shadow))))
 
@@ -294,14 +306,13 @@
              (countdown (propertize (if (zerop days) "Today" (format "%dd" days))
                                     'face (mediant--deadline-face days release))))
         (mediant--insert-line
-         stamp (concat (format "%-6s %-10s %-11s %s"
-                               countdown (mediant--stamp-kind stamp)
-                               (or (mediant--row-time stamp day) "")
-                               (mediant--occurrence-title stamp))
+         stamp (concat (mediant--occurrence-title stamp)
                        (when project (concat " · " project))
                        (when release (concat " · Earliest " (car release)
                                              (when (cdr release) " (after deadline)"))))
-         key)))))
+         key countdown
+         (when (eq key 'overdue) (symbol-name (mediant--stamp-kind stamp)))
+         (mediant--row-time stamp day))))))
 
 (defun mediant--insert-tasks (key label items)
   "Display task ITEMS under LABEL, including availability for deferred rows."
@@ -313,13 +324,13 @@
              (detail (cond ((consp item) (concat "Earliest " (car item)))
                            ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
         (mediant--insert-line
-         entry (concat (format "%-10s %s" state (mediant--entry-title entry))
-                       (if detail (concat " · " detail) "")) key)))))
+         entry (concat (mediant--entry-title entry)
+                       (if detail (concat " · " detail) "")) key state)))))
 
 (defun mediant--insert-day (day stamps today earliest)
   "Render filtered STAMPS for DAY and optional time guides relative to TODAY."
   (when (and (or stamps earliest (not (or mediant--hide-empty mediant--query)))
-             (mediant--heading day (mediant--day-label day)))
+             (mediant--heading day (mediant--day-label day) (not (or stamps earliest))))
     (let* ((times (and mediant--grid
                        (cl-loop for stamp in stamps
                                 for order = (mediant--day-order stamp day)
@@ -343,9 +354,8 @@
       (dolist (row earliest)
         (let ((entry (cdr row)))
           (mediant--insert-line
-           entry (format "%-11s %-10s %s" (or (cadr (split-string (car row))) "")
-                         (mediant--entry-state entry) (mediant--entry-title entry))
-           'earliest))))))
+           entry (mediant--entry-title entry) 'earliest
+           (cadr (split-string (car row))) (mediant--entry-state entry)))))))
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."

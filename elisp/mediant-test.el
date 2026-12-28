@@ -215,7 +215,7 @@
                 (mediant)
                 (should (= 3 (how-many "Reply" (point-min) (point-max))))
                 (mediant-next-week)
-                (should (looking-at ".*1d.*deadline.*Reply"))
+                (should (looking-at "  1d  Reply"))
                 (mediant-visit)
                 (should (eq source (current-buffer)))
                 (should (looking-back "DEADLINE: " (line-beginning-position)))
@@ -379,7 +379,7 @@
     (mediant-next-week)
     (should (= mediant--offset 30))
     (should (string-match-p "Outside" (buffer-string)))
-    (should (string-match-p "2d +deadline" (buffer-string)))
+    (should (string-match-p "2d  First" (buffer-string)))
     (mediant-previous-week)
     (mediant-toggle-deadlines)
     (should-not (text-property-any (point-min) (point-max) 'mediant-section 'deadlines))
@@ -422,6 +422,30 @@
     (should (looking-at ".*Pack"))
     (mediant-clear-filters)
     (should (string-match-p "Tasks · 3" (buffer-string)))))
+
+(ert-deftest mediant-compact-rows-wrap-at-title ()
+  (mediant-test--with-view
+      (concat "* TODO Parcel\nDEADLINE: <2027-01-07>\n"
+              "* TODO Reply\nDEADLINE: <2027-01-08 12:00>\n"
+              "* La Bohème\n<2026-12-29 19:00>\n* Holiday\n<2026-12-29>\n")
+    (dolist (row '(("  10d  " "Parcel") ("  11d  12:00  " "Reply")
+                   ("  19:00  " "La Bohème") ("  " "Holiday")))
+      (goto-char (point-min))
+      (search-forward (concat (car row) (cadr row)))
+      (should (equal (get-text-property (1- (point)) 'wrap-prefix)
+                     (make-string (string-width (car row)) ?\s))))
+    (mediant-toggle-deadlines)
+    (mediant-next-week)
+    (should (string-match-p "^  deadline  Parcel" (buffer-string)))))
+
+(ert-deftest mediant-empty-day-has-no-fold ()
+  (mediant-test--with-view "* TODO Parcel\nDEADLINE: <2027-01-07>\n"
+    (goto-char (point-min))
+    (search-forward "2026-12-28")
+    (beginning-of-line)
+    (should (looking-at (concat "  " (mediant--day-label (mediant--today)))))
+    (should-error (mediant-toggle-section) :type 'user-error)
+    (should-not mediant--folded)))
 
 (ert-deftest mediant-day-fold-and-time-grid ()
   (mediant-test--with-view "* Meeting\n<2026-12-28 10:00>\n* Other\n<2026-12-29>\n"
@@ -474,8 +498,10 @@
 (ert-deftest mediant-detail-folds-and-checkbox-source ()
   (mediant-test--with-view
       "* WAITING Reply\nSCHEDULED: <2026-12-28>\nAbout the parcel\n- [X] Paid\n- [ ] Check\n"
+    (should (looking-at ".*▸ Description  ▸ Checklist 1/2"))
     (call-interactively (key-binding (kbd "b")))
     (call-interactively (key-binding (kbd "c")))
+    (should (looking-at ".*▾ Description  ▾ Checklist 1/2"))
     (should (= 1 (how-many "About the parcel" (point-min) (point-max))))
     (should (= 1 (how-many "Paid" (point-min) (point-max))))
     (mediant-toggle-completed)
@@ -559,7 +585,7 @@
           (mediant-test--with-view text
             (with-current-buffer mediant--source (buffer-enable-undo))
             (goto-char (point-min))
-            (search-forward "event")
+            (search-forward "09:00")
             (mediant-toggle-done)
             (with-current-buffer mediant--source
               (should (equal (buffer-string)
