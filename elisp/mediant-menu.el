@@ -220,6 +220,9 @@
          (base (or (buffer-base-buffer) (current-buffer)))
          (source (set-marker (make-marker) (save-excursion (org-back-to-heading t) (point)) base))
          (parent (with-current-buffer target (copy-marker (mediant--entry-start entry))))
+         (agenda (or mediant-menu--agenda
+                     (and (buffer-live-p origin)
+                          (eq (buffer-local-value 'major-mode origin) 'mediant-mode) origin)))
          (org-capture-is-refiling (bound-and-true-p org-capture-mode)))
     (mediant--verified-source heading)
     (with-current-buffer base
@@ -238,21 +241,26 @@
        (unless (and (org-at-heading-p) (equal (org-entry-get nil "PROJECT") "t")
                     (equal (mediant--entry-title entry) (mediant--entry-title (mediant-menu--entry))))
          (user-error (mediant--text 'changed-project)))))
-    (with-current-buffer base
-      (org-with-wide-buffer
-       (goto-char source)
-       (unless (and (org-at-heading-p)
-                    (equal (mediant--entry-title heading) (mediant--entry-title (mediant-menu--entry))))
-         (user-error (mediant--text 'changed-heading)))
-       (let ((mark-active nil))
-         (org-refile nil nil (list (mediant--entry-title entry)
-                                   (buffer-file-name target) nil parent)))))
-    (if mediant-menu--agenda
-        (with-current-buffer mediant-menu--agenda (cl-pushnew target mediant--edited-sources))
-      (mediant-menu--update-agenda origin target base))
-    (message (mediant--text 'moved)
-             (mediant--entry-title entry)
-             (mapconcat #'buffer-name (delete-dups (list target base)) (mediant--text 'and)))))
+    ;; Finalizing capture may have saved the new heading.  Check both
+    ;; buffers now, immediately before Org moves the subtree.
+    (let ((auto-save (and agenda (mediant--can-auto-save-p base)
+                          (mediant--can-auto-save-p target))))
+      (with-current-buffer base
+        (org-with-wide-buffer
+         (goto-char source)
+         (unless (and (org-at-heading-p)
+                      (equal (mediant--entry-title heading) (mediant--entry-title (mediant-menu--entry))))
+           (user-error (mediant--text 'changed-heading)))
+         (let ((mark-active nil))
+           (org-refile nil nil (list (mediant--entry-title entry)
+                                     (buffer-file-name target) nil parent)))))
+      (let ((buffers (delete-dups (list target base))))
+        (when agenda
+          (with-current-buffer agenda
+            (mediant--finish-edit buffers auto-save org-capture-is-refiling)))
+        (message (mediant--text (if auto-save 'moved-saved 'moved))
+                 (mediant--entry-title entry)
+                 (mapconcat #'buffer-name buffers (mediant--text 'and)))))))
 
 (defun mediant-menu--agenda-scope ()
   "Pin the heading and exact source position selected in the agenda."
@@ -268,6 +276,7 @@
   (if-let* ((scope (transient-scope 'mediant-menu)))
       (let* ((heading (car scope))
              (source (mediant--verified-source heading))
+             (auto-save (mediant--can-auto-save-p source))
              (mediant-menu--agenda (current-buffer))
              (line (line-number-at-pos)))
         (prog1
@@ -276,12 +285,12 @@
                (goto-char (cdr scope))
                (let ((mark-active nil))
                  (apply fn args))))
-          (unless (= (mediant--entry-tick heading) (buffer-chars-modified-tick source))
+          ;; Refiling handles both buffers together.
+          (unless (or (eq this-command 'mediant-menu--refile)
+                      (= (mediant--entry-tick heading) (buffer-chars-modified-tick source)))
+            (mediant--finish-edit (list source) auto-save)
             (setf (mediant--entry-tick heading) (buffer-chars-modified-tick source))
-            (cl-pushnew source mediant--edited-sources)
-            (mediant--refresh t)
-            (unless (eq this-command 'mediant-menu--refile)
-              (mediant--follow-edit heading line)))))
+            (mediant--follow-edit heading line))))
     (apply fn args)))
 
 (defun mediant-menu--edit (fn &rest args)

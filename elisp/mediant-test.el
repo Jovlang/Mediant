@@ -933,7 +933,8 @@
       (delete-file file))))
 
 (ert-deftest mediant-edit-save-only-on-request ()
-  (let* ((dir (make-temp-file "mediant-save" t))
+  (let* ((mediant-auto-save nil)
+         (dir (make-temp-file "mediant-save" t))
          (file (expand-file-name "work.org" dir))
          (text "* TODO Test\n")
          (make-backup-files nil))

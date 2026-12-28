@@ -198,6 +198,70 @@
         (should-not (mediant--stamp-rule (car stamps)))
         (should (mediant--stamp-rule (cadr stamps)))))))
 
+(ert-deftest mediant-menu-auto-save-inbox-and-task ()
+  (mediant-menu-test--with-files
+    (with-temp-file inbox (insert "* Test\n- [ ] Read\n"))
+    (mediant dir)
+    (mediant-toggle-inbox)
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "Oppgave")))
+      (execute-kbd-macro (kbd "e s RET")))
+    (with-temp-buffer
+      (insert-file-contents inbox)
+      (should (equal (buffer-string) "* TODO Test\n- [ ] Read\n")))
+    (mediant-toggle-inbox)
+    (execute-kbd-macro (kbd "c"))
+    (search-forward "Read")
+    (mediant-toggle-done)
+    (with-temp-buffer
+      (insert-file-contents inbox)
+      (should (equal (buffer-string) "* TODO Test\n- [X] Read\n")))
+    (goto-char (point-min))
+    (search-forward "Test")
+    (mediant-toggle-done)
+    (should-not (mediant--pending-sources))
+    (with-temp-buffer
+      (insert-file-contents inbox)
+      (should (string-prefix-p "* DONE Test\n" (buffer-string))))))
+
+(ert-deftest mediant-menu-auto-save-protects-refile-source ()
+  (dolist (scenario '(dirty destination-error source-error))
+    (mediant-menu-test--with-files
+      (with-temp-file inbox (insert "* TODO Test\n"))
+      (when (eq scenario 'dirty) (goto-char (point-max)) (insert "Unrelated edit\n"))
+      (mediant dir)
+      (cl-letf* ((save (symbol-function 'save-buffer))
+                 ((symbol-function 'completing-read) (lambda (_prompt choices &rest _) (caar choices)))
+                 ((symbol-function 'save-buffer)
+                  (lambda (&rest args)
+                    (should-not (eq scenario 'dirty))
+                    (if (and (eq scenario 'source-error) (equal buffer-file-name work))
+                        (apply save args)
+                      (signal 'file-error '("Save failed"))))))
+        (if (eq scenario 'dirty) (execute-kbd-macro (kbd "e l"))
+          ;; Exercise a failed save without leaving a Transient command
+          ;; suspended in the batch command loop.
+          (let ((mediant-menu--agenda (current-buffer)))
+            (with-current-buffer (find-buffer-visiting inbox)
+              (goto-char (point-min))
+              (should-error (mediant-menu--refile) :type 'file-error)))))
+      (should (= (length (mediant--pending-sources)) (if (eq scenario 'source-error) 1 2)))
+      (should (string-match-p "Ulagret:" (buffer-string)))
+      (with-temp-buffer
+        (insert-file-contents inbox)
+        (should (equal (buffer-string) "* TODO Test\n")))
+      (with-temp-buffer
+        (insert-file-contents work)
+        (if (eq scenario 'source-error)
+            (should (string-suffix-p "** TODO Test\n" (buffer-string)))
+          (should-not (string-match-p "Test\\|Unrelated" (buffer-string)))))
+      (when (eq scenario 'source-error)
+        (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+          (mediant-save-sources))
+        (should-not (mediant--pending-sources))
+        (with-temp-buffer
+          (insert-file-contents inbox)
+          (should (string-blank-p (buffer-string))))))))
+
 (ert-deftest mediant-menu-agenda-refiles-in-background ()
   (mediant-menu-test--with-files
     (with-temp-file inbox (insert "* TODO Test\n"))
@@ -208,8 +272,10 @@
       (execute-kbd-macro (kbd "C-c m l")))
     (should (derived-mode-p 'mediant-mode))
     (should (one-window-p))
-    (should (= (length (mediant--pending-sources)) 2))
-    (with-current-buffer (find-buffer-visiting work)
+    (should-not (mediant--pending-sources))
+    (with-temp-buffer (insert-file-contents inbox) (should (string-blank-p (buffer-string))))
+    (with-temp-buffer
+      (insert-file-contents work)
       (should (string-suffix-p "** TODO Test\n" (buffer-string))))))
 
 (ert-deftest mediant-menu-project-controls ()
@@ -310,9 +376,7 @@
                (lambda (_prompt choices &rest _) (caar choices))))
       (execute-kbd-macro (kbd "C-c m s l")))
     (should (derived-mode-p 'mediant-mode))
-    (should (= (length (mediant--pending-sources)) 2))
-    (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
-      (mediant-save-sources))
+    (should-not (mediant--pending-sources))
     (with-temp-buffer
       (insert-file-contents work)
       (should (string-match-p "\\*\\* NEXT Hent posten\nBeskrivelse" (buffer-string))))

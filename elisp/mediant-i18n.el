@@ -202,6 +202,9 @@ Use `mediant-set-language' to switch languages during a session."
                   "Select a task or checkbox"
                   "Scegli un’attività o una casella"
                   "Aufgabe oder Kontrollkästchen auswählen"])
+    (saved ["Lagret %s" "Saved %s" "%s salvato" "%s gespeichert"])
+    (save-failed ["%s har fortsatt ulagrede endringer" "%s still has unsaved changes"
+                  "%s ha ancora modifiche non salvate" "%s hat noch ungespeicherte Änderungen"])
     (updated ["Oppdaterte %s. Trykk C-c C-s for å gjennomgå og lagre"
                "Updated %s. Press C-c C-s to review and save"
                "%s aggiornato. Premi C-c C-s per controllare e salvare"
@@ -274,6 +277,8 @@ Use `mediant-set-language' to switch languages during a session."
     (move-prompt ["Flytt til prosjekt: " "Move to project: " "Sposta nel progetto: " "In Projekt verschieben: "])
     (changed-project ["Prosjektet er endret" "Project changed" "Progetto modificato" "Projekt geändert"])
     (changed-heading ["Overskriften er endret" "Heading changed" "Voce modificata" "Überschrift geändert"])
+    (moved-saved ["Flyttet til %s. Lagret %s" "Moved to %s. Saved %s"
+                   "Spostato in %s. Salvato %s" "Nach %s verschoben. %s gespeichert"])
     (moved ["Flyttet til %s. Lagre endringene i %s"
              "Moved to %s. Save changes in %s"
              "Voce spostata in %s. Salva le modifiche in %s"
@@ -386,7 +391,8 @@ TAB folder inn eller ut dager, lister og grupper.  Søk viser treff
 i sammenfoldede lister.  Bruk b for beskrivelse og c for sjekkliste.
 Trykk w for å vise kilden eller RET for å gå til den.
 SPC krysser av, fullfører eller gjenåpner en oppgave.  Bruk s for å endre
-status uten å flytte datoer.  Lagre med C-c C-s og angre i kildebufferen.
+status uten å flytte datoer.  Filer uten ulagrede endringer lagres
+automatisk. Bruk C-c C-s for resten og angre i kildebufferen.
 
 Bruk h for tomme dager, d for avsluttede og utelatte oppføringer,
 u for plassering av frister, i for tidslinjen og # for etiketter.
@@ -402,7 +408,8 @@ W groups waiting tasks by name and M groups Someday/Maybe by tag.
 TAB folds days, lists and groups.  Search reveals folded matches.
 Use b for descriptions, c for checklists, w for the source and RET to visit.
 SPC toggles completion.  Use s to set status without advancing dates.
-Save with C-c C-s and undo in the source buffer.
+Clean files save automatically. Use C-c C-s for pending edits.
+Undo in the source buffer.
 
 Use h for empty days, d for completed and skipped entries, u for deadline
 placement, i for the timeline and # for tags."
@@ -417,7 +424,8 @@ W raggruppa le attività in attesa per nome e M le possibilità per etichetta.
 TAB apre e chiude giorni, elenchi e gruppi.  La ricerca mostra anche le
 voci nascoste.  Usa b per la descrizione, c per la lista di controllo,
 w per mostrare l’origine e RET per aprirla.  SPC cambia il completamento.
-Usa s per cambiare stato senza spostare le date.  Salva con C-c C-s
+Usa s per cambiare stato senza spostare le date.  I file senza modifiche
+pendenti si salvano automaticamente. Usa C-c C-s per le altre modifiche
 e annulla le modifiche nel buffer di origine.
 
 Usa h per i giorni vuoti, d per le voci completate e saltate, u per la
@@ -434,7 +442,8 @@ TAB klappt Tage, Listen und Gruppen auf und zu.  Die Suche zeigt auch
 eingeklappte Treffer.  b zeigt die Beschreibung, c die Checkliste und
 w die Quelle.  RET öffnet die Quelle.  SPC schließt Aufgaben ab oder
 öffnet sie erneut.  Mit s den Status ändern, ohne Termine zu verschieben.
-Mit C-c C-s speichern und im Quellpuffer rückgängig machen.
+Dateien ohne offene Änderungen werden automatisch gespeichert.
+Mit C-c C-s den Rest speichern und im Quellpuffer rückgängig machen.
 
 Mit h leere Tage, d abgeschlossene und übersprungene Einträge, i die
 Zeitleiste und # Tags umschalten.  u ändert die Anzeige der Fristen."])

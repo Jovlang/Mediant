@@ -166,7 +166,9 @@ The standalone agenda uses the same [project modes](#projects) as the web app. A
 
 On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log in a foldable `:LOGBOOK:` drawer. Mediant uses Org’s log placement, including custom drawer names in `org-log-into-drawer` and inherited `LOG_INTO_DRAWER` overrides. It defaults to `:LOGBOOK:` without changing your global Org settings. Each completion that advances a repeating task also logs one transition to DONE from the active keyword, even when both dates advance.
 
-These commands edit the live Org buffer. Use normal Emacs undo there to reverse an operation. Save in Org or press `C-c C-s` in Mediant. Each confirmation saves the entire buffer, including other unsaved edits. The web app sees changes after saving. If the source changed on disk, compare it with the buffer before continuing.
+Mediant automatically saves agenda and Inbox edits when all affected files had no unsaved changes. This includes task status, completion, checkboxes and edits made with `e`. Use normal Emacs undo in the Org buffer and save there to reverse a change. Set `(setq mediant-auto-save nil)` for manual saving.
+
+If a buffer already had unsaved changes or has no file, Mediant leaves the edit pending. Save in Org or press `C-c C-s` in Mediant to review each buffer. Each confirmation saves the entire buffer, including other edits. If the source changed on disk, compare it with the buffer before continuing.
 
 Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
 
@@ -180,7 +182,7 @@ An agenda opened from a file buffer also includes its sibling `inbox.org`. For a
 
 Press `a` in Mediant and start typing. This opens a plain heading in Org capture without assigning a status. The destination is `inbox.org` in the selected directory or beside the selected file. For an explicit file list, include your inbox in the list. Otherwise capture uses the first file’s directory. A buffer without a file uses `org-directory`.
 
-Press `e` on an agenda row or `C-c m` while writing to open the Mediant menu. From the agenda, changes appear immediately and `C-c C-s` offers to save them. Use `RET` outside the menu to visit the source. It also works in your own `org-capture` entry templates and on existing Org headings. Use `M-x mediant-menu` if the key already has a local binding. The menu requires Transient. Install `transient` if your Emacs does not include it.
+Press `e` on an agenda row or `C-c m` while writing to open the Mediant menu. Use `RET` outside the menu to visit the source. It also works in your own `org-capture` entry templates and on existing Org headings. Use `M-x mediant-menu` if the key already has a local binding. The menu requires Transient. Install `transient` if your Emacs does not include it.
 
 | Key | Action |
 | --- | --- |
@@ -200,7 +202,7 @@ Press `e` on an agenda row or `C-c m` while writing to open the Mediant menu. Fr
 | `q`, `RET` | Close the menu and return to the agenda or continue writing |
 | `l` | Choose a project and move the subtree. During capture this finishes the entry before moving it. |
 
-Fields update the current Org buffer immediately. Place point on the relevant timestamp to select a series. Finish capture with `C-c C-c` or abort with `C-c C-k`. In a regular Org buffer, use ordinary save and undo. Moving to a project uses Org refile and leaves the affected buffers open for saving. Use `C-c C-s` in the originating Mediant agenda to review and save them, or save the buffers in Org. The inbox shortcut also leaves a previously modified inbox unsaved.
+Fields update the current Org buffer immediately. Place point on the relevant timestamp to select a series. Finish capture with `C-c C-c` or abort with `C-c C-k`. In a regular Org buffer, use ordinary save and undo. Moving to a project from Mediant or its capture session uses Org refile. Automatic saving writes the destination first, then the source. If the second save fails, the entry may appear in both files until you save the pending source. If either buffer already had unsaved changes, review both with `C-c C-s`. Ordinary capture follows its template’s save settings. The inbox shortcut leaves a previously modified inbox unsaved.
 
 ### Installation
 

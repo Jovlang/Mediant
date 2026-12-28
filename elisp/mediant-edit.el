@@ -5,6 +5,13 @@
 (require 'mediant-view)
 (declare-function mediant--refresh "mediant" (automatic))
 
+(defcustom mediant-auto-save t
+  "Save edits from the Mediant agenda when all affected files were clean.
+Set to nil to review changes with \\[mediant-save-sources] instead.
+Ordinary Org capture follows its template's save settings."
+  :type 'boolean
+  :group 'mediant)
+
 (defvar-local mediant--edited-sources nil)
 
 (defun mediant--pending-sources ()
@@ -17,6 +24,27 @@
   "Refuse changes to SOURCE if its visited file has changed externally."
   (when (and buffer-file-name (not (verify-visited-file-modtime source)))
     (user-error (mediant--text 'disk))))
+
+(defun mediant--can-auto-save-p (source)
+  "Check SOURCE before editing, so unrelated changes stay unsaved."
+  (and mediant-auto-save (buffer-file-name source) (not (buffer-modified-p source))))
+
+(defun mediant--finish-edit (sources auto-save &optional rescan)
+  "Track SOURCES in save order, then refresh even if AUTO-SAVE fails.
+RESCAN after capture to include a newly created inbox."
+  (setq mediant--edited-sources (delete-dups (append sources mediant--edited-sources)))
+  (unwind-protect
+      (when auto-save
+        ;; Save a move's destination before removing the original on disk.
+        (dolist (source sources)
+          (with-current-buffer source
+            (when (buffer-modified-p)
+              (mediant--check-disk source)
+              (save-buffer)
+              (when (buffer-modified-p)
+                (user-error (mediant--text 'save-failed) (buffer-name)))))))
+    (setq mediant--edited-sources (mediant--pending-sources))
+    (mediant--refresh (not rescan))))
 
 (defun mediant-save-sources ()
   "Offer to save each source edited from this agenda, including any other edits."
@@ -213,6 +241,7 @@
 (defun mediant--apply-edit (target operation)
   "Run OPERATION on validated TARGET as one undoable Org buffer change."
   (let* ((source (mediant--verified-source target))
+         (auto-save (mediant--can-auto-save-p source))
          (box (mediant--box-p target))
          (entry (unless box (mediant--context-entry (mediant--context-for target))))
          (line (line-number-at-pos)))
@@ -231,10 +260,9 @@
           (atomic-change-group (funcall operation (or entry target)))
           (undo-boundary))))
     (unless (= (mediant--location-tick target) (buffer-chars-modified-tick source))
-      (cl-pushnew source mediant--edited-sources)
-      (mediant--refresh t)
+      (mediant--finish-edit (list source) auto-save)
       (mediant--follow-edit (or entry target) line)
-      (message (mediant--text 'updated) (buffer-name source)))))
+      (message (mediant--text (if auto-save 'saved 'updated)) (buffer-name source)))))
 
 (defun mediant-toggle-done ()
   "Toggle the checkbox at point, or complete or reopen the selected task."
