@@ -490,7 +490,7 @@
                          (when (and (eq key 'later) (equal state "NEXT"))
                            (mediant--detail (downcase (mediant--status-label state))))
                          (mediant--detail detail))
-           key (when (eq key 'tasks) (mediant--status-label state))))))))
+           key))))))
 
 (defun mediant--insert-day (day stamps today earliest show-year)
   "Render filtered STAMPS for DAY and time guides relative to TODAY.

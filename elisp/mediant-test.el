@@ -474,6 +474,7 @@
       (concat "* NEXT Start\n* TODO Plan\n* WAITING Reply\n* SOMEDAY/MAYBE Travel\n"
               "* MAYBE Write\n* SOMEDAY Read\n* DONE Sent\n* CANCELLED Closed\n"
               "* Meeting\n<2026-12-29>\n")
+    (should (string-match-p "Når jeg har tid · 2\n  ○ Start\n  ○ Plan$" (buffer-string)))
     (dolist (row '("○ Start" "○ Plan" "○ Reply" "○ Travel" "○ Write" "○ Read" "✓ Sent" "× Closed"))
       (goto-char (point-min))
       (search-forward row)
