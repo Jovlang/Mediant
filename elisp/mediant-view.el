@@ -531,8 +531,7 @@ Include the year in the heading when SHOW-YEAR."
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."
-  (let ((settings (delq nil (list (and mediant--hide-empty "h skjul tomme dager")
-                                  (and mediant--hide-closed "d skjul avsluttede og utelatte")
+  (let ((settings (delq nil (list (and mediant--hide-closed "d skjul avsluttede og utelatte")
                                   (and mediant--deadlines-on-days "u frister på dato")
                                   (and mediant--grid "i tidslinje")
                                   (and mediant--hide-tags "# skjul etiketter")))))

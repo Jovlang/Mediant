@@ -415,7 +415,9 @@
     (mediant-toggle-deadlines)
     (should-not (text-property-any (point-min) (point-max) 'mediant-section 'deadlines))
     (should (= 2 (how-many "First" (point-min) (point-max))))
-    (mediant-toggle-empty-days)
+    (call-interactively (key-binding (kbd "h")))
+    (should-not (string-match-p "h skjul tomme dager" (buffer-string)))
+    (should (string-match-p "u frister på dato" (buffer-string)))
     (should-not (string-match-p "I morgen · 29. desember" (buffer-string)))
     (should (string-match-p "Onsdag · 30. desember" (buffer-string)))))
 
