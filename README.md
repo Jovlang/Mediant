@@ -178,7 +178,8 @@ Press `C-c m` while writing or on an agenda row to open the Mediant menu. From t
 | `e`, `E` | Set Earliest with an optional time, clear Earliest |
 | `p`, `P` | Set or remove a scheduled date |
 | `f`, `F` | Set or remove a deadline |
-| `a` | Insert an event timestamp at point in Org |
+| `a` | Edit the selected event date and time or add an event below the heading metadata |
+| `A` | Insert a timestamp at point in Org or capture |
 | `t`, `!` | Edit tags, set priority |
 | `r`, `R` | Choose or remove a Mediant recurrence pattern |
 | `u`, `U` | Set or clear the last day to include. Org stores the following day as the exclusive cutoff. |

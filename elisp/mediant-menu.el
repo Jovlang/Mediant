@@ -306,6 +306,7 @@
                         (car (mediant--source-entries t)))))
              (stamps (and entry (mediant--entry-stamps entry)))
              (plans (cl-remove-if (lambda (s) (eq (mediant--stamp-kind s) 'event)) stamps))
+             (events (cl-remove-if-not (lambda (s) (eq (mediant--stamp-kind s) 'event)) stamps))
              (candidates (or plans stamps))
              (stamp (or (cl-find-if (lambda (s) (and (<= (mediant--stamp-start s) (point))
                                                      (< (point) (mediant--stamp-end s)))) stamps)
@@ -315,7 +316,9 @@
              (task (and (memq stamp plans) entry (mediant--entry-state entry))))
         (setq mediant-menu--context-cache
               (cons key
-                    (list :earliest (org-entry-get nil "EARLIEST")
+                    (list :events events
+                          :event (if (memq stamp events) stamp (unless (cdr events) (car events)))
+                          :earliest (org-entry-get nil "EARLIEST")
                           :scheduled (org-entry-get nil "SCHEDULED")
                           :deadline (org-entry-get nil "DEADLINE")
                           :repeat (and stamp (or rule (not repeating))
@@ -332,6 +335,57 @@
 (defun mediant-menu--option (key)
   "Read KEY for the selected entry, including from the agenda."
   (plist-get (mediant-menu--at-source #'mediant-menu--context) key))
+
+(defun mediant-menu--event-label (stamp)
+  "Show the date and time of event STAMP."
+  (let ((start (mediant--stamp-time stamp))
+        (end (mediant--stamp-end-time stamp)))
+    (concat (mediant--short-date (mediant-org-agenda--abs-to-iso (mediant--stamp-first stamp)))
+            (when start (concat " " (mediant--clock-label start)))
+            (if (string-match-p ">--<" (mediant--stamp-raw stamp))
+                (concat " – " (mediant--short-date (mediant-org-agenda--abs-to-iso (mediant--stamp-last stamp)))
+                        (when end (concat " " (mediant--clock-label end))))
+              (when (and end (not (equal start end))) (concat "–" (mediant--clock-label end)))))))
+
+(defun mediant-menu--event ()
+  "Edit the selected event or add one below the heading metadata."
+  (interactive)
+  (let* ((context (mediant-menu--context))
+         (events (plist-get context :events))
+         (event (or (plist-get context :event)
+                    (when events
+                      (let ((choices (cl-loop for stamp in events for i from 1
+                                              collect (cons (format "%d. %s" i (mediant-menu--event-label stamp))
+                                                            stamp))))
+                        (or (cdr (assoc (completing-read "Skjer: " choices nil t) choices))
+                            (user-error "Velg en hendelse")))))))
+    (save-excursion
+      (save-restriction
+        (org-back-to-heading t)
+        (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+        (atomic-change-group
+          (if (not event)
+              (progn
+                (org-end-of-meta-data)
+                (unless (bolp) (insert "\n"))
+                (insert "\n")
+                (backward-char)
+                (org-time-stamp nil))
+            (goto-char (mediant--stamp-start event))
+            (org-time-stamp nil)
+            (goto-char (mediant--stamp-start event))
+            (let* ((updated (plist-get (mediant-menu--context) :event))
+                   (old (mediant--stamp-signature event))
+                   (new (and updated (mediant--stamp-signature updated))))
+              (unless (and updated (= (point) (mediant--stamp-start updated)))
+                (user-error "Kan ikke bekrefte hendelsen"))
+              (unless (equal old new)
+                (when (cl-some (lambda (other)
+                                 (and (not (eq other event))
+                                      (member (mediant--stamp-signature other) (list old new))))
+                               events)
+                  (user-error "Flere hendelser med samme tidspunkt"))
+                (mediant--rename-scope (mediant--stamp-scope event) (mediant--stamp-scope updated))))))))))
 
 (defconst mediant-menu--patterns
   '(("Hver dag" . "FREQ=DAILY") ("Hver uke" . "FREQ=WEEKLY")
@@ -377,7 +431,11 @@
      (lambda () (interactive) (mediant-menu--plan #'org-deadline "DEADLINE")) :transient t)
     ("F" "Fjern frist" (lambda () (interactive) (mediant-menu--remove-plan #'org-deadline "DEADLINE"))
      :if (lambda () (mediant-menu--option :deadline)) :transient t)
-    ("a" "Sett inn hendelse ved punkt" org-time-stamp :if-derived org-mode)]
+    ("a" (lambda () (if-let* ((event (mediant-menu--option :event)))
+                        (concat "Skjer · " (mediant-menu--event-label event))
+                      "Skjer"))
+     mediant-menu--event :transient t)
+    ("A" "Sett inn ved punkt" org-time-stamp :if-derived org-mode)]
    ["Gjentakelse" :advice* mediant-menu--edit
     :if (lambda () (or (mediant-menu--option :repeat) (mediant-menu--option :series)))
     ("r" (lambda ()

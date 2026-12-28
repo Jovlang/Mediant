@@ -131,6 +131,36 @@
         (search-forward "NEXT Andre")
         (should (equal (org-entry-get nil "EARLIEST") "2027-01-02"))))))
 
+(ert-deftest mediant-menu-agenda-edits-event-in-place ()
+  (mediant-menu-test--with-files
+    (goto-char (point-max))
+    (insert "* La Bohème\n<2026-12-29 Tue 18:00>\n")
+    (let ((source (current-buffer)))
+      (mediant source)
+      (mediant-toggle-dates)
+      (search-forward "18:00")
+      (delete-other-windows)
+      (execute-kbd-macro (kbd "C-c m"))
+      (should (mediant-menu-test--visible "Skjer · 29. des. 18:00"))
+      (cl-letf (((symbol-function 'org-read-date)
+                 (lambda (&rest _) (setq org-time-was-given t) (encode-time 0 30 19 29 12 2026))))
+        (execute-kbd-macro (kbd "a")))
+      (should (mediant-menu-test--visible "Skjer · 29. des. 19:30"))
+      (execute-kbd-macro (kbd "RET"))
+      (should-not (get-buffer-window source))
+      (should (string-match-p "19:30" (buffer-string)))
+      (with-current-buffer source
+        (should (string-match-p "19:30" (buffer-string)))
+        (should-not (string-match-p "18:00" (buffer-string)))))))
+
+(ert-deftest mediant-menu-add-event-after-metadata ()
+  (mediant-menu-test--with-files
+    (goto-char (point-min))
+    (cl-letf (((symbol-function 'org-read-date)
+               (lambda (&rest _) (encode-time 0 0 0 29 12 2026))))
+      (execute-kbd-macro (kbd "C-c m a RET")))
+    (should (string-match-p ":END:\n<2026-12-29[^>]*>\n[*][*] Notat" (buffer-string)))))
+
 (ert-deftest mediant-menu-agenda-selects-exact-stamp ()
   (mediant-menu-test--with-files
     (goto-char (point-max))
@@ -140,9 +170,14 @@
       (mediant-toggle-dates)
       (search-forward "12:00")
       (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "Hver uke")))
-        (execute-kbd-macro (kbd "C-c m r RET")))
+        (execute-kbd-macro (kbd "C-c m r")))
+      (cl-letf (((symbol-function 'org-read-date)
+                 (lambda (&rest _) (setq org-time-was-given t) (encode-time 0 30 12 2 1 2027))))
+        (execute-kbd-macro (kbd "a RET")))
       (should (derived-mode-p 'mediant-mode))
       (let ((stamps (mediant--stored-dates (mediant--read-sources source))))
+        (should (= (mediant--stamp-time (car stamps)) 540))
+        (should (= (mediant--stamp-time (cadr stamps)) 750))
         (should-not (mediant--stamp-rule (car stamps)))
         (should (mediant--stamp-rule (cadr stamps)))))))
 

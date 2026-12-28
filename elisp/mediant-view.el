@@ -52,10 +52,14 @@
 
 (defun mediant--release-label (value)
   "Format a validated local availability VALUE for the agenda."
+  (concat "Tidligst " (mediant--short-date value)))
+
+(defun mediant--short-date (value)
+  "Format a local ISO date VALUE with an optional time."
   (let* ((date (mediant-org-agenda--iso-to-abs (substring value 0 10)))
          (parts (calendar-gregorian-from-absolute date))
          (months ["jan." "feb." "mars" "apr." "mai" "juni" "juli" "aug." "sep." "okt." "nov." "des."]))
-    (format "Tidligst %d. %s%s%s" (cadr parts) (aref months (1- (car parts)))
+    (format "%d. %s%s%s" (cadr parts) (aref months (1- (car parts)))
             (if (>= (- date (mediant--today)) 365) (format " %d" (nth 2 parts)) "")
             (substring value 10))))
 
