@@ -931,6 +931,19 @@ it("shows agenda priority marks on titles in Projects and Areas without adding f
   }
 });
 
+it("counts available todos separately in Norwegian area summaries", async () => {
+  localStorage.setItem("mediant-locale", "nb");
+  await load(["* Kunst :art:", ":PROPERTIES:", ":AREA: art", ":END:",
+    "** NEXT Tegne", "** TODO Male", "** TODO Ramme inn", "** MAYBE Stille ut",
+    "** TODO Vente", ":PROPERTIES:", ":EARLIEST: 2099-01-01", ":END:"].join("\n"));
+  click(".areas-link");
+  const summary = () => el(".areas .project-summary-meta").textContent;
+  expect(summary()).toBe("1 neste · 2 oppgaver · 1 mulighet");
+  click(".areas .project-row > summary");
+  all(".areas .project-toggle")[1].click();
+  await vi.waitFor(() => expect(summary()).toBe("1 neste · 1 oppgave · 1 mulighet"));
+});
+
 it("keeps Someday/Maybe open in Areas across consecutive completions", async () => {
   await load(["* Art :art:", ":PROPERTIES:", ":AREA: art", ":END:",
     "** MAYBE Sketch", "** SOMEDAY Paint", "** SOMEDAY/MAYBE Draw"].join("\n"));

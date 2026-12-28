@@ -59,9 +59,11 @@ export function renderAreas(container: HTMLElement, entries: readonly OrgEntry[]
     const summary = document.createElement("summary");
     const active = projects.filter(p => p.state === "active" && !p.blockedBy);
     const next = groups.get("NEXT")?.length ?? 0;
+    const todo = groups.get("TODO")?.length ?? 0;
     const ideas = groups.get("MAYBE")?.length ?? 0;
     const counts = [active.length && t("activeProjects") + " · " + active.length,
       next && (next === 1 ? t("oneNextAction") : t("nextActionCount", { n: next })),
+      todo && (todo === 1 ? t("oneTodo") : t("todoCount", { n: todo })),
       events.length && (events.length === 1 ? t("oneEvent") : t("eventCount", { n: events.length })),
       ideas && (ideas === 1 ? t("onePossibility") : t("possibilityCount", { n: ideas }))];
     const more = menu("···", "project-more", [
