@@ -8,7 +8,7 @@
 (require 'calendar)
 (require 'mediant-org-agenda)
 
-(defgroup mediant nil "A read-only agenda over Org buffers." :group 'org)
+(defgroup mediant nil "An agenda over live Org buffers." :group 'org)
 
 (defcustom mediant-sources nil
   "Default source for `mediant'.
@@ -55,17 +55,26 @@ the named files, without adding inbox.org."
 (cl-defstruct mediant--location buffer tick title start end)
 (cl-defstruct (mediant--stamp (:include mediant--location))
   heading kind raw first last time end-time repeating step signature rule until exceptions years
-  base skipped note)
+  base skipped note mark skip-missed scope)
 (cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps priority tags file-tags body boxes)
 
 (cl-defstruct (mediant--box (:include mediant--location)) state depth)
+
+(defun mediant--item-checkbox (item)
+  "Return ITEM's checkbox state, including lowercase x on older Org versions."
+  (or (org-element-property :checkbox item)
+      (save-excursion
+        (goto-char (org-element-property :begin item))
+        (let ((case-fold-search t))
+          (when (and (looking-at org-list-full-item-re) (equal (match-string 3) "[x]"))
+            'on)))))
 
 (defun mediant--section-boxes (section)
   "Return checkbox targets in direct lists under SECTION, including nested items."
   (org-element-map section 'item
     (lambda (item)
       (let* ((parents (org-element-lineage item))
-             (state (org-element-property :checkbox item)))
+             (state (mediant--item-checkbox item)))
         (when (and state
                    (cl-every (lambda (p) (memq (org-element-type p) '(item plain-list section headline org-data)))
                              parents))
@@ -125,7 +134,7 @@ A description block takes priority.  Never include a checkbox subtree."
              (items (list-node)
                (dolist (item (org-element-contents list-node))
                  (goto-char (org-element-property :begin item))
-                 (if (or (org-element-property :checkbox item)
+                 (if (or (mediant--item-checkbox item)
                          (looking-at-p "^[ \t]*- State[ \t]+\""))
                      (finish)
                    (let ((begin (point)))
@@ -178,6 +187,7 @@ A description block takes priority.  Never include a checkbox subtree."
                            (symbol-name kind)))
        :repeating (and (> (or (org-element-property :repeater-value stamp) 0) 0)
                        (car (memq (org-element-property :repeater-unit stamp) '(day week month year))))
+       :mark (org-element-property :repeater-type stamp)
        :step (org-element-property :repeater-value stamp)
        :first (mediant--stamp-day stamp nil) :last (mediant--stamp-day stamp t)
        :time (mediant--stamp-clock stamp nil) :end-time (mediant--stamp-clock stamp t)
@@ -232,9 +242,12 @@ A description block takes priority.  Never include a checkbox subtree."
                         (= 1 (cl-count key pairs :key #'car :test #'equal))
                         (mediant-org-agenda--parse-rule (cdr (assoc key pairs))))))
         (puthash sig n counts)
+        (setf (mediant--stamp-scope stamp) prefix)
         (when rule
           (setf (mediant--stamp-rule stamp) rule
-                (mediant--stamp-repeating stamp) 'rule))
+                (mediant--stamp-repeating stamp) 'rule
+                (mediant--stamp-skip-missed stamp)
+                (equal (downcase (or (cdr (assoc "RRULE-MODE" pairs)) "")) "skip")))
         (when (and pairs (mediant--stamp-repeating stamp))
           (let* ((props (mediant-org-agenda--scoped-pairs pairs prefix))
                  (until (mediant-org-agenda-read-series-until nil props)))

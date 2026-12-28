@@ -1,12 +1,13 @@
 # A complete Mediant in Emacs
 
-**Proposed implementation plan.** The read-only 7- and 30-day views and source browser are available. The remaining milestones are proposed. Command names, bindings and module boundaries below are proposals.
+**Proposed implementation plan.** The 7- and 30-day views, source browser and basic task edits are available. The remaining milestones are proposed. Command names, bindings and module boundaries below are proposals.
 
 The goal is to let someone use Mediant entirely from Emacs, switch to the web app on the same saved files and find the same commitments, dates and project decisions. Emacs must work offline without Node, a running server or a browser. Ordinary use should require no knowledge of property drawers, recurrence keys or Org syntax.
 
 ## Current package
 
 - [mediant.el](../elisp/mediant.el) implements the [first source navigation step](../README.md#preview-the-standalone-emacs-agenda). ERT and Vitest read the same [source locations](../test/source-locations.json). The view combines multiple files into 7 or 30 local calendar days with overdue plans, upcoming deadlines and basic task lists. Search, filters, section folds and display controls operate on the combined agenda. The view shows today’s releases and availability-aware countdowns. Descriptions and checklists expand independently per appearance. Checkbox rows jump to source. Both suites also check [list placement and inherited availability](../test/agenda-lists.json). The week expands recurring events and outstanding plans with exceptions. A visible view refreshes on minute changes and live buffer edits. File selection and disk refresh still use `g`.
+- [mediant-edit.el](../elisp/mediant-edit.el) handles task completion, explicit status changes, individual checkboxes and saving edited buffers. Each operation validates the source and groups changes for normal Emacs undo. Capture and the full field editor remain open.
 - [mediant-org-agenda.el](../elisp/mediant-org-agenda.el) extends the standard Org agenda. It supplies property commands, RRULE handling, occurrence changes and notes, series cutoffs and anniversary counts. Its optional global mode advises Org collection and completion and uses the agenda finalization hook. Org still controls ordinary planning repeaters in that view.
 - [mediant-capture-templates.el](../elisp/mediant-capture-templates.el) provides eight optional capture templates. Keep their keys and existing configuration working.
 - The [ERT suites](../elisp/) and [shared recurrence cases](../test/rrule.json) provide a starting point. The [web workflow](../README.md#daily-workflow) defines the intended behavior. Track intentional differences explicitly.

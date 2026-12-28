@@ -8,7 +8,7 @@ The following components work independently:
 
 | Component | Purpose |
 | --- | --- |
-| **mediant.el** | A read-only 7- or 30-day agenda for Org buffers, files and directories. |
+| **mediant.el** | A 7- or 30-day agenda with task and checklist editing in live Org buffers. |
 | **mediant-org-agenda.el** | An extension to Emacs Org Agenda providing advanced recurrence rules, individual occurrence exceptions, series cutoffs and anniversary counts. |
 | **Mediant Web** | A self-hosted, document-centric web agenda for viewing and managing Org documents across devices. |
 
@@ -138,6 +138,9 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x m
 | `h`, `d` | Toggle empty days, toggle closed and skipped items |
 | `u`, `i`, `#` | Toggle deadline placement, time guides and tag visibility |
 | `v`, `?` | Switch to or from stored dates in source order, show help |
+| `SPC` | Check or uncheck the selected box, complete a task or reopen it as TODO |
+| `s` | Change a task’s status without advancing dates |
+| `C-c C-s` | Offer to save each modified source edited in this agenda |
 | `RET` | Visit the exact timestamp, task heading or checkbox marker |
 | `g`, `q` | Refresh sources and directory membership, quit |
 
@@ -149,7 +152,11 @@ The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today t
 
 Today’s **Earliest** group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
 
-Rows with details show a `b` for the description and a `c` with checklist progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. The agenda is read-only. To change a checkbox, press `RET` on its row and edit it in Org.
+Rows with details show a `b` for the description and a `c` with checklist progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
+
+On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log.
+
+These commands edit the live Org buffer. Use normal Emacs undo there to reverse an operation. Save in Org or press `C-c C-s` in Mediant. Each confirmation saves the entire buffer, including other unsaved edits. The web app sees changes after saving. If the source changed on disk, compare it with the buffer before continuing.
 
 Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
 

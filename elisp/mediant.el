@@ -1,4 +1,4 @@
-;;; mediant.el --- Browse dated Org entries at their source -*- lexical-binding: t; -*-
+;;; mediant.el --- Browse and update tasks in live Org buffers -*- lexical-binding: t; -*-
 
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "27.1") (org "9.5"))
@@ -7,11 +7,12 @@
 
 ;; Run M-x mediant for seven days from today, or C-u M-x mediant
 ;; to select a file or directory.  RET visits a timestamp or task heading.
+;; SPC toggles completion and s changes a task status in the source buffer.
 ;; It works independently of mediant-org-agenda-mode.
 
 ;;; Code:
 
-(require 'mediant-view)
+(require 'mediant-edit)
 
 (defvar-local mediant--source nil)
 
@@ -19,12 +20,7 @@
   "Visit the source timestamp or heading at point."
   (interactive)
   (let* ((target (get-text-property (line-beginning-position) 'mediant-target))
-         (source (and target (mediant--location-buffer target))))
-    (unless target (user-error "Choose an agenda row"))
-    (unless (and (buffer-live-p source)
-                 (with-current-buffer source (derived-mode-p 'org-mode))
-                 (equal (mediant--location-tick target) (buffer-chars-modified-tick source)))
-      (user-error "Source changed. Press g to refresh and select the row again"))
+         (source (mediant--verified-source target)))
     (with-current-buffer source
       (unless (<= (point-min) (mediant--location-start target) (mediant--location-end target) (point-max))
         (user-error "Widen the source buffer to visit this row")))
@@ -109,6 +105,9 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
     (insert (propertize (if mediant--browse "Stored dates" (format "Mediant · %d days" mediant--days))
                         'face 'bold)
             "   p/n move   m range   / search   f filter   TAB fold   ? help\n")
+    (when-let* ((pending (mediant--pending-sources)))
+      (insert (propertize (concat "Unsaved: " (mapconcat #'buffer-name pending ", ")
+                                 "    C-c C-s save\n") 'face 'warning)))
     (if mediant--browse
         (let ((stamps (mediant--stored-dates entries)))
           (if stamps (mapc #'mediant--insert-row stamps)
@@ -161,6 +160,9 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
 ;; Reloading the library keeps the original map, including in open views.
 ;; Install new defaults without replacing local user bindings.
 (dolist (binding '(("RET" . mediant-visit)
+                   ("SPC" . mediant-toggle-done)
+                   ("s" . mediant-set-status)
+                   ("C-c C-s" . mediant-save-sources)
                    ("n" . mediant-next-week)
                    ("p" . mediant-previous-week)
                    ("t" . mediant-today)
@@ -188,6 +190,9 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
   "Browse dates and task lists from Org sources.
 Search matches all words in titles, project names and tags.  Use f to
 combine status, priority and tag filters, and x to clear all filters.
+SPC toggles a checkbox or completes/reopens a task.  Use s to change
+status without advancing dates.  C-c C-s offers to save changed buffers.
+Use normal undo in the source buffer.
 Use b for descriptions, c for checklists and RET to visit a checkbox.
 TAB folds a day or section.  Search temporarily expands matching folds.
 Use m for 7 or 30 days, h for empty days, d for closed and skipped rows,

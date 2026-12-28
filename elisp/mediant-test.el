@@ -518,5 +518,140 @@
           (should (search-forward "07:00" nil t))
           (should (eq before (and (search-forward "Later · 3" nil t) t))))))))
 
+(ert-deftest mediant-edit-checkbox-identity-and-undo ()
+  (let ((text "* TODO Parent\n- [ ] Same\n  - [-] Same\n- [x] Done\n** TODO Child\n- [ ] Same\n"))
+    (mediant-test--with-view text
+      (let ((source mediant--source))
+        (with-current-buffer source (buffer-enable-undo))
+        (mediant-toggle-checklist)
+        (search-forward "[-] Same")
+        (call-interactively (key-binding (kbd "SPC")))
+        (should (string-match-p "2/3" (buffer-string)))
+        (with-current-buffer source
+          (should (equal (buffer-string) (string-replace "[-]" "[X]" text)))
+          (undo-only 1)
+          (should (equal (buffer-string) text)))
+        (should-error (mediant-toggle-done) :type 'user-error)))))
+
+(ert-deftest mediant-edit-status-and-reopen ()
+  (mediant-test--with-view
+      "* WAITING Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n- [X] Check\n"
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "DONE")))
+      (call-interactively (key-binding (kbd "s"))))
+    (with-current-buffer mediant--source
+      (should (string-prefix-p (concat "* DONE Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n"
+                                       ":PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n- State \"DONE\"")
+                               (buffer-string)))
+      (should (string-suffix-p "- [X] Check\n" (buffer-string)))))
+  (mediant-test--with-view "* CANCELLED Stop\n"
+    (mediant-toggle-done)
+    (should (equal (with-current-buffer mediant--source (buffer-string)) "* TODO Stop\n"))
+    (mediant-toggle-done)
+    (should (string-prefix-p "* DONE Stop\n- State " (with-current-buffer mediant--source (buffer-string))))))
+
+(ert-deftest mediant-edit-repeating-plans-once ()
+  (let ((original mediant-org-agenda-mode)
+        (text (concat "* NEXT Review [1/1]\nSCHEDULED: <2026-12-28 Mon +1w> DEADLINE: <2026-12-31 Thu +1m>\n"
+                      "<2026-12-28 Mon 09:00 +1w>\n- [X] Send\n** TODO Child\n- [X] Keep\n")))
+    (unwind-protect
+        (dolist (enabled '(1 -1))
+          (mediant-org-agenda-mode enabled)
+          (mediant-test--with-view text
+            (with-current-buffer mediant--source (buffer-enable-undo))
+            (goto-char (point-min))
+            (search-forward "event")
+            (mediant-toggle-done)
+            (with-current-buffer mediant--source
+              (should (equal (buffer-string)
+                             (concat "* NEXT Review [0/1]\nSCHEDULED: <2027-01-04 Mon +1w> DEADLINE: <2027-01-31 Sun +1m>\n"
+                                     "<2026-12-28 Mon 09:00 +1w>\n- [ ] Send\n** TODO Child\n- [X] Keep\n")))
+              (undo-only 1)
+              (should (equal text (buffer-string))))))
+      (mediant-org-agenda-mode (if original 1 -1)))))
+
+(ert-deftest mediant-edit-rule-skips-moves-and-cutoff ()
+  (mediant-test--with-view
+      (concat "* TODO Call\nDEADLINE: <2026-12-28 Mon>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY;BYDAY=MO\n"
+              ":EXCEPTION-2026-12-28: cancelled\n:EXCEPTION-2027-01-04: reschedule 2027-01-13\n"
+              ":EXCEPTION-2027-01-11: cancelled\n:SERIES-UNTIL: 2027-01-25\n:END:\n")
+    (mediant-toggle-done)
+    (should (string-prefix-p "* TODO Call\nDEADLINE: <2027-01-18 Mon>" (with-current-buffer mediant--source (buffer-string))))
+    (mediant-toggle-done)
+    (should (string-prefix-p "* DONE Call" (with-current-buffer mediant--source (buffer-string))))))
+
+(ert-deftest mediant-edit-refuses-invalid-targets ()
+  (mediant-test--with-view "* Event\n<2026-12-28>\n"
+    (should-error (mediant-toggle-done) :type 'user-error))
+  (mediant-test--with-view "* TODO Read\n"
+    (let ((source mediant--source))
+      (with-current-buffer source (setq buffer-read-only t))
+      (should-error (mediant-toggle-done) :type 'buffer-read-only)
+      (with-current-buffer source (setq buffer-read-only nil))
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (&rest _) (with-current-buffer source (insert "Changed")) "NEXT")))
+        (should-error (mediant-set-status) :type 'user-error))
+      (should (equal (with-current-buffer source (buffer-string)) "* TODO Read\nChanged")))))
+
+(ert-deftest mediant-edit-file-conflict ()
+  (let ((file (make-temp-file "mediant-edit" nil ".org" "* TODO Read\n")))
+    (unwind-protect
+        (mediant-test--with-view "* TODO Read\n"
+          (with-current-buffer mediant--source
+            (setq buffer-file-name file)
+            (set-visited-file-modtime))
+          (with-temp-file file (insert "* NEXT A different task\n"))
+          (should-error (mediant-toggle-done) :type 'user-error)
+          (should (equal (with-current-buffer mediant--source (buffer-string)) "* TODO Read\n")))
+      (delete-file file))))
+
+(ert-deftest mediant-edit-save-only-on-request ()
+  (let* ((dir (make-temp-file "mediant-save" t))
+         (file (expand-file-name "work.org" dir))
+         (text "* TODO Test\n")
+         (make-backup-files nil))
+    (unwind-protect
+        (progn
+          (with-temp-file file (insert text))
+          (mediant-test--with-view text
+            (with-current-buffer mediant--source
+              (setq buffer-file-name file)
+              (set-visited-file-modtime)
+              (set-buffer-modified-p nil))
+            (mediant-toggle-done)
+            (should (string-match-p "Unsaved:" (buffer-string)))
+            (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
+              (mediant-save-sources))
+            (with-temp-buffer (insert-file-contents file) (should (equal text (buffer-string))))
+            (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+              (call-interactively (key-binding (kbd "C-c C-s"))))
+            (should-not (mediant--pending-sources))
+            (with-temp-buffer
+              (insert-file-contents file)
+              (should (string-prefix-p "* DONE Test\n- State" (buffer-string))))))
+      (delete-directory dir t))))
+
+(ert-deftest mediant-edit-scoped-plan-and-atomic-conflict ()
+  (dolist (conflict '(nil t))
+    (let ((text (concat "* NEXT Review\nDEADLINE: <2026-12-28 Mon +1w>\n:PROPERTIES:\n"
+                        ":M1-DEADLINE_2026-12-28____+1W-EXCEPTION-2027-01-04: cancelled\n"
+                        (when conflict ":M1-DEADLINE_2027-01-11____+1W-EXCEPTION-2027-01-04: shift +1d\n")
+                        ":END:\n")))
+      (mediant-test--with-view text
+        (if conflict
+            (progn
+              (should-error (mediant-toggle-done) :type 'user-error)
+              (should (equal text (with-current-buffer mediant--source (buffer-string)))))
+          (mediant-toggle-done)
+          (should (equal (string-replace "2026-12-28" "2027-01-11" text)
+                         (with-current-buffer mediant--source (buffer-string)))))))))
+
+(ert-deftest mediant-edit-catch-up-and-restart ()
+  (let* ((day (mediant-org-agenda--iso-to-abs "2026-12-28"))
+         (stamps (mediant-test--stamps
+                  "* NEXT A\nSCHEDULED: <2026-12-14 09:00 ++1w> DEADLINE: <2026-12-15 .+1w>\n")))
+    (should (= day (mediant--successor (car stamps) day 539)))
+    (should (= (+ 7 day) (mediant--successor (car stamps) day 540)))
+    (should (= (+ 7 day) (mediant--successor (cadr stamps) day 540)))))
+
 (provide 'mediant-test)
 ;;; mediant-test.el ends here

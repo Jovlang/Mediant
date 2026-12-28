@@ -48,7 +48,7 @@
                            collect stamp)
                   #'< :key (lambda (stamp) (mediant--day-order stamp day)))))))
 
-(cl-defstruct mediant--context state priority tags projects body boxes)
+(cl-defstruct mediant--context entry state priority tags projects body boxes)
 
 (defun mediant--contexts (entries)
   "Index ENTRIES by source heading before any display filters are applied."
@@ -61,7 +61,7 @@
         (pop parents))
       (puthash (cons (mediant--entry-buffer entry) (mediant--entry-start entry))
                (make-mediant--context
-                :state (mediant--entry-state entry)
+                :entry entry :state (mediant--entry-state entry)
                 :priority (mediant--entry-priority entry)
                 :body (mediant--entry-body entry) :boxes (mediant--entry-boxes entry)
                 :tags (delete-dups (append (mediant--entry-tags entry)
