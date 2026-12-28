@@ -1,11 +1,12 @@
 # A complete Mediant in Emacs
 
-**Proposed implementation plan.** Only the features under [Current package](#current-package) exist today. Command names, bindings and module boundaries below are proposals.
+**Proposed implementation plan.** The first read-only source browser is available. The remaining milestones are proposed. Command names, bindings and module boundaries below are proposals.
 
 The goal is to let someone use Mediant entirely from Emacs, switch to the web app on the same saved files and find the same commitments, dates and project decisions. Emacs must work offline without Node, a running server or a browser. Ordinary use should require no knowledge of property drawers, recurrence keys or Org syntax.
 
 ## Current package
 
+- [mediant.el](../elisp/mediant.el) implements the [first source navigation step](../README.md#preview-the-standalone-date-browser). ERT and Vitest read the same [source locations](../test/source-locations.json). Next, add multi-file selection and the seven-day projection.
 - [mediant-org-agenda.el](../elisp/mediant-org-agenda.el) extends the standard Org agenda. It supplies property commands, RRULE handling, occurrence changes and notes, series cutoffs and anniversary counts. Its optional global mode advises Org collection and completion and uses the agenda finalization hook. Org still controls ordinary planning repeaters in that view.
 - [mediant-capture-templates.el](../elisp/mediant-capture-templates.el) provides eight optional capture templates. Keep their keys and existing configuration working.
 - The [ERT suites](../elisp/) and [shared recurrence cases](../test/rrule.json) provide a starting point. The [web workflow](../README.md#daily-workflow) defines the intended behavior. Track intentional differences explicitly.
@@ -99,4 +100,4 @@ Each milestone should ship a usable increment with ERT coverage and a short manu
 
 Keep the [existing Emacs test command](../README.md#development) green throughout. Add an ERT suite for each new module to the batch runner and byte-compile the package in a clean environment. Use fixed expected results as the authority for shared cases. Compare normalized view data and exact source changes, including BOM, CRLF, non-BMP characters, daylight-saving boundaries and month ends. Test stale markers, read-only buffers and conflicting disk edits before releasing any write command.
 
-The first pull request should contain only the shared source-location fixtures, both test readers and a read-only command that jumps from a dated row to its exact source. Use the two-identical-timestamps case from the [backend experiment](../ELISP-BACKEND.md#start-with-the-hardest-case). This gives the rest of the work a verifiable foundation before adding the full interface.
+The first increment covers the shared source-location fixtures, both test readers and a read-only command that jumps from a dated row to its exact source. Use the two-identical-timestamps case from the [backend experiment](../ELISP-BACKEND.md#start-with-the-hardest-case). This gives the rest of the work a verifiable foundation before adding the full interface.

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "identical timestamps after Unicode",
+    "source": "* Verksted 🐟\nFørst <2026-12-28 Mon 10:00>\nIgjen <2026-12-28 Mon 10:00>\n",
+    "rows": [
+      {
+        "heading": 0,
+        "kind": "event",
+        "start": 19,
+        "end": 41
+      },
+      {
+        "heading": 0,
+        "kind": "event",
+        "start": 48,
+        "end": 70
+      }
+    ]
+  },
+  {
+    "name": "two planning fields on the same day",
+    "source": "* TODO Pakke\nDEADLINE: <2027-01-02 Sat> SCHEDULED: <2027-01-02 Sat 07:00>\n",
+    "rows": [
+      {
+        "heading": 0,
+        "kind": "deadline",
+        "start": 23,
+        "end": 39
+      },
+      {
+        "heading": 0,
+        "kind": "scheduled",
+        "start": 51,
+        "end": 73
+      }
+    ]
+  },
+  {
+    "name": "title, nested list and table",
+    "source": "* Tur <2027-01-04>\n** Barn\n- Møte <2027-01-03>\n| 🐇 | <2027-01-05> |\n",
+    "rows": [
+      {
+        "heading": 0,
+        "kind": "event",
+        "start": 6,
+        "end": 18
+      },
+      {
+        "heading": 19,
+        "kind": "event",
+        "start": 34,
+        "end": 46
+      },
+      {
+        "heading": 19,
+        "kind": "event",
+        "start": 53,
+        "end": 65
+      }
+    ]
+  }
+]

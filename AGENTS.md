@@ -53,6 +53,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | `src/ui/style.css` | Styles for the agenda, settings, quick capture, and side panel. |
 | `src/main.ts` | Entry point. Probes `/api/source` on boot; if present, enters server mode (loads the served sources, tracks versions per file, subscribes to `/api/events`, and queues saves by filename). Otherwise shows the textarea input screen backed by localStorage. Owns keyboard shortcuts, filters, quick capture, checkbox actions, add/edit panels, and the "This occurrence" section that writes exception properties via the drawer helpers. |
 | `server/cli.mjs` | Node CLI + HTTP server. `mediant [file.org \| dir] [--port N] [--daemon]`. With no target it uses `./Mediant.org`. Directory mode serves top-level regular `.org` files and captures to `inbox.org`. Directory reads return `{ files, inbox }` and directory writes include the target filename. Version mismatch returns 409. `GET /api/events` SSE backed by `fs.watch` (debounced). Loads the optional Web Push scheduler when configured. |
+| `elisp/mediant.el` | Standalone read-only date browser. Keep source positions aligned with the shared cases in `test/source-locations.json` and reject stale jumps. |
 | `elisp/mediant-org-agenda.el` | Optional Emacs Org agenda integration. Provides Mediant property commands for Org and agenda buffers and a global minor mode that advances RRULE tasks on DONE, collects RRULE events during Org timestamp collection, runs on `org-agenda-finalize-hook`, reads Mediant exception properties from source headings, filters cancelled/cutoff occurrences, inserts moved synthetic agenda lines, and renders exception notes. |
 | `elisp/mediant-org-agenda-test.el` | ERT tests for the optional Org agenda integration. Uses temporary Org files and real `org-agenda-list` generation to verify exception display behavior. |
 | `elisp/mediant-capture-templates.el` | Optional Org capture templates for inbox.org. Defines `mediant--read-timestamp` (wraps `org-read-date`, formats an active timestamp string with optional repeater) and registers eight `org-capture` templates under `with-eval-after-load 'org-capture`. Task templates prompt for status with `t` (undated), `d` (deadline), `s` (scheduled), or `b` (both). Planned templates prompt for dates after status. Event keys are `e` (one-off event) and `w`/`m`/`y` (weekly/monthly/yearly recurring event). Templates append top-level headings in `(expand-file-name "inbox.org" org-directory)`, evaluated lazily at `org-capture` load time. |
@@ -72,6 +73,7 @@ npx tsc --noEmit                             # check TypeScript
 
 emacs -Q --batch -L elisp -f batch-byte-compile elisp/mediant-org-agenda.el
 emacs -Q --batch -L elisp \
+  -l elisp/mediant-test.el \
   -l elisp/mediant-org-agenda-test.el \
   -l elisp/mediant-capture-templates-test.el \
   -f ert-run-tests-batch-and-exit
