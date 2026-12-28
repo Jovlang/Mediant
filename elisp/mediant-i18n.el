@@ -28,10 +28,10 @@ Use `mediant-set-language' to switch languages during a session."
     (deadline ["frist" "deadline" "scadenza" "Frist"])
     (earliest ["Tidligst" "Earliest" "Non prima del" "Frühestens"])
     (any-priority ["Alle med prioritet" "Any priority" "Qualsiasi priorità" "Beliebige Priorität"])
-    (back ["Trykk v for å gå tilbake til agendaen"
-            "Press v to return to the agenda"
-            "Premi v per tornare all’agenda"
-            "Mit v zurück zur Agenda"])
+    (back ["Trykk %s for å gå tilbake til agendaen"
+            "Press %s to return to the agenda"
+            "Premi %s per tornare all’agenda"
+            "Mit %s zurück zur Agenda"])
     (clear-search ["Tøm søket for å gjenopprette sammenfolding"
                     "Clear the search to restore folding"
                     "Cancella la ricerca per ripristinare le sezioni chiuse"
@@ -97,6 +97,11 @@ Use `mediant-set-language' to switch languages during a session."
     (reset ["    x nullstill\n" "    x reset\n" "    x azzera\n" "    x zurücksetzen\n"])
     (overdue ["Forfalt" "Overdue" "Scaduto" "Überfällig"])
     (deadlines ["Frister" "Deadlines" "Scadenze" "Fristen"])
+    (inbox ["Innboks" "Inbox" "Posta in arrivo" "Eingang"])
+    (empty-inbox ["Innboksen er tom. Trykk a for å skrive et notat."
+                  "Inbox is empty. Press a to capture a note."
+                  "La posta in arrivo è vuota. Premi a per scrivere una nota."
+                  "Der Eingang ist leer. Mit a eine Notiz erfassen."])
     (tasks ["Når jeg har tid" "Tasks" "Attività" "Aufgaben"])
     (later ["Senere" "Later" "Più avanti" "Später"])
     (possibilities ["Muligheter" "Someday/Maybe" "Possibilità" "Möglichkeiten"])
@@ -368,6 +373,7 @@ Use `mediant-set-language' to switch languages during a session."
 
 (defconst mediant--mode-help
   ["Vis dager og oppgaver fra Org-filer.
+Trykk I for å åpne eller lukke innboksen.
 Bruk a for å skrive i innboksen, deretter C-c m for Mediant-menyen.
 Trykk e eller C-c m for å redigere raden direkte fra agendaen.
 Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dager.
@@ -386,6 +392,7 @@ Bruk h for tomme dager, d for avsluttede og utelatte oppføringer,
 u for plassering av frister, i for tidslinjen og # for etiketter.
 L bytter språk."
    "Browse days and tasks from Org files.  L changes the language.
+Press I to open or close the inbox.
 Use a to capture in the inbox, then C-c m for the menu.  Use e or C-c m
 to edit an agenda row.  Navigate with n and p, use t for today and m
 to switch between 7 and 30 days.  Use v to browse stored dates.
@@ -400,6 +407,7 @@ Save with C-c C-s and undo in the source buffer.
 Use h for empty days, d for completed and skipped entries, u for deadline
 placement, i for the timeline and # for tags."
    "Consulta giorni e attività dai file Org.  L cambia lingua.
+Premi I per aprire o chiudere la posta in arrivo.
 Usa a per scrivere nella posta in arrivo, poi C-c m per il menu.
 Usa e o C-c m per modificare una riga.  Sfoglia con n e p, torna a oggi
 con t e passa da 7 a 30 giorni con m.  Usa v per le date salvate.
@@ -415,6 +423,7 @@ e annulla le modifiche nel buffer di origine.
 Usa h per i giorni vuoti, d per le voci completate e saltate, u per la
 posizione delle scadenze, i per la linea temporale e # per le etichette."
    "Tage und Aufgaben aus Org-Dateien anzeigen.  L wechselt die Sprache.
+Mit I den Eingang öffnen oder schließen.
 Mit a im Eingang erfassen, dann mit C-c m das Menü öffnen.  Mit e oder
 C-c m eine Zeile bearbeiten.  Mit n und p blättern, mit t zu heute springen
 und mit m zwischen 7 und 30 Tagen wechseln.  v zeigt gespeicherte Daten.

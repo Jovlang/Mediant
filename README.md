@@ -132,6 +132,7 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 
 | Key | Action |
 | --- | --- |
+| `I` | Open Inbox or return to the agenda |
 | `a`, `C-u a` | Write in inbox.org, choose from your own Org capture templates |
 | `n`, `p`, `t` | Next period, previous period, today |
 | `m` | Switch between 7 and 30 days without changing the start date |
@@ -172,6 +173,10 @@ Below the calendar, Tasks lists Next actions first. Later uses the latest Earlie
 The visible agenda updates each minute and after edits in open source buffers. Press `g` to check disk changes and directory membership. The standalone view uses helpers from `mediant-org-agenda.el` without enabling its global mode.
 
 ### Capture first, then choose fields
+
+Press `I` to review unprocessed notes in `inbox.org` in file order. The count includes each top-level heading once, with its children indented below it. Tags, priorities and checklists keep a note in Inbox. Use `e` to assign a status, add an active date, designate a project or refile the note. These changes remove it from Inbox, as does an area declaration. Children still appear independently in the agenda. Press `I` again to return to your previous date range and filters.
+
+An agenda opened from a file buffer also includes its sibling `inbox.org`. For a buffer without a file, `I` looks in `org-directory`. Explicit file lists must include the inbox.
 
 Press `a` in Mediant and start typing. This opens a plain heading in Org capture without assigning a status. The destination is `inbox.org` in the selected directory or beside the selected file. For an explicit file list, include your inbox in the list. Otherwise capture uses the first file’s directory. A buffer without a file uses `org-directory`.
 

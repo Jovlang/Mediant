@@ -94,11 +94,22 @@
            (mediant--stop-timer)
            (message (mediant--text 'paused) (error-message-string err))))))))
 
+(defun mediant--view-sources ()
+  "Include the capture destination when starting from a live Org buffer."
+  (let ((buffers (mediant--source-buffers mediant--source)))
+    (when (bufferp mediant--source)
+      (let* ((file (buffer-file-name mediant--source))
+             (inbox (expand-file-name "inbox.org" (if file (file-name-directory file) org-directory))))
+        (when (and (or file (eq mediant--browse 'inbox))
+                   (mediant--regular-org-file-p inbox))
+          (setq buffers (delete-dups (append buffers (mediant--source-buffers (list inbox))))))))
+    buffers))
+
 (defun mediant--refresh (automatic)
   "Read sources and redraw, reusing unchanged snapshots when AUTOMATIC.
 Only manual refresh opens files.  Timer callbacks must never prompt."
   (let* ((sources (if automatic (mapcar #'car mediant--snapshots)
-                    (mediant--source-buffers mediant--source)))
+                    (mediant--view-sources)))
          (snapshots
           (mapcar (lambda (source)
                     (unless (buffer-live-p source) (user-error (mediant--text 'closed)))
@@ -116,16 +127,20 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
          (inhibit-read-only t))
     (setq mediant--index (if agenda (mediant--overview-contexts agenda) (mediant--contexts entries minute)))
     (erase-buffer)
-    (setq mode-name (if mediant--browse (mediant--text 'stored)
-                      (format (mediant--text 'range) mediant--days)))
+    (setq mode-name (pcase mediant--browse
+                      ('inbox (mediant--text 'inbox))
+                      ('dates (mediant--text 'stored))
+                      (_ (format (mediant--text 'range) mediant--days))))
     (when-let* ((pending (mediant--pending-sources)))
       (insert (propertize (concat (mediant--text 'unsaved) (mapconcat #'buffer-name pending ", ")
                                  (mediant--text 'save)) 'face 'warning)))
-    (if mediant--browse
-        (let ((stamps (mediant--stored-dates entries)))
-          (if stamps (mapc #'mediant--insert-row stamps)
-            (insert (mediant--text 'empty-dates))))
-      (mediant--insert-agenda agenda today))
+    (pcase mediant--browse
+      ('inbox (mediant--insert-inbox (mediant--inbox-items entries)))
+      ('dates
+       (let ((stamps (mediant--stored-dates entries)))
+         (if stamps (mapc #'mediant--insert-row stamps)
+           (insert (mediant--text 'empty-dates)))))
+      (_ (mediant--insert-agenda agenda today)))
     (setq mediant--snapshots snapshots mediant--minute minute)
     (goto-char (point-min))
     (goto-char (or (text-property-not-all (point-min) (point-max) 'mediant-target nil)
@@ -166,7 +181,13 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
 (defun mediant-toggle-dates ()
   "Switch between the agenda and all stored dates in source order."
   (interactive)
-  (setq mediant--browse (not mediant--browse))
+  (setq mediant--browse (unless (eq mediant--browse 'dates) 'dates))
+  (mediant-refresh))
+
+(defun mediant-toggle-inbox ()
+  "Switch between the agenda and unprocessed headings in inbox.org."
+  (interactive)
+  (setq mediant--browse (unless (eq mediant--browse 'inbox) 'inbox))
   (mediant-refresh))
 
 (defvar mediant-mode-map
@@ -203,6 +224,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("p" . mediant-previous-week)
                    ("t" . mediant-today)
                    ("v" . mediant-toggle-dates)
+                   ("I" . mediant-toggle-inbox)
                    ("m" . mediant-toggle-range)
                    ("h" . mediant-toggle-empty-days)
                    ("d" . mediant-toggle-completed)

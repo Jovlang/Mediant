@@ -4,11 +4,16 @@ import { taskState } from "../../org/model.ts";
 import { parseOrg } from "../../org/parser.ts";
 import { setTaskStateInSource, toggleDoneInSource } from "../../org/sourceEdit.ts";
 import { formatYMD } from "../../org/timestamp.ts";
-import { collectUndatedTasks, generateAgenda } from "../generate.ts";
+import { collectInboxItems, collectUndatedTasks, generateAgenda } from "../generate.ts";
 import { buildProjectIndex } from "../projects.ts";
 
 const now = new Date(cases.now.replace(" ", "T"));
 const org = (lines: string[]) => lines.join("\n") + "\n";
+
+it.each(cases.inbox)("$name", ({ file, source, groups }) => {
+  const items = collectInboxItems(parseOrg(org(source), file));
+  expect(items.map(group => group.map(entry => entry.title))).toEqual(groups);
+});
 
 it.each(cases.outlines)("$name", ({ source, tasks, later, waiting }) => {
   const entries = parseOrg(org(source));

@@ -31,6 +31,13 @@
            (let ((entries (mediant--source-entries)))
              ,@body))))))
 
+(ert-deftest mediant-shared-inbox ()
+  (mediant-test--examples 'inbox
+    (let ((buffer-file-name (expand-file-name (alist-get 'file example))))
+      (should (equal (cl-loop for group in (mediant--inbox-items entries)
+                              collect (mapcar #'mediant--entry-title group))
+                     (alist-get 'groups example))))))
+
 (ert-deftest mediant-shared-outlines ()
   (mediant-test--examples 'outlines
     (let* ((agenda (mediant--project-agenda entries today now))

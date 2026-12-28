@@ -12,7 +12,7 @@
 
 (defcustom mediant-sources nil
   "Default source for `mediant'.
-Nil uses the current Org buffer.  A file includes its sibling inbox.org.
+Nil uses the current Org buffer.  Files and file buffers include a sibling inbox.org.
 A directory includes top-level regular Org files.  A list selects only
 the named files, without adding inbox.org."
   :type '(choice (const :tag "Current Org buffer" nil)
@@ -57,7 +57,7 @@ the named files, without adding inbox.org."
   heading kind raw first last time end-time repeating step signature rule until exceptions years
   base skipped note mark skip-missed scope)
 (cl-defstruct (mediant--entry (:include mediant--location))
-  level state project earliest waiting-for stamps priority tags file-tags body boxes
+  level state project area earliest waiting-for stamps priority tags file-tags body boxes
   project-mode custom-status)
 
 (cl-defstruct (mediant--box (:include mediant--location)) state depth)
@@ -230,6 +230,7 @@ A description block takes priority.  Never include a checkbox subtree."
                 (when (= 1 (cl-count key pairs :key #'car :test #'equal))
                   (downcase (string-trim (cdr (assoc key pairs)))))))
     (setf (mediant--entry-project entry) (equal (unique "PROJECT") "t")
+          (mediant--entry-area entry) (cdr (assoc "AREA" pairs))
           (mediant--entry-project-mode entry) (unique "PROJECT-MODE")
           (mediant--entry-earliest entry) (cdr (assoc "EARLIEST" (reverse pairs))))))
 

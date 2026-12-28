@@ -4,6 +4,23 @@
 
 (require 'mediant-recurrence)
 
+(defun mediant--inbox-items (entries)
+  "Group unprocessed roots in inbox.org with their descendants in ENTRIES."
+  (let (groups source inbox collecting)
+    (dolist (entry entries)
+      (unless (eq source (mediant--entry-buffer entry))
+        (setq source (mediant--entry-buffer entry)
+              inbox (equal (file-name-nondirectory (or (buffer-file-name source) "")) "inbox.org")
+              collecting nil))
+      (when inbox
+        (when (= 1 (mediant--entry-level entry))
+          (setq collecting (not (or (mediant--entry-state entry) (mediant--entry-custom-status entry)
+                                    (mediant--entry-project entry) (mediant--entry-area entry)
+                                    (mediant--entry-stamps entry))))
+          (when collecting (push nil groups)))
+        (when collecting (push entry (car groups)))))
+    (mapcar #'nreverse (nreverse groups))))
+
 (defun mediant--today ()
   "Return today's absolute local calendar day."
   (calendar-absolute-from-gregorian (calendar-current-date)))

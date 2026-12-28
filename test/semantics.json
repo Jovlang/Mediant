@@ -1,5 +1,27 @@
 {
   "now": "2026-12-28 10:00",
+  "inbox": [
+    {
+      "name": "Inbox counts plain roots and keeps their entire outline",
+      "file": "inbox.org",
+      "source": [
+        "#+TODO: OPEN | FILED",
+        "* Idea :home:", "- [ ] Read", "** TODO Call", "*** Detail", "<2026-12-29>",
+        "* OPEN Classified", "** Outside", "* TODO Task", "* Event", "<2026-12-29>",
+        "* Plan", "SCHEDULED: <2026-12-30>", "* Project", ":PROPERTIES:", ":PROJECT: t", ":END:",
+        "* Area", ":PROPERTIES:", ":AREA: home", ":END:",
+        "* Invalid", ":PROPERTIES:", ":AREA: two words", ":END:",
+        "* COMMENT Hidden", "** Child", "* Note", "[2026-12-28]"
+      ],
+      "groups": [["Idea", "Call", "Detail"], ["Note"]]
+    },
+    {
+      "name": "Plain headings in ordinary files stay outside Inbox",
+      "file": "work.org",
+      "source": ["* Idea", "** Child"],
+      "groups": []
+    }
+  ],
   "outlines": [
     {
       "name": "Custom project states neither promote nor suspend their actions",

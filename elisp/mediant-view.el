@@ -61,7 +61,8 @@
             (substring value 10))))
 
 (defvar-local mediant--offset 0)
-(defvar-local mediant--browse nil)
+(defvar-local mediant--browse nil
+  "The current source view, either dates, inbox or nil for the agenda.")
 (defvar-local mediant--days 7)
 (defvar-local mediant--hide-empty nil)
 (defvar-local mediant--hide-closed nil)
@@ -157,7 +158,8 @@ Return non-nil when open and non-EMPTY."
 (defun mediant-toggle-section ()
   "Fold or unfold the day or list at point."
   (interactive)
-  (when mediant--browse (user-error (mediant--text 'back)))
+  (when mediant--browse (user-error (mediant--text 'back)
+                                   (if (eq mediant--browse 'inbox) "I" "v")))
   (when mediant--query (user-error (mediant--text 'clear-search)))
   (let* ((pos (line-beginning-position))
          (header (or (get-text-property pos 'mediant-section)
@@ -268,7 +270,7 @@ Return non-nil when open and non-EMPTY."
     (if (member detail mediant--expanded)
         (setq mediant--expanded (delete detail mediant--expanded))
       (push detail mediant--expanded))
-    (mediant--redraw)
+    (mediant--refresh t)
     (goto-char (point-min))
     (while (and (not (eobp)) (not (equal key (get-text-property (point) 'mediant-appearance))))
       (forward-line 1))))
@@ -312,8 +314,10 @@ Return non-nil when open and non-EMPTY."
   "Insert FIELDS before TEXT for TARGET, folding details per APPEARANCE."
   (let* ((context (mediant--context-for target))
          (marker (mediant--task-marker (mediant--context-state context)))
-         (margin (if (consp appearance) 8 6))
-         (prefix (concat (if (consp appearance) "    " "  ")
+         (indent (cond ((eq appearance 'inbox) (* 2 (min 6 (mediant--entry-level target))))
+                       ((consp appearance) 4) (t 2)))
+         (margin (+ indent 4))
+         (prefix (concat (make-string indent ?\s)
                          (mapconcat (lambda (field) (concat field "  "))
                                     (delq nil fields) "")
                          (when marker (concat marker " "))))
@@ -347,7 +351,7 @@ Return non-nil when open and non-EMPTY."
                                 (cond (show-boxes "▾ ") (visible "▸ ") (t ""))
                                 checked (length boxes))
                         'face 'mediant-secondary 'help-echo (and visible (mediant--text 'boxes-hint))))
-                     (when mediant--browse (mediant--detail name))
+                     (when (eq mediant--browse 'dates) (mediant--detail name))
                      "\n")
              'wrap-prefix (make-string (string-width prefix) ?\s)
              'mediant-target target))
@@ -362,6 +366,22 @@ Return non-nil when open and non-EMPTY."
         (add-text-properties start (point)
                              (list 'mediant-appearance key 'description (and body t)
                                    'checklist visible))))))
+
+(defun mediant--insert-inbox (groups)
+  "Show GROUPS in source order, counting only top-level headings."
+  (insert (propertize (mediant--text 'inbox) 'face 'bold)
+          (mediant--detail (number-to-string (length groups))) "\n")
+  (unless groups (insert (mediant--text 'empty-inbox)))
+  (dolist (group groups)
+    (dolist (entry group)
+      (let ((title (mediant--entry-title entry)))
+        (mediant--insert-line
+         entry (concat (if (string-empty-p title) "…" title)
+                       (mediant--detail (or (mediant--status-label (mediant--entry-state entry))
+                                            (mediant--entry-custom-status entry)))
+                       (mapconcat (lambda (stamp) (mediant--detail (mediant--stamp-raw stamp)))
+                                  (mediant--entry-stamps entry) ""))
+         'inbox)))))
 
 (defun mediant--occurrence-title (stamp)
   "Describe the displayed STAMP without changing its stored title."
