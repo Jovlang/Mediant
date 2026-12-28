@@ -141,16 +141,17 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x m
 | `SPC` | Check or uncheck the selected box, complete a task or reopen it as TODO |
 | `s` | Change a task’s status without advancing dates |
 | `C-c C-s` | Offer to save each modified source edited in this agenda |
+| `w` | Show the source of the current row without leaving the agenda |
 | `RET` | Visit the exact timestamp, task heading or checkbox marker |
 | `g`, `q` | Refresh sources and directory membership, quit |
 
 Search matches every word across the title, enclosing project names and effective tags. Press `/` and submit an empty query to restore folded sections while keeping the other filters. After `f`, choose `s`, `p` or `t`. Separate tags with commas to require all of them, or enter `-` for untagged items. Filters, folds and display settings stay local to the current agenda and survive refreshes and period navigation. The stored-date browser shows the full source list.
 
-The agenda reads entire buffers, including unsaved edits marked with `*` after the buffer name. Widen a narrowed source before visiting dates outside the restriction. Refresh after editing to update source positions.
+The agenda reads entire buffers, including unsaved edits. Hover over a title or press `w` to see its source. A trailing `*` marks a modified buffer. Widen a narrowed source before visiting dates outside the restriction. Refresh after editing to update source positions.
 
 The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today through 30 days ahead, even when browsing another week. A deadline in the overview leaves its calendar slot free. Other dates on the same heading stay visible.
 
-Today’s **Earliest** group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
+Today’s **Tidligst** (Earliest) group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
 
 Press `b` to toggle **Description** and `c` to toggle **Checklist**. The checklist label shows progress. Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
 

@@ -16,6 +16,14 @@
 
 (defvar-local mediant--source nil)
 
+(defun mediant-show-source ()
+  "Show the source of the current row without leaving the agenda."
+  (interactive)
+  (let* ((target (get-text-property (line-beginning-position) 'mediant-target))
+         (source (mediant--verified-source target)))
+    (message "%s%s" (or (buffer-file-name source) (buffer-name source))
+             (if (buffer-modified-p source) "*" ""))))
+
 (defun mediant-visit ()
   "Visit the source timestamp or heading at point."
   (interactive)
@@ -102,9 +110,8 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
          (inhibit-read-only t))
     (setq mediant--index (mediant--contexts entries))
     (erase-buffer)
-    (insert (propertize (if mediant--browse "Stored dates" (format "Mediant · %d days" mediant--days))
-                        'face 'bold)
-            "   p/n move   m range   / search   f filter   TAB fold   ? help\n")
+    (setq mode-name (if mediant--browse "Mediant · Stored dates"
+                      (format "Mediant · %d days" mediant--days)))
     (when-let* ((pending (mediant--pending-sources)))
       (insert (propertize (concat "Unsaved: " (mapconcat #'buffer-name pending ", ")
                                  "    C-c C-s save\n") 'face 'warning)))
@@ -160,6 +167,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
 ;; Reloading the library keeps the original map, including in open views.
 ;; Install new defaults without replacing local user bindings.
 (dolist (binding '(("RET" . mediant-visit)
+                   ("w" . mediant-show-source)
                    ("SPC" . mediant-toggle-done)
                    ("s" . mediant-set-status)
                    ("C-c C-s" . mediant-save-sources)

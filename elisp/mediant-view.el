@@ -6,6 +6,25 @@
 
 (declare-function mediant--refresh "mediant" (automatic))
 
+(defface mediant-secondary
+  '((((class color) (min-colors 89) (background dark)) :foreground "#adb9ca")
+    (((class color) (min-colors 89) (background light)) :foreground "#515e70")
+    (t :inherit default))
+  "Supporting text in the agenda." :group 'mediant)
+
+(defun mediant--detail (text)
+  "Append TEXT as secondary information when present."
+  (when text (propertize (concat " · " text) 'face 'mediant-secondary)))
+
+(defun mediant--release-label (value)
+  "Format a validated local availability VALUE for the agenda."
+  (let* ((date (mediant-org-agenda--iso-to-abs (substring value 0 10)))
+         (parts (calendar-gregorian-from-absolute date))
+         (months ["jan." "feb." "mars" "apr." "mai" "juni" "juli" "aug." "sep." "okt." "nov." "des."]))
+    (format "Tidligst %d. %s%s%s" (cadr parts) (aref months (1- (car parts)))
+            (if (>= (- date (mediant--today)) 365) (format " %d" (nth 2 parts)) "")
+            (substring value 10))))
+
 (defvar-local mediant--offset 0)
 (defvar-local mediant--browse nil)
 (defvar-local mediant--days 7)
@@ -63,10 +82,11 @@
 (defun mediant--heading (key label &optional empty)
   "Insert LABEL for KEY.  Return non-nil for open, non-EMPTY sections."
   (let ((closed (and (not empty) (not mediant--query) (member key mediant--folded))))
-    (insert "\n" (propertize (concat (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
-                             'mediant-section (if empty 'empty key)
-                             'face (if (equal key (mediant--today)) 'highlight 'bold)
-                             'mediant-day (and (integerp key) key)) "\n")
+    (unless (bobp) (insert "\n"))
+    (insert (propertize (concat (cond (empty "  ") (closed "▸ ") (t "▾ ")) label)
+                        'mediant-section (if empty 'empty key)
+                        'face (if (equal key (mediant--today)) 'highlight 'bold)
+                        'mediant-day (and (integerp key) key)) "\n")
     (not (or empty closed))))
 
 (defun mediant--redraw ()
@@ -196,13 +216,14 @@
                        (pcase state ('on "[X] ") ('trans "[-] ") (_ "[ ] "))
                        (mediant--box-title box) "\n")
                'wrap-prefix (make-string (+ indent 4) ?\s)
-               'mediant-target box 'face (if (eq state 'on) 'shadow 'default))))))
+               'mediant-target box 'face (if (eq state 'on) 'mediant-secondary 'default))))))
 
 (defun mediant--insert-line (target text appearance &rest fields)
   "Insert FIELDS before TEXT for TARGET, folding details per APPEARANCE."
   (let* ((prefix (concat "  " (mapconcat (lambda (field) (concat field "  "))
                                           (delq nil fields) "")))
          (source (mediant--location-buffer target))
+         (name (concat (buffer-name source) (when (buffer-modified-p source) "*")))
          (context (mediant--context-for target))
          (priority (mediant--context-priority context))
          (tags (unless mediant--hide-tags (mediant--context-tags context)))
@@ -216,29 +237,26 @@
          (show-body (and body (member (cons 'description key) mediant--expanded)))
          (show-boxes (and visible (member (cons 'checklist key) mediant--expanded))))
     (insert (propertize
-             (concat prefix text
+             (concat (propertize (concat prefix text) 'help-echo name)
                      (when priority (concat "  [#" priority "]"))
-                     (when tags (propertize (concat "  #" (string-join tags " #")) 'face 'shadow))
+                     (when tags (propertize (concat "  #" (string-join tags " #")) 'face 'mediant-secondary))
                      (when body
                        (propertize (if show-body "  ▾ Description" "  ▸ Description")
-                                   'face 'shadow 'help-echo "b toggles the description"))
+                                   'face 'mediant-secondary 'help-echo "b toggles the description"))
                      (when boxes
                        (propertize
                         (format "  %sChecklist %d/%d"
                                 (cond (show-boxes "▾ ") (visible "▸ ") (t ""))
                                 checked (length boxes))
-                        'face 'shadow 'help-echo (and visible "c toggles the checklist")))
-                     "  "
-                     (propertize (concat (buffer-name source)
-                                         (if (buffer-modified-p source) "*" ""))
-                                 'face 'shadow)
+                        'face 'mediant-secondary 'help-echo (and visible "c toggles the checklist")))
+                     (when mediant--browse (mediant--detail name))
                      "\n")
              'wrap-prefix (make-string (string-width prefix) ?\s)
              'mediant-target target))
     (let ((start (line-beginning-position 0)))
       (when show-body
         (insert (propertize (concat "      " (string-join (split-string body "\n") "\n      ") "\n")
-                            'wrap-prefix "      " 'face 'shadow 'mediant-target target)))
+                            'wrap-prefix "      " 'face 'mediant-secondary 'mediant-target target)))
       (when show-boxes (mapc #'mediant--insert-box boxes))
       (when key
         (add-text-properties start (point)
@@ -260,18 +278,22 @@
               (concat " · from " (mediant-org-agenda--abs-to-iso base)))
             (when note (concat " · " note)))))
 
-(defun mediant--insert-row (stamp &optional day)
-  "Insert STAMP on DAY or as a stored source date."
-  (let ((start (point)))
+(defun mediant--insert-row (stamp &optional day width)
+  "Insert STAMP with a WIDTH-column clock on DAY or as a stored date."
+  (let ((start (point))
+        (kind (mediant--stamp-kind stamp)))
     (mediant--insert-line
-     stamp (mediant--occurrence-title stamp) day
-     (if day (mediant--row-time stamp day) (mediant--stamp-raw stamp))
-     (unless (eq (mediant--stamp-kind stamp) 'event)
-       (symbol-name (mediant--stamp-kind stamp))))
+     stamp (concat (mediant--occurrence-title stamp)
+                   (unless (eq kind 'event) (mediant--detail (symbol-name kind))))
+     day (cond ((not day) (mediant--stamp-raw stamp))
+               ((not width) (mediant--row-time stamp day))
+               ((> width 0)
+                (let ((clock (or (mediant--row-time stamp day) "")))
+                  (concat clock (make-string (- width (string-width clock)) ?\s))))))
     (when (mediant--stamp-skipped stamp)
-      (add-face-text-property start (point) 'shadow))))
+      (add-face-text-property start (point) 'mediant-secondary))))
 
-(defface mediant-deadline-deferred '((t :inherit shadow))
+(defface mediant-deadline-deferred '((t :inherit mediant-secondary))
   "Countdown for a deferred action." :group 'mediant)
 (defface mediant-deadline-critical '((t :inherit error))
   "Deadline within three days." :group 'mediant)
@@ -307,9 +329,11 @@
                                     'face (mediant--deadline-face days release))))
         (mediant--insert-line
          stamp (concat (mediant--occurrence-title stamp)
-                       (when project (concat " · " project))
-                       (when release (concat " · Earliest " (car release)
-                                             (when (cdr release) " (after deadline)"))))
+                       (mediant--detail project)
+                       (when release
+                         (mediant--detail
+                          (concat (mediant--release-label (car release))
+                                  (when (cdr release) " (after deadline)")))))
          key countdown
          (when (eq key 'overdue) (symbol-name (mediant--stamp-kind stamp)))
          (mediant--row-time stamp day))))))
@@ -321,17 +345,19 @@
     (dolist (item items)
       (let* ((entry (if (consp item) (cdr item) item))
              (state (mediant--entry-state entry))
-             (detail (cond ((consp item) (concat "Earliest " (car item)))
+             (detail (cond ((consp item) (mediant--release-label (car item)))
                            ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
         (mediant--insert-line
-         entry (concat (mediant--entry-title entry)
-                       (if detail (concat " · " detail) "")) key state)))))
+         entry (concat (mediant--entry-title entry) (mediant--detail detail))
+         key (when (memq key '(tasks later)) state))))))
 
 (defun mediant--insert-day (day stamps today earliest)
   "Render filtered STAMPS for DAY and optional time guides relative to TODAY."
   (when (and (or stamps earliest (not (or mediant--hide-empty mediant--query)))
              (mediant--heading day (mediant--day-label day) (not (or stamps earliest))))
-    (let* ((times (and mediant--grid
+    (let* ((width (cl-loop for stamp in stamps
+                           maximize (string-width (or (mediant--row-time stamp day) ""))))
+           (times (and mediant--grid
                        (cl-loop for stamp in stamps
                                 for order = (mediant--day-order stamp day)
                                 when (>= order 0) collect order)))
@@ -344,13 +370,13 @@
                     (let ((minute (pop guides)))
                       (insert (propertize (concat "  " (if (equal minute now) "Now " "")
                                                   (mediant--clock-label minute) "\n")
-                                          'face (if (equal minute now) 'highlight 'shadow))))))
+                                          'face (if (equal minute now) 'highlight 'mediant-secondary))))))
         (dolist (stamp stamps)
           (while (and guides (<= (car guides) (mediant--day-order stamp day))) (guide))
-          (mediant--insert-row stamp day))
+          (mediant--insert-row stamp day width))
         (while guides (guide))))
     (when earliest
-      (insert (propertize "  Earliest\n" 'face 'bold))
+      (insert (propertize "  Tidligst\n" 'face 'bold))
       (dolist (row earliest)
         (let ((entry (cdr row)))
           (mediant--insert-line
@@ -364,7 +390,7 @@
                                   (and mediant--deadlines-on-days "u deadlines on days")
                                   (and mediant--grid "i time grid")
                                   (and mediant--hide-tags "# hide tags")))))
-    (when settings (insert (propertize (string-join settings " · ") 'face 'shadow) "\n")))
+    (when settings (insert (propertize (string-join settings " · ") 'face 'mediant-secondary) "\n")))
   (let ((filters (append mediant--query (delq nil (list mediant--status mediant--priority))
                          (mapcar (lambda (tag) (concat "#" tag)) mediant--tags))))
     (when filters (insert "Filters: " (string-join filters " · ") "    x clear\n")))
