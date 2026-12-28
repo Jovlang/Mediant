@@ -138,7 +138,7 @@
               (should (looking-at ".*Unsaved"))
               (mediant-previous-week)
               (should-not (string-match-p "Unsaved" (buffer-string)))
-              (mediant-toggle-dates)
+              (call-interactively (key-binding (kbd "v")))
               (should (string-match-p "Unsaved" (buffer-string)))
               (with-temp-file inbox (insert "* New\n<2026-12-28>\n"))
               (mediant-today)
@@ -227,6 +227,19 @@
                 (should (eq source (current-buffer)))
                 (should (= (point) 1)))
             (when (get-buffer "*Mediant*") (kill-buffer "*Mediant*"))))))))
+
+(ert-deftest mediant-reload-adds-navigation-to-existing-map ()
+  (let ((mediant-mode-map (make-sparse-keymap)))
+    (set-keymap-parent mediant-mode-map special-mode-map)
+    (define-key mediant-mode-map (kbd "g") #'mediant-refresh)
+    (define-key mediant-mode-map (kbd "n") #'next-line)
+    (with-temp-buffer
+      (mediant-mode)
+      (load "mediant" nil t)
+      (should (eq (key-binding (kbd "n")) #'next-line))
+      (should (eq (key-binding (kbd "p")) #'mediant-previous-week))
+      (should (eq (key-binding (kbd "t")) #'mediant-today))
+      (should (eq (key-binding (kbd "v")) #'mediant-toggle-dates)))))
 
 (provide 'mediant-test)
 ;;; mediant-test.el ends here

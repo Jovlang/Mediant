@@ -151,13 +151,20 @@
 (defvar mediant-mode-map
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map special-mode-map)
-    (define-key map (kbd "RET") #'mediant-visit)
-    (define-key map (kbd "n") #'mediant-next-week)
-    (define-key map (kbd "p") #'mediant-previous-week)
-    (define-key map (kbd "t") #'mediant-today)
-    (define-key map (kbd "v") #'mediant-toggle-dates)
-    (define-key map (kbd "g") #'mediant-refresh)
     map))
+
+;; Reloading the library keeps the original map, including in open views.
+;; Install new defaults without replacing local user bindings.
+(dolist (binding '(("RET" . mediant-visit)
+                   ("n" . mediant-next-week)
+                   ("p" . mediant-previous-week)
+                   ("t" . mediant-today)
+                   ("v" . mediant-toggle-dates)
+                   ("g" . mediant-refresh)))
+  (let* ((key (kbd (car binding)))
+         (current (lookup-key mediant-mode-map key)))
+    (when (or (null current) (eq current (lookup-key special-mode-map key)))
+      (define-key mediant-mode-map key (cdr binding)))))
 
 (define-derived-mode mediant-mode special-mode "Mediant"
   "Browse dates and task lists from Org sources.")
