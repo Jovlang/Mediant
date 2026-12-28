@@ -40,14 +40,16 @@ function reminderLabel(rule: Reminder) {
 }
 
 // A projected value can only replace its source line when the key is unambiguous.
-function planningProperties(heading: Heading, entry: OrgEntry) {
-  if (!entry.earliest && !entry.reminders) return;
+function documentProperties(heading: Heading, entry: OrgEntry) {
+  const waitingFor = entry.todo === "WAITING" && entry.waitingFor;
+  if (!entry.earliest && !entry.reminders && !waitingFor) return;
   const labels = new Map<number, string>();
   const properties = heading.drawers.flatMap(drawer => drawer.properties);
   function add(key: string, label: string) {
     const matches = properties.filter(prop => prop.key === key);
     if (matches.length === 1) labels.set(matches[0].line.number, label);
   }
+  if (waitingFor) add("WAITING_FOR", t("waitingFor") + " " + waitingFor);
   if (entry.earliest) add("EARLIEST", t("earliest") + " " + formatLocalDay(entry.earliest, true));
   if (entry.reminders) add("REMIND", t("reminder") + " " + entry.reminders.map(reminderLabel).join(", "));
   return labels;
@@ -96,7 +98,7 @@ function standaloneDates(doc: OrgDocument, heading: Heading, entry: OrgEntry) {
 // where a drawer or literal block ends, including heading-like text inside.
 function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end: number, heading?: Heading, entry?: OrgEntry) {
   const dates = heading?.stamps.length && entry ? standaloneDates(doc, heading, entry) : undefined;
-  const properties = heading && entry && planningProperties(heading, entry);
+  const properties = heading && entry && documentProperties(heading, entry);
   const boxes = new Map(heading?.boxes.map((box, index) => [box.line, { box, index }]));
   let prose: (string | HTMLElement)[] = [];
   function flush() {

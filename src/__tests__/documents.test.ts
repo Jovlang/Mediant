@@ -493,6 +493,18 @@ describe("Documents", () => {
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 
+  it("shows who a Waiting task is waiting for and leaves inactive names in the drawer", async () => {
+    localStorage.setItem("mediant-locale", "nb");
+    const source = ["* WAITING Rapporterte en feil", ":PROPERTIES:", ":WAITING_FOR: Obsidian devs", ":END:",
+      "* WAITING Svar", ":PROPERTIES:", ":WAITING_FOR: Ada", ":ID: keep", ":END:",
+      "* DONE Ferdig", ":PROPERTIES:", ":WAITING_FOR: Ola", ":END:"].join("\n");
+    await loadStatic(source);
+    click(".documents-link");
+    expect(all(".document-planning").map(row => row.textContent)).toEqual(["Venter på Obsidian devs", "Venter på Ada"]);
+    expect(all(".document-drawer pre").map(row => row.textContent)).toEqual([":ID: keep", ":WAITING_FOR: Ola"]);
+    expect(localStorage.getItem("mediant-org-source")).toBe(source);
+  });
+
   it("shows Waiting in document headings and status history", async () => {
     const source = '* WAITING Reply\n- State "WAITING" from "TODO" [2026-12-18 Fri 16:24]';
     await loadStatic(source);
