@@ -11,11 +11,9 @@
 
 ;;; Code:
 
-(require 'mediant-agenda)
+(require 'mediant-view)
 
 (defvar-local mediant--source nil)
-(defvar-local mediant--offset 0)
-(defvar-local mediant--browse nil)
 
 (defun mediant-visit ()
   "Visit the source timestamp or heading at point."
@@ -37,88 +35,6 @@
       ;; Org 9.5 predates org-fold.
       (with-suppressed-warnings ((obsolete org-show-context))
         (org-show-context)))))
-
-(defun mediant--insert-line (target text)
-  "Insert TEXT with a verified navigation TARGET and source name."
-  (let ((source (mediant--location-buffer target)))
-    (insert (propertize
-             (concat "  " text "  "
-                     (propertize (concat (buffer-name source)
-                                         (if (buffer-modified-p source) "*" ""))
-                                 'face 'shadow)
-                     "\n")
-             'mediant-target target))))
-
-(defun mediant--occurrence-title (stamp)
-  "Describe the displayed STAMP without changing its stored title."
-  (let* ((base (mediant--stamp-base stamp))
-         (day (mediant--stamp-first stamp))
-         (years (and base (mediant--stamp-years stamp)
-                     (- (nth 2 (calendar-gregorian-from-absolute base))
-                        (string-to-number (substring (mediant--stamp-raw stamp) 1 5)))))
-         (note (mediant--stamp-note stamp)))
-    (concat (if (mediant--stamp-skipped stamp) "[Skipped] " "")
-            (mediant--stamp-title stamp)
-            (when (and years (> years 0)) (mediant-org-agenda--years-suffix years))
-            (when (and base (/= base day))
-              (concat " · from " (mediant-org-agenda--abs-to-iso base)))
-            (when note (concat " · " note)))))
-
-(defun mediant--insert-row (stamp &optional day)
-  "Insert STAMP on DAY or as a stored source date."
-  (let ((start (point)))
-    (mediant--insert-line
-     stamp (format "%-11s %-10s %s"
-                   (if day (or (mediant--row-time stamp day) "") (mediant--stamp-raw stamp))
-                   (mediant--stamp-kind stamp) (mediant--occurrence-title stamp)))
-    (when (mediant--stamp-skipped stamp)
-      (add-face-text-property start (point) 'shadow))))
-
-(defun mediant--insert-plans (label stamps today)
-  "Display STAMPS with LABEL and a countdown relative to TODAY."
-  (when stamps
-    (insert "\n" (propertize label 'face 'bold) "\n")
-    (dolist (stamp stamps)
-      (let* ((day (mediant--stamp-first stamp))
-             (days (- day today)))
-        (mediant--insert-line
-         stamp (format "%-6s %-10s %-11s %s"
-                       (if (zerop days) "Today" (format "%dd" days))
-                       (mediant--stamp-kind stamp)
-                       (or (mediant--row-time stamp day) "")
-                       (mediant--occurrence-title stamp)))))))
-
-(defun mediant--insert-tasks (label items)
-  "Display task ITEMS under LABEL, including availability for deferred rows."
-  (when items
-    (insert "\n" (propertize label 'face 'bold) "\n")
-    (dolist (item items)
-      (let* ((entry (if (consp item) (cdr item) item))
-             (state (mediant--entry-state entry))
-             (detail (cond ((consp item) (concat "Earliest " (car item)))
-                           ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
-        (mediant--insert-line
-         entry (concat (format "%-10s %s" state (mediant--entry-title entry))
-                       (if detail (concat " · " detail) "")))))))
-
-(defun mediant--insert-agenda (agenda today)
-  "Render AGENDA with a week anchored to TODAY and the current offset."
-  (mediant--insert-plans "Overdue" (mediant--overview-overdue agenda) today)
-  (mediant--insert-plans "Deadlines" (mediant--overview-deadlines agenda) today)
-  (dolist (group (mediant--week (mediant--overview-calendar agenda) (+ today mediant--offset)))
-    (let ((day (car group)))
-      (insert "\n" (propertize (mediant--day-label day)
-                               'face (if (= day today) 'highlight 'bold)
-                               'mediant-day day) "\n")
-      (dolist (stamp (cdr group)) (mediant--insert-row stamp day))))
-  (mediant--insert-tasks "Tasks" (mediant--overview-tasks agenda))
-  (let ((later (mediant--overview-later agenda))
-        (waiting (mediant--overview-waiting agenda)))
-    (mediant--insert-tasks (format "Later · %d" (length later)) later)
-    (mediant--insert-tasks (format "Waiting for · %d" (length waiting)) waiting))
-  (mediant--insert-tasks "Someday/Maybe" (mediant--overview-someday agenda))
-  (mediant--insert-tasks "Done" (mediant--overview-done agenda))
-  (mediant--insert-tasks "Cancelled" (mediant--overview-cancelled agenda)))
 
 (defvar-local mediant--timer nil)
 (defvar-local mediant--snapshots nil)
@@ -186,11 +102,13 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
          (entries (cl-loop for snapshot in snapshots append (nth 2 snapshot)))
          (today (mediant--today))
          (minute (format-time-string "%Y-%m-%d %H:%M"))
-         (agenda (unless mediant--browse (mediant--project-agenda entries today minute)))
+         (agenda (unless mediant--browse (mediant--project-agenda entries today minute mediant--deadlines-on-days)))
          (inhibit-read-only t))
+    (setq mediant--index (mediant--contexts entries))
     (erase-buffer)
-    (insert (propertize (if mediant--browse "Stored dates" "Mediant") 'face 'bold)
-            "    p/n week    t today    v view    RET visit    g refresh    q quit\n")
+    (insert (propertize (if mediant--browse "Stored dates" (format "Mediant · %d days" mediant--days))
+                        'face 'bold)
+            "   p/n move   m range   / search   f filter   TAB fold   ? help\n")
     (if mediant--browse
         (let ((stamps (mediant--stored-dates entries)))
           (if stamps (mapc #'mediant--insert-row stamps)
@@ -210,27 +128,27 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
     (setq mediant--timer (run-at-time 1 1 #'mediant--tick (current-buffer)))))
 
 (defun mediant--show-week (offset)
-  "Show the week starting OFFSET days from today."
+  "Show the period starting OFFSET days from today."
   (setq mediant--offset offset mediant--browse nil)
   (mediant-refresh))
 
 (defun mediant-next-week ()
-  "Show the following seven days."
+  "Show the following period."
   (interactive)
-  (mediant--show-week (+ mediant--offset 7)))
+  (mediant--show-week (+ mediant--offset mediant--days)))
 
 (defun mediant-previous-week ()
-  "Show the preceding seven days."
+  "Show the preceding period."
   (interactive)
-  (mediant--show-week (- mediant--offset 7)))
+  (mediant--show-week (- mediant--offset mediant--days)))
 
 (defun mediant-today ()
-  "Return to the seven days starting today."
+  "Return to the period starting today."
   (interactive)
   (mediant--show-week 0))
 
 (defun mediant-toggle-dates ()
-  "Switch between the week and all stored dates in source order."
+  "Switch between the agenda and all stored dates in source order."
   (interactive)
   (setq mediant--browse (not mediant--browse))
   (mediant-refresh))
@@ -247,6 +165,17 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("p" . mediant-previous-week)
                    ("t" . mediant-today)
                    ("v" . mediant-toggle-dates)
+                   ("m" . mediant-toggle-range)
+                   ("h" . mediant-toggle-empty-days)
+                   ("d" . mediant-toggle-completed)
+                   ("u" . mediant-toggle-deadlines)
+                   ("i" . mediant-toggle-grid)
+                   ("#" . mediant-toggle-tags)
+                   ("TAB" . mediant-toggle-section)
+                   ("/" . mediant-search)
+                   ("f" . mediant-filter)
+                   ("x" . mediant-clear-filters)
+                   ("?" . describe-mode)
                    ("g" . mediant-refresh)))
   (let* ((key (kbd (car binding)))
          (current (lookup-key mediant-mode-map key)))
@@ -254,7 +183,14 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
       (define-key mediant-mode-map key (cdr binding)))))
 
 (define-derived-mode mediant-mode special-mode "Mediant"
-  "Browse dates and task lists from Org sources."
+  "Browse dates and task lists from Org sources.
+Search matches all words in titles, project names and tags.  Use f to
+combine status, priority and tag filters, and x to clear all filters.
+TAB folds a day or section.  Search temporarily expands matching folds.
+Use m for 7 or 30 days, h for empty days, d for closed and skipped rows,
+u for deadline placement, i for time guides and # for tag visibility.
+
+\\{mediant-mode-map}"
   (add-hook 'quit-window-hook #'mediant--stop-timer nil t)
   (add-hook 'kill-buffer-hook #'mediant--stop-timer nil t)
   (add-hook 'change-major-mode-hook #'mediant--stop-timer nil t))

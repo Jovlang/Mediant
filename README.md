@@ -8,7 +8,7 @@ The following components work independently:
 
 | Component | Purpose |
 | --- | --- |
-| **mediant.el** | A read-only seven-day agenda for Org buffers, files and directories. |
+| **mediant.el** | A read-only 7- or 30-day agenda for Org buffers, files and directories. |
 | **mediant-org-agenda.el** | An extension to Emacs Org Agenda providing advanced recurrence rules, individual occurrence exceptions, series cutoffs and anniversary counts. |
 | **Mediant Web** | A self-hosted, document-centric web agenda for viewing and managing Org documents across devices. |
 
@@ -130,16 +130,23 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x m
 
 | Key | Action |
 | --- | --- |
-| `n`, `p`, `t` | Next seven days, previous seven days, today |
-| `v` | Switch between the week and all stored dates in source order |
+| `n`, `p`, `t` | Next period, previous period, today |
+| `m` | Switch between 7 and 30 days without changing the start date |
+| `TAB` | Fold or unfold the day or section at point |
+| `/`, `f`, `x` | Search, filter by status, priority or tags, clear all filters |
+| `h`, `d` | Toggle empty days, toggle closed and skipped items |
+| `u`, `i`, `#` | Toggle deadline placement, time guides and tag visibility |
+| `v`, `?` | Switch to or from stored dates in source order, show help |
 | `RET` | Visit the exact timestamp or the heading behind a task list row |
 | `g`, `q` | Refresh sources and directory membership, quit |
+
+Search matches every word across the title, enclosing project names and effective tags. Press `/` and submit an empty query to restore folded sections while keeping the other filters. After `f`, choose `s`, `p` or `t`. Separate tags with commas to require all of them, or enter `-` for untagged items. Filters, folds and display settings stay local to the current agenda and survive refreshes and period navigation. The stored-date browser shows the full source list.
 
 The agenda reads entire buffers, including unsaved edits marked with `*` after the buffer name. Widen a narrowed source before visiting dates outside the restriction. Refresh after editing to update source positions.
 
 The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today through 30 days ahead, even when browsing another week. A deadline in the overview leaves its calendar slot free. Other dates on the same heading stay visible.
 
-Below the week, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The week expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
+Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
 
 The visible agenda updates each minute and after edits in open source buffers. Press `g` to check disk changes and directory membership. The standalone view uses helpers from `mediant-org-agenda.el` without enabling its global mode.
 

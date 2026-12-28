@@ -56,7 +56,7 @@ the named files, without adding inbox.org."
 (cl-defstruct (mediant--stamp (:include mediant--location))
   heading kind raw first last time end-time repeating step signature rule until exceptions years
   base skipped note)
-(cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps)
+(cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps priority tags file-tags)
 
 (defun mediant--stamp-day (stamp closing)
   "Read a valid local calendar day from STAMP, using the end if CLOSING."
@@ -115,6 +115,9 @@ the named files, without adding inbox.org."
     (make-mediant--entry
      :buffer (current-buffer) :tick (buffer-chars-modified-tick)
      :start start :end start :title title :state state
+     :priority (when-let* ((priority (org-element-property :priority node)))
+                 (char-to-string priority))
+     :tags (org-element-property :tags node)
      :level (org-element-property :level node)
      :project (equal (org-element-property :PROJECT node) "t")
      :earliest (org-element-property :EARLIEST node)
@@ -160,10 +163,15 @@ the named files, without adding inbox.org."
   (save-excursion
     (save-restriction
       (widen)
-      (let ((properties (make-hash-table :test 'eq)) entries current)
-        (org-element-map (org-element-parse-buffer) '(headline section timestamp planning)
+      (let ((properties (make-hash-table :test 'eq)) entries current file-tags)
+        (org-element-map (org-element-parse-buffer) '(headline section timestamp planning keyword)
           (lambda (node)
             (pcase (org-element-type node)
+              ('keyword
+               (when (and (equal (org-element-property :key node) "FILETAGS")
+                          (or current (not (org-element-lineage node '(headline)))))
+                 (setq file-tags (append file-tags (split-string (org-element-property :value node)
+                                                                 "[:[:space:]]+" t)))))
               ('headline
                (setq current nil)
                (unless (cl-some (lambda (ancestor) (org-element-property :commentedp ancestor))
@@ -183,7 +191,8 @@ the named files, without adding inbox.org."
                    (push (mediant--read-stamp current node 'event)
                          (mediant--entry-stamps current))))))))
         (dolist (entry entries)
-          (setf (mediant--entry-stamps entry)
+          (setf (mediant--entry-file-tags entry) file-tags
+                (mediant--entry-stamps entry)
                 (sort (delq nil (mediant--entry-stamps entry))
                       (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b)))))
           (mediant--series-settings entry (gethash entry properties)))

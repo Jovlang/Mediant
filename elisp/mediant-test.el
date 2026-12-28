@@ -351,5 +351,110 @@
           (when (buffer-live-p view) (kill-buffer view)))
         (should-not (memq timer timer-list))))))
 
+(defmacro mediant-test--with-view (text &rest body)
+  "Run BODY in the agenda for TEXT on a fixed day."
+  (declare (indent 1))
+  `(progn
+     (skip-when (get-buffer "*Mediant*"))
+     (save-window-excursion
+       (with-temp-buffer
+         (insert ,text)
+         (org-mode)
+         (cl-letf (((symbol-function 'mediant--today)
+                    (lambda () (calendar-absolute-from-gregorian '(12 28 2026)))))
+           (unwind-protect
+               (progn (mediant (current-buffer)) ,@body)
+             (when (get-buffer "*Mediant*") (kill-buffer "*Mediant*"))))))))
+
+(ert-deftest mediant-range-navigation-and-placement ()
+  (mediant-test--with-view
+      (concat "* TODO First\nSCHEDULED: <2026-12-28> DEADLINE: <2026-12-30>\n"
+              "* Last\n<2027-01-26>\n* Outside\n<2027-01-27>\n"
+              "* Weekly\n<2026-12-28 +1w>\n")
+    (should-not (string-match-p "Last" (buffer-string)))
+    (call-interactively (key-binding (kbd "m")))
+    (should (= 5 (how-many "Weekly" (point-min) (point-max))))
+    (should (string-match-p "Last" (buffer-string)))
+    (should-not (string-match-p "Outside" (buffer-string)))
+    (mediant-next-week)
+    (should (= mediant--offset 30))
+    (should (string-match-p "Outside" (buffer-string)))
+    (should (string-match-p "2d +deadline" (buffer-string)))
+    (mediant-previous-week)
+    (mediant-toggle-deadlines)
+    (should-not (text-property-any (point-min) (point-max) 'mediant-section 'deadlines))
+    (should (= 2 (how-many "First" (point-min) (point-max))))
+    (mediant-toggle-empty-days)
+    (should-not (string-match-p "2026-12-29" (buffer-string)))
+    (should (string-match-p "2026-12-30" (buffer-string)))))
+
+(ert-deftest mediant-filter-context-and-restored-folds ()
+  (mediant-test--with-view
+      (concat "#+FILETAGS: :home:\n* Trip :travel:\n:PROPERTIES:\n:PROJECT: t\n:END:\n"
+              "** NEXT [#A] Pack :bags:\n** TODO [#B] Check\n* NEXT [#A] Outside\n")
+    (call-interactively (key-binding (kbd "TAB")))
+    (should (looking-at "▸ Tasks · 3"))
+    (mediant-search "TRIP #home ags pack")
+    (should (looking-at ".*Pack"))
+    (should-not (string-match-p "Outside" (buffer-string)))
+    (should-not (string-match-p "2026-12-28" (buffer-string)))
+    (mediant-search "")
+    (should-not (string-match-p "Pack" (buffer-string)))
+    (goto-char (point-min))
+    (search-forward "Tasks")
+    (mediant-toggle-section)
+    (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?t))
+              ((symbol-function 'completing-read-multiple)
+               (lambda (_prompt choices &rest _)
+                 (should (member "travel" choices))
+                 (should (member "home" choices))
+                 '("home" "travel"))))
+      (mediant-filter))
+    (should (string-match-p "Tasks · 2" (buffer-string)))
+    (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?p))
+              ((symbol-function 'completing-read) (lambda (&rest _) "A")))
+      (mediant-filter))
+    (mediant-toggle-tags)
+    (should (looking-at ".*Pack.*\\[#A\\]"))
+    (should-not (looking-at ".*#travel"))
+    (should (string-match-p "Tasks · 1" (buffer-string)))
+    (mediant-refresh)
+    (should (looking-at ".*Pack"))
+    (mediant-clear-filters)
+    (should (string-match-p "Tasks · 3" (buffer-string)))))
+
+(ert-deftest mediant-day-fold-and-time-grid ()
+  (mediant-test--with-view "* Meeting\n<2026-12-28 10:00>\n* Other\n<2026-12-29>\n"
+    (mediant-toggle-grid)
+    (should (string-match-p "08:00" (buffer-string)))
+    (should-not (string-match-p "^  10:00$" (buffer-string)))
+    (mediant-toggle-section)
+    (should-not (string-match-p "Meeting" (buffer-string)))
+    (should (string-match-p "Other" (buffer-string)))
+    (mediant-next-week)
+    (mediant-previous-week)
+    (should-not (string-match-p "Meeting" (buffer-string)))
+    (mediant-search "Meeting")
+    (should (looking-at ".*Meeting"))
+    (mediant-clear-filters)
+    (should-not (string-match-p "Meeting" (buffer-string)))))
+
+(ert-deftest mediant-closed-and-skipped-visibility ()
+  (mediant-test--with-view
+      (concat "* DONE Finished\n* DONE Keeps event\n<2026-12-28>\n"
+              "* CANCELLED Removed\n* MAYBE Later\n* SOMEDAY Idea\n"
+              "* Class\n:PROPERTIES:\n:EXCEPTION-2026-12-28: cancelled\n:END:\n<2026-12-28 +1w>\n")
+    (should (string-match-p (regexp-quote "[Skipped]") (buffer-string)))
+    (mediant-toggle-completed)
+    (should-not (string-match-p "Finished\\|Removed\\|\\[Skipped\\]" (buffer-string)))
+    (should (string-match-p "Keeps event" (buffer-string)))
+    (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?s))
+              ((symbol-function 'completing-read) (lambda (&rest _) "DONE")))
+      (mediant-filter))
+    (should (string-match-p "Finished" (buffer-string)))
+    (setq mediant--status "SOMEDAY/MAYBE")
+    (mediant--redraw)
+    (should (string-match-p "Someday/Maybe · 2" (buffer-string)))))
+
 (provide 'mediant-test)
 ;;; mediant-test.el ends here

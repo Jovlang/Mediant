@@ -30,14 +30,15 @@
   (or (and (= day (mediant--stamp-first stamp)) (mediant--stamp-time stamp))
       (if (eq (mediant--stamp-kind stamp) 'event) -2 -1)))
 
-(defun mediant--week (stamps first)
-  "Group STAMPS into seven days starting at FIRST, preserving ties."
-  (let ((rows (cl-loop for stamp in stamps
+(defun mediant--week (stamps first &optional days)
+  "Group STAMPS into DAYS starting at FIRST, defaulting to seven days."
+  (let* ((end (+ first (or days 7)))
+         (rows (cl-loop for stamp in stamps
                        if (and (eq (mediant--stamp-kind stamp) 'event)
                                (mediant--stamp-first stamp) (mediant--stamp-repeating stamp))
-                       append (mediant--event-slots stamp first (+ first 6))
+                       append (mediant--event-slots stamp first (1- end))
                        else collect stamp)))
-    (cl-loop for day from first below (+ first 7)
+    (cl-loop for day from first below end
            collect
            (cons day
                  (cl-stable-sort
@@ -46,6 +47,29 @@
                            when (and start (<= start day (or (mediant--stamp-last stamp) start)))
                            collect stamp)
                   #'< :key (lambda (stamp) (mediant--day-order stamp day)))))))
+
+(cl-defstruct mediant--context state priority tags projects)
+
+(defun mediant--contexts (entries)
+  "Index ENTRIES by source heading before any display filters are applied."
+  (let ((index (make-hash-table :test 'equal)) parents)
+    (dolist (entry entries index)
+      (while (and parents
+                  (let ((parent (car parents)))
+                    (or (not (eq (mediant--entry-buffer entry) (mediant--entry-buffer parent)))
+                        (<= (mediant--entry-level entry) (mediant--entry-level parent)))))
+        (pop parents))
+      (puthash (cons (mediant--entry-buffer entry) (mediant--entry-start entry))
+               (make-mediant--context
+                :state (mediant--entry-state entry)
+                :priority (mediant--entry-priority entry)
+                :tags (delete-dups (append (mediant--entry-tags entry)
+                                           (cl-loop for p in parents append (mediant--entry-tags p))
+                                           (mediant--entry-file-tags entry) nil))
+                :projects (cl-loop for p in parents when (mediant--entry-project p)
+                                   collect (mediant--entry-title p)))
+               index)
+      (push entry parents))))
 
 (cl-defstruct mediant--overview overdue deadlines calendar tasks later waiting someday done cancelled)
 
@@ -90,9 +114,9 @@
       (< (or (mediant--stamp-time a) 0) (or (mediant--stamp-time b) 0))
     (< (mediant--stamp-first a) (mediant--stamp-first b))))
 
-(defun mediant--project-agenda (entries today now)
+(defun mediant--project-agenda (entries today now &optional deadlines-on-days)
   "Project ENTRIES relative to absolute TODAY and local ISO minute NOW.
-The overview horizon stays fixed while the calendar moves between weeks."
+DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
   (let (projects calendar overdue deadlines next todo later waiting someday done cancelled)
     (dolist (entry entries)
       (while (and projects
@@ -136,7 +160,7 @@ The overview horizon stays fixed while the calendar moves between weeks."
               (cond
                ((eq kind 'event) (push stamp calendar))
                ((member state '("DONE" "CANCELLED")))
-               ((and (eq kind 'deadline) (<= today day (+ today 30)))
+               ((and (not deadlines-on-days) (eq kind 'deadline) (<= today day (+ today 30)))
                 (push stamp deadlines))
                (t
                 (when (and (< day today) (member state '("NEXT" "TODO" "WAITING")))
