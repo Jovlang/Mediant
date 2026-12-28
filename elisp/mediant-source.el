@@ -254,18 +254,23 @@ A description block takes priority.  Never include a checkbox subtree."
             (setf (mediant--stamp-until stamp) (and until (mediant-org-agenda--iso-to-abs until))
                   (mediant--stamp-exceptions stamp) (mediant-org-agenda-read-exceptions nil props)
                   (mediant--stamp-years stamp)
-                  (and event (not (mediant--entry-state entry))
-                       (equal (cdr (assoc "SHOW-YEARS" props)) "t")
-                       (or (and (eq (mediant--stamp-repeating stamp) 'year)
-                                (= (mediant--stamp-step stamp) 1))
-                           (and (equal (plist-get rule :freq) "YEARLY")
-                                (= (plist-get rule :step) 1)))))))))))
+                  (and (equal (cdr (assoc "SHOW-YEARS" props)) "t")
+                       (mediant--annual-event-p stamp entry)))))))))
 
-(defun mediant--source-entries ()
-  "Read the entire current outline, attaching dates to their own headings."
+(defun mediant--annual-event-p (stamp entry)
+  "Whether STAMP in ENTRY can display elapsed years."
+  (let ((rule (mediant--stamp-rule stamp)))
+    (and (eq (mediant--stamp-kind stamp) 'event) (not (mediant--entry-state entry))
+         (or (and (eq (mediant--stamp-repeating stamp) 'year)
+                  (= (mediant--stamp-step stamp) 1))
+             (and (equal (plist-get rule :freq) "YEARLY")
+                  (= (plist-get rule :step) 1))))))
+
+(defun mediant--source-entries (&optional restricted)
+  "Read the outline, respecting the current narrowing when RESTRICTED."
   (save-excursion
     (save-restriction
-      (widen)
+      (unless restricted (widen))
       (let ((properties (make-hash-table :test 'eq)) entries current file-tags)
         (org-element-map (org-element-parse-buffer) '(headline section timestamp planning keyword)
           (lambda (node)

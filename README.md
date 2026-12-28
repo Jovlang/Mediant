@@ -174,11 +174,16 @@ Press `C-c m` while writing or on an agenda row to open the Mediant menu. From t
 | Key | Action |
 | --- | --- |
 | `s`, `w` | Choose or clear a status, enter a waiting contact |
-| `P` | Make this heading a project, choose its execution mode or remove the designation. The status stays unchanged. |
+| `j` | Make this heading a project, choose its execution mode or remove the designation. The status stays unchanged. |
 | `e`, `E` | Set Earliest with an optional time, clear Earliest |
-| `p`, `f`, `a` | Schedule, set a deadline, insert an event timestamp at point in Org |
+| `p`, `P` | Set or remove a scheduled date |
+| `f`, `F` | Set or remove a deadline |
+| `a` | Insert an event timestamp at point in Org |
 | `t`, `!` | Edit tags, set priority |
-| `r`, `u`, `m`, `y` | Choose a recurrence, set the first excluded date, toggle skipping missed dates, toggle anniversary counts |
+| `r`, `R` | Choose or remove a Mediant recurrence pattern |
+| `u`, `U` | Set or clear the last day to include. Org stores the following day as the exclusive cutoff. |
+| `m` | Toggle skipping missed dates for a task with a repeating Mediant plan |
+| `y` | Toggle anniversary counts for an annual event |
 | `n`, `x` | Add an occurrence note, edit an exception |
 | `RET` | Leave the menu and continue writing |
 | `l` | Choose a project and move the subtree. During capture this finishes the entry before moving it. |
