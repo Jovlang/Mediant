@@ -132,12 +132,14 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x m
 | --- | --- |
 | `n`, `p`, `t` | Next seven days, previous seven days, today |
 | `v` | Switch between the week and all stored dates in source order |
-| `RET` | Visit the exact timestamp in its source buffer |
+| `RET` | Visit the exact timestamp or the heading behind a task list row |
 | `g`, `q` | Refresh sources and directory membership, quit |
 
 The agenda reads entire buffers, including unsaved edits marked with `*` after the buffer name. Widen a narrowed source before visiting dates outside the restriction. Refresh after editing to update source positions.
 
-This [preview](docs/EMACS-PLAN.md) shows stored events, scheduled dates, deadlines and ranges on their calendar days. Recurrence expansion, exceptions, task lists and the deadline overview are still planned. The optional Org Agenda extension below works independently.
+The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today through 30 days ahead, even when browsing another week. A deadline in the overview leaves its calendar slot free. Other dates on the same heading stay visible.
+
+Below the week, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. Press `g` to update availability as time passes. The view uses stored dates. Recurrence expansion, exception handling and automatic refresh are still planned. The optional Org Agenda extension below works independently.
 
 ### Installation
 

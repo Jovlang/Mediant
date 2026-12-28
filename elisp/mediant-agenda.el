@@ -42,5 +42,99 @@
                            collect stamp)
                   #'< :key (lambda (stamp) (mediant--day-order stamp day))))))
 
+(cl-defstruct mediant--overview overdue deadlines calendar tasks later waiting someday done cancelled)
+
+(defun mediant--valid-earliest (value)
+  "Return VALUE if it is a local ISO date with an optional valid clock."
+  (when (and value
+             (string-match
+              (rx bos (group (= 4 digit)) "-" (group (= 2 digit)) "-" (group (= 2 digit))
+                  (optional " " (or (seq (any "01") digit) (seq "2" (any "0-3")))
+                            ":" (any "0-5") digit) eos)
+              value)
+             (calendar-date-is-valid-p
+              (mapcar (lambda (i) (string-to-number (match-string i value))) '(2 3 1))))
+    value))
+
+(defun mediant--task-section (entry today deferred blocked)
+  "Choose a list for ENTRY given TODAY, DEFERRED availability and BLOCKED ancestry."
+  (let* ((state (mediant--entry-state entry))
+         (maybe (member state '("SOMEDAY/MAYBE" "SOMEDAY" "MAYBE")))
+         (closed (member state '("DONE" "CANCELLED")))
+         (stamps (mediant--entry-stamps entry)))
+    (cond
+     ((equal state "WAITING") 'waiting)
+     ((or (not state) blocked (and (mediant--entry-project entry) (not maybe))) nil)
+     ((and deferred (member state '("NEXT" "TODO"))) 'later)
+     ((and closed stamps) nil)
+     ((cl-some (lambda (stamp)
+                 (when-let* ((day (mediant--stamp-first stamp)))
+                   (if (eq (mediant--stamp-kind stamp) 'event)
+                       (or (>= (or (mediant--stamp-last stamp) day) today)
+                           (mediant--stamp-repeating stamp))
+                     (or (not maybe) (>= day today)))))
+               stamps) nil)
+     (maybe 'someday)
+     ((equal state "DONE") 'done)
+     ((equal state "CANCELLED") 'cancelled)
+     ((equal state "NEXT") 'next)
+     (t 'todo))))
+
+(defun mediant--due-before-p (a b)
+  "Compare two planning stamps A and B by local date and time."
+  (if (= (mediant--stamp-first a) (mediant--stamp-first b))
+      (< (or (mediant--stamp-time a) 0) (or (mediant--stamp-time b) 0))
+    (< (mediant--stamp-first a) (mediant--stamp-first b))))
+
+(defun mediant--project-agenda (entries today now)
+  "Project ENTRIES relative to absolute TODAY and local ISO minute NOW.
+The overview horizon stays fixed while the calendar moves between weeks."
+  (let (projects calendar overdue deadlines next todo later waiting someday done cancelled)
+    (dolist (entry entries)
+      (while (and projects
+                  (let ((parent (caar projects)))
+                    (or (not (eq (mediant--entry-buffer parent) (mediant--entry-buffer entry)))
+                        (>= (mediant--entry-level parent) (mediant--entry-level entry)))))
+        (pop projects))
+      (let* ((state (mediant--entry-state entry))
+             (parent (car projects))
+             (inherited (nth 1 parent))
+             (blocked (nth 2 parent))
+             (local (mediant--valid-earliest (mediant--entry-earliest entry)))
+             (earliest (if (and local (string> local (or inherited ""))) local inherited))
+             (deferred (and earliest (string> earliest now) earliest)))
+        (when (mediant--entry-project entry)
+          (push (list entry earliest (or blocked (not (member state '(nil "NEXT" "TODO")))))
+                projects))
+        (pcase (mediant--task-section entry today deferred blocked)
+          ('next (push entry next))
+          ('todo (push entry todo))
+          ('later (push (cons deferred entry) later))
+          ('waiting (push entry waiting))
+          ('someday (push entry someday))
+          ('done (push entry done))
+          ('cancelled (push entry cancelled)))
+        (dolist (stamp (mediant--entry-stamps entry))
+          (let ((day (mediant--stamp-first stamp))
+                (kind (mediant--stamp-kind stamp)))
+            (when day
+              (cond
+               ((eq kind 'event) (push stamp calendar))
+               ((member state '("DONE" "CANCELLED")))
+               ((and (eq kind 'deadline) (<= today day (+ today 30)))
+                (push stamp deadlines))
+               (t
+                (when (and (< day today) (member state '("NEXT" "TODO" "WAITING")))
+                  (push stamp overdue))
+                (push stamp calendar))))))))
+    (make-mediant--overview
+     :overdue (cl-stable-sort (nreverse overdue) #'mediant--due-before-p)
+     :deadlines (cl-stable-sort (nreverse deadlines) #'mediant--due-before-p)
+     :calendar (nreverse calendar)
+     :tasks (nconc (nreverse next) (nreverse todo))
+     :later (cl-stable-sort (nreverse later) #'string< :key #'car)
+     :waiting (nreverse waiting) :someday (nreverse someday)
+     :done (nreverse done) :cancelled (nreverse cancelled))))
+
 (provide 'mediant-agenda)
 ;;; mediant-agenda.el ends here

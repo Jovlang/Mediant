@@ -1,0 +1,13 @@
+{
+  "now": "2026-12-28 10:00",
+  "source": "* TODO Call\n* NEXT Shop\n* TODO Old event\n<2026-12-27>\n* NEXT Trip\n:PROPERTIES:\n:PROJECT: t\n:EARLIEST: 2027-01-02 07:00\n:END:\n** TODO Pack\nDEADLINE: <2027-01-06>\n:PROPERTIES:\n:EARLIEST: 2026-12-29\n:END:\n** WAITING Reply\nSCHEDULED: <2026-12-27> DEADLINE: <2026-12-28>\n* MAYBE Visit\n* SOMEDAY Read\n* SOMEDAY/MAYBE Travel\n* DONE Paid\n* CANCELLED Cancel\n* Note\nDEADLINE: <2027-01-27>\n* TODO Outside\nDEADLINE: <2027-01-28>\n* NEXT Late\nDEADLINE: <2026-12-21>\n* DONE Closed\nDEADLINE: <2026-12-29>\n",
+  "deadlines": ["Reply", "Pack", "Note"],
+  "overdue": ["Late", "Reply"],
+  "tasks": ["Shop", "Call", "Old event"],
+  "later": ["Pack"],
+  "earliest": "2027-01-02 07:00",
+  "waiting": ["Reply"],
+  "someday": ["Visit", "Read", "Travel"],
+  "done": ["Paid"],
+  "cancelled": ["Cancel"]
+}

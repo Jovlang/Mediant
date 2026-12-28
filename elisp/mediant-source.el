@@ -51,7 +51,9 @@ the named files, without adding inbox.org."
           (cl-pushnew buffer buffers)))
       (nreverse buffers))))
 
-(cl-defstruct mediant--stamp buffer tick heading title kind start end raw first last time end-time)
+(cl-defstruct mediant--location buffer tick title start end)
+(cl-defstruct (mediant--stamp (:include mediant--location)) heading kind raw first last time end-time repeating)
+(cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps)
 
 (defun mediant--stamp-day (stamp closing)
   "Read a valid local calendar day from STAMP, using the end if CLOSING."
@@ -67,48 +69,86 @@ the named files, without adding inbox.org."
         (minute (org-element-property (if closing :minute-end :minute-start) stamp)))
     (when (and hour minute) (+ (* hour 60) minute))))
 
-(defun mediant--read-stamp (heading stamp kind)
-  "Return a source reference for an active STAMP of KIND under HEADING."
+(defun mediant--read-stamp (entry stamp kind)
+  "Return a source reference for an active STAMP of KIND under ENTRY."
   (when (and stamp (memq (org-element-property :type stamp) '(active active-range)))
     (let ((start (org-element-property :begin stamp))
           (raw (org-element-property :raw-value stamp)))
       (make-mediant--stamp
        :buffer (current-buffer) :tick (buffer-chars-modified-tick)
+       :repeating (org-element-property :repeater-type stamp)
        :first (mediant--stamp-day stamp nil) :last (mediant--stamp-day stamp t)
        :time (mediant--stamp-clock stamp nil) :end-time (mediant--stamp-clock stamp t)
-       :heading (org-element-property :begin heading)
-       :title (org-element-property :raw-value heading)
+       :heading (mediant--entry-start entry)
+       :title (mediant--entry-title entry)
        :kind kind :start start :end (+ start (length raw)) :raw raw))))
 
-(defun mediant--source-stamps ()
-  "Read active timestamps in source order from the whole current Org buffer."
+(defconst mediant--states
+  '("NEXT" "TODO" "WAITING" "SOMEDAY/MAYBE" "SOMEDAY" "MAYBE" "DONE" "CANCELLED"))
+
+(defun mediant--read-entry (node)
+  "Read local fields from NODE independently of configured Org keywords."
+  (let* ((start (org-element-property :begin node))
+         (title (org-element-property :raw-value node))
+         (case-fold-search nil)
+         (keyword (or (org-element-property :todo-keyword node)
+                      (save-excursion
+                        (goto-char start)
+                        (when (looking-at (rx (+ "*") (+ blank) (group (+ (not space))) (or blank eol)))
+                          (match-string-no-properties 1)))))
+         (state (car (member keyword mediant--states))))
+    (when (and state (not (org-element-property :todo-keyword node))
+               (string-match (concat "\\`" (regexp-quote state) "\\(?:[ \t]+\\|\\'\\)") title))
+      (setq title (substring title (match-end 0))))
+    (make-mediant--entry
+     :buffer (current-buffer) :tick (buffer-chars-modified-tick)
+     :start start :end start :title title :state state
+     :level (org-element-property :level node)
+     :project (equal (org-element-property :PROJECT node) "t")
+     :earliest (org-element-property :EARLIEST node)
+     :waiting-for (org-element-property :WAITING_FOR node))))
+
+(defun mediant--source-entries ()
+  "Read the entire current outline, attaching dates to their own headings."
   (save-excursion
     (save-restriction
       (widen)
-      (let (stamps)
-        (org-element-map (org-element-parse-buffer) '(timestamp planning)
+      (let (entries current)
+        (org-element-map (org-element-parse-buffer) '(headline timestamp planning)
           (lambda (node)
-            (let ((heading (org-element-lineage node '(headline))))
-              (when (and heading
-                         (not (cl-some (lambda (ancestor)
-                                         (org-element-property :commentedp ancestor))
-                                       (org-element-lineage node))))
-                (if (eq (org-element-type node) 'planning)
-                    (dolist (field '((:scheduled . scheduled) (:deadline . deadline)))
-                      (let ((stamp (org-element-property (car field) node)))
-                        (push (mediant--read-stamp heading stamp (cdr field)) stamps)))
-                  (push (mediant--read-stamp heading node 'event) stamps))))))
-        ;; Org stores planning fields as properties regardless of source order.
-        (sort (delq nil stamps)
-              (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b))))))))
+            (pcase (org-element-type node)
+              ('headline
+               (setq current nil)
+               (unless (cl-some (lambda (ancestor) (org-element-property :commentedp ancestor))
+                                (org-element-lineage node nil t))
+                 (setq current (mediant--read-entry node))
+                 (push current entries)))
+              (_
+               (when current
+                 (if (eq (org-element-type node) 'planning)
+                     (dolist (field '((:scheduled . scheduled) (:deadline . deadline)))
+                       (let ((stamp (org-element-property (car field) node)))
+                         (push (mediant--read-stamp current stamp (cdr field))
+                               (mediant--entry-stamps current))))
+                   (push (mediant--read-stamp current node 'event)
+                         (mediant--entry-stamps current))))))))
+        (dolist (entry entries)
+          (setf (mediant--entry-stamps entry)
+                (sort (delq nil (mediant--entry-stamps entry))
+                      (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b))))))
+        (nreverse entries)))))
+
+(defun mediant--stored-dates (entries)
+  "Flatten ENTRIES into source order without modifying their lists."
+  (cl-loop for entry in entries append (mediant--entry-stamps entry)))
 
 (defun mediant--read-sources (source)
-  "Read stored dates from SOURCE in file and document order."
+  "Read headings from SOURCE in file and document order."
   (cl-mapcan (lambda (buffer)
                (with-current-buffer buffer
                  (unless (derived-mode-p 'org-mode)
                    (user-error "Expected an Org buffer: %s" (buffer-name)))
-                 (mediant--source-stamps)))
+                 (mediant--source-entries)))
              (mediant--source-buffers source)))
 
 (provide 'mediant-source)

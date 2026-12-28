@@ -17,7 +17,7 @@
       (with-temp-buffer
         (insert (alist-get 'source fixture))
         (org-mode)
-        (let ((stamps (mediant--source-stamps))
+        (let ((stamps (mediant--stored-dates (mediant--source-entries)))
               (rows (alist-get 'rows fixture)))
           (should (= (length stamps) (length rows)))
           (cl-mapc
@@ -40,7 +40,7 @@
     (org-mode)
     (narrow-to-region 1 10)
     (goto-char 4)
-    (should (equal (mapcar #'mediant--stamp-raw (mediant--source-stamps))
+    (should (equal (mapcar #'mediant--stamp-raw (mediant--stored-dates (mediant--source-entries)))
                    '("<2026-12-24>--<2026-12-26>")))
     (should (= (point) 4))
     (should (= (point-max) 10))))
@@ -95,7 +95,7 @@
             "* Last\nDEADLINE: <2027-01-03>\n* Outside\n<2027-01-04>\n")
     (org-mode)
     (let* ((start (calendar-absolute-from-gregorian '(12 28 2026)))
-           (week (mediant--week (mediant--source-stamps) start)))
+           (week (mediant--week (mediant--stored-dates (mediant--source-entries)) start)))
       (should (equal (mapcar (lambda (group) (mapcar #'mediant--stamp-title (cdr group))) week)
                      '(("Range" "Task" "Early" "Late") ("Range") nil nil nil nil ("Last"))))
       (should (equal (mediant--row-time (car (last (car week))) start) "15:00–16:00")))))
@@ -119,9 +119,9 @@
             (with-temp-file (expand-file-name "ignored.org" nested) (insert text))
             (make-symbolic-link a (expand-file-name "alias.org" dir))
             (should (equal (mediant--source-files dir) (list a b)))
-            (should (= (length (mediant--read-sources a)) 2))
+            (should (= (length (mediant--stored-dates (mediant--read-sources a))) 2))
             (should-not (file-exists-p inbox))
-            (should (= (length (mediant--read-sources (list b a b))) 4))
+            (should (= (length (mediant--stored-dates (mediant--read-sources (list b a b)))) 4))
             (mediant)
             (let ((view (current-buffer)))
               (should (= (how-many " Same " (point-min) (point-max)) 4))
@@ -143,8 +143,8 @@
               (with-temp-file inbox (insert "* New\n<2026-12-28>\n"))
               (mediant-today)
               (should (string-match-p " New " (buffer-string)))
-              (should (= (length (mediant--read-sources a)) 4))
-              (should (= (length (mediant--read-sources inbox)) 1))
+              (should (= (length (mediant--stored-dates (mediant--read-sources a))) 4))
+              (should (= (length (mediant--stored-dates (mediant--read-sources inbox))) 1))
               (with-temp-buffer (insert-file-contents a) (should (equal text (buffer-string)))))))
       (when (get-buffer "*Mediant*") (kill-buffer "*Mediant*"))
       (dolist (file (list a b inbox))
@@ -153,6 +153,80 @@
             (with-current-buffer buffer (set-buffer-modified-p nil))
             (kill-buffer buffer))))
       (delete-directory dir t))))
+
+(defconst mediant-test--lists
+  (let ((path (expand-file-name "../test/agenda-lists.json"
+                                (file-name-directory (or load-file-name buffer-file-name))))
+        (json-array-type 'list)
+        (json-object-type 'alist))
+    (json-read-file path)))
+
+(ert-deftest mediant-shared-list-placement ()
+  (with-temp-buffer
+    (insert (alist-get 'source mediant-test--lists))
+    (org-mode)
+    (let* ((today (calendar-absolute-from-gregorian '(12 28 2026)))
+           (agenda (mediant--project-agenda (mediant--source-entries) today
+                                            (alist-get 'now mediant-test--lists)))
+           (later (mediant--overview-later agenda)))
+      (should (equal (caar later) (alist-get 'earliest mediant-test--lists)))
+      (dolist (group `((overdue . ,(mediant--overview-overdue agenda))
+                       (deadlines . ,(mediant--overview-deadlines agenda))
+                       (tasks . ,(mediant--overview-tasks agenda))
+                       (later . ,(mapcar #'cdr later))
+                       (waiting . ,(mediant--overview-waiting agenda))
+                       (someday . ,(mediant--overview-someday agenda))
+                       (done . ,(mediant--overview-done agenda))
+                       (cancelled . ,(mediant--overview-cancelled agenda))))
+        (should (equal (mapcar #'mediant--location-title (cdr group))
+                       (alist-get (car group) mediant-test--lists)))))))
+
+(ert-deftest mediant-availability-and-project-boundaries ()
+  (with-temp-buffer
+    (insert "* Trip\n:PROPERTIES:\n:PROJECT: t\n:EARLIEST: 2027-01-02 07:00\n:END:\n"
+            "** NEXT Pack\n** TODO Later\n:PROPERTIES:\n:EARLIEST: 2027-01-03\n:END:\n"
+            "* DONE Old\n:PROPERTIES:\n:PROJECT: t\n:END:\n** TODO Hidden\n** WAITING Reply\n"
+            "* TODO Outside\n")
+    (org-mode)
+    (let* ((entries (mediant--source-entries))
+           (day (calendar-absolute-from-gregorian '(1 2 2027)))
+           (before (mediant--project-agenda entries day "2027-01-02 06:59"))
+           (after (mediant--project-agenda entries day "2027-01-02 07:00")))
+      (should (equal (mapcar #'car (mediant--overview-later before))
+                     '("2027-01-02 07:00" "2027-01-03")))
+      (should (equal (mapcar #'mediant--entry-title (mediant--overview-tasks after))
+                     '("Pack" "Outside")))
+      (should (equal (mapcar #'mediant--entry-title (mediant--overview-waiting after))
+                     '("Reply"))))))
+
+(ert-deftest mediant-list-and-deadline-navigation ()
+  (skip-when (get-buffer "*Mediant*"))
+  (save-window-excursion
+    (with-temp-buffer
+      (let ((source (current-buffer))
+            (mediant-sources nil))
+        (insert "* WAITING Reply\nSCHEDULED: <2026-12-29> DEADLINE: <2026-12-29>\n"
+                ":PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n")
+        (org-mode)
+        (cl-letf (((symbol-function 'mediant--today)
+                   (lambda () (calendar-absolute-from-gregorian '(12 28 2026)))))
+          (unwind-protect
+              (progn
+                (mediant)
+                (should (= 3 (how-many "Reply" (point-min) (point-max))))
+                (mediant-next-week)
+                (should (looking-at ".*1d.*deadline.*Reply"))
+                (mediant-visit)
+                (should (eq source (current-buffer)))
+                (should (looking-back "DEADLINE: " (line-beginning-position)))
+                (pop-to-buffer "*Mediant*")
+                (search-forward "Waiting for · 1")
+                (forward-line 1)
+                (should (looking-at ".*Reply · Ada"))
+                (mediant-visit)
+                (should (eq source (current-buffer)))
+                (should (= (point) 1)))
+            (when (get-buffer "*Mediant*") (kill-buffer "*Mediant*"))))))))
 
 (provide 'mediant-test)
 ;;; mediant-test.el ends here
