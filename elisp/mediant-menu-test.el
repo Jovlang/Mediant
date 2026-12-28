@@ -380,7 +380,7 @@
                  (or (cl-find-if (lambda (label) (string-match-p "Ferie/Notat" label))
                                  (mapcar #'car choices))
                      (ert-fail "Missing ordinary heading")))))
-      (execute-kbd-macro (kbd "C-c C-w")))
+      (execute-kbd-macro (kbd "g")))
     (should (string-match-p "Innboksen er tom" (buffer-string)))
     (should-not (mediant--pending-sources))
     (with-temp-buffer
@@ -413,7 +413,7 @@
                (lambda (_prompt choices &rest _)
                  (should (assoc "work.org" choices))
                  "work.org")))
-      (execute-kbd-macro (kbd "C-c m C-c C-w")))
+      (execute-kbd-macro (kbd "C-c m g")))
     (should (derived-mode-p 'mediant-mode))
     (should-not (mediant--pending-sources))
     (with-temp-buffer

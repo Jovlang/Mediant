@@ -200,10 +200,10 @@ Press `e` on an agenda row or `C-c m` while writing to open the Mediant menu. Us
 | `y` | Toggle anniversary counts for an annual event |
 | `n`, `x` | Add an occurrence note, edit an exception |
 | `q`, `RET` | Close the menu and return to the agenda or continue writing |
-| `C-c C-w` | Refile the whole subtree to a file or heading. During capture this finishes the entry before moving it. |
+| `g`, `C-c C-w` | Refile the whole subtree to a file or heading. During capture this finishes the entry before moving it. |
 | `l` | Choose a project and move the subtree. During capture this finishes the entry before moving it. |
 
-Use `e C-c C-w` from the agenda or Inbox, or `C-c m C-c C-w` in Org or capture. Mediant uses your `org-refile-targets` when configured. Otherwise it offers file roots and headings from the current sources. The selected heading and its descendants cannot be their own destination. Use `l` for the shorter list of projects.
+Use `e g` from the agenda or Inbox, or `C-c m g` in Org or capture. Mediant uses your `org-refile-targets` when configured. Otherwise it offers file roots and headings from the current sources. The selected heading and its descendants cannot be their own destination. Use `l` for the shorter list of projects.
 
 Fields update the current Org buffer immediately. Place point on the relevant timestamp to select a series. Finish capture with `C-c C-c` or abort with `C-c C-k`. In a regular Org buffer, use ordinary save and undo. Both move commands use Org refile. Automatic saving writes the destination first, then the source. If the second save fails, the entry may appear in both files until you save the pending source. If either buffer already had unsaved changes, review both with `C-c C-s`. Ordinary capture follows its template’s save settings. The inbox shortcut leaves a previously modified inbox unsaved.
 

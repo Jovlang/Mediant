@@ -528,13 +528,15 @@ Without configured targets, offer loaded files and their headings."
     ("n" (lambda () (mediant--text 'note)) mediant-set-occurrence-note :if (lambda () (mediant-menu--option :series)))
     ("x" (lambda () (mediant--text 'edit-occurrence)) mediant-set-exception :if (lambda () (mediant-menu--option :series)))]]
   [[:description (lambda () (mediant--text 'location)) :advice* mediant-menu--edit
-    ("C-c C-w" (lambda () (mediant--text 'refile)) mediant-menu--org-refile)
+    ("g" (lambda () (mediant--text 'refile)) mediant-menu--org-refile)
     ("l" (lambda () (if (bound-and-true-p org-capture-mode)
                          (mediant--text 'finish) (mediant--text 'move))) mediant-menu--refile)]
    [:description (lambda () (mediant--text 'return))
     ("q" (lambda () (mediant--text 'close)) transient-quit-one)
     ("RET" (lambda () (if (derived-mode-p 'mediant-mode) (mediant--text 'agenda) (mediant--text 'continue)))
      transient-quit-one)]]
+  [:hide (lambda () t) :advice* mediant-menu--edit
+   ("C-c C-w" (lambda () (mediant--text 'refile)) mediant-menu--org-refile)]
   (interactive)
   (cond ((derived-mode-p 'mediant-mode)
          (transient-setup 'mediant-menu nil nil :scope (mediant-menu--agenda-scope)))
