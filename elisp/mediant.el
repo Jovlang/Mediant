@@ -49,12 +49,30 @@
                      "\n")
              'mediant-target target))))
 
+(defun mediant--occurrence-title (stamp)
+  "Describe the displayed STAMP without changing its stored title."
+  (let* ((base (mediant--stamp-base stamp))
+         (day (mediant--stamp-first stamp))
+         (years (and base (mediant--stamp-years stamp)
+                     (- (nth 2 (calendar-gregorian-from-absolute base))
+                        (string-to-number (substring (mediant--stamp-raw stamp) 1 5)))))
+         (note (mediant--stamp-note stamp)))
+    (concat (if (mediant--stamp-skipped stamp) "[Skipped] " "")
+            (mediant--stamp-title stamp)
+            (when (and years (> years 0)) (mediant-org-agenda--years-suffix years))
+            (when (and base (/= base day))
+              (concat " · from " (mediant-org-agenda--abs-to-iso base)))
+            (when note (concat " · " note)))))
+
 (defun mediant--insert-row (stamp &optional day)
   "Insert STAMP on DAY or as a stored source date."
-  (mediant--insert-line
-   stamp (format "%-11s %-10s %s"
-                 (if day (or (mediant--row-time stamp day) "") (mediant--stamp-raw stamp))
-                 (mediant--stamp-kind stamp) (mediant--stamp-title stamp))))
+  (let ((start (point)))
+    (mediant--insert-line
+     stamp (format "%-11s %-10s %s"
+                   (if day (or (mediant--row-time stamp day) "") (mediant--stamp-raw stamp))
+                   (mediant--stamp-kind stamp) (mediant--occurrence-title stamp)))
+    (when (mediant--stamp-skipped stamp)
+      (add-face-text-property start (point) 'shadow))))
 
 (defun mediant--insert-plans (label stamps today)
   "Display STAMPS with LABEL and a countdown relative to TODAY."
@@ -68,7 +86,7 @@
                        (if (zerop days) "Today" (format "%dd" days))
                        (mediant--stamp-kind stamp)
                        (or (mediant--row-time stamp day) "")
-                       (mediant--stamp-title stamp)))))))
+                       (mediant--occurrence-title stamp)))))))
 
 (defun mediant--insert-tasks (label items)
   "Display task ITEMS under LABEL, including availability for deferred rows."
@@ -102,11 +120,73 @@
   (mediant--insert-tasks "Done" (mediant--overview-done agenda))
   (mediant--insert-tasks "Cancelled" (mediant--overview-cancelled agenda)))
 
-(defun mediant-refresh ()
-  "Rebuild the view from all live sources, including unsaved edits."
-  (interactive)
-  (let* ((entries (mediant--read-sources mediant--source))
+(defvar-local mediant--timer nil)
+(defvar-local mediant--snapshots nil)
+(defvar-local mediant--minute nil)
+
+(defun mediant--stop-timer ()
+  "Release the timer owned by this view."
+  (when mediant--timer
+    (cancel-timer mediant--timer)
+    (setq mediant--timer nil)))
+
+(defun mediant--restore-row (text line column)
+  "Return to the nearest matching TEXT after refreshing LINE and COLUMN."
+  (goto-char (point-min))
+  (forward-line (1- line))
+  (unless (or (string-empty-p text)
+              (equal text (buffer-substring-no-properties (line-beginning-position) (line-end-position))))
+    (let ((origin (point)) best)
+      (goto-char (point-min))
+      (while (search-forward text nil t)
+        (let ((pos (match-beginning 0)))
+          (when (and (= pos (line-beginning-position)) (eolp)
+                     (or (not best) (< (abs (- pos origin)) (abs (- best origin)))))
+            (setq best pos))))
+      (goto-char (or best origin))))
+  (move-to-column column))
+
+(defun mediant--tick (view)
+  "Refresh a visible VIEW on a new minute or live source change."
+  (when (and (buffer-live-p view) (get-buffer-window view t))
+    (with-current-buffer view
+      (when (and (derived-mode-p 'mediant-mode)
+                 (or (not (equal mediant--minute (format-time-string "%Y-%m-%d %H:%M")))
+                     (cl-some (lambda (snapshot)
+                                (let ((source (car snapshot)))
+                                  (or (not (buffer-live-p source))
+                                      (not (eq (nth 3 snapshot) (buffer-modified-p source)))
+                                      (/= (cadr snapshot) (buffer-chars-modified-tick source)))))
+                              mediant--snapshots)))
+        (condition-case err
+            (let ((line (line-number-at-pos))
+                  (text (buffer-substring-no-properties (line-beginning-position) (line-end-position)))
+                  (col (current-column)))
+              (mediant--refresh t)
+              (mediant--restore-row text line col))
+          (error
+           (mediant--stop-timer)
+           (message "Mediant paused: %s. Press g to retry" (error-message-string err))))))))
+
+(defun mediant--refresh (automatic)
+  "Read sources and redraw, reusing unchanged snapshots when AUTOMATIC.
+Only manual refresh opens files.  Timer callbacks must never prompt."
+  (let* ((sources (if automatic (mapcar #'car mediant--snapshots)
+                    (mediant--source-buffers mediant--source)))
+         (snapshots
+          (mapcar (lambda (source)
+                    (unless (buffer-live-p source) (user-error "Source closed"))
+                    (let ((saved (assq source mediant--snapshots))
+                          (tick (buffer-chars-modified-tick source)))
+                      (list source tick
+                            (if (and automatic (equal tick (cadr saved))) (nth 2 saved)
+                              (mediant--read-sources source))
+                            (buffer-modified-p source))))
+                  sources))
+         (entries (cl-loop for snapshot in snapshots append (nth 2 snapshot)))
          (today (mediant--today))
+         (minute (format-time-string "%Y-%m-%d %H:%M"))
+         (agenda (unless mediant--browse (mediant--project-agenda entries today minute)))
          (inhibit-read-only t))
     (erase-buffer)
     (insert (propertize (if mediant--browse "Stored dates" "Mediant") 'face 'bold)
@@ -115,12 +195,19 @@
         (let ((stamps (mediant--stored-dates entries)))
           (if stamps (mapc #'mediant--insert-row stamps)
             (insert "No active timestamps.\n")))
-      (mediant--insert-agenda
-       (mediant--project-agenda entries today (format-time-string "%Y-%m-%d %H:%M")) today))
+      (mediant--insert-agenda agenda today))
+    (setq mediant--snapshots snapshots mediant--minute minute)
     (goto-char (point-min))
     (goto-char (or (text-property-not-all (point-min) (point-max) 'mediant-target nil)
                    (point-min)))
     (set-buffer-modified-p nil)))
+
+(defun mediant-refresh ()
+  "Rebuild the view, checking files and directory membership."
+  (interactive)
+  (mediant--refresh nil)
+  (unless mediant--timer
+    (setq mediant--timer (run-at-time 1 1 #'mediant--tick (current-buffer)))))
 
 (defun mediant--show-week (offset)
   "Show the week starting OFFSET days from today."
@@ -167,7 +254,10 @@
       (define-key mediant-mode-map key (cdr binding)))))
 
 (define-derived-mode mediant-mode special-mode "Mediant"
-  "Browse dates and task lists from Org sources.")
+  "Browse dates and task lists from Org sources."
+  (add-hook 'quit-window-hook #'mediant--stop-timer nil t)
+  (add-hook 'kill-buffer-hook #'mediant--stop-timer nil t)
+  (add-hook 'change-major-mode-hook #'mediant--stop-timer nil t))
 
 ;;;###autoload
 (defun mediant (&optional target)

@@ -139,7 +139,9 @@ The agenda reads entire buffers, including unsaved edits marked with `*` after t
 
 The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today through 30 days ahead, even when browsing another week. A deadline in the overview leaves its calendar slot free. Other dates on the same heading stay visible.
 
-Below the week, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. Press `g` to update availability as time passes. The view uses stored dates. Recurrence expansion, exception handling and automatic refresh are still planned. The optional Org Agenda extension below works independently.
+Below the week, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting for includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The week expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
+
+The visible agenda updates each minute and after edits in open source buffers. Press `g` to check disk changes and directory membership. The standalone view uses helpers from `mediant-org-agenda.el` without enabling its global mode.
 
 ### Installation
 

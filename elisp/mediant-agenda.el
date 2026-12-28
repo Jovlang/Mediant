@@ -2,7 +2,7 @@
 
 ;;; Code:
 
-(require 'mediant-source)
+(require 'mediant-recurrence)
 
 (defun mediant--today ()
   "Return today's absolute local calendar day."
@@ -32,15 +32,20 @@
 
 (defun mediant--week (stamps first)
   "Group STAMPS into seven days starting at FIRST, preserving ties."
-  (cl-loop for day from first below (+ first 7)
+  (let ((rows (cl-loop for stamp in stamps
+                       if (and (eq (mediant--stamp-kind stamp) 'event)
+                               (mediant--stamp-first stamp) (mediant--stamp-repeating stamp))
+                       append (mediant--event-slots stamp first (+ first 6))
+                       else collect stamp)))
+    (cl-loop for day from first below (+ first 7)
            collect
            (cons day
                  (cl-stable-sort
-                  (cl-loop for stamp in stamps
+                  (cl-loop for stamp in rows
                            for start = (mediant--stamp-first stamp)
                            when (and start (<= start day (or (mediant--stamp-last stamp) start)))
                            collect stamp)
-                  #'< :key (lambda (stamp) (mediant--day-order stamp day))))))
+                  #'< :key (lambda (stamp) (mediant--day-order stamp day)))))))
 
 (cl-defstruct mediant--overview overdue deadlines calendar tasks later waiting someday done cancelled)
 
@@ -70,8 +75,7 @@
      ((cl-some (lambda (stamp)
                  (when-let* ((day (mediant--stamp-first stamp)))
                    (if (eq (mediant--stamp-kind stamp) 'event)
-                       (or (>= (or (mediant--stamp-last stamp) day) today)
-                           (mediant--stamp-repeating stamp))
+                       (mediant--remaining-event-p stamp today)
                      (or (not maybe) (>= day today)))))
                stamps) nil)
      (maybe 'someday)
@@ -106,6 +110,17 @@ The overview horizon stays fixed while the calendar moves between weeks."
         (when (mediant--entry-project entry)
           (push (list entry earliest (or blocked (not (member state '(nil "NEXT" "TODO")))))
                 projects))
+        ;; Preserve stored stamps for the source browser.  Project only the
+        ;; outstanding plan into task classification and deadline collection.
+        (setq entry (copy-mediant--entry entry))
+        (setf (mediant--entry-stamps entry)
+              (cl-loop for stamp in (mediant--entry-stamps entry)
+                       if (eq (mediant--stamp-kind stamp) 'event) collect stamp
+                       else append
+                       (cl-loop for slot in (mediant--plan-slots stamp)
+                                if (mediant--stamp-skipped slot)
+                                do (unless (member state '("DONE" "CANCELLED")) (push slot calendar))
+                                else collect slot)))
         (pcase (mediant--task-section entry today deferred blocked)
           ('next (push entry next))
           ('todo (push entry todo))

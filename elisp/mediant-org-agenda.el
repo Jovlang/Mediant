@@ -845,14 +845,20 @@ Only called when `org-agenda-show-all-dates' is nil."
   (let* ((start (mediant-org-agenda--iso-to-abs (substring (org-element-property :raw-value stamp) 1 11)))
          (hour (org-element-property :hour-start stamp))
          (minutes (and hour (+ (* hour 60) (org-element-property :minute-start stamp))))
-         (today (calendar-absolute-from-gregorian (calendar-current-date)))
+         (limit (and until (mediant-org-agenda--iso-to-abs until))))
+    (mediant-org-agenda--next-rule-day rule start minutes after limit skip exceptions)))
+
+(defun mediant-org-agenda--next-rule-day (rule start minutes after limit &optional skip exceptions)
+  "Find RULE's next day after AFTER, anchored at START and MINUTES.
+LIMIT is exclusive.  SKIP ignores missed dates and EXCEPTIONS can cancel slots."
+  (let* ((today (calendar-absolute-from-gregorian (calendar-current-date)))
          (now (decode-time))
          (day (max (1+ after)
                    (if (not skip) start
                      (if (> (or minutes 0) (+ (* 60 (nth 2 now)) (nth 1 now))) today (1+ today)))))
          (limit (min (calendar-absolute-from-gregorian '(12 31 9999))
                      (+ day (* 146097 (plist-get rule :step)))
-                     (if until (1- (mediant-org-agenda--iso-to-abs until)) most-positive-fixnum))))
+                     (if limit (1- limit) most-positive-fixnum))))
     (while (and (<= day limit)
                 (or (= 1 (plist-get rule :step))
                     (<= (setq day (mediant-org-agenda--align-period rule start day)) limit))

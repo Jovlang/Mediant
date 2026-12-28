@@ -6,6 +6,7 @@
 (require 'org)
 (require 'org-element)
 (require 'calendar)
+(require 'mediant-org-agenda)
 
 (defgroup mediant nil "A read-only agenda over Org buffers." :group 'org)
 
@@ -52,7 +53,9 @@ the named files, without adding inbox.org."
       (nreverse buffers))))
 
 (cl-defstruct mediant--location buffer tick title start end)
-(cl-defstruct (mediant--stamp (:include mediant--location)) heading kind raw first last time end-time repeating)
+(cl-defstruct (mediant--stamp (:include mediant--location))
+  heading kind raw first last time end-time repeating step signature rule until exceptions years
+  base skipped note)
 (cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps)
 
 (defun mediant--stamp-day (stamp closing)
@@ -76,7 +79,16 @@ the named files, without adding inbox.org."
           (raw (org-element-property :raw-value stamp)))
       (make-mediant--stamp
        :buffer (current-buffer) :tick (buffer-chars-modified-tick)
-       :repeating (org-element-property :repeater-type stamp)
+       :signature (mediant-org-agenda--stamp-signature
+                   stamp (if (eq kind 'event)
+                             (save-excursion
+                               (goto-char start)
+                               (cond ((org-at-heading-p) "title") ((org-at-item-p) "item")
+                                     ((org-at-table-p) "table") (t "text")))
+                           (symbol-name kind)))
+       :repeating (and (> (or (org-element-property :repeater-value stamp) 0) 0)
+                       (car (memq (org-element-property :repeater-unit stamp) '(day week month year))))
+       :step (org-element-property :repeater-value stamp)
        :first (mediant--stamp-day stamp nil) :last (mediant--stamp-day stamp t)
        :time (mediant--stamp-clock stamp nil) :end-time (mediant--stamp-clock stamp t)
        :heading (mediant--entry-start entry)
@@ -108,13 +120,48 @@ the named files, without adding inbox.org."
      :earliest (org-element-property :EARLIEST node)
      :waiting-for (org-element-property :WAITING_FOR node))))
 
+(defun mediant--series-settings (entry pairs)
+  "Resolve bare and timestamp-specific PAIRS on ENTRY in source order."
+  (let* ((stamps (mediant--entry-stamps entry))
+         (plans (cl-count-if-not (lambda (s) (eq (mediant--stamp-kind s) 'event)) stamps))
+         (counts (make-hash-table :test 'equal)))
+    (dolist (stamp stamps)
+      (let* ((sig (mediant--stamp-signature stamp))
+             (n (1+ (gethash sig counts 0)))
+             (prefix (format "M%d-%s-" n sig))
+             (scoped (concat prefix "RRULE"))
+             (event (eq (mediant--stamp-kind stamp) 'event))
+             (key (cond ((not event) (and (= plans 1) "RRULE"))
+                        ((assoc scoped pairs) scoped)
+                        ((= (length stamps) 1) "RRULE")))
+             (rule (and key (not (mediant--stamp-repeating stamp))
+                        (not (string-match-p ">--<" (mediant--stamp-raw stamp)))
+                        (= 1 (cl-count key pairs :key #'car :test #'equal))
+                        (mediant-org-agenda--parse-rule (cdr (assoc key pairs))))))
+        (puthash sig n counts)
+        (when rule
+          (setf (mediant--stamp-rule stamp) rule
+                (mediant--stamp-repeating stamp) 'rule))
+        (when (and pairs (mediant--stamp-repeating stamp))
+          (let* ((props (mediant-org-agenda--scoped-pairs pairs prefix))
+                 (until (mediant-org-agenda-read-series-until nil props)))
+            (setf (mediant--stamp-until stamp) (and until (mediant-org-agenda--iso-to-abs until))
+                  (mediant--stamp-exceptions stamp) (mediant-org-agenda-read-exceptions nil props)
+                  (mediant--stamp-years stamp)
+                  (and event (not (mediant--entry-state entry))
+                       (equal (cdr (assoc "SHOW-YEARS" props)) "t")
+                       (or (and (eq (mediant--stamp-repeating stamp) 'year)
+                                (= (mediant--stamp-step stamp) 1))
+                           (and (equal (plist-get rule :freq) "YEARLY")
+                                (= (plist-get rule :step) 1)))))))))))
+
 (defun mediant--source-entries ()
   "Read the entire current outline, attaching dates to their own headings."
   (save-excursion
     (save-restriction
       (widen)
-      (let (entries current)
-        (org-element-map (org-element-parse-buffer) '(headline timestamp planning)
+      (let ((properties (make-hash-table :test 'eq)) entries current)
+        (org-element-map (org-element-parse-buffer) '(headline section timestamp planning)
           (lambda (node)
             (pcase (org-element-type node)
               ('headline
@@ -123,8 +170,11 @@ the named files, without adding inbox.org."
                                 (org-element-lineage node nil t))
                  (setq current (mediant--read-entry node))
                  (push current entries)))
-              (_
+              ('section
                (when current
+                 (puthash current (mediant-org-agenda--drawer-pairs node) properties)))
+              (_
+               (when (and current (not (org-element-lineage node '(drawer property-drawer))))
                  (if (eq (org-element-type node) 'planning)
                      (dolist (field '((:scheduled . scheduled) (:deadline . deadline)))
                        (let ((stamp (org-element-property (car field) node)))
@@ -135,7 +185,8 @@ the named files, without adding inbox.org."
         (dolist (entry entries)
           (setf (mediant--entry-stamps entry)
                 (sort (delq nil (mediant--entry-stamps entry))
-                      (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b))))))
+                      (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b)))))
+          (mediant--series-settings entry (gethash entry properties)))
         (nreverse entries)))))
 
 (defun mediant--stored-dates (entries)

@@ -241,5 +241,115 @@
       (should (eq (key-binding (kbd "t")) #'mediant-today))
       (should (eq (key-binding (kbd "v")) #'mediant-toggle-dates)))))
 
+(defconst mediant-test--rule-path
+  (expand-file-name "../test/rrule.json" (file-name-directory (or load-file-name buffer-file-name))))
+
+(defun mediant-test--stamps (text)
+  (with-temp-buffer
+    (insert text)
+    (org-mode)
+    (mediant--stored-dates (mediant--source-entries))))
+
+(ert-deftest mediant-recurrence-shared-rules ()
+  (with-temp-buffer
+    (insert-file-contents mediant-test--rule-path)
+    (goto-char (point-min))
+    (dolist (row (json-parse-buffer :array-type 'list :null-object nil))
+      (pcase-let ((`(,raw ,start ,from ,to ,expected) row))
+        (when start
+          (let* ((text (format "* Event\n:PROPERTIES:\n:RRULE: %s\n:END:\n<%s>\n" raw start))
+                 (stamp (car (mediant-test--stamps text))))
+            (should (mediant--stamp-rule stamp))
+            (should (equal expected
+                           (mapcar (lambda (slot)
+                                     (mediant-org-agenda--abs-to-iso (mediant--stamp-first slot)))
+                                   (mediant--event-slots stamp (mediant-org-agenda--iso-to-abs from)
+                                                         (mediant-org-agenda--iso-to-abs to)))))))))))
+
+(ert-deftest mediant-recurrence-moves-into-week-and-cutoff ()
+  (let* ((stamp (car (mediant-test--stamps
+                      (concat "* Review\n:PROPERTIES:\n:RRULE: FREQ=MONTHLY;BYDAY=-1FR\n"
+                              ":EXCEPTION-2027-01-29: reschedule 2027-04-01 13:00\n"
+                              ":EXCEPTION-NOTE-2027-01-29: Bring keys\n"
+                              ":EXCEPTION-2027-02-27: reschedule 2027-04-01\n"
+                              ":EXCEPTION-2027-03-26: reschedule 2027-04-01\n"
+                              ":SERIES-UNTIL: 2027-03-26\n:END:\n<2027-01-29 15:00-16:00>"))))
+         (day (mediant-org-agenda--iso-to-abs "2027-04-01"))
+         (slots (mediant--event-slots stamp day (+ day 6))))
+    (should (= (length slots) 1))
+    (should (equal (mediant--row-time (car slots) day) "13:00–14:00"))
+    (should (equal (mediant--occurrence-title (car slots)) "Review · from 2027-01-29 · Bring keys"))
+    (should (mediant--remaining-event-p stamp day))
+    (should-not (mediant--remaining-event-p stamp (1+ day)))))
+
+(ert-deftest mediant-recurrence-scoped-and-inert ()
+  (let* ((stamps (mediant-test--stamps
+                  (concat "* Two\n:PROPERTIES:\n:M2-TEXT_2027-01-04_2330___+1W-EXCEPTION-2027-01-11: shift +45m\n"
+                          ":END:\n<2027-01-04 23:30 +1w>\n<2027-01-04 23:30 +1w>\n"
+                          "* Single\n:PROPERTIES:\n:EXCEPTION-2027-01-11: cancelled\n:END:\n<2027-01-11>")))
+         (day (mediant-org-agenda--iso-to-abs "2027-01-11"))
+         (week (mediant--week stamps day))
+         (moved (cadr (cadr week))))
+    (should (= 2 (length (cdar week))))
+    (should (equal (mediant--row-time moved (1+ day)) "00:15"))
+    (should (= (mediant--stamp-start moved) (mediant--stamp-start (cadr stamps))))
+    (should (= (mediant--stamp-base moved) day))
+    (should-not (mediant--stamp-skipped (cadar week)))))
+
+(ert-deftest mediant-recurrence-only-outstanding-plan ()
+  (dolist (spec '((" +1w" "") ("" ":RRULE: FREQ=WEEKLY;BYDAY=MO\n")))
+    (let* ((stamp (car (mediant-test--stamps
+                        (concat "* TODO Call\nDEADLINE: <2027-01-04" (car spec) ">\n"
+                                ":PROPERTIES:\n" (cadr spec) ":EXCEPTION-2027-01-04: cancelled\n"
+                                ":EXCEPTION-NOTE-2027-01-04: Away\n"
+                                ":EXCEPTION-2027-01-11: shift +1d\n:END:\n"))))
+           (slots (mediant--plan-slots stamp)))
+      (should (= 2 (length slots)))
+      (should (mediant--stamp-skipped (car slots)))
+      (should (equal (mediant--stamp-note (car slots)) "Away"))
+      (should (equal (mediant-org-agenda--abs-to-iso (mediant--stamp-first (cadr slots)))
+                     "2027-01-12")))))
+
+(ert-deftest mediant-recurrence-calendar-steps ()
+  (dolist (case '(("<2027-01-31 +1m>" "2027-03-28")
+                  ("<2024-02-29 +1y>" "2025-03-01")
+                  ("<2026-12-01 +2d>" "2026-12-31")))
+    (let ((day (mediant-org-agenda--iso-to-abs (cadr case)))
+          (stamp (car (mediant-test--stamps (concat "* Test\n" (car case))))))
+      (should (equal (mediant--base-days stamp day day) (list day))))))
+
+(ert-deftest mediant-anniversary-uses-original-year-across-move ()
+  (let* ((stamp (car (mediant-test--stamps
+                      (concat "* Birthday\n:PROPERTIES:\n:SHOW-YEARS: t\n"
+                              ":EXCEPTION-2026-12-31: shift +1d\n:END:\n<2000-12-31 +1y>"))))
+         (day (mediant-org-agenda--iso-to-abs "2027-01-01"))
+         (slot (car (mediant--event-slots stamp day day))))
+    (should (string-match-p "Birthday (26 " (mediant--occurrence-title slot)))
+    (should (equal (mediant--occurrence-title stamp) "Birthday"))))
+
+(ert-deftest mediant-live-update-and-cleanup ()
+  (skip-when (get-buffer "*Mediant*"))
+  (save-window-excursion
+    (with-temp-buffer
+      (insert "* TODO Alpha\n")
+      (org-mode)
+      (let ((source (current-buffer)) view timer)
+        (unwind-protect
+            (progn
+              (mediant source)
+              (setq view (current-buffer) timer mediant--timer)
+              (should (timerp timer))
+              (with-current-buffer source (goto-char (point-min)) (insert "* TODO Beta\n"))
+              (mediant--tick view)
+              (should (looking-at ".*Alpha"))
+              (should (string-match-p "Beta" (buffer-string)))
+              (setq mediant--minute "previous minute")
+              (cl-letf (((symbol-function 'mediant--source-entries)
+                         (lambda () (ert-fail "Reparsed unchanged source"))))
+                (mediant--tick view))
+              (should-not (equal mediant--minute "previous minute")))
+          (when (buffer-live-p view) (kill-buffer view)))
+        (should-not (memq timer timer-list))))))
+
 (provide 'mediant-test)
 ;;; mediant-test.el ends here
