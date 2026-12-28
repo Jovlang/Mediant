@@ -141,6 +141,7 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 | `v`, `?` | Switch to or from stored dates in source order, show help |
 | `SPC` | Check or uncheck the selected box, complete a task or reopen it as TODO |
 | `s` | Change a task’s status without advancing dates |
+| `C-c m` | Visit the selected source entry and open the Mediant menu |
 | `C-c C-s` | Offer to save each modified source edited in this agenda |
 | `w` | Show the source of the current row without leaving the agenda |
 | `RET` | Visit the exact timestamp, task heading or checkbox marker |

@@ -39,6 +39,23 @@
                  (kill-buffer buffer)))
              (delete-directory dir t)))))))
 
+(ert-deftest mediant-menu-from-agenda ()
+  (mediant-menu-test--with-files
+    (goto-char (point-max))
+    (insert "* TODO Første\n* TODO Andre\n")
+    (let ((source (current-buffer)))
+      (mediant source)
+      (should (eq (key-binding (kbd "C-c m")) #'mediant-menu))
+      (search-forward "Andre")
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "Neste")))
+        (execute-kbd-macro (kbd "C-c m s RET")))
+      (should (eq (current-buffer) source))
+      (should (string-suffix-p "* TODO Første\n* NEXT Andre\n" (buffer-string)))
+      (mediant)
+      (with-current-buffer source (insert "Endret"))
+      (should-error (call-interactively (key-binding (kbd "C-c m"))) :type 'user-error)
+      (should (derived-mode-p 'mediant-mode)))))
+
 (ert-deftest mediant-menu-capture-first ()
   (mediant-menu-test--with-files
     (mediant)

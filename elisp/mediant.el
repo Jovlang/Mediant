@@ -181,6 +181,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("a" . mediant-capture)
                    ("SPC" . mediant-toggle-done)
                    ("s" . mediant-set-status)
+                   ("C-c m" . mediant-menu)
                    ("C-c C-s" . mediant-save-sources)
                    ("n" . mediant-next-week)
                    ("p" . mediant-previous-week)
@@ -208,6 +209,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
 (define-derived-mode mediant-mode special-mode "Mediant"
   "Vis dager og oppgaver fra Org-filer.
 Bruk a for å skrive i innboksen, deretter C-c m for Mediant-menyen.
+Trykk C-c m på en rad for å åpne menyen i kilden.
 Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dager.
 Søk med / i titler, prosjektnavn og etiketter.  Bruk f for å filtrere
 på status, prioritet og etiketter.  Trykk x for å fjerne alle filtre.

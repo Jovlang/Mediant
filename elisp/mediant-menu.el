@@ -9,6 +9,7 @@
 
 (defvar-local mediant--source nil)
 (declare-function mediant-refresh "mediant" ())
+(declare-function mediant-visit "mediant" ())
 (defvar org-time-was-given)
 (defvar org-end-time-was-given)
 
@@ -239,7 +240,7 @@
 
 ;;;###autoload
 (transient-define-prefix mediant-menu ()
-  "Rediger oppføringen ved punkt i Org eller under org-capture."
+  "Rediger oppføringen ved punkt fra Mediant, Org eller org-capture."
   [["Oppføring"
     ("s" (lambda () (mediant-menu--label "Status" 'status)) mediant-menu--status :transient t)
     ("w" (lambda () (mediant-menu--label "Venter på" "WAITING_FOR")) mediant-menu--waiting :transient t)
@@ -267,6 +268,7 @@
    ["Tilbake"
     ("RET" "Fortsett å skrive" transient-quit-one)]]
   (interactive)
+  (when (derived-mode-p 'mediant-mode) (mediant-visit))
   (unless (and (derived-mode-p 'org-mode) (not (org-before-first-heading-p)))
     (user-error "Velg en Org-overskrift"))
   (transient-setup 'mediant-menu))
