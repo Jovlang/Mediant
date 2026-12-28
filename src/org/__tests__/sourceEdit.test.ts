@@ -243,6 +243,9 @@ describe("replaceOrgBlockInSource", () => {
   });
 });
 
+const todoLog = '- State "DONE"       from "TODO"       [2026-04-22 Wed 10:00]\n';
+const nextLog = '- State "DONE"       from "NEXT"       [2026-04-22 Wed 10:00]\n';
+
 describe("toggleDoneInSource", () => {
   it("reopens a cancelled task without advancing its repeater", () => {
     const source = "** CANCELLED Review\nSCHEDULED: <2026-04-22 Wed +1w>\n";
@@ -291,7 +294,7 @@ describe("toggleDoneInSource", () => {
   it("advances all repeating plans from any row without advancing the concert", () => {
     const source = "* NEXT Concert\nSCHEDULED: <2026-04-20 Mon +1w> DEADLINE: <2026-04-21 Tue +1w>\n<2026-04-22 Wed +1w>";
     for (const match of source.matchAll(/</g)) {
-      expect(toggleDoneInSource(source, 1, match.index)).toBe(source.replace("04-20", "04-27").replace("04-21", "04-28"));
+      expect(toggleDoneInSource(source, 1, match.index)).toBe(source.replace("04-20", "04-27").replace("04-21", "04-28").replace("\n<", "\n" + nextLog + "<"));
     }
   });
 
@@ -300,7 +303,7 @@ describe("toggleDoneInSource", () => {
       ":EXCEPTION-2026-04-01: cancelled\n:EXCEPTION-2026-04-08: shift +1d\n" +
       ":EXCEPTION-2026-04-15: cancelled\n:SERIES-UNTIL: 2026-04-29\n:END:\n";
     const last = toggleDoneInSource(source, 1);
-    expect(last).toBe(source.replace("<2026-04-01", "<2026-04-22"));
+    expect(last).toBe(source.replace("<2026-04-01", "<2026-04-22") + todoLog);
     expect(toggleDoneInSource(last, 1)).toContain("* DONE Practice\nSCHEDULED: <2026-04-22 Wed +1w>");
   });
 
@@ -311,7 +314,7 @@ describe("toggleDoneInSource", () => {
 
     expect(toggleDoneInSource(source, 1)).toBe(
       "** TODO Rent\n" +
-      "DEADLINE: <2026-05-01 Fri +1m>\n",
+      "DEADLINE: <2026-05-01 Fri +1m>\n" + todoLog,
     );
   });
 
@@ -322,7 +325,7 @@ describe("toggleDoneInSource", () => {
 
     expect(toggleDoneInSource(source, 1)).toBe(
       "** TODO Call Father\n" +
-      "DEADLINE: <2026-04-29 Wed ++1w>\n",
+      "DEADLINE: <2026-04-29 Wed ++1w>\n" + todoLog,
     );
   });
 
@@ -333,7 +336,7 @@ describe("toggleDoneInSource", () => {
 
     expect(toggleDoneInSource(source, 1)).toBe(
       "** TODO Tax\n" +
-      "DEADLINE: <2027-04-01 Thu ++1y>\n",
+      "DEADLINE: <2027-04-01 Thu ++1y>\n" + todoLog,
     );
   });
 
@@ -344,7 +347,7 @@ describe("toggleDoneInSource", () => {
 
     expect(toggleDoneInSource(source, 1)).toBe(
       "** TODO Batteries\n" +
-      "DEADLINE: <2026-05-22 Fri .+1m>\n",
+      "DEADLINE: <2026-05-22 Fri .+1m>\n" + todoLog,
     );
   });
 
@@ -355,7 +358,7 @@ describe("toggleDoneInSource", () => {
 
     expect(toggleDoneInSource(source, 1)).toBe(
       "** TODO Passport\n" +
-      "DEADLINE: <2027-04-22 Thu .+1y>\n",
+      "DEADLINE: <2027-04-22 Thu .+1y>\n" + todoLog,
     );
   });
 
@@ -366,7 +369,7 @@ describe("toggleDoneInSource", () => {
 
     expect(toggleDoneInSource(source, 1)).toBe(
       "** TODO Trash\n" +
-      "DEADLINE: <2026-04-22 Wed 20:00 ++1d>\n",
+      "DEADLINE: <2026-04-22 Wed 20:00 ++1d>\n" + todoLog,
     );
   });
 
@@ -790,18 +793,28 @@ it("keeps marker-like names intact when choosing a waiting suggestion", () => {
 });
 
 describe("checklists on task advancement", () => {
+  it("prepends one timestamp per weekly review without closing the task", () => {
+    const source = "* TODO Weekly Review :gtd:\nSCHEDULED: <2027-01-03 Sun 09:00 +1w>\n- [X] Inbox";
+    const first = toggleDoneInSource(source, 1);
+    vi.setSystemTime(new Date(2026, 3, 29, 11, 15));
+    expect(toggleDoneInSource(first, 1)).toBe(
+      "* TODO Weekly Review :gtd:\nSCHEDULED: <2027-01-17 Sun 09:00 +1w>\n" +
+      '- State "DONE"       from "TODO"       [2026-04-29 Wed 11:15]\n' + todoLog + "- [ ] Inbox");
+  });
+
   it("resets nested markers and statistics only in the advancing section", () => {
     const untouched = "\n#+begin_src text\n- [X] example\n#+end_src\n** TODO Child [1/1]\n- [X] child";
     const source = "* TODO Review [2/2] ~[90%]~ :gtd:\nSCHEDULED: <2026-12-20 Sun 09:00 +1w>\n- [-] Inbox [50%]\n  - [x] Mail\n  - [ ] Files\n- [X] Calendar" + untouched;
     expect(toggleDoneInSource(source, 1)).toBe(
-      "* TODO Review [0/2] ~[90%]~ :gtd:\nSCHEDULED: <2026-12-27 Sun 09:00 +1w>\n- [ ] Inbox [0%]\n  - [ ] Mail\n  - [ ] Files\n- [ ] Calendar" + untouched);
+      "* TODO Review [0/2] ~[90%]~ :gtd:\nSCHEDULED: <2026-12-27 Sun 09:00 +1w>\n" + todoLog +
+      "- [ ] Inbox [0%]\n  - [ ] Mail\n  - [ ] Files\n- [ ] Calendar" + untouched);
     for (const state of ["DONE", "CANCELLED"] as const)
       expect(setTaskStateInSource(source, 1, state)).toContain("- [-] Inbox [50%]\n  - [x] Mail");
   });
 
   it("resets on a task rule, but preserves the last run at cutoff", () => {
     const source = "* NEXT Review [100%]\nDEADLINE: <2026-12-20 Sun>\n:PROPERTIES:\n:RRULE: FREQ=WEEKLY\n:END:\n- [X] Mail";
-    expect(toggleDoneInSource(source, 1)).toBe(source.replace("20 Sun", "27 Sun").replace("100%", "0%").replace("[X]", "[ ]"));
+    expect(toggleDoneInSource(source, 1)).toBe(source.replace("20 Sun", "27 Sun").replace("100%", "0%").replace("- [X]", nextLog + "- [ ]"));
     expect(toggleDoneInSource(source.replace(":END:", ":SERIES-UNTIL: 2026-12-27\n:END:"), 1)).toContain("- [X] Mail");
   });
 

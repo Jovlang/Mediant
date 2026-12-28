@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { collectDeadlines, collectOverdueItems, generateAgenda } from "../../agenda/generate.ts";
 import { reminders } from "../../reminders.ts";
 import { parseOrg } from "../parser.ts";
@@ -14,6 +14,9 @@ ${props}:END:
 Body`;
 const weekly = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH";
 const done = (source: string) => toggleDoneInSource(source, 1);
+beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 3, 24, 10) }); });
+const logged = (source: string) => source.replace("Body", '- State "DONE"       from "NEXT"       [2026-04-24 Fri 10:00]' +
+  (source.includes("\r\n") ? "\r\n" : "\n") + "Body");
 afterEach(() => { vi.useRealTimers(); });
 
 it("keeps only the outstanding deadline, including its overdue age and timed reminder", () => {
@@ -25,7 +28,7 @@ it("keeps only the outstanding deadline, including its overdue age and timed rem
   expect(generateAgenda(entries, today, 30).flatMap(d => d.items)).toEqual([]);
   expect(reminders(entries, today, 30)).toEqual([]);
   const first = done(source);
-  expect(first).toBe(source.replace("20 Mon", "23 Thu"));
+  expect(first).toBe(logged(source).replace("20 Mon", "23 Thu"));
   expect(collectOverdueItems(parseOrg(first), today)).toMatchObject([{ daysOverdue: 1 }]);
   const next = parseOrg(done(first));
   expect(collectDeadlines(next, today)).toMatchObject([{ daysUntil: 10, baseDate: "2026-05-04" }]);
@@ -33,7 +36,6 @@ it("keeps only the outstanding deadline, including its overdue age and timed rem
 });
 
 it("skips elapsed slots with the original fortnight phase, including today's clock", () => {
-  vi.useFakeTimers();
   const source = task(weekly, undefined, ":RRULE-MODE: skip\n").replace("DEADLINE", "SCHEDULED");
   vi.setSystemTime(new Date(2026, 4, 4, 8));
   expect(done(source)).toContain("SCHEDULED: <2026-05-04 Mon 09:00-10:00>");
@@ -62,7 +64,7 @@ it("preserves ordinary completion for ambiguous or invalid rules and prioritizes
 
 it("preserves source formatting and warnings through leap years and long intervals", () => {
   const source = task("FREQ=YEARLY;INTERVAL=2", "2024-02-29 tor 9:00 -3d").replaceAll("\n", "\r\n");
-  expect(done(source)).toBe(source.replace("2024-02-29 tor", "2028-02-29 tir"));
+  expect(done(source)).toBe(logged(source).replace("2024-02-29 tor", "2028-02-29 tir"));
   expect(done(task("FREQ=DAILY;INTERVAL=2147483647"))).toContain("* DONE");
   expect(done(task("FREQ=MONTHLY;INTERVAL=13;BYMONTHDAY=1", "2026-12-01"))).toContain("<2028-01-01>");
 });
@@ -91,7 +93,7 @@ it("skips consecutive slots, moves the outstanding deadline and completes by bas
   expect(reminders(entries, today, 30)).toMatchObject([{ dateStr: "2026-05-06", startTime: "13:00" }]);
   expect(collectDeadlines(entries, today)).toMatchObject([{ daysUntil: 16, baseDate: "2026-05-04" }]);
   expect(collectOverdueItems(entries, new Date(2026, 4, 7))).toMatchObject([{ daysOverdue: 1, baseDate: "2026-05-04" }]);
-  expect(done(source)).toBe(source.replace("04-20 Mon", "05-07 Thu"));
+  expect(done(source)).toBe(logged(source).replace("04-20 Mon", "05-07 Thu"));
 });
 
 it("respects future skips and the exclusive cutoff even after moving past it", () => {
@@ -117,6 +119,6 @@ it("isolates a planning rule and its exceptions from an inline event on the same
     ["2026-04-20", "19:00"], ["2026-04-23", "09:00"], ["2026-04-27", "19:00"],
   ]);
   const saved = done(source);
-  expect(saved).toBe(source.replace("<2026-04-20 Mon 09", "<2026-05-04 Mon 09")
+  expect(saved).toBe(logged(source).replace("<2026-04-20 Mon 09", "<2026-05-04 Mon 09")
     .replace(prefix, prefix.replace("04-20", "05-04")));
 });

@@ -56,17 +56,22 @@
         (user-error (mediant--text 'status-changed)))
       (replace-match state t t nil 1)
       (when (member state '("DONE" "CANCELLED"))
-        ;; Keep the planning line and property drawer adjacent to the heading.
-        (forward-line 1)
-        (when (org-at-planning-p) (forward-line 1))
-        (let ((case-fold-search t))
-          (when (looking-at-p "[ \t]*:PROPERTIES:[ \t]*$")
-            (unless (re-search-forward "^[ \t]*:END:[ \t]*$" nil t)
-              (user-error (mediant--text 'drawer)))
-            (forward-line 1)))
-        (unless (bolp) (insert "\n"))
-        (insert (format "- State %-12S from %-12S %s\n" state previous
-                        (format-time-string "[%Y-%m-%d %a %H:%M]")))))))
+        (mediant--log-state entry state)))))
+
+(defun mediant--log-state (entry state)
+  "Record STATE for ENTRY without changing its task keyword."
+  (goto-char (mediant--entry-start entry))
+  ;; Keep the planning line and property drawer adjacent to the heading.
+  (forward-line 1)
+  (when (org-at-planning-p) (forward-line 1))
+  (let ((case-fold-search t))
+    (when (looking-at-p "[ \t]*:PROPERTIES:[ \t]*$")
+      (unless (re-search-forward "^[ \t]*:END:[ \t]*$" nil t)
+        (user-error (mediant--text 'drawer)))
+      (forward-line 1)))
+  (unless (bolp) (insert "\n"))
+  (insert (format "- State %-12S from %-12S %s\n" state (mediant--entry-state entry)
+                  (format-time-string "[%Y-%m-%d %a %H:%M]"))))
 
 (defun mediant--toggle-box (box)
   "Change only the marker for BOX."
@@ -167,7 +172,10 @@
             (mediant--advance-plan stamp day minute)
             (setq advanced t))))
       (if advanced
-          (progn (goto-char (point-min)) (mediant-org-agenda--reset-checklist))
+          (progn
+            (goto-char (point-min))
+            (mediant-org-agenda--reset-checklist)
+            (mediant--log-state entry "DONE"))
         (mediant--write-status entry "DONE")))))
 
 (defun mediant--follow-edit (location line)

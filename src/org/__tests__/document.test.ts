@@ -238,14 +238,15 @@ describe("timestamp boundaries", () => {
   });
 
   const mixed = "* TODO Practice\nSCHEDULED: <2026-12-12 Sat +1w>\n<2026-12-13 Sun>";
+  const advanced = /^\* TODO Practice\nSCHEDULED: <2026-12-19 Sat \+1w>\n- State "DONE" +from "TODO" +\[[^\n]+\]\n<2026-12-13 Sun>$/;
   it("advances the plan when completing from a one-off event row", () => {
     const completed = toggleDoneInSource(mixed, 1, mixed.lastIndexOf("<"));
-    expect(completed).toBe(mixed.replace("12-12", "12-19"));
+    expect(completed).toMatch(advanced);
   });
 
   it("ignores stale offsets while retaining heading-wide completion without an offset", () => {
     expect(toggleDoneInSource(mixed, 1, 1)).toBe(mixed);
-    expect(toggleDoneInSource(mixed, 1)).toBe(mixed.replace("12-12", "12-19"));
+    expect(toggleDoneInSource(mixed, 1)).toMatch(advanced);
   });
 });
 

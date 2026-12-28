@@ -562,6 +562,9 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
   if (offset !== undefined && !selected) return source;
   if (isClosedTask(slice(source, h.status))) return applyEdits(source, [replace(h.status, "TODO")]);
   const plans = projectHeading(doc, h).planning;
+  const advance = (edits: Edit[]) => commitHeading(doc, h, [
+    ...edits, ...checklistReset(doc, h), stateLog(doc, h, "DONE", locale),
+  ]);
   const plan = plans.find(p => p.timestamp.taskRule)?.timestamp;
   if (plan?.taskRule) {
     const stamp = h.stamps.find(s => s.start === plan.offset)!;
@@ -570,7 +573,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
       skipThrough: plan.skipMissed ? new Date() : undefined, until: plan.seriesUntil,
     });
     const date = candidate && currentTaskOccurrence({ ...plan, date: candidate })?.baseDate;
-    return date ? commitHeading(doc, h, [...timestampEdits(stamp, { ...plan, date }), ...checklistReset(doc, h)])
+    return date ? advance(timestampEdits(stamp, { ...plan, date }))
       : changeTaskState(doc, h, "DONE", locale);
   }
   // The clicked row validates the snapshot. Completion belongs to the
@@ -598,7 +601,7 @@ export function toggleDoneInSource(source: string, number: number, offset?: numb
       edits.push(...timestampEdits({ ...stamp, start: stamp.end - end.raw.length, value: end }, { ...end, date: formatYMD(shifted) }));
     }
   }
-  return edits.length ? commitHeading(doc, h, [...edits, ...checklistReset(doc, h)]) : changeTaskState(doc, h, "DONE", locale);
+  return edits.length ? advance(edits) : changeTaskState(doc, h, "DONE", locale);
 }
 function nextRepeaterDate(
   base: Date,

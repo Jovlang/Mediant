@@ -836,6 +836,14 @@
     (mediant-toggle-done)
     (should (string-prefix-p "* DONE Stop\n- State " (with-current-buffer mediant--source (buffer-string))))))
 
+(defun mediant-test--normalize-log-time ()
+  "Replace the completion time in a NEXT task log for exact source comparisons."
+  (replace-regexp-in-string
+   (rx bol "- State \"DONE\"       from \"NEXT\"       ["
+       (= 4 digit) "-" (= 2 digit) "-" (= 2 digit) " " (+ (not (any "\n")))
+       " " (= 2 digit) ":" (= 2 digit) "]" eol)
+   "<completion>" (buffer-string)))
+
 (ert-deftest mediant-edit-repeating-plans-once ()
   (let ((original mediant-org-agenda-mode)
         (text (concat "* NEXT Review [1/1]\nSCHEDULED: <2026-12-28 Mon +1w> DEADLINE: <2026-12-31 Thu +1m>\n"
@@ -849,8 +857,9 @@
             (search-forward "09:00")
             (mediant-toggle-done)
             (with-current-buffer mediant--source
-              (should (equal (buffer-string)
+              (should (equal (mediant-test--normalize-log-time)
                              (concat "* NEXT Review [0/1]\nSCHEDULED: <2027-01-04 Mon +1w> DEADLINE: <2027-01-31 Sun +1m>\n"
+                                     "<completion>\n"
                                      "<2026-12-28 Mon 09:00 +1w>\n- [ ] Send\n** TODO Child\n- [X] Keep\n")))
               (undo-only 1)
               (should (equal text (buffer-string))))))
@@ -864,7 +873,11 @@
     (mediant-toggle-done)
     (should (string-prefix-p "* TODO Call\nDEADLINE: <2027-01-18 Mon>" (with-current-buffer mediant--source (buffer-string))))
     (mediant-toggle-done)
-    (should (string-prefix-p "* DONE Call" (with-current-buffer mediant--source (buffer-string))))))
+    (with-current-buffer mediant--source
+      (should (string-prefix-p "* DONE Call" (buffer-string)))
+      (goto-char (point-min))
+      (search-forward ":END:\n")
+      (should (= 2 (how-many "^- State \"DONE\" +from \"TODO\"" (point) (point-max)))))))
 
 (ert-deftest mediant-edit-refuses-invalid-targets ()
   (mediant-test--with-view "* Event\n<2026-12-28>\n"
@@ -929,8 +942,8 @@
               (should-error (mediant-toggle-done) :type 'user-error)
               (should (equal text (with-current-buffer mediant--source (buffer-string)))))
           (mediant-toggle-done)
-          (should (equal (string-replace "2026-12-28" "2027-01-11" text)
-                         (with-current-buffer mediant--source (buffer-string)))))))))
+          (should (equal (concat (string-replace "2026-12-28" "2027-01-11" text) "<completion>\n")
+                         (with-current-buffer mediant--source (mediant-test--normalize-log-time)))))))))
 
 (ert-deftest mediant-edit-catch-up-and-restart ()
   (let* ((day (mediant-org-agenda--iso-to-abs "2026-12-28"))
