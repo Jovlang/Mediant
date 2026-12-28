@@ -133,7 +133,8 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 | `a`, `C-u a` | Write in inbox.org, choose from your own Org capture templates |
 | `n`, `p`, `t` | Next period, previous period, today |
 | `m` | Switch between 7 and 30 days without changing the start date |
-| `TAB` | Fold or unfold the day or section at point |
+| `TAB` | Fold or unfold the day, list or group at point |
+| `W`, `M` | Toggle grouping of Waiting by name and Someday/Maybe by tag. Both start grouped. |
 | `b`, `c` | Expand or collapse a description or checklist for this appearance |
 | `/`, `f`, `x` | Search, filter by status, priority or tags, clear all filters |
 | `h`, `d` | Toggle empty days, toggle closed and skipped items |

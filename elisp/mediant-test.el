@@ -222,7 +222,9 @@
                 (pop-to-buffer "*Mediant*")
                 (search-forward "Venter · 1")
                 (forward-line 1)
-                (should (looking-at "  Reply · Ada$"))
+                (should (looking-at "  ▾ Ada · 1$"))
+                (forward-line 1)
+                (should (looking-at "    Reply$"))
                 (mediant-visit)
                 (should (eq source (current-buffer)))
                 (should (= (point) 1)))
@@ -609,6 +611,39 @@
       (should (equal (mapcar #'mediant--box-title boxes) '("Order" "Paid")))
       (should (equal (mapcar #'mediant--box-depth boxes) '(1 0)))
       (should (eq (mediant--box-state (car (mediant--entry-boxes (cadr entries)))) 'trans)))))
+
+(ert-deftest mediant-waiting-groups ()
+  (mediant-test--with-view
+      (concat "* WAITING Unknown\n"
+              "* WAITING First\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n"
+              "* WAITING Second\n:PROPERTIES:\n:WAITING_FOR: ADA\n:END:\n")
+    (should (string-match-p "Venter · 3\n  ▾ Ada · 2\n    First\n    Second\n  ▾ Ikke angitt · 1\n    Unknown"
+                            (buffer-string)))
+    (call-interactively (key-binding (kbd "W")))
+    (should (looking-at "▾ Venter · 3\n  Unknown\n  First · Ada\n  Second · ADA"))
+    (should mediant--group-someday)))
+
+(ert-deftest mediant-someday-groups ()
+  (mediant-test--with-view
+      "* MAYBE Other\n* Parent :work:\n** SOMEDAY Idea :art:work:\nBody\n** MAYBE Trip\n"
+    (should (string-match-p "Muligheter · 3\n  ▾ #art · 1\n    Idea  #work.*\n  ▾ #work · 2\n    Idea  #art.*\n    Trip\n  ▾ Uten etiketter · 1\n    Other"
+                            (buffer-string)))
+    (mediant-toggle-description)
+    (should (= 1 (how-many "Body" (point-min) (point-max))))
+    (mediant-toggle-section)
+    (should (looking-at "  ▸ #art · 1"))
+    (should (= 1 (how-many "^ +Idea" (point-min) (point-max))))
+    (mediant-search "Idea")
+    (should (= 2 (how-many "^ +Idea" (point-min) (point-max))))
+    (should (string-match-p "Muligheter · 1" (buffer-string)))
+    (mediant-clear-filters)
+    (should (string-match-p "▸ #art" (buffer-string)))
+    (call-interactively (key-binding (kbd "M")))
+    (should (= 1 (how-many "^ +Idea" (point-min) (point-max))))
+    (mediant-toggle-someday-groups)
+    (search-forward "Idea")
+    (mediant-visit)
+    (should (= (line-number-at-pos) 3))))
 
 (ert-deftest mediant-detail-folds-and-checkbox-source ()
   (mediant-test--with-view

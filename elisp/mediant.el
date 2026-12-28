@@ -194,6 +194,8 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("u" . mediant-toggle-deadlines)
                    ("i" . mediant-toggle-grid)
                    ("#" . mediant-toggle-tags)
+                   ("W" . mediant-toggle-waiting-groups)
+                   ("M" . mediant-toggle-someday-groups)
                    ("TAB" . mediant-toggle-section)
                    ("b" . mediant-toggle-description)
                    ("c" . mediant-toggle-checklist)
@@ -215,7 +217,9 @@ Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dage
 Søk med / i titler, prosjektnavn og etiketter.  Bruk f for å filtrere
 på status, prioritet og etiketter.  Trykk x for å fjerne alle filtre.
 
-TAB folder inn eller ut dager og lister med innhold.  Søk viser treff
+W slår av eller på gruppering av Venter etter navn.
+M slår av eller på gruppering av Muligheter etter etikett.
+TAB folder inn eller ut dager, lister og grupper.  Søk viser treff
 i sammenfoldede lister.  Bruk b for beskrivelse og c for sjekkliste.
 Trykk w for å vise kilden eller RET for å gå til den.
 SPC krysser av, fullfører eller gjenåpner en oppgave.  Bruk s for å endre
