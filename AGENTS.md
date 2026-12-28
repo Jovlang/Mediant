@@ -58,6 +58,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 | `elisp/mediant-recurrence.el` | Bounded event occurrences, outstanding plans and source-preserving exception projection. Reuses the Org Agenda package’s rule and exception helpers without activating its global mode. |
 | `elisp/mediant-org-agenda.el` | Optional Emacs Org agenda integration. Provides Mediant property commands for Org and agenda buffers and a global minor mode that advances RRULE tasks on DONE, collects RRULE events during Org timestamp collection, runs on `org-agenda-finalize-hook`, reads Mediant exception properties from source headings, filters cancelled/cutoff occurrences, inserts moved synthetic agenda lines, and renders exception notes. |
 | `elisp/mediant-org-agenda-test.el` | ERT tests for the optional Org agenda integration. Uses temporary Org files and real `org-agenda-list` generation to verify exception display behavior. |
+| `elisp/mediant-menu.el` | Plain inbox capture and shared Transient menu for live Org headings and capture entries. Keep custom capture templates intact. Test with real Org capture and refiling in `elisp/mediant-menu-test.el`. |
 | `elisp/mediant-capture-templates.el` | Optional Org capture templates for inbox.org. Defines `mediant--read-timestamp` (wraps `org-read-date`, formats an active timestamp string with optional repeater) and registers eight `org-capture` templates under `with-eval-after-load 'org-capture`. Task templates prompt for status with `t` (undated), `d` (deadline), `s` (scheduled), or `b` (both). Planned templates prompt for dates after status. Event keys are `e` (one-off event) and `w`/`m`/`y` (weekly/monthly/yearly recurring event). Templates append top-level headings in `(expand-file-name "inbox.org" org-directory)`, evaluated lazily at `org-capture` load time. |
 | `elisp/mediant-capture-templates-test.el` | ERT tests for the capture templates. Covers `mediant--read-timestamp` output format (date-only, with time, repeater, end time, custom prompt) and template registration (all keys present, correct order, top-level file targets, correct file path), plus all six task statuses in undated and planned templates. |
 
@@ -76,6 +77,7 @@ npx tsc --noEmit                             # check TypeScript
 emacs -Q --batch -L elisp -f batch-byte-compile elisp/mediant-org-agenda.el
 emacs -Q --batch -L elisp \
   -l elisp/mediant-test.el \
+  -l elisp/mediant-menu-test.el \
   -l elisp/mediant-org-agenda-test.el \
   -l elisp/mediant-capture-templates-test.el \
   -f ert-run-tests-batch-and-exit

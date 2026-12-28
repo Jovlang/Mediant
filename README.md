@@ -130,6 +130,7 @@ Run `M-x mediant` in an Org buffer for seven days starting today. The standalone
 
 | Key | Action |
 | --- | --- |
+| `a`, `C-u a` | Write in inbox.org, choose from your own Org capture templates |
 | `n`, `p`, `t` | Next period, previous period, today |
 | `m` | Switch between 7 and 30 days without changing the start date |
 | `TAB` | Fold or unfold the day or section at point |
@@ -162,6 +163,26 @@ These commands edit the live Org buffer. Use normal Emacs undo there to reverse 
 Below the calendar, Tasks lists Next actions first. Later uses the latest Earliest value from the action and its enclosing projects. Waiting includes dated waits once each. Someday/Maybe, Done and Cancelled have separate lists. The calendar expands ordinary repeaters and supported RRULEs. Repeating plans show their preceding skips and the first outstanding date. Moved events, skipped dates, occurrence notes, series cutoffs and anniversary counts use the original occurrence as their reference. Press `RET` to visit the underlying timestamp or `v` for the unchanged stored dates.
 
 The visible agenda updates each minute and after edits in open source buffers. Press `g` to check disk changes and directory membership. The standalone view uses helpers from `mediant-org-agenda.el` without enabling its global mode.
+
+### Capture first, then choose fields
+
+Press `a` in Mediant and start typing. This opens a plain heading in Org capture without assigning a status. The destination is `inbox.org` in the selected directory or beside the selected file. For an explicit file list, include your inbox in the list. Otherwise capture uses the first file’s directory. A buffer without a file uses `org-directory`.
+
+Press `C-c m` while writing to open the Mediant menu. It also works in your own `org-capture` entry templates and on existing Org headings. Use `M-x mediant-menu` if the key already has a local binding. The menu requires Transient. Install `transient` if your Emacs does not include it.
+
+| Key | Action |
+| --- | --- |
+| `s`, `w` | Choose or clear a status, enter a waiting contact |
+| `P` | Make this heading a project, choose its execution mode or remove the designation. The status stays unchanged. |
+| `e`, `E` | Set Earliest with an optional time, clear Earliest |
+| `p`, `f`, `a` | Schedule, set a deadline, insert an event timestamp at point |
+| `t`, `!` | Edit tags, set priority |
+| `r`, `u`, `m`, `y` | Choose a recurrence, set the first excluded date, toggle skipping missed dates, toggle anniversary counts |
+| `n`, `x` | Add an occurrence note, edit an exception |
+| `RET` | Leave the menu and continue writing |
+| `l` | Choose a project and move the subtree. During capture this finishes the entry before moving it. |
+
+Fields update the current Org buffer immediately. Place point on the relevant timestamp to select a series. Finish capture with `C-c C-c` or abort with `C-c C-k`. In a regular Org buffer, use ordinary save and undo. Moving to a project uses Org refile and leaves the affected buffers open for saving. Use `C-c C-s` in the originating Mediant agenda to review and save them, or save the buffers in Org. The inbox shortcut also leaves a previously modified inbox unsaved.
 
 ### Installation
 
@@ -793,6 +814,7 @@ Emacs packages:
 ```sh
 emacs -Q --batch -L elisp \
   -l elisp/mediant-test.el \
+  -l elisp/mediant-menu-test.el \
   -l elisp/mediant-org-agenda-test.el \
   -l elisp/mediant-capture-templates-test.el \
   -f ert-run-tests-batch-and-exit

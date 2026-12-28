@@ -16,6 +16,12 @@
 
 (defvar-local mediant--source nil)
 
+(autoload 'mediant-menu "mediant-menu" "Rediger Mediant-felt i Org." t)
+(autoload 'mediant-capture "mediant-menu" "Skriv en ny oppføring med Org." t)
+
+(unless (lookup-key org-mode-map (kbd "C-c m"))
+  (define-key org-mode-map (kbd "C-c m") #'mediant-menu))
+
 (defun mediant-show-source ()
   "Show the source of the current row without leaving the agenda."
   (interactive)
@@ -168,6 +174,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
 ;; Install new defaults without replacing local user bindings.
 (dolist (binding '(("RET" . mediant-visit)
                    ("w" . mediant-show-source)
+                   ("a" . mediant-capture)
                    ("SPC" . mediant-toggle-done)
                    ("s" . mediant-set-status)
                    ("C-c C-s" . mediant-save-sources)
@@ -196,6 +203,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
 
 (define-derived-mode mediant-mode special-mode "Mediant"
   "Vis dager og oppgaver fra Org-filer.
+Bruk a for å skrive i innboksen, deretter C-c m for Mediant-menyen.
 Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dager.
 Søk med / i titler, prosjektnavn og etiketter.  Bruk f for å filtrere
 på status, prioritet og etiketter.  Trykk x for å fjerne alle filtre.

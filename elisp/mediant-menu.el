@@ -1,0 +1,275 @@
+;;; mediant-menu.el --- Mediant fields in Org and capture buffers -*- lexical-binding: t; -*-
+
+;;; Code:
+
+(require 'mediant-edit)
+(require 'org-capture)
+(require 'org-refile)
+(require 'transient)
+
+(defvar-local mediant--source nil)
+(declare-function mediant-refresh "mediant" ())
+(defvar org-time-was-given)
+(defvar org-end-time-was-given)
+
+(defun mediant-menu--inbox ()
+  "Locate inbox.org alongside the current source, or in Org's directory."
+  (let* ((source (or mediant--source mediant-sources (current-buffer)))
+         (path (cond ((bufferp source) (buffer-file-name source))
+                     ((stringp source) source)
+                     (t (or (cl-find-if (lambda (file) (equal (file-name-nondirectory file) "inbox.org"))
+                                        source)
+                            (car source))))))
+    (expand-file-name "inbox.org" (cond ((not path) org-directory)
+                                       ((file-directory-p path) path)
+                                       (t (file-name-directory (expand-file-name path)))))))
+
+(defun mediant-menu--update-agenda (origin &rest buffers)
+  "Refresh the originating agenda ORIGIN and expose unsaved edits in BUFFERS."
+  (when (and (buffer-live-p origin) (eq (buffer-local-value 'major-mode origin) 'mediant-mode))
+    (with-current-buffer origin
+      (dolist (buffer buffers)
+        (when (and (buffer-live-p buffer) (buffer-modified-p buffer))
+          (cl-pushnew buffer mediant--edited-sources)))
+      (mediant-refresh))))
+
+(defun mediant-menu--refresh ()
+  "Refresh after ordinary capture.  Refiling refreshes after the move."
+  (unless (or org-note-abort org-capture-is-refiling)
+    (mediant-menu--update-agenda (org-capture-get :original-buffer) (org-capture-get :buffer))))
+
+;;;###autoload
+(defun mediant-capture (&optional templates)
+  "Open a plain Org capture in inbox.org.  With a prefix, use personal TEMPLATES."
+  (interactive "P")
+  (if templates (org-capture)
+    (let* ((file (mediant-menu--inbox))
+           (live (find-buffer-visiting file))
+           (org-capture-templates-contexts nil)
+           (org-capture-templates
+            `(("m" "Mediant" entry (file ,file) "* %?"
+               :no-save ,(and live (buffer-modified-p live))
+               :after-finalize mediant-menu--refresh))))
+      (org-capture nil "m"))))
+
+(defun mediant-menu--entry ()
+  "Read the current heading, including Mediant keywords unknown to Org."
+  (save-excursion
+    (org-back-to-heading t)
+    (mediant--read-entry (org-element-at-point))))
+
+(defun mediant-menu--set-status (new)
+  "Set NEW or remove the status without advancing any plan."
+  (save-excursion
+    (org-back-to-heading t)
+    (let* ((entry (mediant-menu--entry))
+           (old (mediant--entry-state entry)))
+      (when (and (not old) (org-get-todo-state))
+        (user-error "Overskriften har en egendefinert Org-status"))
+      (atomic-change-group
+        (cond
+         ((and old new) (mediant--write-status entry new))
+         ((or old new)
+          (looking-at org-outline-regexp-bol)
+          (goto-char (match-end 0))
+          (if new (insert-before-markers new " ")
+            (delete-char (length old))
+            (when (eq (char-after) ?\s) (delete-char 1)))))))))
+
+(defun mediant-menu--status ()
+  "Choose a task status for the current heading."
+  (interactive)
+  (mediant-menu--set-status (mediant--read-status "Status (tomt felt fjerner status): ")))
+
+(defun mediant-menu--put (key value)
+  "Set or clear the local KEY with a single-line VALUE."
+  (when (and value (string-match-p "[\r\n]" value))
+    (user-error "Bruk én linje"))
+  (save-excursion
+    (org-back-to-heading t)
+    (if (and value (not (string-blank-p value)))
+        (org-entry-put nil key value)
+      (org-entry-delete nil key))))
+
+(defun mediant-menu--project ()
+  "Designate a project and choose its execution mode independently of status."
+  (interactive)
+  (let* ((choices '(("Vanlig oppføring" . nil) ("Prosjekt" . "explicit")
+                    ("Parallelt prosjekt" . "parallel") ("Sekvensielt prosjekt" . "sequential")))
+         (choice (completing-read "Type: " choices nil t))
+         (mode (cdr (assoc choice choices))))
+    (unless (string-empty-p choice)
+      (atomic-change-group
+        (mediant-menu--put "PROJECT" (and mode "t"))
+        (mediant-menu--put "PROJECT-MODE" (unless (equal mode "explicit") mode))))))
+
+(defun mediant-menu--earliest (clear)
+  "Choose a local release date with optional time, or CLEAR it."
+  (interactive "P")
+  (mediant-menu--put
+   "EARLIEST"
+   (unless clear
+     (let* ((org-time-was-given nil)
+            (org-end-time-was-given nil)
+            (time (org-read-date nil t nil "Tidligst (dato og ev. klokkeslett)")))
+       (when org-end-time-was-given (user-error "Tidligst har bare ett tidspunkt"))
+       (format-time-string (if org-time-was-given "%Y-%m-%d %H:%M" "%Y-%m-%d") time)))))
+
+(defun mediant-menu--plan (command field)
+  "Run planning COMMAND for FIELD without transferring a bare event rule."
+  (save-excursion
+    (org-back-to-heading t)
+    (let ((rule (org-entry-get nil "RRULE"))
+          (mark-active nil))
+      (atomic-change-group
+        (when rule
+          (cond
+           ((or (org-entry-get nil "SCHEDULED") (org-entry-get nil "DEADLINE"))
+            (when (or (not (org-entry-get nil field)) (equal current-prefix-arg '(4)))
+              (user-error "Fjern gjentakelsesregelen før du endrer antall planleggingsdatoer")))
+           ((not (equal current-prefix-arg '(4)))
+            (save-restriction
+              (narrow-to-region (point) (save-excursion (outline-next-heading) (point)))
+              (let* ((series (mediant-org-agenda--series (org-element-parse-buffer)))
+                     (key (concat (nth 2 (car series)) "RRULE")))
+                (unless (and (= (length series) 1) (not (org-entry-get nil key))
+                             (mediant-org-agenda--parse-rule rule))
+                  (user-error "Kan ikke knytte regelen til én hendelse"))
+                (org-entry-put nil key rule)
+                (org-entry-delete nil "RRULE"))))))
+        (call-interactively command)))))
+
+(defun mediant-menu--waiting ()
+  "Set a waiting contact and mark the task Waiting.  Empty input removes the name."
+  (interactive)
+  (let ((name (string-trim (read-string "Venter på: " (org-entry-get nil "WAITING_FOR")))))
+    (atomic-change-group
+      (unless (string-empty-p name) (mediant-menu--set-status "WAITING"))
+      (mediant-menu--put "WAITING_FOR" name))))
+
+(defun mediant-menu--sources ()
+  "Use the originating agenda's sources, or the current Org setup."
+  (let* ((origin (and (bound-and-true-p org-capture-mode)
+                      (org-capture-get :original-buffer 'local)))
+         (base (or (buffer-base-buffer) (current-buffer)))
+         (source (or (and (buffer-live-p origin)
+                          (buffer-local-value 'mediant--source origin))
+                     mediant-sources (org-agenda-files) base)))
+    (let ((buffers (cl-adjoin base (mediant--source-buffers source))))
+      (if (and (buffer-live-p origin) (with-current-buffer origin (derived-mode-p 'org-mode)))
+          (cl-adjoin origin buffers)
+        buffers))))
+
+(defun mediant-menu--projects ()
+  "List distinct file-backed project destinations outside this subtree."
+  (let ((base (or (buffer-base-buffer) (current-buffer)))
+        (beg (save-excursion (org-back-to-heading t) (point)))
+        (end (save-excursion (org-end-of-subtree t t) (point)))
+        choices)
+    (dolist (buffer (mediant-menu--sources))
+      (with-current-buffer buffer
+        (when buffer-file-name
+          (dolist (entry (mediant--source-entries))
+            (let ((pos (mediant--entry-start entry)))
+              (when (and (mediant--entry-project entry)
+                         (not (and (eq base buffer) (<= beg pos) (< pos end))))
+                (push (cons (format "%s · %s:%d" (mediant--entry-title entry)
+                                    (buffer-name) (line-number-at-pos pos t))
+                            entry)
+                      choices)))))))
+    (nreverse choices)))
+
+(defun mediant-menu--refile ()
+  "Choose a project, then finish capture if needed and refile the subtree."
+  (interactive)
+  (when (and (bound-and-true-p org-capture-mode)
+             (not (eq (org-capture-get :type 'local) 'entry)))
+    (user-error "Bare hele overskrifter kan flyttes"))
+  (let* ((origin (and (bound-and-true-p org-capture-mode)
+                      (org-capture-get :original-buffer 'local)))
+         (heading (mediant-menu--entry))
+         (projects (or (mediant-menu--projects) (user-error "Fant ingen prosjekter")))
+         (entry (cdr (assoc (completing-read "Flytt til prosjekt: " projects nil t) projects)))
+         (target (mediant--verified-source entry))
+         (base (or (buffer-base-buffer) (current-buffer)))
+         (source (set-marker (make-marker) (save-excursion (org-back-to-heading t) (point)) base))
+         (parent (with-current-buffer target (copy-marker (mediant--entry-start entry))))
+         (org-capture-is-refiling (bound-and-true-p org-capture-mode)))
+    (mediant--verified-source heading)
+    (with-current-buffer base
+      (barf-if-buffer-read-only)
+      (mediant--check-disk base))
+    (with-current-buffer target
+      (barf-if-buffer-read-only)
+      (mediant--check-disk target))
+    (when org-capture-is-refiling
+      ;; Keep the source alive until Org has moved the captured subtree.
+      (setq org-capture-current-plist (plist-put org-capture-current-plist :kill-buffer nil))
+      (org-capture-finalize))
+    (with-current-buffer target
+      (org-with-wide-buffer
+       (goto-char parent)
+       (unless (and (org-at-heading-p) (equal (org-entry-get nil "PROJECT") "t")
+                    (equal (mediant--entry-title entry) (mediant--entry-title (mediant-menu--entry))))
+         (user-error "Prosjektet er endret"))))
+    (with-current-buffer base
+      (org-with-wide-buffer
+       (goto-char source)
+       (unless (and (org-at-heading-p)
+                    (equal (mediant--entry-title heading) (mediant--entry-title (mediant-menu--entry))))
+         (user-error "Overskriften er endret"))
+       (let ((mark-active nil))
+         (org-refile nil nil (list (mediant--entry-title entry)
+                                   (buffer-file-name target) nil parent)))))
+    (mediant-menu--update-agenda origin target base)
+    (message "Flyttet til %s. Lagre endringene i %s"
+             (mediant--entry-title entry)
+             (mapconcat #'buffer-name (delete-dups (list target base)) " og "))))
+
+(defun mediant-menu--label (label key)
+  "Show LABEL and the current local value for KEY."
+  (let ((value (pcase key
+                 ('status (mediant--status-label (mediant--entry-state (mediant-menu--entry))))
+                 ('project (when (equal (org-entry-get nil "PROJECT") "t")
+                             (pcase (org-entry-get nil "PROJECT-MODE")
+                               ("parallel" "parallelt") ("sequential" "sekvensielt") (_ "ja"))))
+                 ('rule (ignore-errors (mediant-property-get "RRULE")))
+                 (_ (org-entry-get nil key)))))
+    (if value (concat label " · " (truncate-string-to-width value 29 nil nil "…")) label)))
+
+;;;###autoload
+(transient-define-prefix mediant-menu ()
+  "Rediger oppføringen ved punkt i Org eller under org-capture."
+  [["Oppføring"
+    ("s" (lambda () (mediant-menu--label "Status" 'status)) mediant-menu--status :transient t)
+    ("w" (lambda () (mediant-menu--label "Venter på" "WAITING_FOR")) mediant-menu--waiting :transient t)
+    ("P" (lambda () (mediant-menu--label "Prosjekt" 'project)) mediant-menu--project :transient t)
+    ("t" "Etiketter" org-set-tags-command :transient t)
+    ("!" "Prioritet" org-priority :transient t)]
+   ["Datoer"
+    ("e" (lambda () (mediant-menu--label "Tidligst" "EARLIEST")) mediant-menu--earliest :transient t)
+    ("E" "Fjern tidligst" (lambda () (interactive) (mediant-menu--earliest t)) :transient t)
+    ("p" (lambda () (mediant-menu--label "Planlagt" "SCHEDULED"))
+     (lambda () (interactive) (mediant-menu--plan #'org-schedule "SCHEDULED")) :transient t)
+    ("f" (lambda () (mediant-menu--label "Frist" "DEADLINE"))
+     (lambda () (interactive) (mediant-menu--plan #'org-deadline "DEADLINE")) :transient t)
+    ("a" "Sett inn hendelse ved punkt" org-time-stamp)]
+   ["Gjentakelse"
+    ("r" (lambda () (mediant-menu--label "Gjentakelse (RRULE)" 'rule)) mediant-set-rrule :transient t)
+    ("u" "Første utelatte dato" mediant-set-series-until :transient t)
+    ("m" "Hopp over passerte datoer" mediant-toggle-skip-missed :transient t)
+    ("y" "Vis antall år" mediant-toggle-show-years :transient t)
+    ("n" "Notat til forekomst" mediant-set-occurrence-note)
+    ("x" "Endre forekomst" mediant-set-exception)]]
+  [["Plassering"
+    ("l" (lambda () (if (bound-and-true-p org-capture-mode)
+                         "Fullfør og flytt til prosjekt" "Flytt til prosjekt")) mediant-menu--refile)]
+   ["Tilbake"
+    ("RET" "Fortsett å skrive" transient-quit-one)]]
+  (interactive)
+  (unless (and (derived-mode-p 'org-mode) (not (org-before-first-heading-p)))
+    (user-error "Velg en Org-overskrift"))
+  (transient-setup 'mediant-menu))
+
+(provide 'mediant-menu)
+;;; mediant-menu.el ends here
