@@ -186,7 +186,8 @@ Press `e` on an agenda row or `C-c m` while writing to open the Mediant menu. Us
 
 | Key | Action |
 | --- | --- |
-| `s`, `w` | Choose or clear a status, enter a waiting contact |
+| `s` | Choose or clear a status |
+| `w` | Set or clear the waiting contact. Only visible for Waiting tasks. Changing status preserves the name. |
 | `j` | Make this heading a project, choose its execution mode or remove the designation. The status stays unchanged. |
 | `e`, `E` | Set Earliest with an optional time, clear Earliest |
 | `p`, `P` | Set or remove a scheduled date |

@@ -165,12 +165,10 @@
         (call-interactively command)))))
 
 (defun mediant-menu--waiting ()
-  "Set a waiting contact and mark the task Waiting.  Empty input removes the name."
+  "Set the waiting contact.  Empty input removes the name."
   (interactive)
   (let ((name (string-trim (read-string (mediant--text 'waiting-prompt) (org-entry-get nil "WAITING_FOR")))))
-    (atomic-change-group
-      (unless (string-empty-p name) (mediant-menu--set-status "WAITING"))
-      (mediant-menu--put "WAITING_FOR" name))))
+    (mediant-menu--put "WAITING_FOR" name)))
 
 (defun mediant-menu--sources ()
   "Use the originating agenda's sources, or the current Org setup."
@@ -381,7 +379,8 @@ Without configured targets, offer loaded files and their headings."
              (task (and (memq stamp plans) entry (mediant--entry-state entry))))
         (setq mediant-menu--context-cache
               (cons key
-                    (list :events events
+                    (list :waiting (and entry (equal (mediant--entry-state entry) "WAITING"))
+                          :events events
                           :event (if (memq stamp events) stamp (unless (cdr events) (car events)))
                           :earliest (org-entry-get nil "EARLIEST")
                           :scheduled (org-entry-get nil "SCHEDULED")
@@ -482,7 +481,8 @@ Without configured targets, offer loaded files and their headings."
   :refresh-suffixes t
   [[:description (lambda () (mediant--text 'entry)) :advice* mediant-menu--edit
     ("s" (lambda () (mediant-menu--label (mediant--text 'status) 'status)) mediant-menu--status :transient t)
-    ("w" (lambda () (mediant-menu--label (mediant--text 'waiting-for) "WAITING_FOR")) mediant-menu--waiting :transient t)
+    ("w" (lambda () (mediant-menu--label (mediant--text 'waiting-for) "WAITING_FOR")) mediant-menu--waiting
+     :if (lambda () (mediant-menu--option :waiting)) :transient t)
     ("j" (lambda () (mediant-menu--at-source #'mediant-menu--project-label))
      mediant-menu--project :transient t)
     ("t" (lambda () (mediant--text 'tags)) org-set-tags-command :transient t)
