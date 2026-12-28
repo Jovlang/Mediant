@@ -141,7 +141,7 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 | `v`, `?` | Switch to or from stored dates in source order, show help |
 | `SPC` | Check or uncheck the selected box, complete a task or reopen it as TODO |
 | `s` | Change a task’s status without advancing dates |
-| `C-c m` | Visit the selected source entry and open the Mediant menu |
+| `C-c m` | Edit the selected entry from the agenda without displaying the Org buffer |
 | `C-c C-s` | Offer to save each modified source edited in this agenda |
 | `w` | Show the source of the current row without leaving the agenda |
 | `RET` | Visit the exact timestamp, task heading or checkbox marker |
@@ -169,14 +169,14 @@ The visible agenda updates each minute and after edits in open source buffers. P
 
 Press `a` in Mediant and start typing. This opens a plain heading in Org capture without assigning a status. The destination is `inbox.org` in the selected directory or beside the selected file. For an explicit file list, include your inbox in the list. Otherwise capture uses the first file’s directory. A buffer without a file uses `org-directory`.
 
-Press `C-c m` while writing to open the Mediant menu. It also works in your own `org-capture` entry templates and on existing Org headings. Use `M-x mediant-menu` if the key already has a local binding. The menu requires Transient. Install `transient` if your Emacs does not include it.
+Press `C-c m` while writing or on an agenda row to open the Mediant menu. From the agenda, changes appear immediately and `C-c C-s` offers to save them. Use `RET` outside the menu to visit the source. It also works in your own `org-capture` entry templates and on existing Org headings. Use `M-x mediant-menu` if the key already has a local binding. The menu requires Transient. Install `transient` if your Emacs does not include it.
 
 | Key | Action |
 | --- | --- |
 | `s`, `w` | Choose or clear a status, enter a waiting contact |
 | `P` | Make this heading a project, choose its execution mode or remove the designation. The status stays unchanged. |
 | `e`, `E` | Set Earliest with an optional time, clear Earliest |
-| `p`, `f`, `a` | Schedule, set a deadline, insert an event timestamp at point |
+| `p`, `f`, `a` | Schedule, set a deadline, insert an event timestamp at point in Org |
 | `t`, `!` | Edit tags, set priority |
 | `r`, `u`, `m`, `y` | Choose a recurrence, set the first excluded date, toggle skipping missed dates, toggle anniversary counts |
 | `n`, `x` | Add an occurrence note, edit an exception |

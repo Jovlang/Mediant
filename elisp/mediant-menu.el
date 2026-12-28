@@ -9,7 +9,8 @@
 
 (defvar-local mediant--source nil)
 (declare-function mediant-refresh "mediant" ())
-(declare-function mediant-visit "mediant" ())
+(declare-function mediant--refresh "mediant" (automatic))
+(defvar mediant-menu--agenda nil "Originating agenda while editing a row in the background.")
 (defvar org-time-was-given)
 (defvar org-end-time-was-given)
 
@@ -153,7 +154,9 @@
   (let* ((origin (and (bound-and-true-p org-capture-mode)
                       (org-capture-get :original-buffer 'local)))
          (base (or (buffer-base-buffer) (current-buffer)))
-         (source (or (and (buffer-live-p origin)
+         (source (or (and mediant-menu--agenda
+                          (buffer-local-value 'mediant--source mediant-menu--agenda))
+                     (and (buffer-live-p origin)
                           (buffer-local-value 'mediant--source origin))
                      mediant-sources (org-agenda-files) base)))
     (let ((buffers (cl-adjoin base (mediant--source-buffers source))))
@@ -222,13 +225,58 @@
        (let ((mark-active nil))
          (org-refile nil nil (list (mediant--entry-title entry)
                                    (buffer-file-name target) nil parent)))))
-    (mediant-menu--update-agenda origin target base)
+    (if mediant-menu--agenda
+        (with-current-buffer mediant-menu--agenda (cl-pushnew target mediant--edited-sources))
+      (mediant-menu--update-agenda origin target base))
     (message "Flyttet til %s. Lagre endringene i %s"
              (mediant--entry-title entry)
              (mapconcat #'buffer-name (delete-dups (list target base)) " og "))))
 
+(defun mediant-menu--agenda-scope ()
+  "Pin the heading and exact source position selected in the agenda."
+  (let* ((row (get-text-property (line-beginning-position) 'mediant-target))
+         (source (mediant--verified-source row)))
+    (with-current-buffer source
+      (org-with-wide-buffer
+       (goto-char (mediant--location-start row))
+       (cons (mediant-menu--entry) (point-marker))))))
+
+(defun mediant-menu--at-source (fn &rest args)
+  "Run FN with ARGS at the pinned position without displaying its buffer."
+  (if-let* ((scope (transient-scope 'mediant-menu)))
+      (let* ((heading (car scope))
+             (source (mediant--verified-source heading))
+             (mediant-menu--agenda (current-buffer))
+             (line (line-number-at-pos)))
+        (prog1
+            (with-current-buffer source
+              (org-with-wide-buffer
+               (goto-char (cdr scope))
+               (let ((mark-active nil))
+                 (apply fn args))))
+          (unless (= (mediant--entry-tick heading) (buffer-chars-modified-tick source))
+            (setf (mediant--entry-tick heading) (buffer-chars-modified-tick source))
+            (cl-pushnew source mediant--edited-sources)
+            (mediant--refresh t)
+            (unless (eq this-command 'mediant-menu--refile)
+              (mediant--follow-edit heading line)))))
+    (apply fn args)))
+
+(defun mediant-menu--edit (fn &rest args)
+  "Run a menu command or its interactive specification at the source."
+  (mediant-menu--at-source
+   (lambda ()
+     (when mediant-menu--agenda
+       (barf-if-buffer-read-only)
+       (mediant--check-disk (current-buffer)))
+     (apply fn args))))
+
 (defun mediant-menu--label (label key)
   "Show LABEL and the current local value for KEY."
+  (mediant-menu--at-source #'mediant-menu--source-label label key))
+
+(defun mediant-menu--source-label (label key)
+  "Read KEY at the current Org entry and format its LABEL."
   (let ((value (pcase key
                  ('status (mediant--status-label (mediant--entry-state (mediant-menu--entry))))
                  ('project (when (equal (org-entry-get nil "PROJECT") "t")
@@ -241,37 +289,39 @@
 ;;;###autoload
 (transient-define-prefix mediant-menu ()
   "Rediger oppføringen ved punkt fra Mediant, Org eller org-capture."
-  [["Oppføring"
+  [["Oppføring" :advice* mediant-menu--edit
     ("s" (lambda () (mediant-menu--label "Status" 'status)) mediant-menu--status :transient t)
     ("w" (lambda () (mediant-menu--label "Venter på" "WAITING_FOR")) mediant-menu--waiting :transient t)
     ("P" (lambda () (mediant-menu--label "Prosjekt" 'project)) mediant-menu--project :transient t)
     ("t" "Etiketter" org-set-tags-command :transient t)
     ("!" "Prioritet" org-priority :transient t)]
-   ["Datoer"
+   ["Datoer" :advice* mediant-menu--edit
     ("e" (lambda () (mediant-menu--label "Tidligst" "EARLIEST")) mediant-menu--earliest :transient t)
     ("E" "Fjern tidligst" (lambda () (interactive) (mediant-menu--earliest t)) :transient t)
     ("p" (lambda () (mediant-menu--label "Planlagt" "SCHEDULED"))
      (lambda () (interactive) (mediant-menu--plan #'org-schedule "SCHEDULED")) :transient t)
     ("f" (lambda () (mediant-menu--label "Frist" "DEADLINE"))
      (lambda () (interactive) (mediant-menu--plan #'org-deadline "DEADLINE")) :transient t)
-    ("a" "Sett inn hendelse ved punkt" org-time-stamp)]
-   ["Gjentakelse"
+    ("a" "Sett inn hendelse ved punkt" org-time-stamp :if-derived org-mode)]
+   ["Gjentakelse" :advice* mediant-menu--edit
     ("r" (lambda () (mediant-menu--label "Gjentakelse (RRULE)" 'rule)) mediant-set-rrule :transient t)
     ("u" "Første utelatte dato" mediant-set-series-until :transient t)
     ("m" "Hopp over passerte datoer" mediant-toggle-skip-missed :transient t)
     ("y" "Vis antall år" mediant-toggle-show-years :transient t)
     ("n" "Notat til forekomst" mediant-set-occurrence-note)
     ("x" "Endre forekomst" mediant-set-exception)]]
-  [["Plassering"
+  [["Plassering" :advice* mediant-menu--edit
     ("l" (lambda () (if (bound-and-true-p org-capture-mode)
                          "Fullfør og flytt til prosjekt" "Flytt til prosjekt")) mediant-menu--refile)]
    ["Tilbake"
-    ("RET" "Fortsett å skrive" transient-quit-one)]]
+    ("RET" (lambda () (if (derived-mode-p 'mediant-mode) "Tilbake til agendaen" "Fortsett å skrive"))
+     transient-quit-one)]]
   (interactive)
-  (when (derived-mode-p 'mediant-mode) (mediant-visit))
-  (unless (and (derived-mode-p 'org-mode) (not (org-before-first-heading-p)))
-    (user-error "Velg en Org-overskrift"))
-  (transient-setup 'mediant-menu))
+  (cond ((derived-mode-p 'mediant-mode)
+         (transient-setup 'mediant-menu nil nil :scope (mediant-menu--agenda-scope)))
+        ((and (derived-mode-p 'org-mode) (not (org-before-first-heading-p)))
+         (transient-setup 'mediant-menu))
+        (t (user-error "Velg en Org-overskrift"))))
 
 (provide 'mediant-menu)
 ;;; mediant-menu.el ends here
