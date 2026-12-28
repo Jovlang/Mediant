@@ -273,6 +273,10 @@ Use `mediant-set-language' to switch languages during a session."
              "Only whole headings can be moved"
              "Puoi spostare solo voci intere"
              "Nur vollständige Einträge können verschoben werden"])
+    (refile ["Flytt (Org refile)" "Org refile" "Sposta (Org refile)" "Verschieben (Org refile)"])
+    (refile-prompt ["Flytt til: " "Refile to: " "Sposta in: " "Verschieben nach: "])
+    (no-targets ["Fant ingen mål for flytting" "No refile targets"
+                 "Nessuna destinazione disponibile" "Keine Ablageziele gefunden"])
     (no-projects ["Fant ingen prosjekter" "No projects found" "Nessun progetto trovato" "Keine Projekte gefunden"])
     (move-prompt ["Flytt til prosjekt: " "Move to project: " "Sposta nel progetto: " "In Projekt verschieben: "])
     (changed-project ["Prosjektet er endret" "Project changed" "Progetto modificato" "Projekt geändert"])

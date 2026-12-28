@@ -9,6 +9,7 @@
 
 (defvar-local mediant--source nil)
 (declare-function mediant-refresh "mediant" ())
+(declare-function mediant--view-sources "mediant" ())
 (declare-function mediant--refresh "mediant" (automatic))
 (defvar mediant-menu--agenda nil "Originating agenda while editing a row in the background.")
 (defvar org-time-was-given)
@@ -176,12 +177,12 @@
   (let* ((origin (and (bound-and-true-p org-capture-mode)
                       (org-capture-get :original-buffer 'local)))
          (base (or (buffer-base-buffer) (current-buffer)))
-         (source (or (and mediant-menu--agenda
-                          (buffer-local-value 'mediant--source mediant-menu--agenda))
+         (agenda (or mediant-menu--agenda
                      (and (buffer-live-p origin)
-                          (buffer-local-value 'mediant--source origin))
-                     mediant-sources (org-agenda-files) base)))
-    (let ((buffers (cl-adjoin base (mediant--source-buffers source))))
+                          (eq (buffer-local-value 'major-mode origin) 'mediant-mode) origin)))
+         (sources (if agenda (with-current-buffer agenda (mediant--view-sources))
+                    (mediant--source-buffers (or mediant-sources (org-agenda-files) base)))))
+    (let ((buffers (cl-adjoin base sources)))
       (if (and (buffer-live-p origin) (with-current-buffer origin (derived-mode-p 'org-mode)))
           (cl-adjoin origin buffers)
         buffers))))
@@ -205,8 +206,43 @@
                       choices)))))))
     (nreverse choices)))
 
-(defun mediant-menu--refile ()
-  "Choose a project, then finish capture if needed and refile the subtree."
+(defun mediant-menu--refile-targets ()
+  "Snapshot Org refile targets outside the selected subtree.
+Without configured targets, offer loaded files and their headings."
+  (let* ((base (or (buffer-base-buffer) (current-buffer)))
+         (beg (save-excursion (org-back-to-heading t) (point)))
+         (end (save-excursion (org-end-of-subtree t t) (point)))
+         (org-refile-use-cache nil)
+         (org-refile-use-outline-path (if org-refile-targets org-refile-use-outline-path 'file))
+         (org-refile-targets
+          (or org-refile-targets
+              (list (cons (delq nil (mapcar #'buffer-file-name (mediant-menu--sources)))
+                          '(:regexp . "^\\*+[ \t]")))))
+         choices)
+    (pcase-dolist (`(,label ,file ,_ ,pos) (org-refile-get-targets base))
+      (when-let* ((buffer (and file (find-buffer-visiting file))))
+        (unless (and pos (eq base buffer) (<= beg pos) (< pos end))
+          (with-current-buffer buffer
+            (org-with-wide-buffer
+             (if pos
+                 (progn
+                   (goto-char pos)
+                   (push (cons (format "%s · %s:%d" label (buffer-name) (line-number-at-pos))
+                               (mediant-menu--entry))
+                         choices))
+               (push (cons (buffer-name)
+                           (make-mediant--location :buffer buffer :tick (buffer-chars-modified-tick)
+                                                   :title (buffer-name)))
+                     choices)))))))
+    (nreverse choices)))
+
+(defun mediant-menu--org-refile ()
+  "Move the current subtree to an Org refile target."
+  (interactive)
+  (mediant-menu--refile t))
+
+(defun mediant-menu--refile (&optional general)
+  "Choose a project or, when GENERAL, an Org refile target and move the subtree."
   (interactive)
   (when (and (bound-and-true-p org-capture-mode)
              (not (eq (org-capture-get :type 'local) 'entry)))
@@ -214,12 +250,15 @@
   (let* ((origin (and (bound-and-true-p org-capture-mode)
                       (org-capture-get :original-buffer 'local)))
          (heading (mediant-menu--entry))
-         (projects (or (mediant-menu--projects) (user-error (mediant--text 'no-projects))))
-         (entry (cdr (assoc (completing-read (mediant--text 'move-prompt) projects nil t) projects)))
+         (choices (or (if general (mediant-menu--refile-targets) (mediant-menu--projects))
+                      (user-error (mediant--text (if general 'no-targets 'no-projects)))))
+         (prompt (mediant--text (if general 'refile-prompt 'move-prompt)))
+         (entry (cdr (assoc (completing-read prompt choices nil t) choices)))
          (target (mediant--verified-source entry))
          (base (or (buffer-base-buffer) (current-buffer)))
          (source (set-marker (make-marker) (save-excursion (org-back-to-heading t) (point)) base))
-         (parent (with-current-buffer target (copy-marker (mediant--entry-start entry))))
+         (parent (and (mediant--location-start entry)
+                      (with-current-buffer target (copy-marker (mediant--location-start entry)))))
          (agenda (or mediant-menu--agenda
                      (and (buffer-live-p origin)
                           (eq (buffer-local-value 'major-mode origin) 'mediant-mode) origin)))
@@ -235,12 +274,13 @@
       ;; Keep the source alive until Org has moved the captured subtree.
       (setq org-capture-current-plist (plist-put org-capture-current-plist :kill-buffer nil))
       (org-capture-finalize))
-    (with-current-buffer target
-      (org-with-wide-buffer
-       (goto-char parent)
-       (unless (and (org-at-heading-p) (equal (org-entry-get nil "PROJECT") "t")
-                    (equal (mediant--entry-title entry) (mediant--entry-title (mediant-menu--entry))))
-         (user-error (mediant--text 'changed-project)))))
+    (when parent
+      (with-current-buffer target
+        (org-with-wide-buffer
+         (goto-char parent)
+         (unless (and (org-at-heading-p) (or general (equal (org-entry-get nil "PROJECT") "t"))
+                      (equal (mediant--location-title entry) (mediant--entry-title (mediant-menu--entry))))
+           (user-error (mediant--text (if general 'changed-heading 'changed-project)))))))
     ;; Finalizing capture may have saved the new heading.  Check both
     ;; buffers now, immediately before Org moves the subtree.
     (let ((auto-save (and agenda (mediant--can-auto-save-p base)
@@ -252,14 +292,14 @@
                       (equal (mediant--entry-title heading) (mediant--entry-title (mediant-menu--entry))))
            (user-error (mediant--text 'changed-heading)))
          (let ((mark-active nil))
-           (org-refile nil nil (list (mediant--entry-title entry)
+           (org-refile nil nil (list (mediant--location-title entry)
                                      (buffer-file-name target) nil parent)))))
       (let ((buffers (delete-dups (list target base))))
         (when agenda
           (with-current-buffer agenda
             (mediant--finish-edit buffers auto-save org-capture-is-refiling)))
         (message (mediant--text (if auto-save 'moved-saved 'moved))
-                 (mediant--entry-title entry)
+                 (mediant--location-title entry)
                  (mapconcat #'buffer-name buffers (mediant--text 'and)))))))
 
 (defun mediant-menu--agenda-scope ()
@@ -286,7 +326,7 @@
                (let ((mark-active nil))
                  (apply fn args))))
           ;; Refiling handles both buffers together.
-          (unless (or (eq this-command 'mediant-menu--refile)
+          (unless (or (memq this-command '(mediant-menu--refile mediant-menu--org-refile))
                       (= (mediant--entry-tick heading) (buffer-chars-modified-tick source)))
             (mediant--finish-edit (list source) auto-save)
             (setf (mediant--entry-tick heading) (buffer-chars-modified-tick source))
@@ -488,6 +528,7 @@
     ("n" (lambda () (mediant--text 'note)) mediant-set-occurrence-note :if (lambda () (mediant-menu--option :series)))
     ("x" (lambda () (mediant--text 'edit-occurrence)) mediant-set-exception :if (lambda () (mediant-menu--option :series)))]]
   [[:description (lambda () (mediant--text 'location)) :advice* mediant-menu--edit
+    ("C-c C-w" (lambda () (mediant--text 'refile)) mediant-menu--org-refile)
     ("l" (lambda () (if (bound-and-true-p org-capture-mode)
                          (mediant--text 'finish) (mediant--text 'move))) mediant-menu--refile)]
    [:description (lambda () (mediant--text 'return))
