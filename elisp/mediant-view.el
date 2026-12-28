@@ -388,8 +388,6 @@
     (when (mediant--stamp-skipped stamp)
       (add-face-text-property start (point) 'mediant-secondary))))
 
-(defface mediant-deadline-deferred '((t :inherit mediant-secondary))
-  "Countdown and title for a deferred action." :group 'mediant)
 (defface mediant-deadline-critical '((t :inherit error))
   "Deadline within three days." :group 'mediant)
 (defface mediant-deadline-warning
@@ -405,7 +403,7 @@
 
 (defun mediant--deadline-face (days availability)
   "Choose urgency for DAYS remaining, accounting for AVAILABILITY conflicts."
-  (cond ((and availability (not (cdr availability))) 'mediant-deadline-deferred)
+  (cond ((and availability (not (cdr availability))) 'mediant-secondary)
         ((<= days 3) 'mediant-deadline-critical)
         ((<= days 7) 'mediant-deadline-warning)
         ((<= days 14) 'mediant-deadline-caution)
@@ -433,7 +431,7 @@
                (countdown (propertize (format column (mediant--countdown days))
                                       'face face)))
           (mediant--insert-line
-           stamp (concat (if (eq face 'mediant-deadline-deferred)
+           stamp (concat (if (eq face 'mediant-secondary)
                              (propertize title 'face face)
                            title)
                          (mediant--detail project)
