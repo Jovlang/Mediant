@@ -93,17 +93,36 @@
         (org-entry-put nil key value)
       (org-entry-delete nil key))))
 
+(defconst mediant-menu--project-modes
+  '(("Manuell – du velger neste handling" . "explicit")
+    ("Parallell – alle tilgjengelige oppgaver blir neste handlinger" . "parallel")
+    ("Sekvensiell – følg rekkefølgen i dokumentet" . "sequential"))
+  "Project choices and their execution modes.")
+
+(defun mediant-menu--project-label ()
+  "Describe the local project setting or offer to create a project."
+  (if (equal (org-entry-get nil "PROJECT") "t")
+      (concat "Prosjektmodus · "
+              (pcase (org-entry-get nil "PROJECT-MODE")
+                ("parallel" "Parallell")
+                ("sequential" "Sekvensiell")
+                ((or 'nil "explicit") "Manuell")
+                (_ "Ukjent")))
+    "Gjør til prosjekt"))
+
 (defun mediant-menu--project ()
   "Designate a project and choose its execution mode independently of status."
   (interactive)
-  (let* ((choices '(("Vanlig oppføring" . nil) ("Prosjekt" . "explicit")
-                    ("Parallelt prosjekt" . "parallel") ("Sekvensielt prosjekt" . "sequential")))
-         (choice (completing-read "Type: " choices nil t))
-         (mode (cdr (assoc choice choices))))
-    (unless (string-empty-p choice)
-      (atomic-change-group
-        (mediant-menu--put "PROJECT" (and mode "t"))
-        (mediant-menu--put "PROJECT-MODE" (unless (equal mode "explicit") mode))))))
+  (let* ((choices (if (equal (org-entry-get nil "PROJECT") "t")
+                      (append mediant-menu--project-modes '(("Gjør om til vanlig oppføring" . nil)))
+                    mediant-menu--project-modes))
+         (choice (completing-read (concat (mediant-menu--project-label) ": ") choices nil t))
+         (selected (assoc choice choices)))
+    (when selected
+      (let ((mode (cdr selected)))
+        (atomic-change-group
+          (mediant-menu--put "PROJECT" (and mode "t"))
+          (mediant-menu--put "PROJECT-MODE" (unless (equal mode "explicit") mode)))))))
 
 (defun mediant-menu--earliest (clear)
   "Choose a local release date with optional time, or CLEAR it."
@@ -282,9 +301,6 @@
   "Read KEY at the current Org entry and format its LABEL."
   (let ((value (pcase key
                  ('status (mediant--status-label (mediant--entry-state (mediant-menu--entry))))
-                 ('project (when (equal (org-entry-get nil "PROJECT") "t")
-                             (pcase (org-entry-get nil "PROJECT-MODE")
-                               ("parallel" "parallelt") ("sequential" "sekvensielt") (_ "ja"))))
                  (_ (org-entry-get nil key)))))
     (if value (concat label " · " (truncate-string-to-width value 29 nil nil "…")) label)))
 
@@ -416,7 +432,8 @@
   [["Oppføring" :advice* mediant-menu--edit
     ("s" (lambda () (mediant-menu--label "Status" 'status)) mediant-menu--status :transient t)
     ("w" (lambda () (mediant-menu--label "Venter på" "WAITING_FOR")) mediant-menu--waiting :transient t)
-    ("j" (lambda () (mediant-menu--label "Prosjekt" 'project)) mediant-menu--project :transient t)
+    ("j" (lambda () (mediant-menu--at-source #'mediant-menu--project-label))
+     mediant-menu--project :transient t)
     ("t" "Etiketter" org-set-tags-command :transient t)
     ("!" "Prioritet" org-priority :transient t)]
    ["Datoer" :advice* mediant-menu--edit
