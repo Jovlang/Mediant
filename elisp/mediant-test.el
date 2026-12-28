@@ -487,13 +487,27 @@
     (should (looking-at "  9d  Pakke · Tidligst 2. jan. 07:00$"))
     (should (eq (get-text-property (+ (point) 2) 'face) 'mediant-deadline-deferred))
     (forward-line 1)
-    (should (looking-at "\n  I dag · 28. desember\n▾ I morgen · 29. desember\n  18:00  La Bohème"))
+    (should (looking-at "\n  I dag · 28. desember\n\n▾ I morgen · 29. desember\n  18:00  La Bohème"))
     (should (search-forward "Fredag · 1. januar 2027"))
     (should (= 1 (how-many "2027" (point-min) (point-max))))
     (mediant-toggle-empty-days)
     (should (string-match-p "Lørdag · 2. januar 2027" (buffer-string)))
     (should (string-match-p "Søndag · 3. januar$" (buffer-string)))
     (should (= 1 (how-many "2027" (point-min) (point-max))))))
+
+(ert-deftest mediant-today-spacing ()
+  (mediant-test--with-view ""
+    (should (string-prefix-p
+             "\n  I dag · 28. desember\n\n  I morgen · 29. desember\n  Onsdag · 30. desember"
+             (buffer-string))))
+  (mediant-test--with-view "* Møte\n<2026-12-28>\n"
+    (should (string-prefix-p
+             "\n▾ I dag · 28. desember\n  Møte\n\n  I morgen · 29. desember"
+             (buffer-string)))
+    (mediant-toggle-section)
+    (should (string-prefix-p
+             "\n▸ I dag · 28. desember\n\n  I morgen · 29. desember"
+             (buffer-string)))))
 
 (ert-deftest mediant-empty-day-has-no-fold ()
   (mediant-test--with-view "* TODO Parcel\nDEADLINE: <2027-01-07>\n"
