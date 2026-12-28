@@ -5,71 +5,32 @@
 
 ;;; Commentary:
 
-;; Run M-x mediant in an Org buffer.  This first view lists stored active
-;; timestamps, including planning fields.  RET follows the exact timestamp.
+;; Run M-x mediant for seven days from today, or C-u M-x mediant
+;; to select a file or directory.  RET follows the exact timestamp.
 ;; It works independently of mediant-org-agenda-mode.
 
 ;;; Code:
 
-(require 'cl-lib)
-(require 'org)
-(require 'org-element)
-
-(cl-defstruct mediant--stamp heading title kind start end raw)
-
-(defun mediant--read-stamp (heading stamp kind)
-  "Return a source reference for an active STAMP of KIND under HEADING."
-  (when (and stamp (memq (org-element-property :type stamp) '(active active-range)))
-    (let ((start (org-element-property :begin stamp))
-          (raw (org-element-property :raw-value stamp)))
-      (make-mediant--stamp
-       :heading (org-element-property :begin heading)
-       :title (org-element-property :raw-value heading)
-       :kind kind :start start :end (+ start (length raw)) :raw raw))))
-
-(defun mediant--source-stamps ()
-  "Read active timestamps in source order from the whole current Org buffer."
-  (save-excursion
-    (save-restriction
-      (widen)
-      (let (stamps)
-        (org-element-map (org-element-parse-buffer) '(timestamp planning)
-          (lambda (node)
-            (let ((heading (org-element-lineage node '(headline))))
-              (when (and heading
-                         (not (cl-some (lambda (ancestor)
-                                         (org-element-property :commentedp ancestor))
-                                       (org-element-lineage node))))
-                (if (eq (org-element-type node) 'planning)
-                    (dolist (field '((:scheduled . scheduled) (:deadline . deadline)))
-                      (let ((stamp (org-element-property (car field) node)))
-                        (push (mediant--read-stamp heading stamp (cdr field)) stamps)))
-                  (push (mediant--read-stamp heading node 'event) stamps))))))
-        ;; Org stores planning fields as properties regardless of source order.
-        (sort (delq nil stamps)
-              (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b))))))))
+(require 'mediant-agenda)
 
 (defvar-local mediant--source nil)
-(defvar-local mediant--tick nil)
-
-(defun mediant--check-source ()
-  "Ensure the original Org buffer is still available."
-  (unless (and (buffer-live-p mediant--source)
-               (with-current-buffer mediant--source (derived-mode-p 'org-mode)))
-    (user-error "Open Mediant again from a live Org buffer")))
+(defvar-local mediant--offset 0)
+(defvar-local mediant--browse nil)
 
 (defun mediant-visit ()
   "Visit the exact source timestamp at point."
   (interactive)
-  (mediant--check-source)
-  (let ((stamp (get-text-property (line-beginning-position) 'mediant-stamp)))
+  (let* ((stamp (get-text-property (line-beginning-position) 'mediant-stamp))
+         (source (and stamp (mediant--stamp-buffer stamp))))
     (unless stamp (user-error "Choose a dated row"))
-    (unless (equal mediant--tick (buffer-chars-modified-tick mediant--source))
+    (unless (and (buffer-live-p source)
+                 (with-current-buffer source (derived-mode-p 'org-mode))
+                 (equal (mediant--stamp-tick stamp) (buffer-chars-modified-tick source)))
       (user-error "Source changed. Press g to refresh and select the row again"))
-    (with-current-buffer mediant--source
+    (with-current-buffer source
       (unless (<= (point-min) (mediant--stamp-start stamp) (mediant--stamp-end stamp) (point-max))
         (user-error "Widen the source buffer to visit this timestamp")))
-    (pop-to-buffer mediant--source)
+    (pop-to-buffer source)
     (goto-char (mediant--stamp-start stamp))
     (if (fboundp 'org-fold-show-context)
         (org-fold-show-context)
@@ -77,32 +38,75 @@
       (with-suppressed-warnings ((obsolete org-show-context))
         (org-show-context)))))
 
+(defun mediant--insert-row (stamp &optional day)
+  "Insert STAMP on DAY or as a stored source date."
+  (let ((source (mediant--stamp-buffer stamp)))
+    (insert (propertize
+             (format "  %-11s %-10s %s  %s\n"
+                     (if day (or (mediant--row-time stamp day) "") (mediant--stamp-raw stamp))
+                     (mediant--stamp-kind stamp) (mediant--stamp-title stamp)
+                     (propertize (concat (buffer-name source)
+                                         (if (buffer-modified-p source) "*" ""))
+                                 'face 'shadow))
+             'mediant-stamp stamp))))
+
 (defun mediant-refresh ()
-  "Rebuild the dated rows from the live source, including unsaved edits."
+  "Rebuild the view from all live sources, including unsaved edits."
   (interactive)
-  (mediant--check-source)
-  (let* ((tick (buffer-chars-modified-tick mediant--source))
-         (stamps (with-current-buffer mediant--source (mediant--source-stamps)))
+  (let* ((stamps (mediant--read-sources mediant--source))
+         (today (mediant--today))
          (inhibit-read-only t))
     (erase-buffer)
-    (setq mediant--tick tick)
-    (insert (propertize (buffer-name mediant--source) 'face 'bold)
-            "    RET visit    g refresh    q quit\n\n")
-    (if (null stamps)
-        (insert "No active timestamps.\n")
-      (dolist (stamp stamps)
-        (insert (propertize
-                 (format "%-10s  %-24s  %s\n" (mediant--stamp-kind stamp)
-                         (mediant--stamp-raw stamp) (mediant--stamp-title stamp))
-                 'mediant-stamp stamp))))
+    (insert (propertize (if mediant--browse "Stored dates" "Mediant") 'face 'bold)
+            "    p/n week    t today    v view    RET visit    g refresh    q quit\n")
+    (if mediant--browse
+        (if stamps (mapc #'mediant--insert-row stamps)
+          (insert "No active timestamps.\n"))
+      (dolist (group (mediant--week stamps (+ today mediant--offset)))
+        (let ((day (car group)))
+          (insert "\n" (propertize (mediant--day-label day)
+                                   'face (if (= day today) 'highlight 'bold)
+                                   'mediant-day day) "\n")
+          (dolist (stamp (cdr group)) (mediant--insert-row stamp day)))))
     (goto-char (point-min))
-    (forward-line 2)
+    (goto-char (or (text-property-not-all (point-min) (point-max) 'mediant-stamp nil)
+                   (point-min)))
     (set-buffer-modified-p nil)))
+
+(defun mediant--show-week (offset)
+  "Show the week starting OFFSET days from today."
+  (setq mediant--offset offset mediant--browse nil)
+  (mediant-refresh))
+
+(defun mediant-next-week ()
+  "Show the following seven days."
+  (interactive)
+  (mediant--show-week (+ mediant--offset 7)))
+
+(defun mediant-previous-week ()
+  "Show the preceding seven days."
+  (interactive)
+  (mediant--show-week (- mediant--offset 7)))
+
+(defun mediant-today ()
+  "Return to the seven days starting today."
+  (interactive)
+  (mediant--show-week 0))
+
+(defun mediant-toggle-dates ()
+  "Switch between the week and all stored dates in source order."
+  (interactive)
+  (setq mediant--browse (not mediant--browse))
+  (mediant-refresh))
 
 (defvar mediant-mode-map
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map special-mode-map)
     (define-key map (kbd "RET") #'mediant-visit)
+    (define-key map (kbd "n") #'mediant-next-week)
+    (define-key map (kbd "p") #'mediant-previous-week)
+    (define-key map (kbd "t") #'mediant-today)
+    (define-key map (kbd "v") #'mediant-toggle-dates)
     (define-key map (kbd "g") #'mediant-refresh)
     map))
 
@@ -110,12 +114,18 @@
   "Browse stored dates from an Org buffer.")
 
 ;;;###autoload
-(defun mediant ()
-  "Browse dated rows from the current Org buffer in a read-only view."
-  (interactive)
-  (unless (derived-mode-p 'org-mode)
-    (user-error "Run Mediant from an Org buffer"))
-  (let* ((source (current-buffer))
+(defun mediant (&optional target)
+  "Show seven days from TARGET, `mediant-sources' or the current Org buffer.
+With a prefix argument, prompt for a file or directory."
+  (interactive (list (when current-prefix-arg
+                       (read-file-name "Org file or directory: " nil nil t))))
+  (let* ((choice (or target mediant-sources
+                     (and (derived-mode-p 'org-mode) (current-buffer))
+                     (read-file-name "Org file or directory: " nil nil t)))
+         ;; Resolve relative names in the invoking buffer before switching.
+         (source (cond ((bufferp choice) choice)
+                       ((stringp choice) (expand-file-name choice))
+                       (t (mapcar #'expand-file-name choice))))
          (existing (get-buffer "*Mediant*"))
          (view (or existing (get-buffer-create "*Mediant*"))))
     (when (and existing (not (eq (buffer-local-value 'major-mode view) 'mediant-mode)))

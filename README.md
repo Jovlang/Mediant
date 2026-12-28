@@ -8,7 +8,7 @@ The following components work independently:
 
 | Component | Purpose |
 | --- | --- |
-| **mediant.el** | An early read-only view of stored dates in the current Org buffer. |
+| **mediant.el** | A read-only seven-day agenda for Org buffers, files and directories. |
 | **mediant-org-agenda.el** | An extension to Emacs Org Agenda providing advanced recurrence rules, individual occurrence exceptions, series cutoffs and anniversary counts. |
 | **Mediant Web** | A self-hosted, document-centric web agenda for viewing and managing Org documents across devices. |
 
@@ -111,7 +111,7 @@ See [ORG-SYNTAX.md](ORG-SYNTAX.md) for the supported recurrence grammar, example
 
 The `mediant-org-agenda.el` package extends the existing Org Agenda. It is not a replacement agenda interface.
 
-### Preview the standalone date browser
+### Preview the standalone Emacs agenda
 
 Add the repository’s `elisp` directory to your load path and load the preview.
 
@@ -120,9 +120,24 @@ Add the repository’s `elisp` directory to your load path and load the preview.
 (require 'mediant)
 ```
 
-Run `M-x mediant` in an Org buffer. The read-only view lists active timestamps, scheduled dates and deadlines in source order, including unsaved changes. Use `RET` to visit the exact timestamp, `g` to refresh after editing and `q` to quit. Reading covers the whole buffer. Widen the source before visiting dates outside its narrowing.
+Run `M-x mediant` in an Org buffer for seven days starting today. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
 
-This first step in the [Emacs plan](docs/EMACS-PLAN.md) shows stored dates from one buffer. It does not expand recurrence, apply exceptions or generate a rolling agenda yet. The optional Org Agenda extension below works independently.
+```elisp
+(setq mediant-sources "~/org/")
+;; Alternatively, select exactly these files
+(setq mediant-sources '("~/org/work.org" "~/org/home.org"))
+```
+
+| Key | Action |
+| --- | --- |
+| `n`, `p`, `t` | Next seven days, previous seven days, today |
+| `v` | Switch between the week and all stored dates in source order |
+| `RET` | Visit the exact timestamp in its source buffer |
+| `g`, `q` | Refresh sources and directory membership, quit |
+
+The agenda reads entire buffers, including unsaved edits marked with `*` after the buffer name. Widen a narrowed source before visiting dates outside the restriction. Refresh after editing to update source positions.
+
+This [preview](docs/EMACS-PLAN.md) shows stored events, scheduled dates, deadlines and ranges on their calendar days. Recurrence expansion, exceptions, task lists and the deadline overview are still planned. The optional Org Agenda extension below works independently.
 
 ### Installation
 
