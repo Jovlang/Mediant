@@ -463,6 +463,7 @@
     ("l" (lambda () (if (bound-and-true-p org-capture-mode)
                          "Fullfør og flytt til prosjekt" "Flytt til prosjekt")) mediant-menu--refile)]
    ["Tilbake"
+    ("q" "Lukk menyen" transient-quit-one)
     ("RET" (lambda () (if (derived-mode-p 'mediant-mode) "Tilbake til agendaen" "Fortsett å skrive"))
      transient-quit-one)]]
   (interactive)

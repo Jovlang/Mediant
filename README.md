@@ -186,7 +186,7 @@ Press `C-c m` while writing or on an agenda row to open the Mediant menu. From t
 | `m` | Toggle skipping missed dates for a task with a repeating Mediant plan |
 | `y` | Toggle anniversary counts for an annual event |
 | `n`, `x` | Add an occurrence note, edit an exception |
-| `RET` | Leave the menu and continue writing |
+| `q`, `RET` | Close the menu and return to the agenda or continue writing |
 | `l` | Choose a project and move the subtree. During capture this finishes the entry before moving it. |
 
 Fields update the current Org buffer immediately. Place point on the relevant timestamp to select a series. Finish capture with `C-c C-c` or abort with `C-c C-k`. In a regular Org buffer, use ordinary save and undo. Moving to a project uses Org refile and leaves the affected buffers open for saving. Use `C-c C-s` in the originating Mediant agenda to review and save them, or save the buffers in Org. The inbox shortcut also leaves a previously modified inbox unsaved.
