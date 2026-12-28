@@ -444,7 +444,7 @@
 (defun mediant--insert-groups (key items)
   "Group filtered ITEMS by contact or effective tag, preserving source order."
   (let ((waiting (eq key 'waiting))
-        (row-gap (+ 3 (floor (* 0.18 (frame-char-height)))))
+        (row-gap (max 0 (1- (floor (* 0.18 (frame-char-height))))))
         (groups (make-hash-table :test 'equal))
         names)
     (dolist (entry items)
@@ -466,6 +466,7 @@
              (label (if waiting (or (cdr pair) "Ikke angitt")
                       (if (cdr pair) (concat "#" (cdr pair)) "Uten etiketter"))))
         (when (mediant--heading group label nil (length rows))
+          (mediant--space-before 2)
           (cl-loop for (entry . rest) on rows do
                    (mediant--insert-line entry (mediant--entry-title entry) group)
                    (when rest (mediant--space-before row-gap))))))))
