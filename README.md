@@ -120,7 +120,7 @@ Add the repository’s `elisp` directory to your load path and load the preview.
 (require 'mediant)
 ```
 
-Run `M-x mediant` in an Org buffer for seven days starting today. The standalone agenda uses Norwegian labels and retains the Org keywords in your files. The first visible date in a different year includes the year. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
+Run `M-x mediant` in an Org buffer for seven days starting today. Run it again from any buffer to resume the same view, including after `q`. The standalone agenda uses Norwegian labels and retains the Org keywords in your files. The first visible date in a different year includes the year. Use `C-u M-x mediant` to choose a file or directory. A file includes a sibling `inbox.org` if present. A directory includes regular top-level Org files and skips symbolic links. To use the same sources every time, set one of these defaults.
 
 ```elisp
 (setq mediant-sources "~/org/")

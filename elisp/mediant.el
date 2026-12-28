@@ -132,12 +132,16 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    (point-min)))
     (set-buffer-modified-p nil)))
 
+(defun mediant--start-timer ()
+  "Resume live updates in this agenda unless already running."
+  (unless mediant--timer
+    (setq mediant--timer (run-at-time 1 1 #'mediant--tick (current-buffer)))))
+
 (defun mediant-refresh ()
   "Rebuild the view, checking files and directory membership."
   (interactive)
   (mediant--refresh nil)
-  (unless mediant--timer
-    (setq mediant--timer (run-at-time 1 1 #'mediant--tick (current-buffer)))))
+  (mediant--start-timer))
 
 (defun mediant--show-week (offset)
   "Show the period starting OFFSET days from today."
@@ -225,26 +229,32 @@ u for plassering av frister, i for tidslinjen og # for etiketter.
 
 ;;;###autoload
 (defun mediant (&optional target)
-  "Show seven days from TARGET, `mediant-sources' or the current Org buffer.
-With a prefix argument, prompt for a file or directory."
+  "Return to the existing agenda, or open one from the configured sources.
+With a prefix argument, choose a new file or directory.  An explicit
+TARGET starts a fresh view even when an agenda is already open."
   (interactive (list (when current-prefix-arg
                        (read-file-name "Org-fil eller mappe: " nil nil t))))
-  (let* ((choice (or target mediant-sources
-                     (and (derived-mode-p 'org-mode) (current-buffer))
-                     (read-file-name "Org-fil eller mappe: " nil nil t)))
-         ;; Resolve relative names in the invoking buffer before switching.
-         (source (cond ((bufferp choice) choice)
-                       ((stringp choice) (expand-file-name choice))
-                       (t (mapcar #'expand-file-name choice))))
-         (existing (get-buffer "*Mediant*"))
-         (view (or existing (get-buffer-create "*Mediant*"))))
-    (when (and existing (not (eq (buffer-local-value 'major-mode view) 'mediant-mode)))
+  (let ((view (get-buffer "*Mediant*")))
+    (when (and view (not (eq (buffer-local-value 'major-mode view) 'mediant-mode)))
       (user-error "Bufferen *Mediant* er allerede i bruk"))
-    (with-current-buffer view
-      (mediant-mode)
-      (setq mediant--source source)
-      (mediant-refresh))
-    (pop-to-buffer view)))
+    (if (and view (not target) (buffer-local-value 'mediant--minute view))
+        (progn
+          (pop-to-buffer view)
+          (mediant--start-timer)
+          (mediant--tick view))
+      (let* ((choice (or target mediant-sources
+                         (and (derived-mode-p 'org-mode) (current-buffer))
+                         (read-file-name "Org-fil eller mappe: " nil nil t)))
+             ;; Resolve relative names in the invoking buffer before switching.
+             (source (cond ((bufferp choice) choice)
+                           ((stringp choice) (expand-file-name choice))
+                           (t (mapcar #'expand-file-name choice)))))
+        (setq view (get-buffer-create "*Mediant*"))
+        (with-current-buffer view
+          (mediant-mode)
+          (setq mediant--source source)
+          (mediant-refresh))
+        (pop-to-buffer view)))))
 
 (provide 'mediant)
 ;;; mediant.el ends here
