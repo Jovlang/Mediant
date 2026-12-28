@@ -161,6 +161,8 @@ Today’s **Tidligst** (Earliest) group keeps actions visible throughout their r
 
 Press `b` to toggle the description (`▸`) and `c` to toggle the checklist (`▸ 0/10`). Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
 
+The standalone agenda uses the same [project modes](#projects) as the web app. Automatic Next affects task order, markers and filters. Editing a status or recording a completion uses the keyword in the Org file.
+
 On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log in a foldable `:LOGBOOK:` drawer. Mediant uses Org’s log placement, including custom drawer names in `org-log-into-drawer` and inherited `LOG_INTO_DRAWER` overrides. It defaults to `:LOGBOOK:` without changing your global Org settings. Each completion that advances a repeating task also logs one transition to DONE from the active keyword, even when both dates advance.
 
 These commands edit the live Org buffer. Use normal Emacs undo there to reverse an operation. Save in Org or press `C-c C-s` in Mediant. Each confirmation saves the entire buffer, including other unsaved edits. The web app sees changes after saving. If the source changed on disk, compare it with the buffer before continuing.
@@ -808,11 +810,15 @@ Content-based SHA-256 versions detect concurrent modifications. Server writes ar
 
 The Emacs package operates directly on Org buffers and the existing Org Agenda.
 
-The TypeScript and Elisp implementations share recurrence test data to keep their calendar semantics consistent.
+The TypeScript and Elisp suites run the same [Org examples](test/semantics.json) for availability, automatic next actions, recurring dates, exceptions and source edits.
 
 See [ORG-IMPLEMENTATION.md](ORG-IMPLEMENTATION.md) for implementation decisions and verification.
 
 ## Development
+
+Run `npm run test:semantics` to check both implementations against [the shared examples](test/semantics.json). This requires Emacs on your path. Each implementation also runs its examples in its regular suite.
+
+Add a case with a name and Org source lines. Both runners use the same local clock and add a final newline. For outlines, specify the ordered tasks (title, effective status, nearest project), deferred tasks (title, effective release, nearest project) and waiting titles. For calendars, specify the window in days and each row’s date, title, base date, start time, skipped flag and note. For edits, supply the action (`complete` or a status keyword) and the exact expected document after editing the first heading. Use English weekdays and the default logbook settings for reproducible history.
 
 Web application:
 

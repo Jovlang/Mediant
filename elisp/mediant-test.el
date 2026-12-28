@@ -3,6 +3,7 @@
 (require 'ert)
 (require 'json)
 (require 'mediant)
+(require 'mediant-semantics-test)
 
 (defconst mediant-test--cases
   (let ((path (expand-file-name "../test/source-locations.json"
@@ -804,6 +805,20 @@
           (should (looking-at-p ".*Date only"))
           (should (search-forward "07:00" nil t))
           (should (eq before (and (search-forward "Senere · 3" nil t) t))))))))
+
+(ert-deftest mediant-automatic-next-filter-and-source-history ()
+  (mediant-test--with-view
+      "* Show\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: sequential\n:END:\n** TODO Draw\n** TODO Print\n"
+    (setq mediant--status "NEXT")
+    (mediant--redraw)
+    (should (looking-at "  ○ Draw"))
+    (should-not (string-match-p "Print" (buffer-string)))
+    (mediant-toggle-done)
+    (should (string-match-p "○ Print" (buffer-string)))
+    (with-current-buffer mediant--source
+      (should (string-match-p (regexp-quote "** DONE Draw\n:LOGBOOK:\n- State \"DONE\"       from \"TODO\"")
+                              (buffer-string)))
+      (should (string-suffix-p "** TODO Print\n" (buffer-string))))))
 
 (ert-deftest mediant-edit-checkbox-identity-and-undo ()
   (let ((text "* TODO Parent\n- [ ] Same\n  - [-] Same\n- [x] Done\n** TODO Child\n- [ ] Same\n"))

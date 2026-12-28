@@ -56,7 +56,9 @@ the named files, without adding inbox.org."
 (cl-defstruct (mediant--stamp (:include mediant--location))
   heading kind raw first last time end-time repeating step signature rule until exceptions years
   base skipped note mark skip-missed scope)
-(cl-defstruct (mediant--entry (:include mediant--location)) level state project earliest waiting-for stamps priority tags file-tags body boxes)
+(cl-defstruct (mediant--entry (:include mediant--location))
+  level state project earliest waiting-for stamps priority tags file-tags body boxes
+  project-mode custom-status)
 
 (cl-defstruct (mediant--box (:include mediant--location)) state depth)
 
@@ -215,13 +217,21 @@ A description block takes priority.  Never include a checkbox subtree."
     (make-mediant--entry
      :buffer (current-buffer) :tick (buffer-chars-modified-tick)
      :start start :end start :title title :state state
+     :custom-status (unless state (org-element-property :todo-keyword node))
      :priority (when-let* ((priority (org-element-property :priority node)))
                  (char-to-string priority))
      :tags (org-element-property :tags node)
      :level (org-element-property :level node)
-     :project (equal (org-element-property :PROJECT node) "t")
-     :earliest (org-element-property :EARLIEST node)
      :waiting-for (org-element-property :WAITING_FOR node))))
+
+(defun mediant--project-fields (entry pairs)
+  "Read local project and availability fields from ENTRY's drawer PAIRS."
+  (cl-labels ((unique (key)
+                (when (= 1 (cl-count key pairs :key #'car :test #'equal))
+                  (downcase (string-trim (cdr (assoc key pairs)))))))
+    (setf (mediant--entry-project entry) (equal (unique "PROJECT") "t")
+          (mediant--entry-project-mode entry) (unique "PROJECT-MODE")
+          (mediant--entry-earliest entry) (cdr (assoc "EARLIEST" (reverse pairs))))))
 
 (defun mediant--series-settings (entry pairs)
   "Resolve bare and timestamp-specific PAIRS on ENTRY in source order."
@@ -307,7 +317,9 @@ A description block takes priority.  Never include a checkbox subtree."
                 (mediant--entry-stamps entry)
                 (sort (delq nil (mediant--entry-stamps entry))
                       (lambda (a b) (< (mediant--stamp-start a) (mediant--stamp-start b)))))
-          (mediant--series-settings entry (gethash entry properties)))
+          (let ((pairs (gethash entry properties)))
+            (mediant--project-fields entry pairs)
+            (mediant--series-settings entry pairs)))
         (nreverse entries)))))
 
 (defun mediant--stored-dates (entries)

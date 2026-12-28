@@ -486,7 +486,7 @@ Return non-nil when open and non-EMPTY."
         (mediant--insert-groups key items)
       (dolist (item items)
         (let* ((entry (if (consp item) (cdr item) item))
-               (state (mediant--entry-state entry))
+               (state (mediant--context-state (mediant--context-for entry)))
                (detail (cond ((consp item) (mediant--release-label (car item) t))
                              ((equal state "WAITING") (mediant--entry-waiting-for entry)))))
           (mediant--insert-line
@@ -525,10 +525,11 @@ Include the year in the heading when SHOW-YEAR."
     (when earliest
       (insert (propertize (concat "  " (mediant--text 'earliest) "\n") 'face 'bold))
       (dolist (row earliest)
-        (let ((entry (cdr row)))
+        (let* ((entry (cdr row))
+               (state (mediant--context-state (mediant--context-for entry))))
           (mediant--insert-line
            entry (mediant--entry-title entry) 'earliest
-           (cadr (split-string (car row))) (mediant--status-label (mediant--entry-state entry))))))))
+           (cadr (split-string (car row))) (mediant--status-label state)))))))
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."

@@ -66,6 +66,7 @@ Org sources → Parser (src/org/) → Agenda (src/agenda/) → UI (src/ui/)
 
 ```sh
 npm test                                    # run all Vitest suites
+npm run test:semantics                      # shared Org examples in Vitest and ERT
 npm run test:watch                          # run Vitest in watch mode
 npx vite                                    # start the static-mode dev server
 npm run build                               # build dist/
@@ -155,6 +156,8 @@ The capture form writes conventional new headings. Existing entries are edited a
 - **Keyboard.** See [Keyboard shortcuts](README.md#keyboard-shortcuts) for global keys. Text inputs, textareas, selects, and other editable controls suspend them. The tag picker supports arrow keys and Enter to select a suggestion, plus Backspace in an empty tag field to remove the last selected tag.
 
 ## Testing
+
+For behavior shared by the web and standalone Emacs agendas, add input and expected output to `test/semantics.json`. Run `npm run test:semantics` to exercise both implementations. See [Development](README.md#development) for the example format.
 
 Vitest covers the parser, agenda, browser, and server. The CLI suite opens local loopback listeners. ERT covers the optional Emacs packages.
 

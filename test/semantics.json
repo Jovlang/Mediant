@@ -1,0 +1,185 @@
+{
+  "now": "2026-12-28 10:00",
+  "outlines": [
+    {
+      "name": "Custom project states neither promote nor suspend their actions",
+      "source": [
+        "#+TODO: OPEN | FILED", "* OPEN Custom", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: parallel", ":END:",
+        "** TODO Verify", "** Child", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: sequential", ":END:",
+        "*** TODO Inspect"
+      ],
+      "tasks": [["Inspect", "NEXT", "Child"], ["Verify", "TODO", "Custom"]],
+      "later": [],
+      "waiting": []
+    },
+    {
+      "name": "Only projects pass on availability, and the latest ancestor wins",
+      "source": [
+        "* Trip", ":PROPERTIES:", ":PROJECT: t", ":EARLIEST: 2026-12-29 07:00", ":END:",
+        "** Equipment", ":PROPERTIES:", ":PROJECT: t", ":EARLIEST: 2026-12-28", ":END:",
+        "*** Notes", ":PROPERTIES:", ":EARLIEST: 2027-02-20", ":END:",
+        "**** TODO Pack", "** NEXT Call", ":PROPERTIES:", ":EARLIEST: 2027-01-01", ":END:",
+        "* TODO Outside"
+      ],
+      "tasks": [["Outside", "TODO", null]],
+      "later": [["Pack", "2026-12-29 07:00", "Equipment"], ["Call", "2027-01-01", "Trip"]],
+      "waiting": []
+    },
+    {
+      "name": "Parallel actions release at the local minute without changing their source status",
+      "source": [
+        "* TODO Outside", "* Show", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: parallel",
+        ":EARLIEST: 2026-12-28 10:00", ":END:", "** TODO Draw", "** TODO Print",
+        "** TODO Frame", ":PROPERTIES:", ":EARLIEST: 2026-12-28 10:01", ":END:"
+      ],
+      "tasks": [["Draw", "NEXT", "Show"], ["Print", "NEXT", "Show"], ["Outside", "TODO", null]],
+      "later": [["Frame", "2026-12-28 10:01", "Show"]],
+      "waiting": []
+    },
+    {
+      "name": "Sequential order ignores closed actions, possibilities and nested project actions",
+      "source": [
+        "* Album", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: sequential", ":END:",
+        "** DONE Draft", "** MAYBE Bonus", "** Cover", ":PROPERTIES:", ":PROJECT: t", ":END:",
+        "*** TODO Sketch", "** TODO Record", "** TODO Mix", "** NEXT Book"
+      ],
+      "tasks": [["Record", "NEXT", "Album"], ["Book", "NEXT", "Album"], ["Sketch", "TODO", "Cover"], ["Mix", "TODO", "Album"]],
+      "later": [],
+      "waiting": []
+    },
+    {
+      "name": "Waiting and deferred first actions occupy their sequential slot",
+      "source": [
+        "* A", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: sequential", ":END:",
+        "** WAITING Approval", "** TODO Publish",
+        "* B", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: sequential", ":END:",
+        "** TODO Arrival", ":PROPERTIES:", ":EARLIEST: 2026-12-29", ":END:", "** TODO Unpack",
+        "* DONE Closed", ":PROPERTIES:", ":PROJECT: t", ":END:", "** TODO Hidden", "** WAITING Reply"
+      ],
+      "tasks": [["Publish", "TODO", "A"], ["Unpack", "TODO", "B"]],
+      "later": [["Arrival", "2026-12-29", "B"]],
+      "waiting": ["Approval", "Reply"]
+    },
+    {
+      "name": "A dated commitment uses the sequential slot even when absent from Tasks",
+      "source": [
+        "* Plan", ":PROPERTIES:", ":PROJECT: T", ":PROJECT-MODE: SEQUENTIAL", ":END:",
+        "** TODO Prepare", "SCHEDULED: <2026-12-30>", "** TODO Present",
+        "* Ambiguous", ":PROPERTIES:", ":PROJECT: t", ":PROJECT-MODE: parallel", ":PROJECT-MODE: sequential", ":END:",
+        "** TODO Check"
+      ],
+      "tasks": [["Present", "TODO", "Plan"], ["Check", "TODO", "Ambiguous"]],
+      "later": [],
+      "waiting": []
+    }
+  ],
+  "calendars": [
+    {
+      "name": "Moved slots can cross an exclusive cutoff, later base dates cannot",
+      "days": 8,
+      "source": [
+        "* Lesson", ":PROPERTIES:", ":SERIES-UNTIL: 2026-12-30",
+        ":EXCEPTION-2026-12-28: cancelled", ":EXCEPTION-NOTE-2026-12-28: Holiday",
+        ":EXCEPTION-2026-12-29: reschedule 2027-01-02 11:30", ":EXCEPTION-NOTE-2026-12-29: Room B",
+        ":EXCEPTION-2026-12-30: shift +1d", ":END:", "<2026-12-28 09:00 +1d>"
+      ],
+      "rows": [
+        ["2026-12-28", "Lesson", "2026-12-28", "09:00", true, "Holiday"],
+        ["2027-01-02", "Lesson", "2026-12-29", "11:30", false, "Room B"]
+      ]
+    },
+    {
+      "name": "A shift across midnight brings a base outside the window into view",
+      "days": 1,
+      "source": [
+        "* Train", ":PROPERTIES:", ":EXCEPTION-2026-12-27: shift +45m", ":END:", "<2026-12-27 23:30 +1w>",
+        "* Meeting", "<2026-12-28 08:00>"
+      ],
+      "rows": [
+        ["2026-12-28", "Train", "2026-12-27", "00:15", false, null],
+        ["2026-12-28", "Meeting", null, "08:00", false, null]
+      ]
+    },
+    {
+      "name": "RRULE projects skipped plans and one outstanding moved slot",
+      "days": 21,
+      "source": [
+        "* TODO Report", "SCHEDULED: <2026-12-28 10:00>", ":PROPERTIES:", ":RRULE: FREQ=WEEKLY;BYDAY=MO,WE",
+        ":EXCEPTION-2026-12-28: cancelled", ":EXCEPTION-2026-12-30: shift +1h",
+        ":EXCEPTION-NOTE-2026-12-30: Review", ":END:"
+      ],
+      "rows": [
+        ["2026-12-28", "Report", "2026-12-28", "10:00", true, null],
+        ["2026-12-30", "Report", "2026-12-30", "11:00", false, "Review"]
+      ]
+    },
+    {
+      "name": "An isolated active date ignores series properties",
+      "days": 7,
+      "source": ["* Visit", ":PROPERTIES:", ":EXCEPTION-2026-12-29: cancelled", ":SERIES-UNTIL: 2026-12-28", ":END:", "<2026-12-29>"],
+      "rows": [["2026-12-29", "Visit", null, null, false, null]]
+    }
+  ],
+  "edits": [
+    {
+      "name": "An explicit open status change keeps planning and history untouched",
+      "action": "NEXT",
+      "source": ["* TODO Prepare", "SCHEDULED: <2026-12-28 +1w>", ":PROPERTIES:", ":ID: keep", ":END:", "- [X] Mail"],
+      "expected": ["* NEXT Prepare", "SCHEDULED: <2026-12-28 +1w>", ":PROPERTIES:", ":ID: keep", ":END:", "- [X] Mail"]
+    },
+    {
+      "name": "Restart uses the completion minute and keeps duration",
+      "action": "complete",
+      "source": ["* TODO Exercise", "SCHEDULED: <2026-12-01 09:00-09:45 .+1w>"],
+      "expected": ["* TODO Exercise", "SCHEDULED: <2027-01-04 10:00-10:45 .+1w>", ":LOGBOOK:", "- State \"DONE\"       from \"TODO\"       [2026-12-28 Mon 10:00]", ":END:"]
+    },
+    {
+      "name": "Catch-up keeps a slot later today and does not advance the independent event",
+      "action": "complete",
+      "source": ["* TODO Practice", "SCHEDULED: <2026-12-14 11:00 ++1w>", "<2026-12-28 18:00 +1w>"],
+      "expected": ["* TODO Practice", "SCHEDULED: <2026-12-28 11:00 ++1w>", ":LOGBOOK:", "- State \"DONE\"       from \"TODO\"       [2026-12-28 Mon 10:00]", ":END:", "<2026-12-28 18:00 +1w>"]
+    },
+    {
+      "name": "Preserve drawer indentation and earlier history",
+      "action": "DONE",
+      "source": ["* TODO Send", "  :LOGBOOK:", "  - State \"TODO\" from \"NEXT\" [2026-12-21 Mon 08:00]", "  :END:"],
+      "expected": ["* DONE Send", "  :LOGBOOK:", "  - State \"DONE\"       from \"TODO\"       [2026-12-28 Mon 10:00]", "  - State \"TODO\" from \"NEXT\" [2026-12-21 Mon 08:00]", "  :END:"]
+    },
+    {
+      "name": "Completing two repeating plans writes one log from the source keyword and resets only this checklist",
+      "action": "complete",
+      "source": ["* NEXT Review [1/1]", "SCHEDULED: <2026-12-28 +1w> DEADLINE: <2026-12-31 +1m>", "- [X] Send", "** TODO Child", "- [X] Keep"],
+      "expected": ["* NEXT Review [0/1]", "SCHEDULED: <2027-01-04 +1w> DEADLINE: <2027-01-31 +1m>", ":LOGBOOK:", "- State \"DONE\"       from \"NEXT\"       [2026-12-28 Mon 10:00]", ":END:", "- [ ] Send", "** TODO Child", "- [X] Keep"]
+    },
+    {
+      "name": "RRULE advances from the original slot and skips cancellations",
+      "action": "complete",
+      "source": ["* TODO Call", "DEADLINE: <2026-12-28>", ":PROPERTIES:", ":RRULE: FREQ=WEEKLY;BYDAY=MO", ":EXCEPTION-2026-12-28: reschedule 2027-01-07", ":EXCEPTION-2027-01-04: cancelled", ":END:", "Notes"],
+      "expected": ["* TODO Call", "DEADLINE: <2027-01-11>", ":PROPERTIES:", ":RRULE: FREQ=WEEKLY;BYDAY=MO", ":EXCEPTION-2026-12-28: reschedule 2027-01-07", ":EXCEPTION-2027-01-04: cancelled", ":END:", ":LOGBOOK:", "- State \"DONE\"       from \"TODO\"       [2026-12-28 Mon 10:00]", ":END:", "Notes"]
+    },
+    {
+      "name": "Choosing DONE explicitly closes without advancing and prepends history after properties",
+      "action": "DONE",
+      "source": ["* WAITING Reply", "SCHEDULED: <2026-12-28 +1w>", ":PROPERTIES:", ":WAITING_FOR: Ada", ":END:", ":LOGBOOK:", "CLOCK: [2026-12-21 Mon 08:00]", ":END:", "- [X] Sent"],
+      "expected": ["* DONE Reply", "SCHEDULED: <2026-12-28 +1w>", ":PROPERTIES:", ":WAITING_FOR: Ada", ":END:", ":LOGBOOK:", "- State \"DONE\"       from \"WAITING\"    [2026-12-28 Mon 10:00]", "CLOCK: [2026-12-21 Mon 08:00]", ":END:", "- [X] Sent"]
+    },
+    {
+      "name": "Cancellation logs the original alias before independent event dates",
+      "action": "CANCELLED",
+      "source": ["* SOMEDAY Travel", "<2027-03-10>", "Body"],
+      "expected": ["* CANCELLED Travel", ":LOGBOOK:", "- State \"CANCELLED\"  from \"SOMEDAY\"    [2026-12-28 Mon 10:00]", ":END:", "<2027-03-10>", "Body"]
+    },
+    {
+      "name": "Reopening keeps earlier history intact",
+      "action": "complete",
+      "source": ["* CANCELLED Travel", ":LOGBOOK:", "- State \"CANCELLED\" from \"TODO\" [2026-12-21 Mon 10:00]", ":END:"],
+      "expected": ["* TODO Travel", ":LOGBOOK:", "- State \"CANCELLED\" from \"TODO\" [2026-12-21 Mon 10:00]", ":END:"]
+    },
+    {
+      "name": "The final occurrence closes at the exclusive cutoff and retains checked items",
+      "action": "complete",
+      "source": ["* TODO Last", "SCHEDULED: <2026-12-28 +1w>", ":PROPERTIES:", ":SERIES-UNTIL: 2027-01-04", ":END:", "- [X] Signed"],
+      "expected": ["* DONE Last", "SCHEDULED: <2026-12-28 +1w>", ":PROPERTIES:", ":SERIES-UNTIL: 2027-01-04", ":END:", ":LOGBOOK:", "- State \"DONE\"       from \"TODO\"       [2026-12-28 Mon 10:00]", ":END:", "- [X] Signed"]
+    }
+  ]
+}

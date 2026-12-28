@@ -43,32 +43,57 @@
                            collect stamp)
                   #'< :key (lambda (stamp) (mediant--day-order stamp day)))))))
 
-(cl-defstruct mediant--context entry state priority tags projects body boxes)
+(cl-defstruct mediant--context entry state priority tags projects body boxes earliest blocked)
 
-(defun mediant--contexts (entries)
-  "Index ENTRIES by source heading before any display filters are applied."
-  (let ((index (make-hash-table :test 'equal)) parents)
+(defun mediant--entry-context (entry index)
+  "Look up ENTRY in INDEX, including copies used for projected plans."
+  (gethash (cons (mediant--entry-buffer entry) (mediant--entry-start entry)) index))
+
+(defun mediant--contexts (entries now)
+  "Derive availability and effective states in outline order at local NOW.
+Keep the original entry in each context for source edits and history."
+  (let ((index (make-hash-table :test 'equal))
+        (started (make-hash-table :test 'eq)) parents)
     (dolist (entry entries index)
       (while (and parents
                   (let ((parent (car parents)))
                     (or (not (eq (mediant--entry-buffer entry) (mediant--entry-buffer parent)))
                         (<= (mediant--entry-level entry) (mediant--entry-level parent)))))
         (pop parents))
-      (puthash (cons (mediant--entry-buffer entry) (mediant--entry-start entry))
-               (make-mediant--context
-                :entry entry :state (mediant--entry-state entry)
-                :priority (mediant--entry-priority entry)
-                :body (mediant--entry-body entry) :boxes (mediant--entry-boxes entry)
-                :tags (delete-dups (append (mediant--entry-tags entry)
-                                           (cl-loop for p in parents append (mediant--entry-tags p))
-                                           (mediant--entry-file-tags entry) nil))
-                :projects (cl-loop for p in parents when (mediant--entry-project p)
-                                   collect (mediant--entry-title p)))
-               index)
+      (let* ((owner (cl-find-if #'mediant--entry-project parents))
+             (parent (and owner (mediant--entry-context owner index)))
+             (inherited (and parent (mediant--context-earliest parent)))
+             (local (mediant--valid-earliest (mediant--entry-earliest entry)))
+             (earliest (if (and local (string> local (or inherited ""))) local inherited))
+             (blocked (and parent (or (mediant--context-blocked parent)
+                                      (not (member (mediant--entry-state owner) '(nil "NEXT" "TODO"))))))
+             (state (mediant--entry-state entry))
+             (mode (and owner (not (mediant--entry-custom-status owner))
+                        (mediant--entry-project-mode owner))))
+        ;; A wait or deferred commitment occupies the first sequential slot.
+        ;; Nested projects own their own actions and never consume that slot.
+        (when (and mode (not blocked) (not (mediant--entry-project entry))
+                   (member state '("WAITING" "TODO" "NEXT")))
+          (when (and (equal state "TODO") (not (and earliest (string> earliest now)))
+                     (or (equal mode "parallel")
+                         (and (equal mode "sequential") (not (gethash owner started)))))
+            (setq state "NEXT"))
+          (puthash owner t started))
+        (puthash (cons (mediant--entry-buffer entry) (mediant--entry-start entry))
+                 (make-mediant--context
+                  :entry entry :state state :earliest earliest :blocked blocked
+                  :priority (mediant--entry-priority entry)
+                  :body (mediant--entry-body entry) :boxes (mediant--entry-boxes entry)
+                  :tags (delete-dups (append (mediant--entry-tags entry)
+                                             (cl-loop for p in parents append (mediant--entry-tags p))
+                                             (mediant--entry-file-tags entry) nil))
+                  :projects (cl-loop for p in parents when (mediant--entry-project p)
+                                     collect (mediant--entry-title p)))
+                 index))
       (push entry parents))))
 
 (cl-defstruct mediant--overview overdue deadlines calendar tasks later waiting someday done cancelled
-              earliest availability)
+              earliest availability contexts)
 
 (defun mediant--valid-earliest (value)
   "Return VALUE if it is a local ISO date with an optional valid clock."
@@ -82,10 +107,9 @@
               (mapcar (lambda (i) (string-to-number (match-string i value))) '(2 3 1))))
     value))
 
-(defun mediant--task-section (entry today deferred blocked)
-  "Choose a list for ENTRY given TODAY, DEFERRED availability and BLOCKED ancestry."
-  (let* ((state (mediant--entry-state entry))
-         (maybe (member state '("SOMEDAY/MAYBE" "SOMEDAY" "MAYBE")))
+(defun mediant--task-section (entry state today deferred blocked)
+  "Choose a list for ENTRY by STATE, TODAY, DEFERRED date and BLOCKED ancestry."
+  (let* ((maybe (member state '("SOMEDAY/MAYBE" "SOMEDAY" "MAYBE")))
          (closed (member state '("DONE" "CANCELLED")))
          (stamps (mediant--entry-stamps entry)))
     (cond
@@ -116,23 +140,14 @@
 DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
   (let ((availability (make-hash-table :test 'eq))
         (date (mediant-org-agenda--abs-to-iso today))
-        projects calendar overdue deadlines next todo later waiting someday done cancelled releases)
+        (contexts (mediant--contexts entries now))
+        calendar overdue deadlines next todo later waiting someday done cancelled releases)
     (dolist (entry entries)
-      (while (and projects
-                  (let ((parent (caar projects)))
-                    (or (not (eq (mediant--entry-buffer parent) (mediant--entry-buffer entry)))
-                        (>= (mediant--entry-level parent) (mediant--entry-level entry)))))
-        (pop projects))
-      (let* ((state (mediant--entry-state entry))
-             (parent (car projects))
-             (inherited (nth 1 parent))
-             (blocked (nth 2 parent))
-             (local (mediant--valid-earliest (mediant--entry-earliest entry)))
-             (earliest (if (and local (string> local (or inherited ""))) local inherited))
+      (let* ((context (mediant--entry-context entry contexts))
+             (state (mediant--context-state context))
+             (blocked (mediant--context-blocked context))
+             (earliest (mediant--context-earliest context))
              (deferred (and earliest (string> earliest now) earliest)))
-        (when (mediant--entry-project entry)
-          (push (list entry earliest (or blocked (not (member state '(nil "NEXT" "TODO")))))
-                projects))
         ;; Preserve stored stamps for the source browser.  Project only the
         ;; outstanding plan into task classification and deadline collection.
         (setq entry (copy-mediant--entry entry))
@@ -147,7 +162,7 @@ DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
         (when (and earliest (not blocked) (not (mediant--entry-project entry))
                    (member state '("NEXT" "TODO")) (string-prefix-p date earliest))
           (push (cons earliest entry) releases))
-        (pcase (mediant--task-section entry today deferred blocked)
+        (pcase (mediant--task-section entry state today deferred blocked)
           ('next (push entry next))
           ('todo (push entry todo))
           ('later (push (cons deferred entry) later))
@@ -178,7 +193,7 @@ DEADLINES-ON-DAYS keeps deadlines in the calendar instead of the overview."
      :deadlines (cl-stable-sort (nreverse deadlines) #'mediant--due-before-p)
      :calendar (nreverse calendar)
      :earliest (cl-stable-sort (nreverse releases) #'string< :key #'car)
-     :availability availability
+     :contexts contexts :availability availability
      :tasks (nconc (nreverse next) (nreverse todo))
      :later (cl-stable-sort (nreverse later) #'string< :key #'car)
      :waiting (nreverse waiting) :someday (nreverse someday)

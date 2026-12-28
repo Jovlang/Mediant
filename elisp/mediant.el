@@ -114,7 +114,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
          (minute (format-time-string "%Y-%m-%d %H:%M"))
          (agenda (unless mediant--browse (mediant--project-agenda entries today minute mediant--deadlines-on-days)))
          (inhibit-read-only t))
-    (setq mediant--index (mediant--contexts entries))
+    (setq mediant--index (if agenda (mediant--overview-contexts agenda) (mediant--contexts entries minute)))
     (erase-buffer)
     (setq mode-name (if mediant--browse (mediant--text 'stored)
                       (format (mediant--text 'range) mediant--days)))

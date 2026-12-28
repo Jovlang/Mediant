@@ -72,8 +72,15 @@
   ;; Default to LOGBOOK locally.  Org handles custom drawer names, inherited
   ;; LOG_INTO_DRAWER overrides and the user's preferred log order.
   (let ((org-log-into-drawer (or org-log-into-drawer t)))
-    (goto-char (org-log-beginning t)))
-  (unless (bolp) (insert "\n"))
+    (goto-char (org-log-beginning t))
+    (unless (bolp) (insert "\n"))
+    ;; Org positions us just after the opening line or before the closing
+    ;; line.  Copy its literal whitespace, including tabs.
+    (when (org-log-into-drawer)
+      (insert (save-excursion
+                (when org-log-states-order-reversed (forward-line -1))
+                (buffer-substring-no-properties (line-beginning-position)
+                                                (progn (back-to-indentation) (point)))))))
   (insert (format "- State %-12S from %-12S %s\n" state (mediant--entry-state entry)
                   (format-time-string "[%Y-%m-%d %a %H:%M]"))))
 
