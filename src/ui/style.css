@@ -2784,7 +2784,7 @@ body:has(.add-panel[open]) {
 .documents a:is(:hover, :focus-visible) { color: var(--border-today); }
 .documents summary:hover { color: var(--border-today); }
 .document-file > summary { font-size: 1.075rem; font-weight: 650; }
-.document-section { position: relative; }
+.document-section { position: relative; --document-actions: 2.4rem; }
 .document-file > .document-section { border-top: 1px solid var(--border-light); }
 .document-section .document-section {
   margin-inline-start: .4rem;
@@ -2796,8 +2796,17 @@ body:has(.add-panel[open]) {
   padding-inline-start: 0;
   border: 0;
 }
-.document-section:has(> .document-edit) > details > summary { padding-inline-end: 2.75rem; }
-.document-section:has(> .document-move) > details > summary { padding-inline-end: 7.5rem; }
+.document-section:has(> .document-move) { --document-actions: 7.2rem; }
+/* Wrapped titles can use the full line below the heading controls. */
+.document-section > details > summary::before {
+  content: "";
+  float: inline-end;
+  width: calc(var(--document-actions) + .35rem);
+  height: 2.15rem;
+}
+.document-section > details[open]:has(> .document-logbook:not([hidden])) > summary::before {
+  width: calc(var(--document-actions) + 2.75rem);
+}
 .document-status {
   display: inline-block;
   background: var(--bg-state);
@@ -2814,6 +2823,7 @@ body:has(.add-panel[open]) {
   font-weight: 400;
 }
 .document-move,
+.document-logbook > summary,
 .document-edit {
   position: absolute;
   inset-block-start: 0;
@@ -2856,6 +2866,22 @@ body:has(.add-panel[open]) {
 .document-planning, .document-drawer { font-size: .85rem; color: var(--text-dim); }
 .document-drawer summary { font-weight: 400; padding: .15rem 0; }
 .document-drawer pre { margin: .3rem 0; }
+.document-logbook { margin-block: 0; }
+.document-logbook > summary {
+  inset-inline-end: var(--document-actions);
+  width: 2.4rem;
+  padding: 0;
+  list-style: none;
+}
+.document-logbook > summary::-webkit-details-marker { display: none; }
+.document-logbook > summary span { position: absolute; clip-path: inset(50%); }
+.document-logbook[open] > summary,
+.document-logbook > summary:is(:hover, :focus-visible) {
+  color: var(--border-today);
+  background: var(--bg-state);
+}
+.document-logbook > .document-planning { margin: 0; line-height: 1.5; }
+.document-logbook[open] { padding-block-end: .55rem; }
 @media (max-width: 42rem) {
   .view-nav { gap: .2rem; }
   .view-nav button { font-size: .875rem; padding: .45rem .35rem; }

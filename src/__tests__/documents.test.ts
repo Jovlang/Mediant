@@ -475,6 +475,21 @@ describe("Documents", () => {
     expect(drawer.open).toBe(false);
     expect(drawer.querySelector(".document-planning")?.textContent).toBe("Waiting → Done · 18 December 2026 16:24");
     expect(drawer.textContent).toContain("CLOCK: [2026-12-18 Fri 15:00]");
+    const control = el(".document-logbook > summary");
+    expect(control.getAttribute("aria-label")).toBe("History · Reply");
+    control.click();
+    expect(drawer.open).toBe(true);
+    control.click();
+    expect(drawer.open).toBe(false);
+    click(".search-toggle");
+    const input = el<HTMLInputElement>("#agenda-search");
+    input.value = "Waiting";
+    input.dispatchEvent(new Event("input"));
+    expect(drawer.open).toBe(true);
+    expect(drawer.querySelector("mark")?.textContent).toBe("Waiting");
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+    expect(drawer.open).toBe(false);
     expect(localStorage.getItem("mediant-org-source")).toBe(source);
   });
 

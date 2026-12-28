@@ -697,7 +697,7 @@ SCHEDULED: <2027-01-31 Sun +1w>
 
 Completing the task from either row moves the preparation to the following Sunday. The rehearsal stays on Monday. Mediant Web shows the outstanding planning date until you complete or skip it. A heading without task status can also carry a planning date, but has no completion button.
 
-Each completion records one timestamped Org state log entry for DONE, even when the task stays active. Mediant Web puts new entries at the top of the task’s `:LOGBOOK:` drawer. Expand **LOGBOOK** in Documents to read the history. Existing logs in the body stay in place.
+Each completion records one timestamped Org state log entry for DONE, even when the task stays active. Mediant Web puts new entries at the top of the task’s `:LOGBOOK:` drawer. In Documents, use the **History** icon beside the heading to expand the logbook. Existing logs in the body stay in place.
 
 If both planning dates repeat, completion advances each according to its own rule. A fixed date stays in place. Changing the status in the editor never advances a date.
 

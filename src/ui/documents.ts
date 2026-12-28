@@ -128,6 +128,13 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
         label.textContent = container.name.toUpperCase();
         drawer.append(label);
         if (container.name === "logbook") {
+          // Only the heading's own logbook gets a control in its action row.
+          if (entry && heading?.logbook === container) {
+            drawer.classList.add("document-logbook");
+            label.title = t("documentHistory");
+            label.setAttribute("aria-label", label.title + " · " + entry.title);
+            label.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg><span>LOGBOOK</span>';
+          }
           for (const row of doc.elements.slice(line.number, container.close.number - 1)) {
             const change = row.container === container && row.kind === "item" && stateChangeLabel(row.line.text);
             textBlock(drawer, change ? "planning" : "literal", change || row.line.text);
