@@ -853,6 +853,22 @@
       (should (looking-back "Charl" (line-beginning-position)))
       (should (string-match-p "DONE Bravo" (with-current-buffer mediant--source (buffer-string)))))))
 
+(ert-deftest mediant-completion-keeps-scrolled-next-position ()
+  (mediant-test--with-view
+      (mapconcat (lambda (n) (format "* NEXT Task %02d" n)) (number-sequence 1 60) "\n")
+    (setq mediant--edited-sources (list mediant--source))
+    (mediant-refresh)
+    (search-forward "Task 25")
+    (set-window-start nil (line-beginning-position))
+    (search-forward "Task 32")
+    (let ((line (line-number-at-pos))
+          (top (line-number-at-pos (window-start))))
+      (dolist (next '("Task 33" "Task 34"))
+        (mediant-toggle-done)
+        (should (looking-back next (line-beginning-position)))
+        (should (= line (line-number-at-pos)))
+        (should (= top (line-number-at-pos (window-start))))))))
+
 (ert-deftest mediant-edit-status-and-reopen ()
   (mediant-test--with-view
       "* WAITING Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n- [X] Check\n"

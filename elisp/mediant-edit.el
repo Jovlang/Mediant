@@ -247,7 +247,14 @@ With KEEP-ROW, restore the agenda position instead of following TARGET."
          (box (mediant--box-p target))
          (entry (unless box (mediant--context-entry (mediant--context-for target))))
          (line (line-number-at-pos))
-         (column (current-column)))
+         (column (current-column))
+         (window (and keep-row (get-buffer-window (current-buffer))))
+         ;; Rebuilding the agenda resets window-start.  Count visual rows
+         ;; so wrapped titles above point do not shift the cursor.
+         (row (when (and window (<= (window-start window) (point)))
+                (save-excursion
+                  (vertical-motion 0 window)
+                  (count-screen-lines (window-start window) (point) nil window)))))
     (when (and (not box) (not (mediant--entry-state entry)))
       (user-error (mediant--text 'select-box)))
     (with-current-buffer source
@@ -265,7 +272,12 @@ With KEEP-ROW, restore the agenda position instead of following TARGET."
     (unless (= (mediant--location-tick target) (buffer-chars-modified-tick source))
       (mediant--finish-edit (list source) auto-save)
       (if keep-row
-          (mediant--restore-row "" line column)
+          (progn
+            (mediant--restore-row "" line column)
+            (when (and row (window-live-p window) (eq (window-buffer window) (current-buffer)))
+              (save-excursion
+                (vertical-motion (- row) window)
+                (set-window-start window (point)))))
         (mediant--follow-edit (or entry target) line))
       (message (mediant--text (if auto-save 'saved 'updated)) (buffer-name source)))))
 
