@@ -839,6 +839,20 @@
           (should (equal (buffer-string) text)))
         (should-error (mediant-toggle-done) :type 'user-error)))))
 
+(ert-deftest mediant-completion-keeps-agenda-position ()
+  (mediant-test--with-view "* TODO Alpha\n* TODO Bravo\n* TODO Charlie\n* DONE Delta\n"
+    ;; Keep the unsaved-changes banner present across both renders.
+    (setq mediant--edited-sources (list mediant--source))
+    (mediant-refresh)
+    (search-forward "Bravo")
+    (let ((line (line-number-at-pos))
+          (column (current-column)))
+      (mediant-toggle-done)
+      (should (= line (line-number-at-pos)))
+      (should (= column (current-column)))
+      (should (looking-back "Charl" (line-beginning-position)))
+      (should (string-match-p "DONE Bravo" (with-current-buffer mediant--source (buffer-string)))))))
+
 (ert-deftest mediant-edit-status-and-reopen ()
   (mediant-test--with-view
       "* WAITING Mail :home:\nSCHEDULED: <2026-12-28 Mon +1w>\n:PROPERTIES:\n:WAITING_FOR: Ada\n:END:\n- [X] Check\n"
@@ -852,6 +866,8 @@
   (mediant-test--with-view "* CANCELLED Stop\n"
     (mediant-toggle-done)
     (should (equal (with-current-buffer mediant--source (buffer-string)) "* TODO Stop\n"))
+    (goto-char (point-min))
+    (search-forward "Stop")
     (mediant-toggle-done)
     (should (string-prefix-p "* DONE Stop\n:LOGBOOK:\n- State " (with-current-buffer mediant--source (buffer-string))))))
 
@@ -904,6 +920,8 @@
               ":EXCEPTION-2027-01-11: cancelled\n:SERIES-UNTIL: 2027-01-25\n:END:\n")
     (mediant-toggle-done)
     (should (string-prefix-p "* TODO Call\nDEADLINE: <2027-01-18 Mon>" (with-current-buffer mediant--source (buffer-string))))
+    (goto-char (point-min))
+    (search-forward "Call")
     (mediant-toggle-done)
     (with-current-buffer mediant--source
       (should (string-prefix-p "* DONE Call" (buffer-string)))

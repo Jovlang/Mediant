@@ -144,7 +144,7 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 | `u`, `i`, `#` | Toggle deadline placement, time guides and tag visibility |
 | `L` | Change language for this Emacs session |
 | `v`, `?` | Switch to or from stored dates in source order, show help |
-| `d` | Check or uncheck the selected box, complete a task or reopen it as TODO |
+| `d` | Check or uncheck the selected box, complete a task or reopen it as TODO. Point stays on the same agenda line |
 | `s` | Change a task’s status without advancing dates |
 | `e`, `C-c m` | Edit the selected entry from the agenda without displaying the Org buffer |
 | `C-c C-s` | Offer to save each modified source edited in this agenda |

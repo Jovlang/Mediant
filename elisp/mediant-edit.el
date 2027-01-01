@@ -4,6 +4,7 @@
 
 (require 'mediant-view)
 (declare-function mediant--refresh "mediant" (automatic))
+(declare-function mediant--restore-row "mediant" (text line column))
 
 (defcustom mediant-auto-save t
   "Save edits from the Mediant agenda when all affected files were clean.
@@ -238,13 +239,15 @@ RESCAN after capture to include a newly created inbox."
     ;; Avoid putting a different task under the next completion keystroke.
     (goto-char (or best (point-min)))))
 
-(defun mediant--apply-edit (target operation)
-  "Run OPERATION on validated TARGET as one undoable Org buffer change."
+(defun mediant--apply-edit (target operation &optional keep-row)
+  "Run OPERATION on validated TARGET as one undoable Org buffer change.
+With KEEP-ROW, restore the agenda position instead of following TARGET."
   (let* ((source (mediant--verified-source target))
          (auto-save (mediant--can-auto-save-p source))
          (box (mediant--box-p target))
          (entry (unless box (mediant--context-entry (mediant--context-for target))))
-         (line (line-number-at-pos)))
+         (line (line-number-at-pos))
+         (column (current-column)))
     (when (and (not box) (not (mediant--entry-state entry)))
       (user-error (mediant--text 'select-box)))
     (with-current-buffer source
@@ -261,7 +264,9 @@ RESCAN after capture to include a newly created inbox."
           (undo-boundary))))
     (unless (= (mediant--location-tick target) (buffer-chars-modified-tick source))
       (mediant--finish-edit (list source) auto-save)
-      (mediant--follow-edit (or entry target) line)
+      (if keep-row
+          (mediant--restore-row "" line column)
+        (mediant--follow-edit (or entry target) line))
       (message (mediant--text (if auto-save 'saved 'updated)) (buffer-name source)))))
 
 (defun mediant-toggle-done ()
@@ -270,7 +275,7 @@ RESCAN after capture to include a newly created inbox."
   (let ((target (get-text-property (line-beginning-position) 'mediant-target)))
     (when (and (mediant--stamp-p target) (mediant--stamp-skipped target))
       (user-error (mediant--text 'active)))
-    (mediant--apply-edit target (if (mediant--box-p target) #'mediant--toggle-box #'mediant--complete))))
+    (mediant--apply-edit target (if (mediant--box-p target) #'mediant--toggle-box #'mediant--complete) t)))
 
 (defun mediant-set-status ()
   "Set the selected task's keyword without advancing any planning dates."
