@@ -827,7 +827,9 @@
         (with-current-buffer source (buffer-enable-undo))
         (mediant-toggle-checklist)
         (search-forward "[-] Same")
-        (call-interactively (key-binding (kbd "SPC")))
+        (should (eq (key-binding "D") 'mediant-toggle-completed))
+        (should-not (eq (key-binding (kbd "SPC")) 'mediant-toggle-done))
+        (call-interactively (key-binding (kbd "d")))
         (should (string-match-p "2/3" (buffer-string)))
         (with-current-buffer source
           (should (equal (buffer-string) (string-replace "[-]" "[X]" text)))

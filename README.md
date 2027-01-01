@@ -140,11 +140,11 @@ Run `M-x mediant` in an Org buffer for seven days starting today. Run it again f
 | `W`, `M` | Toggle grouping of Waiting by name and Someday/Maybe by tag. Both start grouped. |
 | `b`, `c` | Expand or collapse a description or checklist for this appearance |
 | `/`, `f`, `x` | Search, filter by status, priority or tags, clear all filters |
-| `h`, `d` | Toggle empty days, toggle closed and skipped items |
+| `h`, `D` | Toggle empty days, toggle closed and skipped items |
 | `u`, `i`, `#` | Toggle deadline placement, time guides and tag visibility |
 | `L` | Change language for this Emacs session |
 | `v`, `?` | Switch to or from stored dates in source order, show help |
-| `SPC` | Check or uncheck the selected box, complete a task or reopen it as TODO |
+| `d` | Check or uncheck the selected box, complete a task or reopen it as TODO |
 | `s` | Change a task’s status without advancing dates |
 | `e`, `C-c m` | Edit the selected entry from the agenda without displaying the Org buffer |
 | `C-c C-s` | Offer to save each modified source edited in this agenda |
@@ -160,11 +160,11 @@ The [preview](docs/EMACS-PLAN.md) shows overdue plans and deadlines from today t
 
 Today’s **Tidligst** (Earliest) group keeps actions visible throughout their release day, separate from the timeline. A future Earliest date appears beside the project name in the deadline overview. Countdown colours remain neutral until release unless the deadline comes first. A deadline without a time allows the whole day.
 
-Press `b` to toggle the description (`▸`) and `c` to toggle the checklist (`▸ 0/10`). Each appearance opens independently. Press `d` to hide completed checkboxes while keeping the total. Press `SPC` on a checklist row to change that marker alone.
+Press `b` to toggle the description (`▸`) and `c` to toggle the checklist (`▸ 0/10`). Each appearance opens independently. Press `D` to hide completed checkboxes while keeping the total. Press `d` on a checklist row to change that marker alone.
 
 The standalone agenda uses the same [project modes](#projects) as the web app. Automatic Next affects task order, markers and filters. Editing a status or recording a completion uses the keyword in the Org file.
 
-On a task, `SPC` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log in a foldable `:LOGBOOK:` drawer. Mediant uses Org’s log placement, including custom drawer names in `org-log-into-drawer` and inherited `LOG_INTO_DRAWER` overrides. It defaults to `:LOGBOOK:` without changing your global Org settings. Each completion that advances a repeating task also logs one transition to DONE from the active keyword, even when both dates advance.
+On a task, `d` advances each repeating scheduled date or deadline once, preserves the active keyword and resets the task’s checklist when a plan advances. Independent events and child headings stay in place. When no repetition remains, the task becomes Done. Choosing Done with `s` closes the task without advancing its plans. Closing or cancelling a task adds an Org state log in a foldable `:LOGBOOK:` drawer. Mediant uses Org’s log placement, including custom drawer names in `org-log-into-drawer` and inherited `LOG_INTO_DRAWER` overrides. It defaults to `:LOGBOOK:` without changing your global Org settings. Each completion that advances a repeating task also logs one transition to DONE from the active keyword, even when both dates advance.
 
 Mediant automatically saves agenda and Inbox edits when all affected files had no unsaved changes. This includes task status, completion, checkboxes and edits made with `e`. Use normal Emacs undo in the Org buffer and save there to reverse a change. Set `(setq mediant-auto-save nil)` for manual saving.
 

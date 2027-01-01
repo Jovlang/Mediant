@@ -7,7 +7,7 @@
 
 ;; Run M-x mediant for seven days from today, or C-u M-x mediant
 ;; to select a file or directory.  RET visits a timestamp or task heading.
-;; SPC toggles completion and s changes a task status in the source buffer.
+;; d toggles completion and s changes a task status in the source buffer.
 ;; It works independently of mediant-org-agenda-mode.
 
 ;;; Code:
@@ -211,11 +211,17 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
           (mediant--restore-row "" line column))))))
 
 ;; Reloading the library keeps the original map, including in open views.
+;; Retire the old completion shortcuts when reloading an existing map.
+(when (eq (lookup-key mediant-mode-map (kbd "SPC")) 'mediant-toggle-done)
+  (define-key mediant-mode-map (kbd "SPC") (lookup-key special-mode-map (kbd "SPC")))
+  (when (eq (lookup-key mediant-mode-map "d") 'mediant-toggle-completed)
+    (define-key mediant-mode-map "d" nil)))
+
 ;; Install new defaults without replacing local user bindings.
 (dolist (binding '(("RET" . mediant-visit)
                    ("w" . mediant-show-source)
                    ("a" . mediant-capture)
-                   ("SPC" . mediant-toggle-done)
+                   ("d" . mediant-toggle-done)
                    ("s" . mediant-set-status)
                    ("e" . mediant-menu)
                    ("C-c m" . mediant-menu)
@@ -227,7 +233,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("I" . mediant-toggle-inbox)
                    ("m" . mediant-toggle-range)
                    ("h" . mediant-toggle-empty-days)
-                   ("d" . mediant-toggle-completed)
+                   ("D" . mediant-toggle-completed)
                    ("u" . mediant-toggle-deadlines)
                    ("i" . mediant-toggle-grid)
                    ("#" . mediant-toggle-tags)

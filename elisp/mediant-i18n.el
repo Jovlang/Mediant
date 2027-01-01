@@ -394,11 +394,11 @@ M slår av eller på gruppering av Muligheter etter etikett.
 TAB folder inn eller ut dager, lister og grupper.  Søk viser treff
 i sammenfoldede lister.  Bruk b for beskrivelse og c for sjekkliste.
 Trykk w for å vise kilden eller RET for å gå til den.
-SPC krysser av, fullfører eller gjenåpner en oppgave.  Bruk s for å endre
+d krysser av, fullfører eller gjenåpner en oppgave.  Bruk s for å endre
 status uten å flytte datoer.  Filer uten ulagrede endringer lagres
 automatisk. Bruk C-c C-s for resten og angre i kildebufferen.
 
-Bruk h for tomme dager, d for avsluttede og utelatte oppføringer,
+Bruk h for tomme dager, D for avsluttede og utelatte oppføringer,
 u for plassering av frister, i for tidslinjen og # for etiketter.
 L bytter språk."
    "Browse days and tasks from Org files.  L changes the language.
@@ -411,11 +411,11 @@ Search titles, projects and tags with /, filter with f and clear with x.
 W groups waiting tasks by name and M groups Someday/Maybe by tag.
 TAB folds days, lists and groups.  Search reveals folded matches.
 Use b for descriptions, c for checklists, w for the source and RET to visit.
-SPC toggles completion.  Use s to set status without advancing dates.
+d toggles completion.  Use s to set status without advancing dates.
 Clean files save automatically. Use C-c C-s for pending edits.
 Undo in the source buffer.
 
-Use h for empty days, d for completed and skipped entries, u for deadline
+Use h for empty days, D for completed and skipped entries, u for deadline
 placement, i for the timeline and # for tags."
    "Consulta giorni e attività dai file Org.  L cambia lingua.
 Premi I per aprire o chiudere la posta in arrivo.
@@ -427,12 +427,12 @@ Cerca titoli, progetti ed etichette con /, filtra con f e azzera con x.
 W raggruppa le attività in attesa per nome e M le possibilità per etichetta.
 TAB apre e chiude giorni, elenchi e gruppi.  La ricerca mostra anche le
 voci nascoste.  Usa b per la descrizione, c per la lista di controllo,
-w per mostrare l’origine e RET per aprirla.  SPC cambia il completamento.
+w per mostrare l’origine e RET per aprirla.  d cambia il completamento.
 Usa s per cambiare stato senza spostare le date.  I file senza modifiche
 pendenti si salvano automaticamente. Usa C-c C-s per le altre modifiche
 e annulla le modifiche nel buffer di origine.
 
-Usa h per i giorni vuoti, d per le voci completate e saltate, u per la
+Usa h per i giorni vuoti, D per le voci completate e saltate, u per la
 posizione delle scadenze, i per la linea temporale e # per le etichette."
    "Tage und Aufgaben aus Org-Dateien anzeigen.  L wechselt die Sprache.
 Mit I den Eingang öffnen oder schließen.
@@ -444,12 +444,12 @@ Mit / Titel, Projekte und Tags suchen, mit f filtern und mit x zurücksetzen.
 W gruppiert wartende Aufgaben nach Namen, M Möglichkeiten nach Tags.
 TAB klappt Tage, Listen und Gruppen auf und zu.  Die Suche zeigt auch
 eingeklappte Treffer.  b zeigt die Beschreibung, c die Checkliste und
-w die Quelle.  RET öffnet die Quelle.  SPC schließt Aufgaben ab oder
+w die Quelle.  RET öffnet die Quelle.  d schließt Aufgaben ab oder
 öffnet sie erneut.  Mit s den Status ändern, ohne Termine zu verschieben.
 Dateien ohne offene Änderungen werden automatisch gespeichert.
 Mit C-c C-s den Rest speichern und im Quellpuffer rückgängig machen.
 
-Mit h leere Tage, d abgeschlossene und übersprungene Einträge, i die
+Mit h leere Tage, D abgeschlossene und übersprungene Einträge, i die
 Zeitleiste und # Tags umschalten.  u ändert die Anzeige der Fristen."])
 
 (provide 'mediant-i18n)
