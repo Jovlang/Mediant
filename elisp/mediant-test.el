@@ -364,7 +364,9 @@
          (insert ,text)
          (org-mode)
          (cl-letf (((symbol-function 'mediant--today)
-                    (lambda () (calendar-absolute-from-gregorian '(12 28 2026)))))
+                    (lambda () (calendar-absolute-from-gregorian '(12 28 2026))))
+                   ((symbol-function 'mediant--current-minute)
+                    (lambda () "2026-12-28 12:00")))
            (unwind-protect
                (progn (mediant (current-buffer)) ,@body)
              (when (get-buffer "*Mediant*") (kill-buffer "*Mediant*"))))))))

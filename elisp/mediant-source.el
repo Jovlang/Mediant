@@ -210,16 +210,21 @@ A description block takes priority.  Never include a checkbox subtree."
                         (goto-char start)
                         (when (looking-at (rx (+ "*") (+ blank) (group (+ (not space))) (or blank eol)))
                           (match-string-no-properties 1)))))
+         (priority (org-element-property :priority node))
          (state (car (member keyword mediant--states))))
     (when (and state (not (org-element-property :todo-keyword node))
                (string-match (concat "\\`" (regexp-quote state) "\\(?:[ \t]+\\|\\'\\)") title))
-      (setq title (substring title (match-end 0))))
+      (setq title (substring title (match-end 0)))
+      ;; Org leaves the priority in the title after an unconfigured state.
+      (when (string-match (rx string-start "[#" (group (in "A-Z")) "]"
+                              (or (+ blank) string-end)) title)
+        (setq priority (aref title (match-beginning 1))
+              title (substring title (match-end 0)))))
     (make-mediant--entry
      :buffer (current-buffer) :tick (buffer-chars-modified-tick)
      :start start :end start :title title :state state
      :custom-status (unless state (org-element-property :todo-keyword node))
-     :priority (when-let* ((priority (org-element-property :priority node)))
-                 (char-to-string priority))
+     :priority (when priority (char-to-string priority))
      :tags (org-element-property :tags node)
      :level (org-element-property :level node)
      :waiting-for (org-element-property :WAITING_FOR node))))

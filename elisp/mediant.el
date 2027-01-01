@@ -72,12 +72,16 @@
       (goto-char (or best origin))))
   (move-to-column column))
 
+(defun mediant--current-minute ()
+  "Return the local ISO minute for availability and refresh checks."
+  (format-time-string "%Y-%m-%d %H:%M"))
+
 (defun mediant--tick (view)
   "Refresh a visible VIEW on a new minute or live source change."
   (when (and (buffer-live-p view) (get-buffer-window view t))
     (with-current-buffer view
       (when (and (derived-mode-p 'mediant-mode)
-                 (or (not (equal mediant--minute (format-time-string "%Y-%m-%d %H:%M")))
+                 (or (not (equal mediant--minute (mediant--current-minute)))
                      (cl-some (lambda (snapshot)
                                 (let ((source (car snapshot)))
                                   (or (not (buffer-live-p source))
@@ -122,7 +126,7 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                   sources))
          (entries (cl-loop for snapshot in snapshots append (nth 2 snapshot)))
          (today (mediant--today))
-         (minute (format-time-string "%Y-%m-%d %H:%M"))
+         (minute (mediant--current-minute))
          (agenda (unless mediant--browse (mediant--project-agenda entries today minute mediant--deadlines-on-days)))
          (inhibit-read-only t))
     (setq mediant--index (if agenda (mediant--overview-contexts agenda) (mediant--contexts entries minute)))
