@@ -549,7 +549,8 @@ Include the year in the heading when SHOW-YEAR."
                (state (mediant--context-state (mediant--context-for entry))))
           (mediant--insert-line
            entry (mediant--entry-title entry) 'earliest
-           (cadr (split-string (car row))) (mediant--status-label state)))))))
+           (cadr (split-string (car row)))
+           (unless (equal state "TODO") (mediant--status-label state))))))))
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."

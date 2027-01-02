@@ -813,6 +813,16 @@
           (should (search-forward "07:00" nil t))
           (should (eq before (and (search-forward "Senere · 3" nil t) t))))))))
 
+(ert-deftest mediant-earliest-omits-todo-label ()
+  (mediant-test--with-view
+      (concat "* TODO Hent posten\n:PROPERTIES:\n:EARLIEST: 2026-12-28 21:00\n:END:\n"
+              "* NEXT Ring\n:PROPERTIES:\n:EARLIEST: 2026-12-28 22:00\n:END:\n")
+    (goto-char (point-min))
+    (search-forward "  Tidligst\n")
+    (should (looking-at "  21:00  ○ Hent posten$"))
+    (forward-line 1)
+    (should (looking-at "  22:00  Neste  ○ Ring$"))))
+
 (ert-deftest mediant-automatic-next-filter-and-source-history ()
   (mediant-test--with-view
       "* Show\n:PROPERTIES:\n:PROJECT: t\n:PROJECT-MODE: sequential\n:END:\n** TODO Draw\n** TODO Print\n"
