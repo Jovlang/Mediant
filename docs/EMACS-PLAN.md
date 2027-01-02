@@ -22,7 +22,8 @@ Open `M-x mediant`. One buffer shows overdue work, upcoming deadlines, today, th
 | `1` through `5` | Agenda, Projects, Areas, Inbox, Documents |
 | `w`, `e`, `RET` | Write, edit the selected item, visit its source |
 | `TAB`, `d` | Fold or unfold at point, toggle the task or checkbox at point |
-| `t`, `n`, `p`, `m` | Today, next period, previous period, switch between 7 and 30 days |
+| `n`, `p` | Next line, previous line |
+| `t`, `N`, `P`, `m` | Today, next period, previous period, switch between 7 and 30 days |
 | `/`, `f`, `x` | Search, choose filters, clear filters |
 | `g`, `?`, `q` | Refresh, show contextual help, leave the view |
 

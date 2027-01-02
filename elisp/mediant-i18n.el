@@ -385,7 +385,8 @@ Use `mediant-set-language' to switch languages during a session."
 Trykk I for å åpne eller lukke innboksen.
 Bruk a for å skrive i innboksen, deretter C-c m for Mediant-menyen.
 Trykk e eller C-c m for å redigere raden direkte fra agendaen.
-Bruk n og p for å bla, t for å gå til i dag og m for å velge 7 eller 30 dager.
+Bruk n og p for å gå én linje ned eller opp, N og P for å bla én periode.
+Trykk t for å gå til i dag og m for å velge 7 eller 30 dager.
 Søk med / i titler, prosjektnavn og etiketter.  Bruk f for å filtrere
 på status, prioritet og etiketter.  Trykk x for å fjerne alle filtre.
 
@@ -404,8 +405,9 @@ L bytter språk."
    "Browse days and tasks from Org files.  L changes the language.
 Press I to open or close the inbox.
 Use a to capture in the inbox, then C-c m for the menu.  Use e or C-c m
-to edit an agenda row.  Navigate with n and p, use t for today and m
-to switch between 7 and 30 days.  Use v to browse stored dates.
+to edit an agenda row.  Use n and p to move down or up one line, N and P to
+move by one period.  Use t for today and m to switch between 7 and 30 days.
+Use v to browse stored dates.
 Search titles, projects and tags with /, filter with f and clear with x.
 
 W groups waiting tasks by name and M groups Someday/Maybe by tag.
@@ -420,7 +422,8 @@ placement, i for the timeline and # for tags."
    "Consulta giorni e attività dai file Org.  L cambia lingua.
 Premi I per aprire o chiudere la posta in arrivo.
 Usa a per scrivere nella posta in arrivo, poi C-c m per il menu.
-Usa e o C-c m per modificare una riga.  Sfoglia con n e p, torna a oggi
+Usa e o C-c m per modificare una riga.  Usa n e p per scendere o salire
+di una riga e N e P per cambiare periodo.  Torna a oggi
 con t e passa da 7 a 30 giorni con m.  Usa v per le date salvate.
 Cerca titoli, progetti ed etichette con /, filtra con f e azzera con x.
 
@@ -437,7 +440,8 @@ posizione delle scadenze, i per la linea temporale e # per le etichette."
    "Tage und Aufgaben aus Org-Dateien anzeigen.  L wechselt die Sprache.
 Mit I den Eingang öffnen oder schließen.
 Mit a im Eingang erfassen, dann mit C-c m das Menü öffnen.  Mit e oder
-C-c m eine Zeile bearbeiten.  Mit n und p blättern, mit t zu heute springen
+C-c m eine Zeile bearbeiten.  Mit n und p eine Zeile nach unten oder oben
+gehen, mit N und P den Zeitraum wechseln.  Mit t zu heute springen
 und mit m zwischen 7 und 30 Tagen wechseln.  v zeigt gespeicherte Daten.
 Mit / Titel, Projekte und Tags suchen, mit f filtern und mit x zurücksetzen.
 

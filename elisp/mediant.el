@@ -230,8 +230,10 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("e" . mediant-menu)
                    ("C-c m" . mediant-menu)
                    ("C-c C-s" . mediant-save-sources)
-                   ("n" . mediant-next-week)
-                   ("p" . mediant-previous-week)
+                   ("n" . next-line)
+                   ("p" . previous-line)
+                   ("N" . mediant-next-week)
+                   ("P" . mediant-previous-week)
                    ("t" . mediant-today)
                    ("v" . mediant-toggle-dates)
                    ("I" . mediant-toggle-inbox)
@@ -254,7 +256,10 @@ Only manual refresh opens files.  Timer callbacks must never prompt."
                    ("g" . mediant-refresh)))
   (let* ((key (kbd (car binding)))
          (current (lookup-key mediant-mode-map key)))
-    (when (or (null current) (eq current (lookup-key special-mode-map key)))
+    (when (or (null current) (eq current (lookup-key special-mode-map key))
+              ;; Migrate the previous period keys in open views.
+              (and (equal key "n") (eq current 'mediant-next-week))
+              (and (equal key "p") (eq current 'mediant-previous-week)))
       (define-key mediant-mode-map key (cdr binding)))))
 
 (define-derived-mode mediant-mode special-mode "Mediant"
