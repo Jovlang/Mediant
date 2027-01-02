@@ -545,12 +545,10 @@ Include the year in the heading when SHOW-YEAR."
     (when earliest
       (insert (propertize (concat "  " (mediant--text 'earliest) "\n") 'face 'bold))
       (dolist (row earliest)
-        (let* ((entry (cdr row))
-               (state (mediant--context-state (mediant--context-for entry))))
+        (let ((entry (cdr row)))
           (mediant--insert-line
            entry (mediant--entry-title entry) 'earliest
-           (cadr (split-string (car row)))
-           (unless (equal state "TODO") (mediant--status-label state))))))))
+           (cadr (split-string (car row)))))))))
 
 (defun mediant--insert-agenda (agenda today)
   "Render AGENDA for the active range relative to TODAY."
