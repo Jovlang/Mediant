@@ -124,6 +124,7 @@ function renderSection(parent: HTMLElement, doc: OrgDocument, start: number, end
       const row = document.createElement("label");
       const input = document.createElement("input");
       input.type = "checkbox";
+      input.className = "checkbox-icon";
       input.dataset.action = "toggle-checkbox";
       input.dataset.line = String(entry.sourceLineNumber);
       input.dataset.sourceFile = entry.sourceFile;

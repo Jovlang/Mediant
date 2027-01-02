@@ -577,7 +577,7 @@ describe("Documents", () => {
     ]);
     expect(el(".documents .document-status").textContent).toBe("Todo");
     expect(el(".documents .priority-C").textContent).toBe("!");
-    const boxes = all(".document-prose input") as HTMLInputElement[];
+    const boxes = all(".document-prose input.checkbox-icon") as HTMLInputElement[];
     expect(boxes.map(b => b.checked)).toEqual([true, false, false]);
     expect(boxes[2].indeterminate).toBe(true);
     expect(el(".document-prose").textContent).toContain("Lamp");
